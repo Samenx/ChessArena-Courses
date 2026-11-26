@@ -1,0 +1,92 @@
+/* Design tokens — "paper & walnut".
+   Warm, low-glare neutrals for long reading; the classic brown board; one restrained accent. */
+:root {
+  --font-ui: 'Source Sans 3', 'Noto Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-read: 'Source Serif 4', 'Noto Naskh Arabic', Georgia, 'Times New Roman', serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  --bg: #f4f1ea;
+  --surface: #fffdf8;
+  --surface-2: #f9f6ef;
+  --sunken: #ebe6db;
+  --border: #e0dacd;
+  --border-strong: #cbc3b2;
+  --ink: #26231e;
+  --ink-2: #4b463d;
+  --muted: #736c60;
+  --faint: #a39b8c;
+
+  --brand: #2f6690;
+  --accent: var(--brand);
+  --accent-strong: var(--brand-strong, #255274);
+  --accent-ink: #ffffff;
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --link: var(--accent);
+
+  --good: #4f7f25;
+  --good-soft: #eef4e4;
+  --good-line: #b9d29a;
+  --bad: #b0392c;
+  --bad-soft: #fbece8;
+  --bad-line: #e8b4aa;
+  --warn: #9a6512;
+  --warn-soft: #fbf1dc;
+  --hint: #7b5b14;
+
+  --sq-light: #f0d9b5;
+  --sq-dark: #b58863;
+  --sq-last: rgba(155, 199, 0, 0.41);
+  --sq-selected: rgba(20, 85, 30, 0.5);
+  --sq-good: rgba(98, 153, 36, 0.55);
+  --sq-bad: rgba(204, 51, 51, 0.55);
+  --sq-hint: rgba(255, 170, 0, 0.8);
+  --sq-dot: rgba(20, 85, 30, 0.42);
+  --board-shadow: 0 1px 2px rgba(60, 40, 20, 0.18), 0 6px 18px -8px rgba(60, 40, 20, 0.35);
+
+  --r-sm: 3px;
+  --r: 5px;
+  --r-lg: 8px;
+  --shadow-pop: 0 10px 30px -10px rgba(40, 30, 15, 0.35), 0 2px 6px rgba(40, 30, 15, 0.08);
+  --focus: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+
+  --topbar-h: 52px;
+  --page-w: 1180px;
+  --gutter: clamp(16px, 3.2vw, 32px);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { color-scheme: dark; }
+}
+
+/* Dark — modelled on a dim study room: warm charcoal, never pure black. */
+:root[data-theme='dark'] {
+  --bg: #161512;
+  --surface: #21201c;
+  --surface-2: #272520;
+  --sunken: #1b1a17;
+  --border: #36332d;
+  --border-strong: #4a463e;
+  --ink: #e3ded4;
+  --ink-2: #c7c0b3;
+  --muted: #9a9284;
+  --faint: #6d665b;
+  --accent: color-mix(in srgb, var(--brand) 72%, #ffffff);
+  --accent-strong: color-mix(in srgb, var(--brand) 85%, #ffffff);
+  --accent-ink: #0f1418;
+  --accent-soft: color-mix(in srgb, var(--brand) 22%, var(--surface));
+  --link: color-mix(in srgb, var(--brand) 55%, #ffffff);
+  --good: #8fbf55;
+  --good-soft: #232b1a;
+  --good-line: #3f5527;
+  --bad: #e2715f;
+  --bad-soft: #321d19;
+  --bad-line: #6a3229;
+  --warn: #d9a54a;
+  --warn-soft: #2e2617;
+  --hint: #e0bd6a;
+  --board-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 22px -10px rgba(0, 0, 0, 0.7);
+  --shadow-pop: 0 14px 34px -12px rgba(0, 0, 0, 0.75), 0 2px 6px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}

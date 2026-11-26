@@ -1,0 +1,351 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { AlertCircle, ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Eye, FileUp, Loader2, Plus, Trash2 } from 'lucide-react';
+import { api, enc } from '../app/api.js';
+import { bookReadiness, lessonStatus } from '../courses/steps.js';
+import { BookCover, Dialog, EmptyState, StatusBadge } from '../ui/common.jsx';
+import BookSettings, { ReadinessList } from './BookSettings.jsx';
+import LessonEditor from './LessonEditor.jsx';
+import SiteSettings from './SiteSettings.jsx';
+import { ImportGuide, Importer } from './BookImport.jsx';
+
+const STATE_LABEL = { empty: 'Empty', incomplete: 'Needs attention', ready: 'Ready' };
+
+function SaveIndicator({ state }) {
+  if (!state) return null;
+  const { status, error, flush } = state;
+  if (status === 'saving') return <span className="save-state"><Loader2 size={14} className="spin" /> Saving…</span>;
+  if (status === 'dirty') return <span className="save-state">Unsaved changes</span>;
+  if (status === 'error') return <span className="save-state is-error" title={error}><AlertCircle size={14} /> Not saved: {error} <button className="link" onClick={() => flush?.()}>Retry</button></span>;
+  return <span className="save-state is-saved"><Check size={14} /> Saved</span>;
+}
+
+function NewBookDialog({ user, onClose, onCreate }) {
+  const [title, setTitle] = useState('');
+  const [author, setAuthor] = useState(user?.name || '');
+  const [category, setCategory] = useState('Openings');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const submit = async event => {
+    event.preventDefault();
+    if (!title.trim()) { setError('Give your book a title.'); return; }
+    setBusy(true);
+    try { await onCreate({ title: title.trim(), author: author.trim(), category }); } catch (e) { setError(e.message); setBusy(false); }
+  };
+  return (
+    <Dialog title="Start a new book" onClose={onClose}>
+      <form onSubmit={submit} className="stack">
+        <p className="muted">Just the essentials — you can change everything later. We will set up a first chapter and lesson so you can start writing right away.</p>
+        <label className="field"><span className="field-label">Title</span><input className="input input-lg" value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. The Vienna Game for Club Players" maxLength={180} /></label>
+        <div className="field-row">
+          <label className="field"><span className="field-label">Author</span><input className="input" value={author} onChange={e => setAuthor(e.target.value)} /></label>
+          <label className="field"><span className="field-label">Category</span><select className="select" value={category} onChange={e => setCategory(e.target.value)}>{['Openings', 'Middlegame', 'Tactics', 'Strategy', 'Endgames'].map(c => <option key={c}>{c}</option>)}</select></label>
+        </div>
+        {error && <p className="field-error">{error}</p>}
+        <div className="dialog-actions"><button type="button" className="btn btn-quiet" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Creating…' : 'Create and start writing'}</button></div>
+      </form>
+    </Dialog>
+  );
+}
+
+function Shelf({ books, onOpen, onNew, onImport }) {
+  if (!books.length) {
+    return (
+      <EmptyState glyph="♘" title="Write your first chess book" action={<span className="inline-form"><button className="btn btn-primary btn-lg" onClick={onNew}><Plus size={17} /> Start a new book</button><button className="btn btn-lg" onClick={onImport}><FileUp size={17} /> Import from a text file</button></span>}>
+        Books are made of chapters and lessons. Each lesson is a short sequence of explanations, positions and exercises.
+      </EmptyState>
+    );
+  }
+  return (
+    <div className="shelf">
+      {books.map(book => {
+        const r = bookReadiness(book);
+        return (
+          <button key={book.id} className="shelf-row" onClick={() => onOpen(book.id)}>
+            <BookCover book={book} size="sm" />
+            <span className="shelf-main">
+              <b>{book.title}</b>
+              <small>{book.author || 'No author yet'} · {book.chapterList?.length || 0} chapters · {r.lessonCount} lessons · {r.exerciseCount} exercises</small>
+            </span>
+            <span className="shelf-state">
+              <StatusBadge status={book.status} />
+              <small className={r.needsWork.length ? 'is-warn' : 'is-ok'}>{r.needsWork.length ? `${r.needsWork.length} lesson${r.needsWork.length === 1 ? '' : 's'} to finish` : r.lessonCount ? 'All lessons ready' : 'No lessons yet'}</small>
+            </span>
+            <ChevronRight size={18} className="flip-rtl muted" />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ChapterPanel({ book, chapter, index, onRename, onAddLesson, onOpenLesson, onDelete }) {
+  const [title, setTitle] = useState(chapter.title);
+  const inputRef = useRef(null);
+  useEffect(() => { setTitle(chapter.title); if (/^Chapter \d+$/.test(chapter.title)) inputRef.current?.select(); }, [chapter.id]);
+  const commit = () => { if (title.trim() && title.trim() !== chapter.title) onRename(title.trim()); else setTitle(chapter.title); };
+  return (
+    <div className="chapter-panel">
+      <span className="eyebrow">Chapter {index + 1}</span>
+      <input ref={inputRef} className="title-input" value={title} onChange={e => setTitle(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} aria-label="Chapter title" maxLength={180} />
+      <ol className="lesson-rows">
+        {(chapter.lessons || []).map((lesson, i) => {
+          const s = lessonStatus(lesson);
+          return (
+            <li key={lesson.id}>
+              <button className="lesson-row" onClick={() => onOpenLesson(lesson.id)}>
+                <span className="lesson-row-num">{i + 1}</span>
+                <span className="lesson-row-title">{lesson.title}</span>
+                <span className="muted small">{s.steps} steps{s.exercises ? ` · ${s.exercises} exercises` : ''}</span>
+                <span className={`state-pill state-${s.state}`}>{STATE_LABEL[s.state]}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <button className="btn" onClick={onAddLesson}><Plus size={15} /> Add a lesson to this chapter</button>
+      <section className="danger-zone">
+        <div><b>Delete this chapter</b><p className="muted small">Also deletes its {chapter.lessons?.length || 0} lesson(s).</p></div>
+        <button className="btn danger-text" onClick={onDelete}><Trash2 size={15} /> Delete chapter</button>
+      </section>
+      <p className="muted small">{book.title}</p>
+    </div>
+  );
+}
+
+function Outline({ book, sel, onSelect, onAddChapter, onAddLesson, onMoveChapter, onMoveLesson, onDeleteLesson, busy }) {
+  const r = bookReadiness(book);
+  return (
+    <aside className="outline" aria-label="Book outline">
+      <button className={`outline-book ${sel.type === 'book' ? 'is-selected' : ''}`} onClick={() => onSelect({ type: 'book' })}>
+        <BookCover book={book} size="xs" />
+        <span><b>{book.title}</b><small>Book details & publishing</small></span>
+      </button>
+      <ol className="outline-chapters">
+        {(book.chapterList || []).map((chapter, c) => (
+          <li key={chapter.id} className="outline-chapter">
+            <div className={`outline-row outline-chapter-row ${sel.type === 'chapter' && sel.id === chapter.id ? 'is-selected' : ''}`}>
+              <button className="outline-label" onClick={() => onSelect({ type: 'chapter', id: chapter.id })}>
+                <span className="outline-num">{c + 1}</span><span className="outline-text">{chapter.title}</span>
+              </button>
+              <span className="outline-tools">
+                <button className="icon-btn icon-btn-sm" disabled={busy || c === 0} onClick={() => onMoveChapter(c, -1)} aria-label={`Move ${chapter.title} up`}><ChevronUp size={14} /></button>
+                <button className="icon-btn icon-btn-sm" disabled={busy || c === book.chapterList.length - 1} onClick={() => onMoveChapter(c, 1)} aria-label={`Move ${chapter.title} down`}><ChevronDown size={14} /></button>
+              </span>
+            </div>
+            <ol className="outline-lessons">
+              {(chapter.lessons || []).map((lesson, l) => {
+                const s = lessonStatus(lesson).state;
+                const on = sel.type === 'lesson' && sel.id === lesson.id;
+                return (
+                  <li key={lesson.id} className={`outline-row ${on ? 'is-selected' : ''}`}>
+                    <button className="outline-label" onClick={() => onSelect({ type: 'lesson', id: lesson.id })} aria-current={on ? 'page' : undefined}>
+                      <span className={`state-dot state-${s}`} title={STATE_LABEL[s]} /><span className="outline-text">{lesson.title}</span>
+                    </button>
+                    <span className="outline-tools">
+                      <button className="icon-btn icon-btn-sm" disabled={busy || l === 0} onClick={() => onMoveLesson(chapter, l, -1)} aria-label={`Move ${lesson.title} up`}><ChevronUp size={14} /></button>
+                      <button className="icon-btn icon-btn-sm" disabled={busy || l === chapter.lessons.length - 1} onClick={() => onMoveLesson(chapter, l, 1)} aria-label={`Move ${lesson.title} down`}><ChevronDown size={14} /></button>
+                      <button className="icon-btn icon-btn-sm" disabled={busy} onClick={() => onDeleteLesson(lesson)} aria-label={`Delete ${lesson.title}`}><Trash2 size={13} /></button>
+                    </span>
+                  </li>
+                );
+              })}
+              <li><button className="outline-add" disabled={busy} onClick={() => onAddLesson(chapter)}><Plus size={13} /> Add lesson</button></li>
+            </ol>
+          </li>
+        ))}
+      </ol>
+      <button className="outline-add outline-add-chapter" disabled={busy} onClick={onAddChapter}><Plus size={14} /> Add chapter</button>
+      <footer className="outline-foot">
+        <span><span className="state-dot state-ready" /> Ready</span>
+        <span><span className="state-dot state-incomplete" /> Needs attention</span>
+        <span><span className="state-dot state-empty" /> Empty</span>
+        <b>{r.lessonCount - r.needsWork.length} of {r.lessonCount} lessons ready</b>
+      </footer>
+    </aside>
+  );
+}
+
+export default function Studio({ books, user, isAdmin, initialBookId = null, refreshBooks, patchBook, removeBook, openBookPage, notify, site }) {
+  const [area, setArea] = useState('books');
+  const [bookId, setBookId] = useState(initialBookId);
+  const [sel, setSel] = useState({ type: 'book' });
+  const [saveState, setSaveState] = useState(null);
+  const [dialog, setDialog] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const book = books.find(item => item.id === bookId);
+  const chapter = sel.type === 'chapter' ? book?.chapterList?.find(c => c.id === sel.id)
+    : sel.type === 'lesson' ? book?.chapterList?.find(c => c.lessons?.some(l => l.id === sel.id)) : null;
+  const lesson = sel.type === 'lesson' ? chapter?.lessons?.find(l => l.id === sel.id) : null;
+
+  useEffect(() => { if (bookId && !book) { setBookId(null); setSel({ type: 'book' }); } }, [book, bookId]);
+  useEffect(() => { if (sel.type !== 'book' && book && !chapter) setSel({ type: 'book' }); }, [book, chapter, sel.type]);
+
+  const reportSave = (status, error, flush) => setSaveState({ status, error, flush });
+  const flushPending = async () => { if (saveState?.status === 'dirty' || saveState?.status === 'saving') await saveState.flush?.(); };
+  const select = async next => { await flushPending(); setSaveState(null); setSel(next); window.scrollTo({ top: 0 }); };
+  const run = async (fn, ok) => {
+    setBusy(true);
+    try { const result = await fn(); if (ok) notify(ok); return result; } catch (e) { notify(e.message); return null; } finally { setBusy(false); }
+  };
+
+  const createBook = async ({ title, author, category }) => {
+    const created = await api('/api/books', { method: 'POST', body: { title, author, category, status: 'draft', language: 'en', objectives: [] } });
+    const chapterRow = await api(`/api/books/${enc(created.id)}/chapters`, { method: 'POST', body: { title: 'Chapter 1' } });
+    const lessonRow = await api(`/api/books/${enc(created.id)}/lessons`, { method: 'POST', body: { chapterId: chapterRow.id, title: 'Untitled lesson', pages: [] } });
+    await refreshBooks();
+    setDialog(null);
+    setBookId(created.id);
+    setSel({ type: 'lesson', id: lessonRow.id });
+  };
+  const addChapter = () => run(async () => {
+    const row = await api(`/api/books/${enc(book.id)}/chapters`, { method: 'POST', body: { title: `Chapter ${(book.chapterList?.length || 0) + 1}` } });
+    await refreshBooks();
+    await select({ type: 'chapter', id: row.id });
+  });
+  const addLesson = target => run(async () => {
+    await flushPending();
+    const row = await api(`/api/books/${enc(book.id)}/lessons`, { method: 'POST', body: { chapterId: target.id, title: 'Untitled lesson', pages: [] } });
+    await refreshBooks();
+    setSaveState(null);
+    setSel({ type: 'lesson', id: row.id });
+  });
+  const reorder = (url, items, index, dir) => {
+    const target = index + dir;
+    if (target < 0 || target >= items.length) return;
+    const ids = items.map(item => item.id);
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    return run(async () => { await flushPending(); await api(url, { method: 'PATCH', body: { ids } }); await refreshBooks(); });
+  };
+  const moveChapter = (index, dir) => reorder(`/api/books/${enc(book.id)}/chapters/order`, book.chapterList, index, dir);
+  const moveLesson = (ch, index, dir) => reorder(`/api/books/${enc(book.id)}/chapters/${enc(ch.id)}/lessons/order`, ch.lessons, index, dir);
+  const deleteLesson = item => {
+    if (!window.confirm(`Delete the lesson “${item.title}”? Its content and student progress for it will be removed.`)) return;
+    run(async () => {
+      await api(`/api/books/${enc(book.id)}/lessons/${enc(item.id)}`, { method: 'DELETE' });
+      if (sel.id === item.id) { setSaveState(null); setSel({ type: 'book' }); }
+      await refreshBooks();
+    }, 'Lesson deleted');
+  };
+  const deleteChapter = item => {
+    if (!window.confirm(`Delete “${item.title}” and its ${item.lessons?.length || 0} lesson(s)?`)) return;
+    run(async () => {
+      await api(`/api/books/${enc(book.id)}/chapters/${enc(item.id)}`, { method: 'DELETE' });
+      setSel({ type: 'book' });
+      await refreshBooks();
+    }, 'Chapter deleted');
+  };
+  const renameChapter = (item, title) => run(async () => {
+    await api(`/api/books/${enc(book.id)}/chapters/${enc(item.id)}`, { method: 'PATCH', body: { title } });
+    patchBook(book.id, b => ({ ...b, chapterList: b.chapterList.map(c => (c.id === item.id ? { ...c, title } : c)) }));
+  });
+  const setStatus = status => run(async () => {
+    await flushPending();
+    await api(`/api/books/${enc(book.id)}`, { method: 'PATCH', body: { status } });
+    patchBook(book.id, b => ({ ...b, status }));
+    setDialog(null);
+  }, status === 'published' ? 'Your book is published.' : 'Book moved back to drafts.');
+  const lessonSaved = saved => patchBook(book.id, b => {
+    const swap = item => (item.id === saved.id ? { ...item, ...saved } : item);
+    return { ...b, lessons: b.lessons.map(swap), chapterList: b.chapterList.map(c => ({ ...c, lessons: c.lessons.map(swap) })) };
+  });
+
+  if (!book && area === 'importer') {
+    return (
+      <div className="page studio-home">
+        <Importer
+          notify={notify}
+          onBack={() => setArea('books')}
+          onCreated={async id => {
+            await refreshBooks();
+            setArea('books');
+            setBookId(id);
+            setSel({ type: 'book' });
+            notify('Your book was imported as a draft.');
+          }}
+        />
+      </div>
+    );
+  }
+  if (!book) {
+    const tab = (key, label) => <button role="tab" aria-selected={area === key} className={area === key ? 'is-on' : ''} onClick={() => setArea(key)}>{label}</button>;
+    return (
+      <div className="page studio-home">
+        <header className="page-head">
+          <div><h1>Studio</h1><p className="lede">Write and publish interactive chess books.</p></div>
+          {area === 'books' && books.length > 0 && (
+            <span className="inline-form">
+              <button className="btn" onClick={() => setArea('importer')}><FileUp size={16} /> Import a book</button>
+              <button className="btn btn-primary" onClick={() => setDialog('new')}><Plus size={16} /> New book</button>
+            </span>
+          )}
+        </header>
+        <div className="subnav" role="tablist">
+          {tab('books', 'Books')}
+          {tab('import', 'Book import')}
+          {isAdmin && tab('site', 'Site settings')}
+        </div>
+        {area === 'books' && <Shelf books={books} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onNew={() => setDialog('new')} onImport={() => setArea('importer')} />}
+        {area === 'import' && <ImportGuide onStart={() => setArea('importer')} />}
+        {area === 'site' && isAdmin && <SiteSettings {...site} />}
+        {dialog === 'new' && <NewBookDialog user={user} onClose={() => setDialog(null)} onCreate={createBook} />}
+      </div>
+    );
+  }
+
+  const readiness = bookReadiness(book);
+  const chapterIndex = chapter ? book.chapterList.indexOf(chapter) : -1;
+  return (
+    <div className="workspace">
+      <Outline book={book} sel={sel} busy={busy} onSelect={select} onAddChapter={addChapter} onAddLesson={addLesson} onMoveChapter={moveChapter} onMoveLesson={moveLesson} onDeleteLesson={deleteLesson} />
+      <div className="ws-main">
+        <header className="ws-bar">
+          <nav className="crumbs" aria-label="You are here">
+            <button className="link-quiet" onClick={async () => { await flushPending(); setBookId(null); }}><ArrowLeft size={14} className="flip-rtl" /> Studio</button>
+            <span className="crumb-sep">/</span>
+            <button className={sel.type === 'book' ? 'crumb-on' : 'link-quiet'} onClick={() => select({ type: 'book' })}>{book.title}</button>
+            {chapter && <><span className="crumb-sep">/</span><button className={sel.type === 'chapter' ? 'crumb-on' : 'link-quiet'} onClick={() => select({ type: 'chapter', id: chapter.id })}>Ch. {chapterIndex + 1} · {chapter.title}</button></>}
+            {lesson && <><span className="crumb-sep">/</span><span className="crumb-on">{lesson.title}</span></>}
+          </nav>
+          <span className="ws-bar-spacer" />
+          <SaveIndicator state={saveState} />
+          <StatusBadge status={book.status} />
+          {book.status === 'published'
+            ? <button className="btn btn-sm" onClick={() => openBookPage(book.id)}><Eye size={14} /> View live</button>
+            : <button className="btn btn-sm btn-primary" onClick={() => setDialog('publish')}>Publish…</button>}
+        </header>
+        <div className="ws-content">
+          {sel.type === 'book' && (
+            <BookSettings
+              key={book.id}
+              brandLogo={site.brand?.logoUrl}
+              book={book}
+              onSaveState={reportSave}
+              onSaved={value => patchBook(book.id, b => ({ ...b, ...value }))}
+              onOpenLesson={id => select({ type: 'lesson', id })}
+              onViewPage={() => openBookPage(book.id)}
+              onPublish={() => setDialog('publish')}
+              onUnpublish={() => setStatus('draft')}
+              onDelete={() => { if (window.confirm(`Delete “${book.title}” permanently?`)) removeBook(book.id); }}
+            />
+          )}
+          {sel.type === 'chapter' && chapter && (
+            <ChapterPanel key={chapter.id} book={book} chapter={chapter} index={chapterIndex} onRename={title => renameChapter(chapter, title)} onAddLesson={() => addLesson(chapter)} onOpenLesson={id => select({ type: 'lesson', id })} onDelete={() => deleteChapter(chapter)} />
+          )}
+          {sel.type === 'lesson' && lesson && (
+            <LessonEditor key={lesson.id} book={book} chapter={chapter} lesson={lesson} onSaved={lessonSaved} onSaveState={reportSave} />
+          )}
+        </div>
+      </div>
+      {dialog === 'publish' && (
+        <Dialog
+          title={readiness.ready ? 'Publish this book?' : 'Not quite ready to publish'}
+          onClose={() => setDialog(null)}
+          footer={<><button className="btn btn-quiet" onClick={() => setDialog(null)}>{readiness.ready ? 'Cancel' : 'Keep writing'}</button><button className="btn btn-primary" disabled={!readiness.ready || busy} onClick={() => setStatus('published')}>Publish</button></>}
+        >
+          <p className="muted">{readiness.ready ? `Students will be able to find “${book.title}” in the catalogue. You can keep editing after publishing.` : 'Students would meet empty or broken pages. Finish these first:'}</p>
+          <ReadinessList book={book} onOpenLesson={id => { setDialog(null); select({ type: 'lesson', id }); }} />
+        </Dialog>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,122 @@
+import React, { useEffect, useRef } from 'react';
+import { X } from 'lucide-react';
+import { defaultCoverDesign, resolveCoverText } from '../courses/cover.js';
+
+/** Style for one positioned cover layer (percentages of the cover; text sized in container units). */
+export function layerStyle(layer) {
+  const base = { left: `${layer.x}%`, top: `${layer.y}%`, width: `${layer.w}%`, opacity: layer.opacity ?? 1 };
+  if (layer.type === 'image') return base;
+  return {
+    ...base,
+    fontSize: `${layer.size}cqw`,
+    fontFamily: layer.font === 'sans' ? 'var(--font-ui)' : 'var(--font-read)',
+    fontWeight: layer.weight,
+    fontStyle: layer.italic ? 'italic' : 'normal',
+    color: layer.color,
+    textAlign: layer.align,
+    textTransform: layer.upper ? 'uppercase' : 'none',
+    letterSpacing: layer.upper ? '0.12em' : 'normal',
+  };
+}
+
+/** Renders a cover design. The studio designer wraps layers with drag handles via `renderLayer`. */
+export function CoverArt({ book, design, className = '', renderLayer, canvasRef, onCanvasPointerDown }) {
+  const d = design || defaultCoverDesign(book);
+  return (
+    <div
+      ref={canvasRef}
+      className={`cover cover-designed ${className}`}
+      style={{ background: d.backgroundImage ? `center / cover no-repeat url("${d.backgroundImage}"), ${d.background}` : d.background }}
+      onPointerDown={onCanvasPointerDown}
+      dir="ltr"
+    >
+      {d.frame && <span className="cover-frame" />}
+      {d.layers.map(layer => {
+        const content = layer.type === 'image'
+          ? <img src={layer.url} alt="" draggable={false} />
+          : <span dir="auto">{resolveCoverText(layer.text, book)}</span>;
+        const node = <span key={layer.id} className={`cover-layer cover-layer-${layer.type}`} style={layerStyle(layer)}>{content}</span>;
+        return renderLayer ? renderLayer(layer, node) : node;
+      })}
+    </div>
+  );
+}
+
+/** A book cover: the uploaded image/video, or the (editable) typeset cover design. */
+export function BookCover({ book, size = 'md', live = false }) {
+  if (book?.coverImage && book.coverType?.startsWith('video/')) {
+    return (
+      <div className={`cover cover-${size}`}>
+        <video src={book.coverImage} muted loop playsInline autoPlay={live} preload="metadata" />
+      </div>
+    );
+  }
+  if (book?.coverImage) {
+    return <div className={`cover cover-${size}`}><img src={book.coverImage} alt="" loading="lazy" /></div>;
+  }
+  return <span aria-hidden="true" className="cover-wrap"><CoverArt book={book} design={book?.coverDesign} className={`cover-${size}`} /></span>;
+}
+
+export function Progress({ value = 0, label, small = false }) {
+  const pct = Math.max(0, Math.min(100, Math.round(value)));
+  return (
+    <span className={`progress ${small ? 'progress-sm' : ''}`} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label || 'Progress'}>
+      <span style={{ width: `${pct}%` }} />
+    </span>
+  );
+}
+
+export function EmptyState({ glyph = '♟', title, children, action }) {
+  return (
+    <div className="empty">
+      <span className="empty-glyph" aria-hidden="true">{glyph}</span>
+      <h3>{title}</h3>
+      {children && <p>{children}</p>}
+      {action}
+    </div>
+  );
+}
+
+export function StatusBadge({ status }) {
+  const label = status === 'published' ? 'Published' : status === 'archived' ? 'Archived' : 'Draft';
+  return <span className={`badge badge-${status || 'draft'}`}>{label}</span>;
+}
+
+/** Modal dialog with focus on open and Escape to close. */
+export function Dialog({ title, onClose, children, footer, wide = false }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const previous = document.activeElement;
+    ref.current?.querySelector('input,textarea,select,button:not(.dialog-close)')?.focus();
+    const onKey = event => { if (event.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); previous?.focus?.(); };
+  }, []);
+  return (
+    <div className="dialog-layer" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+      <div className={`dialog ${wide ? 'dialog-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} ref={ref}>
+        <header>
+          <h2>{title}</h2>
+          <button className="icon-btn dialog-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
+        </header>
+        <div className="dialog-body">{children}</div>
+        {footer && <footer>{footer}</footer>}
+      </div>
+    </div>
+  );
+}
+
+export function Price({ book }) {
+  const price = Number(book?.price) || 0;
+  if (!price) return <span className="price">Free</span>;
+  return (
+    <span className="price">
+      ${price.toFixed(2)}
+      {book.was ? <del>${Number(book.was).toFixed(2)}</del> : null}
+    </span>
+  );
+}
+
+export function SideDot({ color }) {
+  return <span className={`side-dot side-${color === 'b' ? 'black' : 'white'}`} aria-hidden="true" />;
+}

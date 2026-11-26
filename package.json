@@ -1,0 +1,30 @@
+{
+  "name": "chess-arena",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k \"node server/index.js\" \"vite --host 0.0.0.0\"",
+    "build": "vite build",
+    "test": "node --test",
+    "preview": "vite preview",
+    "api": "node server/index.js",
+    "db:migrate": "node db/migrate.js",
+    "start": "node server/index.js",
+    "db:setup": "node db/setup.js"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "lucide-react": "^0.468.0",
+    "multer": "^2.5.0",
+    "pg": "^8.23.1",
+    "react": "^18.3.1",
+    "react-chessboard": "^4.7.3",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^10.0.7",
+    "vite": "^6.0.5"
+  }
+}

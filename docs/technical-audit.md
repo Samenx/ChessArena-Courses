@@ -65,3 +65,20 @@ The backend is a single Node HTTP server in `server/index.js`. It combines route
 6. **Progress meaning:** lesson, page, and exercise completion need separate events and a stated completion rule; URL/navigation alone cannot complete learning work.
 
 Migration `007_lesson_pages.sql` copied each existing JSONB content block into an ordered page row. The legacy content remains intact as a compatibility mirror; no existing rows or fields were deleted.
+
+## UI/UX redesign — 2026-11-26
+
+- `src/main.jsx` is now a bootstrap only. Code is split by area: `app/` (App shell, Nav, API helper), `lib/chess.js`, `ui/` (shared Board, covers, dialog, prose), `store/`, `reader/`, `studio/`, `practice/`. Styles live in `src/styles/` (tokens, base, store, reader, studio) and replace the six previous CSS files.
+- **Lesson model for authors and students:** a lesson is a flat list of *steps* (`src/courses/steps.js`). Each step is stored as one `lesson_pages` row holding one block, so legacy multi-block pages and PGN-only lessons stay readable. Step kinds: Explanation (`text` / `position` / `line`), Your move (`exercise`), Media (`image` / `video` / `lichess`). Exercises still being built save as `draft-exercise` so autosave never fails and students never get a broken exercise.
+- **Studio:** a single workspace (outline + editor) replaces the Books → Details → Chapters → Lessons wizard. Changes autosave (`studio/useAutosave.js`). Publishing is gated by a readiness checklist (`bookReadiness`). Lessons can be previewed as a student from the editor.
+- **Conditional move feedback:** authors play correct and wrong answers on the board, each with its own message, plus scripted opponent replies and later decisions. The exercise schema gains optional `revealAfter` (show the answer after N wrong tries) and `hint`. Engine state tracks `mistakes` / `totalMistakes`.
+- **Reader:** one step at a time with a step track, a contents drawer, and move-by-move feedback. A lesson completes when the student finishes it with every exercise solved (no separate "mark complete" button).
+- Fixed: the lesson-page reader called `tr()` outside `App` (a crash). A duplicate sign-up now returns a clear message. Legacy `position + expectedMove` blocks are accepted as exercises by the progress API.
+
+## Text book import — 2026-11-26
+
+- **Spec in one place:** `src/import/template.js` (version 1.0) holds the labels, the downloadable template, the complete example book and the in-app syntax reference. A test makes sure the template and the example import with zero errors.
+- **Parser:** `src/import/bookText.js` is pure and runs in both browser and server. It replays every move with chess.js. Positions can be written as `After 3...Bc5` (looked up in earlier MOVES blocks; if more than one position matches, the author is asked to clarify), a full sequence, `Start`, or a FEN. Variations become extra line steps; `{comments}` become move notes. Illegal, ambiguous and mis-numbered moves, unknown labels, and text outside a lesson are reported with line number and location. Nothing is dropped silently.
+- **Import:** `POST /api/books/import` re-parses the raw text on the server and creates the book, chapters, lessons and pages in one transaction (as a draft). Any error means nothing is created.
+- **New step type:** `quiz` (single or multiple correct answers, feedback per answer, hint, optional board). It is in `src/courses/quiz.js`, with a reader in `reader/QuizStep.jsx` and an editor in `studio/QuizEditor.jsx`. Quiz completion uses the existing per-lesson exercise-progress record.
+- **Exercise blocks** gain an optional `solution` text shown once solved.

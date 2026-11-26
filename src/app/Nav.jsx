@@ -1,0 +1,79 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { LogOut, Menu, Moon, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react';
+import { t } from '../i18n.js';
+
+export default function Nav({ brand, view, go, user, cartCount, dark, toggleTheme, language, setLanguage, query, setQuery, signOut, canAuthor }) {
+  const [open, setOpen] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef(null);
+  useEffect(() => {
+    if (!menu) return undefined;
+    const close = event => { if (!menuRef.current?.contains(event.target)) setMenu(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [menu]);
+  useEffect(() => {
+    const onKey = event => {
+      if (event.key === '/' && !event.target.closest?.('input,textarea,select,[contenteditable]')) {
+        event.preventDefault();
+        document.getElementById('site-search')?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const nav = (target, label) => (
+    <button className={`topnav-link ${view === target || (target === 'store' && view === 'product') ? 'is-on' : ''}`} onClick={() => { go(target); setOpen(false); }}>{label}</button>
+  );
+  return (
+    <header className="topbar">
+      <div className="topbar-inner">
+        <button className="icon-btn topbar-menu" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}>{open ? <X size={20} /> : <Menu size={20} />}</button>
+        <button className="brand" onClick={() => go('home')}>
+          {brand.logoUrl ? <img src={brand.logoUrl} alt="" /> : <span className="brand-mark" aria-hidden="true">♞</span>}
+          <span>{brand.name}</span>
+        </button>
+        <nav className={`topnav ${open ? 'is-open' : ''}`} aria-label="Main">
+          {nav('store', t('Courses'))}
+          {nav('library', t('My Library'))}
+          {user && nav('review', t('Practice'))}
+          {canAuthor && nav('editor', t('Studio'))}
+          {!user && <button className="topnav-link show-sm" onClick={() => { go('signin'); setOpen(false); }}>{t('Sign in')}</button>}
+        </nav>
+        <span className="topbar-spacer" />
+        <label className="search">
+          <Search size={15} />
+          <input id="site-search" value={query} onChange={event => { setQuery(event.target.value); if (view !== 'store') go('store'); }} placeholder={t('Search courses')} aria-label={t('Search courses')} />
+          <kbd>/</kbd>
+        </label>
+        {cartCount > 0 && (
+          <button className="icon-btn cart-btn" onClick={() => go('cart')} aria-label={`Cart, ${cartCount} items`}><ShoppingBag size={18} /><span>{cartCount}</span></button>
+        )}
+        <button className="icon-btn" onClick={toggleTheme} title={dark ? 'Light theme' : 'Dark theme'} aria-label="Toggle theme">{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
+        <select className="lang" aria-label="Language" value={language} onChange={event => setLanguage(event.target.value)}>
+          <option value="en">EN</option>
+          <option value="ar">ع</option>
+        </select>
+        {user ? (
+          <div className="account-menu" ref={menuRef}>
+            <button className="avatar" onClick={() => setMenu(!menu)} aria-haspopup="menu" aria-expanded={menu} title={user.name}>{user.name.slice(0, 1).toUpperCase()}</button>
+            {menu && (
+              <div className="menu" role="menu">
+                <div className="menu-head"><b>{user.name}</b><small>{user.email}</small></div>
+                <button role="menuitem" onClick={() => { setMenu(false); go('account'); }}><UserRound size={15} /> {t('Account settings')}</button>
+                <button role="menuitem" onClick={() => { setMenu(false); go('cart'); }}><ShoppingBag size={15} /> Cart & orders</button>
+                <button role="menuitem" onClick={() => { setMenu(false); signOut(); }}><LogOut size={15} /> {t('Sign out')}</button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            <button className="btn btn-quiet btn-sm hide-sm" onClick={() => go('signin')}>{t('Sign in')}</button>
+            <button className="btn btn-primary btn-sm" onClick={() => go('signup')}>{t('Sign up')}</button>
+          </>
+        )}
+      </div>
+    </header>
+  );
+}

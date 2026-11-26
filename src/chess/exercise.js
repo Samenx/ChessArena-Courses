@@ -18,8 +18,10 @@ export function createEmptyExercise(startingFen = DEFAULT_EXERCISE_FEN, userColo
     version: EXERCISE_VERSION,
     startingFen,
     userColor,
-    incorrectFeedback: 'That move does not fit this position. Try again.',
+    incorrectFeedback: 'That is not the move we are looking for. Try again.',
     revealCorrectMove: false,
+    revealAfter: 0,
+    hint: '',
     root: { id: 'root', children: [] },
   };
 }
@@ -63,6 +65,10 @@ export function validateExercise(exercise) {
   if (exercise.revealCorrectMove !== undefined && typeof exercise.revealCorrectMove !== 'boolean') {
     throw new ExerciseValidationError('Reveal-correct-move must be true or false.');
   }
+  if (exercise.revealAfter !== undefined && (!Number.isInteger(exercise.revealAfter) || exercise.revealAfter < 0 || exercise.revealAfter > 10)) {
+    throw new ExerciseValidationError('Reveal-after must be a whole number of attempts from 0 to 10.');
+  }
+  assertText(exercise.hint ?? '', 'Hint', 2_000);
   const game = positionFrom(startingFen);
   if (game.turn() !== exercise.userColor) {
     throw new ExerciseValidationError('The student color must be the side to move in the starting position.');
@@ -138,8 +144,17 @@ export function createExerciseState(exercise) {
     fen: exercise.startingFen || DEFAULT_EXERCISE_FEN,
     history: [],
     feedback: '',
+    expectedMove: '',
+    mistakes: 0,
+    totalMistakes: 0,
     complete: exercise.root.children.length === 0,
   };
+}
+
+/** Number of wrong attempts after which one correct move is shown (0 = never). */
+export function revealThreshold(exercise) {
+  if (Number.isInteger(exercise?.revealAfter) && exercise.revealAfter > 0) return exercise.revealAfter;
+  return exercise?.revealCorrectMove === true ? 1 : 0;
 }
 
 function childrenAt(exercise, nodeId) {
@@ -173,9 +188,24 @@ export function playExerciseMove(exercise, state, moveInput) {
   const selected = played && candidates.find(node => node.san === played.san);
   if (!selected || selected.accepted === false) {
     const message = selected?.feedback || exercise.incorrectFeedback || 'That move is not part of this line. Try again.';
-    const expectedMove = exercise.revealCorrectMove ? candidates.find(node => node.accepted !== false && !node.automatic)?.san : undefined;
+    const mistakes = (state.mistakes || 0) + 1;
+    const threshold = revealThreshold(exercise);
+    const expectedMove = threshold && mistakes >= threshold
+      ? candidates.find(node => node.accepted !== false && !node.automatic)?.san
+      : undefined;
     return {
-      state: { ...state, feedback: message, expectedMove: expectedMove || '' }, accepted: false, explanations: [], error: message,
+      state: {
+        ...state,
+        feedback: message,
+        expectedMove: expectedMove || '',
+        mistakes,
+        totalMistakes: (state.totalMistakes || 0) + 1,
+      },
+      accepted: false,
+      explanations: [],
+      error: message,
+      playedMove: played?.san || '',
+      authoredMistake: Boolean(selected),
       ...(expectedMove ? { expectedMove } : {}),
     };
   }
@@ -211,9 +241,11 @@ export function playExerciseMove(exercise, state, moveInput) {
     history,
     feedback: '',
     expectedMove: '',
+    mistakes: 0,
+    totalMistakes: state.totalMistakes || 0,
     complete: currentGame.isGameOver() || !(current.children ?? []).length,
   };
-  return { state: nextState, accepted: true, explanations, error: '' };
+  return { state: nextState, accepted: true, explanations, error: '', playedMove: acceptedMove.san };
 }
 
 export function stepBackExercise(state, exercise) {
@@ -233,10 +265,42 @@ export function stepBackExercise(state, exercise) {
     history,
     feedback: '',
     expectedMove: '',
+    mistakes: 0,
+    totalMistakes: state.totalMistakes || 0,
     complete: false,
   };
 }
 
 export function resetExercise(exercise) {
   return createExerciseState(exercise);
+}
+
+/**
+ * Describe an exercise for authors: what the student will meet and what is still missing.
+ * Pure and tolerant of partially built trees so the editor can call it on every change.
+ */
+export function summarizeExercise(exercise) {
+  const summary = { correct: 0, wrong: 0, replies: 0, depth: 0, firstCorrect: [], firstWrong: [], issues: [] };
+  if (!exercise?.root) {
+    summary.issues.push('Set up the exercise position.');
+    return summary;
+  }
+  function walk(children, depth) {
+    for (const node of children || []) {
+      summary.depth = Math.max(summary.depth, depth);
+      if (node.automatic) summary.replies += 1;
+      else if (node.accepted === false) summary.wrong += 1;
+      else summary.correct += 1;
+      if (depth === 1 && !node.automatic) (node.accepted === false ? summary.firstWrong : summary.firstCorrect).push(node.san);
+      walk(node.children, depth + 1);
+    }
+  }
+  walk(exercise.root.children, 1);
+  if (!summary.firstCorrect.length) summary.issues.push('Play the correct move on the board.');
+  try {
+    validateExercise(exercise);
+  } catch (error) {
+    summary.issues.push(error.message);
+  }
+  return summary;
 }

@@ -15,11 +15,20 @@ const ar = {
   'Mark lesson complete':'أكمل الدرس','Lesson complete':'اكتمل الدرس','Previous':'السابق','Next lesson':'الدرس التالي','Finish course':'إنهاء الدورة','Previous sector':'القسم السابق','Next sector':'القسم التالي','Flip board':'اقلب الرقعة','Review line':'راجع الخط',
   'Start from beginning':'ابدأ من البداية','Browse the store':'تصفّح المتجر','Course at a glance':'لمحة عن الدورة','Course contents':'محتويات الدورة','About this course':'عن هذه الدورة','Course language':'لغة الدورة','English':'الإنجليزية','Arabic':'العربية','Your progress':'تقدّمك','Continue studying':'تابع التعلّم','Chapter':'الفصل','lessons':'دروس','Lesson':'الدرس',
   'Paid checkout is currently unavailable.':'الدفع للدورات المدفوعة غير متاح حاليًا.','Paid checkout is unavailable until a payment provider is configured. Your cart is saved.':'الدفع غير متاح حتى إعداد مزوّد دفع. ستبقى سلتك محفوظة.','No payment was taken and no courses were added to your library.':'لم يتم تحصيل أي مبلغ ولم تتم إضافة دورات إلى مكتبتك.','Checkout unavailable':'إتمام الشراء غير متاح','Back to cart':'العودة إلى السلة',
+  'White':'الأبيض','Black':'الأسود','to play':'يلعب','Your move':'دورك','Find the best move':'ابحث عن أفضل نقلة','Find the best move for':'ابحث عن أفضل نقلة لـ','Moves played':'النقلات الملعوبة','Correct.':'صحيح.','not the move':'ليست النقلة المطلوبة','not this time':'ليس هذه المرة','The move here is':'النقلة هنا هي','Play it to continue.':'العبها للمتابعة.','Try again.':'حاول مرة أخرى.','Your move again.':'دورك مرة أخرى.','Solved on the first try':'حُلّ من المحاولة الأولى','Solved':'تم الحل','Continue when you are ready.':'تابع عندما تكون مستعدًا.','You solved this before. Play it again or continue.':'حللت هذا التمرين سابقًا. العبه مجددًا أو تابع.','Show a hint':'أظهر تلميحًا','Take back':'تراجع','Start again':'ابدأ من جديد','Play through the moves':'تابع النقلات','Study the position':'ادرس الوضعية','Press → or play the next move on the board.':'اضغط → أو العب النقلة التالية على الرقعة.','That is not the move in this line. Use the arrow to see it.':'هذه ليست النقلة في هذا الخط. استخدم السهم لرؤيتها.','Continue':'متابعة','Back':'رجوع','Skip for now':'تخطَّ الآن','Finish lesson':'إنهاء الدرس','Contents':'المحتويات','Step':'الخطوة','Lesson complete':'اكتمل الدرس','Course complete':'اكتملت الدورة','Exercises solved':'التمارين المحلولة','Back to the book':'العودة إلى الكتاب','Exercises to finish':'تمارين متبقية','This lesson has no content yet.':'لا يحتوي هذا الدرس على محتوى بعد.','Continue studying':'تابع التعلّم','Studio':'الاستوديو',
+  'Play':'العب','’s moves on the board —':' على الرقعة —','answers automatically. Or press → to watch.':'يرد تلقائيًا. أو اضغط → للمشاهدة.','Sound on':'الصوت مفعّل','Sound off':'الصوت متوقف',
+  'Quiz':'اختبار','choose all that apply':'اختر كل الإجابات الصحيحة','Answers':'الإجابات','Check answer':'تحقق من الإجابة','Not quite':'ليس تمامًا','Correct on the first try':'صحيح من المحاولة الأولى','Correct':'صحيح','You answered this before. Answer again or continue.':'أجبت عن هذا السؤال سابقًا. أجب مجددًا أو تابع.','This question is not ready yet.':'هذا السؤال غير جاهز بعد.',
   'Page':'الصفحة','of':'من','Lesson pages':'صفحات الدرس','Previous page':'الصفحة السابقة','Next page':'الصفحة التالية','Exercise completed':'اكتمل التمرين','Your cart':'سلة التسوق'
 };
 
 export function translate(value, language='en') {
   return language === 'ar' ? (ar[value] || value) : value;
+}
+
+/** Translate using the document's current language; safe to call from any component. */
+export function t(value) {
+  const language = typeof document !== 'undefined' && document.documentElement.lang === 'ar' ? 'ar' : 'en';
+  return translate(value, language);
 }
 
 export function directionFor(language) {

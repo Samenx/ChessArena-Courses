@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  createEmptyExercise,
+  summarizeExercise,
   createExerciseState,
   playExerciseMove,
   resetExercise,
@@ -125,4 +127,49 @@ test('rejects an already stalemated starting position', () => {
     startingFen: '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1',
     userColor: 'b',
   })), /finished game/);
+});
+
+test('reveals a correct move only after the configured number of wrong attempts', () => {
+  const data = exercise({ revealAfter: 2 });
+  const first = playExerciseMove(data, createExerciseState(data), 'Nf3');
+  assert.equal(first.expectedMove, undefined);
+  assert.equal(first.state.mistakes, 1);
+  const second = playExerciseMove(data, first.state, 'h3');
+  assert.equal(second.expectedMove, 'e4');
+  assert.equal(second.state.totalMistakes, 2);
+  const solved = playExerciseMove(data, second.state, 'e4');
+  assert.equal(solved.state.mistakes, 0);
+  assert.equal(solved.state.totalMistakes, 2);
+});
+
+test('reports which listed wrong move the student played', () => {
+  const data = exercise({ root: { id: 'root', children: [
+    node('e4', 'e4'),
+    node('f3', 'f3', [], { accepted: false, feedback: 'This weakens your king.' }),
+  ] } });
+  const result = playExerciseMove(data, createExerciseState(data), 'f3');
+  assert.equal(result.playedMove, 'f3');
+  assert.equal(result.authoredMistake, true);
+  assert.equal(result.error, 'This weakens your king.');
+});
+
+test('rejects out-of-range retry settings and oversized hints', () => {
+  assert.throws(() => validateExercise(exercise({ revealAfter: 11 })), /Reveal-after/);
+  assert.throws(() => validateExercise(exercise({ revealAfter: 1.5 })), /Reveal-after/);
+  assert.throws(() => validateExercise(exercise({ hint: 'x'.repeat(2001) })), /Hint/);
+});
+
+test('summarizes authored moves and missing pieces for the editor', () => {
+  const empty = summarizeExercise(createEmptyExercise());
+  assert.equal(empty.correct, 0);
+  assert.match(empty.issues[0], /correct move/);
+  const full = summarizeExercise(exercise({ root: { id: 'root', children: [
+    node('e4', 'e4', [node('e5', 'e5', [node('nf3', 'Nf3')], { automatic: true })]),
+    node('f3', 'f3', [], { accepted: false }),
+  ] } }));
+  assert.deepEqual(full.firstCorrect, ['e4']);
+  assert.deepEqual(full.firstWrong, ['f3']);
+  assert.equal(full.replies, 1);
+  assert.equal(full.correct, 2);
+  assert.deepEqual(full.issues, []);
 });

@@ -7,6 +7,7 @@ import { t } from '../i18n.js';
 import Board from '../ui/Board.jsx';
 import Prose from '../ui/Prose.jsx';
 import { SideDot } from '../ui/common.jsx';
+import ExplanationText from '../ui/StepMedia.jsx';
 import ExerciseStep from './ExerciseStep.jsx';
 import QuizStep from './QuizStep.jsx';
 
@@ -93,7 +94,7 @@ function LineStep({ step, renderLayout }) {
     <>
       <div className="step-kicker"><SideDot color={turnOf(start)} /> {moves.length ? t('Play through the moves') : t('Study the position')}</div>
       {step.title && <h2 className="step-title" dir="auto">{step.title}</h2>}
-      <Prose text={step.explanation} />
+      <ExplanationText text={step.explanation} media={step.media || []} />
       {moves.length > 0 && (
         <>
           <div className="movetext" dir="ltr" aria-label={t('Moves')}>
@@ -120,8 +121,11 @@ function LineStep({ step, renderLayout }) {
 
 function MediaStep({ step, renderLayout }) {
   let media = null;
-  if (step.type === 'video') media = <video className="media" src={step.url} controls playsInline />;
-  else if (step.type === 'image') media = <img className="media" src={step.url} alt={step.title || ''} />;
+  const look = step.display || {};
+  const frame = { width: look.width ? `${look.width}%` : undefined, borderRadius: look.radius != null ? `${look.radius}px` : undefined, marginInline: look.align === 'start' ? '0 auto' : look.align === 'end' ? 'auto 0' : 'auto' };
+  const frameClass = `media ${look.border ? 'has-border' : ''} ${look.shadow ? 'has-shadow' : ''}`;
+  if (step.type === 'video') media = <video className={frameClass} style={frame} src={step.url} controls={look.controls !== false} autoPlay={look.autoplay === true} loop={look.loop === true} muted={look.muted === true || look.autoplay === true} playsInline />;
+  else if (step.type === 'image') media = <img className={frameClass} style={frame} src={step.url} alt={step.title || ''} />;
   else if (step.type === 'lichess' && step.url) {
     const src = `${step.url.split(/[?#]/)[0]}${step.url.includes('/study/') ? '?embed=1' : ''}`;
     media = <iframe className="media media-embed" title={step.title || 'Lichess'} src={src} allow="fullscreen" />;
@@ -139,15 +143,15 @@ function MediaStep({ step, renderLayout }) {
 }
 
 /** Renders any lesson step. `footer` holds the step navigation supplied by the reader or preview. */
-export default function StepView({ step, footer, lead, solvedBefore, onSolved }) {
+export default function StepView({ step, footer, lead, solvedBefore, onSolved, onMistake, onHint }) {
   const renderLayout = ({ board, text }) => <StageLayout board={board} text={text} footer={footer} lead={lead} />;
   if (!step) return renderLayout({ board: null, text: <p className="muted">{t('This lesson has no content yet.')}</p> });
   const kind = stepKind(step);
-  if (kind === 'exercise') return <ExerciseStep key={step.id} step={step} solvedBefore={solvedBefore} onSolved={onSolved} renderLayout={renderLayout} />;
-  if (kind === 'quiz') return <QuizStep key={step.id} step={step} solvedBefore={solvedBefore} onSolved={onSolved} renderLayout={renderLayout} />;
+  if (kind === 'exercise') return <ExerciseStep key={step.id} step={step} solvedBefore={solvedBefore} onSolved={onSolved} onMistake={onMistake} onHint={onHint} renderLayout={renderLayout} />;
+  if (kind === 'quiz') return <QuizStep key={step.id} step={step} solvedBefore={solvedBefore} onSolved={onSolved} onMistake={onMistake} onHint={onHint} renderLayout={renderLayout} />;
   if (kind === 'media') return <MediaStep step={step} renderLayout={renderLayout} />;
   if (step.type === 'text' || !step.fen) {
-    return renderLayout({ board: null, text: <>{step.title && <h2 className="step-title" dir="auto">{step.title}</h2>}<Prose text={step.explanation} /></> });
+    return renderLayout({ board: null, text: <>{step.title && <h2 className="step-title" dir="auto">{step.title}</h2>}<ExplanationText text={step.explanation} media={step.media || []} /></> });
   }
   return <LineStep key={step.id} step={step} renderLayout={renderLayout} />;
 }

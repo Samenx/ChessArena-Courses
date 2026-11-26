@@ -23,7 +23,7 @@ function loadExercise(step) {
  * a listed wrong move shows its own message, any other wrong move the general message, a correct move
  * its explanation — then the opponent's scripted reply plays and the next decision begins.
  */
-export default function ExerciseStep({ step, solvedBefore = false, onSolved, renderLayout }) {
+export default function ExerciseStep({ step, solvedBefore = false, onSolved, onMistake, onHint, renderLayout }) {
   const { exercise, error } = useMemo(() => loadExercise(step), [step]);
   const [state, setState] = useState(() => (exercise ? createExerciseState(exercise) : null));
   const [orientation, setOrientation] = useState(exercise?.userColor === 'b' ? 'black' : 'white');
@@ -72,6 +72,7 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, ren
       return true;
     }
     setAttempt({ san: result.playedMove, message: result.error, squares: [from, to], authored: result.authoredMistake });
+    onMistake?.(step.id);
     return false;
   };
 
@@ -154,7 +155,7 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, ren
       {exercise.hint && !state.complete && (
         showHint
           ? <div className="callout callout-hint"><Lightbulb size={16} /><Prose text={exercise.hint} /></div>
-          : <button className="btn btn-quiet btn-sm hint-btn" onClick={() => setShowHint(true)}><Lightbulb size={15} /> {t('Show a hint')}</button>
+          : <button className="btn btn-quiet btn-sm hint-btn" onClick={() => { setShowHint(true); onHint?.(step.id); }}><Lightbulb size={15} /> {t('Show a hint')}</button>
       )}
     </>
   );

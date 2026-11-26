@@ -17,7 +17,7 @@ export const STEP_LABELS = {
   CONTINUE: [],
 };
 export const STRUCTURE_LABELS = ['BOOK', 'CHAPTER', 'LESSON', 'SECTION'];
-export const BOOK_LABELS = ['AUTHOR', 'DESCRIPTION', 'CATEGORY', 'LEVEL', 'LANGUAGE', 'PRICE', 'LEARN'];
+export const BOOK_LABELS = ['AUTHOR', 'DESCRIPTION', 'CATEGORY', 'LEVEL', 'LANGUAGE', 'PRICE', 'HOURS', 'LEARN'];
 export const LESSON_LABELS = ['INTRO'];
 export const OTHER_LABELS = ['TEMPLATE'];
 /** Friendly alternatives authors naturally write. */
@@ -43,10 +43,11 @@ export const SYNTAX = [
     items: [
       { label: 'AUTHOR:', use: 'Name as it appears on the cover.' },
       { label: 'DESCRIPTION:', use: 'One or more paragraphs for the book page.' },
-      { label: 'CATEGORY:', use: 'Openings, Middlegame, Tactics, Strategy, Endgames, or your own.' },
+      { label: 'CATEGORY:', use: 'Openings, Middlegame, Tactics, Strategy, Endgames, or your own. Several are allowed, separated by commas.' },
       { label: 'LEVEL:', use: 'Beginner, Intermediate or Advanced.' },
       { label: 'LANGUAGE:', use: 'English or Arabic.' },
       { label: 'PRICE:', use: 'A number in USD. 0 or empty means free.' },
+      { label: 'HOURS:', use: 'Optional. Expected hours to finish the book, e.g. 6 or 2.5.' },
       { label: 'LEARN:', use: 'What students will learn — one "- item" per line.' },
     ],
   },

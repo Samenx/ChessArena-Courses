@@ -39,3 +39,10 @@ test('course creators can preview and manage only their own course projection', 
   assert.equal(stranger.canManage, false);
   assert.equal(stranger.lessons[0].content.length, 0);
 });
+
+test('free preview lessons keep their content for every visitor', () => {
+  const withPreview = { ...book, lessons: [{ ...book.lessons[0], isPreview: true }, { ...book.lessons[0], id: 'lesson-2' }] };
+  const result = projectBookForViewer(withPreview);
+  assert.equal(result.lessons[0].text, 'Private lesson');
+  assert.equal(result.lessons[1].text, '');
+});

@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Check, CircleDot, ExternalLink, Trash2 } from 'lucide-react';
+import { AlertCircle, Check, CircleDot, ExternalLink, Globe, Plus, Star, Trash2, X } from 'lucide-react';
 import { api, enc, uploadFile } from '../app/api.js';
 import { bookReadiness } from '../courses/steps.js';
+import { categoriesOf, formatHours } from '../courses/metadata.js';
 import { BookCover, Price, StatusBadge } from '../ui/common.jsx';
 import { AutoTextarea } from './fields.jsx';
 import CoverDesigner from './CoverDesigner.jsx';
@@ -36,10 +37,52 @@ export function ReadinessList({ book, onOpenLesson, compact = false }) {
   );
 }
 
-export default function BookSettings({ brandLogo, book, onSaved, onSaveState, onDelete, onViewPage, onOpenLesson, onPublish, onUnpublish }) {
+/** Link this book with its translation, so one purchase opens both languages. */
+function EditionLink({ book, allBooks, refreshBooks, notify }) {
+  const [busy, setBusy] = useState(false);
+  const linked = book.editions || [];
+  const otherLanguage = book.language === 'ar' ? 'English' : 'Arabic';
+  const candidates = allBooks.filter(other => other.id !== book.id && other.language !== book.language
+    && !(other.editions || []).some(item => item.language === book.language));
+  const link = async otherId => {
+    setBusy(true);
+    try {
+      await api(`/api/books/${enc(book.id)}/edition`, { method: 'PUT', body: { otherId } });
+      await refreshBooks?.();
+      notify?.(otherId ? 'The two editions are linked.' : 'The edition link was removed.');
+    } catch (e) { notify?.(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="field">
+      <span className="field-label"><Globe size={13} /> {otherLanguage} edition <i>optional</i></span>
+      {linked.length > 0 ? (
+        <ul className="edition-list">
+          {linked.map(item => (
+            <li key={item.id}>
+              <span className="badge">{item.language === 'ar' ? 'Arabic' : 'English'}</span>
+              <span>{item.title}</span>
+              <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => link(null)}><X size={13} /> Unlink</button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <select className="select" value="" disabled={busy || !candidates.length} onChange={e => e.target.value && link(e.target.value)}>
+          <option value="">{candidates.length ? `Link the ${otherLanguage} version of this book…` : `No ${otherLanguage} book to link yet`}</option>
+          {candidates.map(other => <option key={other.id} value={other.id}>{other.title}</option>)}
+        </select>
+      )}
+      <span className="field-hint">Learners who own one edition can read both, and the book page offers a language switch. You can also import both files at once.</span>
+    </div>
+  );
+}
+
+export default function BookSettings({ brandLogo, book, allBooks = [], refreshBooks, notify, onSaved, onSaveState, onDelete, onViewPage, onOpenLesson, onPublish, onUnpublish }) {
   const [form, setForm] = useState(() => ({
     title: book.title || '', author: book.author || '', description: book.description || '',
-    objectives: (book.objectives || []).join('\n'), category: book.category || 'Openings', level: book.level || 'Beginner',
+    objectives: (book.objectives || []).join('\n'),
+    categories: categoriesOf(book).length ? categoriesOf(book) : ['Openings'],
+    expectedHours: book.expectedHours ?? '',
+    level: book.level || 'Beginner',
     language: book.language || 'en', price: Number(book.price) || 0, coverImage: book.coverImage || '', coverType: book.coverType || 'image', coverDesign: book.coverDesign || null,
   }));
   const [designing, setDesigning] = useState(false);
@@ -53,14 +96,24 @@ export default function BookSettings({ brandLogo, book, onSaved, onSaveState, on
     title: form.title.trim(),
     price: Math.max(0, Number(form.price) || 0),
     objectives: form.objectives.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 20),
+    category: form.categories[0] || 'Openings',
+    expectedHours: form.expectedHours === '' || form.expectedHours === null ? null : Math.max(0, Number(form.expectedHours) || 0),
   }), [form]);
   const autosave = useAutosave(payload, async value => {
     if (!value.title) throw new Error('A book needs a title.');
-    await api(`/api/books/${enc(book.id)}`, { method: 'PATCH', body: value });
+    if (!value.categories.length) throw new Error('Choose at least one category.');
+    const { category, ...changes } = value;
+    await api(`/api/books/${enc(book.id)}`, { method: 'PATCH', body: changes });
     onSaved(value);
   });
   useEffect(() => { onSaveState?.(autosave.status, autosave.error, autosave.flush); }, [autosave.status, autosave.error]);
   const set = (key, value) => { setForm(old => ({ ...old, [key]: value })); autosave.markDirty(); };
+  const toggleCategory = name => {
+    const has = form.categories.includes(name);
+    if (has && form.categories.length === 1) return; // keep at least one
+    set('categories', has ? form.categories.filter(c => c !== name) : [...form.categories, name]);
+  };
+  const makeMain = name => set('categories', [name, ...form.categories.filter(c => c !== name)]);
 
   const addCategory = async () => {
     const name = (newCategory || '').trim();
@@ -68,7 +121,7 @@ export default function BookSettings({ brandLogo, book, onSaved, onSaveState, on
     try {
       const result = await api('/api/categories', { method: 'POST', body: { name } });
       setCategories(old => [...new Set([...old, result.name])]);
-      set('category', result.name);
+      if (!form.categories.includes(result.name)) set('categories', [...form.categories, result.name]);
       setNewCategory(null);
     } catch (e) { setUploadError(e.message); }
   };
@@ -82,6 +135,7 @@ export default function BookSettings({ brandLogo, book, onSaved, onSaveState, on
 
   const live = { ...book, ...payload };
   const readiness = bookReadiness(live);
+  const hoursLabel = formatHours(payload.expectedHours);
   return (
     <div className="book-settings">
       <section className={`publish-box ${book.status === 'published' ? 'is-live' : ''}`}>
@@ -122,24 +176,38 @@ export default function BookSettings({ brandLogo, book, onSaved, onSaveState, on
             <span className="field-label">What students will learn <i>one per line</i></span>
             <AutoTextarea value={form.objectives} onChange={value => set('objectives', value)} rows={3} placeholder={'Recognise when f4 is strongest\nMeet Black’s most common set-ups'} />
           </label>
+          <div className="field">
+            <span className="field-label">Categories <i>choose one or more · the starred one is the main category</i></span>
+            <div className="chips category-chips">
+              {[...new Set([...categories, ...form.categories])].map(name => {
+                const on = form.categories.includes(name);
+                const main = form.categories[0] === name;
+                return (
+                  <span key={name} className={`chip chip-split ${on ? 'is-on' : ''}`}>
+                    <button type="button" aria-pressed={on} onClick={() => toggleCategory(name)}>{on && <Check size={12} strokeWidth={3} />} {name}</button>
+                    {on && <button type="button" className={`chip-star ${main ? 'is-main' : ''}`} onClick={() => makeMain(name)} title={main ? 'Main category' : 'Make this the main category'} aria-label={main ? `${name} is the main category` : `Make ${name} the main category`}><Star size={12} /></button>}
+                  </span>
+                );
+              })}
+              {newCategory === null
+                ? <button type="button" className="chip" onClick={() => setNewCategory('')}><Plus size={12} /> New category</button>
+                : (
+                  <span className="inline-form">
+                    <input className="input input-sm" autoFocus value={newCategory} onChange={e => setNewCategory(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCategory(); } if (e.key === 'Escape') setNewCategory(null); }} placeholder="Category name" maxLength={80} />
+                    <button type="button" className="btn btn-sm" onClick={addCategory}>Add</button>
+                    <button type="button" className="btn btn-sm btn-quiet" onClick={() => setNewCategory(null)}>Cancel</button>
+                  </span>
+                )}
+            </div>
+          </div>
           <div className="field-row">
-            <label className="field">
-              <span className="field-label">Category</span>
-              {newCategory === null ? (
-                <select className="select" value={form.category} onChange={e => (e.target.value === '__new' ? setNewCategory('') : set('category', e.target.value))}>
-                  {[...new Set([...categories, form.category])].map(c => <option key={c}>{c}</option>)}
-                  <option value="__new">New category…</option>
-                </select>
-              ) : (
-                <span className="inline-form">
-                  <input className="input" autoFocus value={newCategory} onChange={e => setNewCategory(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addCategory(); if (e.key === 'Escape') setNewCategory(null); }} placeholder="Category name" />
-                  <button className="btn btn-sm" onClick={addCategory}>Add</button>
-                </span>
-              )}
-            </label>
             <label className="field">
               <span className="field-label">Level</span>
               <select className="select" value={form.level} onChange={e => set('level', e.target.value)}>{LEVELS.map(l => <option key={l}>{l}</option>)}</select>
+            </label>
+            <label className="field">
+              <span className="field-label">Expected hours to finish <i>{hoursLabel || 'optional'}</i></span>
+              <input className="input" type="number" min="0" max="1000" step="0.5" value={form.expectedHours} onChange={e => set('expectedHours', e.target.value)} placeholder="e.g. 6" />
             </label>
           </div>
           <div className="field-row">
@@ -152,6 +220,7 @@ export default function BookSettings({ brandLogo, book, onSaved, onSaveState, on
               <input className="input" type="number" min="0" step="0.01" value={form.price} onChange={e => set('price', e.target.value)} />
             </label>
           </div>
+          <EditionLink book={book} allBooks={allBooks} refreshBooks={refreshBooks} notify={notify} />
           <div className="field">
             <span className="field-label">Cover</span>
             <div className="cover-field">
@@ -165,7 +234,7 @@ export default function BookSettings({ brandLogo, book, onSaved, onSaveState, on
               <label className="btn btn-sm">{form.coverImage ? 'Replace image' : 'Or upload a finished cover image'}<input type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={e => uploadCover(e.target.files?.[0])} /></label>
               {form.coverImage && <button className="btn btn-quiet btn-sm" onClick={() => { setForm(old => ({ ...old, coverImage: '', coverType: 'image' })); autosave.markDirty(); }}>Use the designed cover</button>}
             </div>
-            
+
             {uploadError && <span className="field-error">{uploadError}</span>}
           </div>
         </div>
@@ -176,7 +245,7 @@ export default function BookSettings({ brandLogo, book, onSaved, onSaveState, on
             <div className="book-card-body">
               <b className="book-card-title">{live.title || 'Untitled book'}</b>
               <span className="book-card-author">{live.author}</span>
-              <span className="book-card-meta">{live.level} · {readiness.lessonCount} lessons</span>
+              <span className="book-card-meta">{live.level} · {readiness.lessonCount} lessons{hoursLabel ? ` · ${hoursLabel}` : ''}</span>
               <Price book={live} />
             </div>
           </div>

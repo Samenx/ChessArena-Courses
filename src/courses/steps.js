@@ -107,7 +107,7 @@ export function stepIssues(step) {
     const problem = positionProblem(step.fen);
     if (problem) issues.push(problem);
   }
-  if (!String(step.explanation || '').trim() && !(step.moves || []).some(m => m.explanation)) {
+  if (!String(step.explanation || '').trim() && !(step.moves || []).some(m => m.explanation) && !(step.media || []).some(item => item?.url)) {
     issues.push(hasBoard ? 'Add a few words to go with the board.' : 'Write the text for this step.');
   }
   return issues;

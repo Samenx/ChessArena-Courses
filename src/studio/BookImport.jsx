@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, Check, Download, Eye, FileText, FileUp, Image as ImageIcon, ListChecks, Target, TriangleAlert } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, Download, Eye, FileText, FileUp, Globe, Image as ImageIcon, ListChecks, Target, TriangleAlert } from 'lucide-react';
 import { api } from '../app/api.js';
 import { parseBookText } from '../import/bookText.js';
 import { EXAMPLE_TEXT, SYNTAX, TEMPLATE_TEXT, TEMPLATE_VERSION } from '../import/template.js';
@@ -116,20 +116,30 @@ export function Importer({ onBack, onCreated, notify }) {
     return { ...result.book, id: 'import-preview', owned: false, canManage: true, status: 'draft', chapterList, lessons: chapterList.flatMap(c => c.lessons) };
   }, [result]);
 
-  const readFile = file => {
+  // Optional second file: the same book in the other language, created as a linked edition.
+  const [second, setSecond] = useState({ text: '', name: '' });
+  const secondRef = useRef(null);
+  const secondResult = useMemo(() => (second.text.trim() ? parseBookText(second.text) : null), [second.text]);
+  const secondLines = useMemo(() => second.text.replace(/\r\n?/g, '\n').split('\n'), [second.text]);
+  const sameLanguage = Boolean(result && secondResult && !secondResult.errors.length && result.book.language === secondResult.book.language);
+  const secondBlocked = Boolean(secondResult && (secondResult.errors.length || sameLanguage));
+
+  const loadText = (file, apply) => {
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) { notify('The file is larger than 5 MB.'); return; }
     if (!/\.(txt|md|text|pgn)$/i.test(file.name) && file.type && !file.type.startsWith('text/')) { notify('Choose a plain text (.txt) file.'); return; }
     const reader = new FileReader();
-    reader.onload = () => { setText(String(reader.result || '')); setFileName(file.name); setServerProblems(null); setPasting(false); };
+    reader.onload = () => apply(String(reader.result || ''), file.name);
     reader.onerror = () => notify('The file could not be read.');
     reader.readAsText(file, 'utf-8');
   };
+  const readFile = file => loadText(file, (content, name) => { setText(content); setFileName(name); setServerProblems(null); setPasting(false); });
+  const readSecond = file => loadText(file, (content, name) => { setSecond({ text: content, name }); setServerProblems(null); });
   const create = async () => {
     setBusy(true);
     setServerProblems(null);
     try {
-      const created = await api('/api/books/import', { method: 'POST', body: { text } });
+      const created = await api('/api/books/import', { method: 'POST', body: { text, ...(second.text.trim() ? { secondText: second.text } : {}) } });
       onCreated(created.id);
     } catch (error) {
       setServerProblems(error.message);
@@ -214,9 +224,37 @@ export function Importer({ onBack, onCreated, notify }) {
                   </ul>
                 </div>
                 <div className="import-confirm">
-                  <button className="btn btn-primary btn-lg" disabled={busy} onClick={create}><Check size={17} /> {busy ? 'Creating…' : 'Create the book'}</button>
+                  <button className="btn btn-primary btn-lg" disabled={busy || secondBlocked} onClick={create}><Check size={17} /> {busy ? 'Creating…' : secondResult ? 'Create both editions' : 'Create the book'}</button>
                   <span className="field-hint">Created as a draft. You can edit everything afterwards.</span>
                 </div>
+              </section>
+              <section className="import-second">
+                <div className="import-second-head">
+                  <Globe size={18} />
+                  <div>
+                    <b>{previewBook.language === 'ar' ? 'English' : 'Arabic'} edition <span className="muted">— optional</span></b>
+                    <p className="muted small">Import the same book in the other language at the same time. Both are created as linked editions: learners who own one can read both, and the book page offers a language switch.</p>
+                  </div>
+                  <span className="setup-row-spacer" />
+                  {second.text
+                    ? <span className="inline-form"><span className="small"><FileText size={14} /> {second.name}</span><button className="btn btn-sm" onClick={() => secondRef.current?.click()}>Replace</button><button className="btn btn-sm btn-quiet" onClick={() => setSecond({ text: '', name: '' })}>Remove</button></span>
+                    : <button className="btn btn-sm" onClick={() => secondRef.current?.click()}><FileUp size={14} /> Add the {previewBook.language === 'ar' ? 'English' : 'Arabic'} file</button>}
+                  <input ref={secondRef} type="file" hidden accept=".txt,.md,.text,text/plain" onChange={e => { readSecond(e.target.files?.[0]); e.target.value = ''; }} />
+                </div>
+                {secondResult && secondResult.errors.length > 0 && (
+                  <div className="import-problems is-compact">
+                    <h4><AlertCircle size={16} /> {secondResult.errors.length} problem{secondResult.errors.length === 1 ? '' : 's'} in the second file</h4>
+                    <ol>
+                      {secondResult.errors.slice(0, 50).map((error, i) => (
+                        <li key={i}><span className="problem-line">Line {error.line}</span> {error.message}{secondLines[error.line - 1]?.trim() && <code className="problem-source">{secondLines[error.line - 1].trim()}</code>}</li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+                {sameLanguage && <p className="callout callout-bad"><AlertCircle size={16} /> Both files say LANGUAGE: {result.book.language === 'ar' ? 'Arabic' : 'English'}. Set the other language in the second file.</p>}
+                {secondResult && !secondBlocked && (
+                  <p className="callout callout-good"><Check size={16} /> <span><b>{secondResult.book.title}</b> · {secondResult.book.language === 'ar' ? 'Arabic' : 'English'} · {secondResult.stats.chapters} chapters · {secondResult.stats.lessons} lessons · {secondResult.stats.exercises} exercises · {secondResult.stats.quizzes} quizzes{secondResult.stats.lessons !== result.stats.lessons ? ` — note: the first file has ${result.stats.lessons} lessons` : ''}</span></p>
+                )}
               </section>
               {serverProblems && <p className="callout callout-bad" role="alert"><AlertCircle size={16} /> {serverProblems}</p>}
               {warnings.length > 0 && (

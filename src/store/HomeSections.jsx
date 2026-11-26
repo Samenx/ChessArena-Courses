@@ -1,0 +1,177 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { homeSections } from '../branding/home.js';
+import { categoriesOf } from '../courses/metadata.js';
+import { recommendBooks } from '../courses/recommend.js';
+import { t } from '../i18n.js';
+import ExerciseStep from '../reader/ExerciseStep.jsx';
+import Prose, { InlineText } from '../ui/Prose.jsx';
+import { BookCover, EmptyState, Progress } from '../ui/common.jsx';
+
+/** CSS variables and spacing for one section, from its style settings. */
+export function sectionStyle(style = {}, fallbackImage = '') {
+  const image = style.backgroundImage || fallbackImage;
+  const css = {
+    paddingBlock: `${style.paddingY ?? 48}px`,
+    textAlign: style.align || 'start',
+    '--hs-max': `${style.maxWidth || 1180}px`,
+    '--hs-radius': `${style.radius ?? 8}px`,
+  };
+  if (style.background) css['--hs-bg'] = style.background;
+  if (style.color) css['--hs-color'] = style.color;
+  if (style.accent) { css['--accent'] = style.accent; css['--brand'] = style.accent; }
+  if (style.titleSize) css['--hs-title'] = `${style.titleSize}px`;
+  if (style.textSize) css['--hs-text'] = `${style.textSize}px`;
+  if (image) {
+    const overlay = (style.overlay || 0) / 100;
+    css.backgroundImage = `linear-gradient(rgba(0,0,0,${overlay}), rgba(0,0,0,${overlay})), url("${image}")`;
+    css.backgroundSize = 'cover';
+    css.backgroundPosition = 'center';
+  }
+  return css;
+}
+
+function ActionButton({ button, follow, primary = false, large = true }) {
+  if (!button?.label) return null;
+  return <button className={`btn ${primary ? 'btn-primary' : ''} ${large ? 'btn-lg' : ''}`} onClick={() => follow(button.target)}>{button.label}{primary && <ArrowRight size={17} className="flip-rtl" />}</button>;
+}
+
+function Slider({ content, follow }) {
+  const slides = content.slides.filter(slide => slide.image || slide.title || slide.text);
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (!content.interval || slides.length < 2 || paused) return undefined;
+    const id = setInterval(() => setIndex(i => (i + 1) % slides.length), content.interval * 1000);
+    return () => clearInterval(id);
+  }, [content.interval, slides.length, paused]);
+  if (!slides.length) return null;
+  const go = next => setIndex((next + slides.length) % slides.length);
+  return (
+    <div className="hs-slider" style={{ height: `${content.height}px` }} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} aria-roledescription="carousel">
+      {slides.map((slide, i) => (
+        <div key={i} className={`hs-slide ${i === index ? 'is-on' : ''}`} aria-hidden={i !== index} style={slide.image ? { backgroundImage: `linear-gradient(90deg, rgba(0,0,0,.55), rgba(0,0,0,.05)), url("${slide.image}")` } : undefined}>
+          <div className="hs-slide-copy">
+            {slide.title && <h2 dir="auto"><InlineText text={slide.title} /></h2>}
+            {slide.text && <p dir="auto">{slide.text}</p>}
+            <ActionButton button={slide.button} follow={follow} primary />
+          </div>
+        </div>
+      ))}
+      {slides.length > 1 && (
+        <>
+          <button className="hs-slider-arrow is-prev" onClick={() => go(index - 1)} aria-label="Previous slide"><ChevronLeft size={22} className="flip-rtl" /></button>
+          <button className="hs-slider-arrow is-next" onClick={() => go(index + 1)} aria-label="Next slide"><ChevronRight size={22} className="flip-rtl" /></button>
+          <div className="hs-dots">{slides.map((_, i) => <button key={i} className={i === index ? 'is-on' : ''} onClick={() => go(i)} aria-label={`Slide ${i + 1}`} />)}</div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function CourseShelf({ content, books, prefs, follow, renderCard }) {
+  const published = books.filter(book => book.status === 'published');
+  let list;
+  if (content.source === 'recommended') list = recommendBooks(books, prefs, content.limit);
+  else if (content.source === 'free') list = published.filter(book => !Number(book.price));
+  else if (content.source === 'category') list = published.filter(book => categoriesOf(book).some(c => c.toLowerCase() === content.category.toLowerCase()));
+  else if (content.source === 'manual') list = content.bookIds.map(id => published.find(book => book.id === id)).filter(Boolean);
+  else list = published.slice().reverse();
+  if (content.source === 'recommended' && !list.length) list = published.slice(0, content.limit);
+  list = list.slice(0, content.limit);
+  return (
+    <>
+      {(content.title || content.showAllLink) && (
+        <header className="section-head">
+          <div>{content.title && <h2 dir="auto">{content.title}</h2>}{content.subtitle && <p className="muted" dir="auto">{content.subtitle}</p>}</div>
+          {content.showAllLink && <button className="link" onClick={() => follow('store')}>{t('Browse all courses')} <ArrowRight size={14} className="flip-rtl" /></button>}
+        </header>
+      )}
+      {list.length ? <div className="book-grid">{list.map(renderCard)}</div> : <EmptyState title="The shelves are being stocked">New courses will appear here soon.</EmptyState>}
+    </>
+  );
+}
+
+/** Renders the admin-built home page. Also used, unchanged, as the live preview in Site settings. */
+export default function HomeSections({ home, books, user, owned = [], progressFor = () => null, heroImage, follow, continueBook, renderCard, prefs = {}, preview = false, selectedId, onSelect }) {
+  const sections = homeSections(home);
+  const puzzle = useMemo(() => ({ id: 'home-puzzle', type: 'exercise', ...home.puzzle }), [home.puzzle]);
+  const recent = useMemo(() => owned.slice().sort((a, b) => new Date(progressFor(b.id)?.lastOpenedAt || 0) - new Date(progressFor(a.id)?.lastOpenedAt || 0))[0], [owned]);
+  let firstHero = true;
+  return (
+    <div className="home">
+      {sections.map(section => {
+        if (section.hidden && !preview) return null;
+        const vis = section.style?.visibility;
+        if (!preview && ((vis === 'guests' && user) || (vis === 'members' && !user))) return null;
+        const { content } = section;
+        let inner = null;
+        let fallbackImage = '';
+        if (section.type === 'hero') {
+          if (firstHero) fallbackImage = heroImage || '';
+          firstHero = false;
+          const showSecondary = content.secondary?.label && !(user && ['signup', 'signin'].includes(content.secondary.target));
+          inner = (
+            <div className={`hero ${content.showPuzzle ? '' : 'hero-solo'}`}>
+              <div className="hero-copy">
+                {content.title && <h1 dir="auto"><InlineText text={content.title} /></h1>}
+                {content.subtitle && <p className="lede" dir="auto">{content.subtitle}</p>}
+                <div className="hero-actions">
+                  <ActionButton button={content.primary} follow={follow} primary />
+                  {showSecondary && <ActionButton button={content.secondary} follow={follow} />}
+                </div>
+              </div>
+              {content.showPuzzle && (
+                <div className="hero-demo">
+                  <ExerciseStep step={puzzle} renderLayout={({ board, text }) => <div className="demo"><div className="demo-board">{board}</div><div className="demo-text">{text}</div></div>} />
+                </div>
+              )}
+            </div>
+          );
+        } else if (section.type === 'continue') {
+          if (!recent && !preview) return null;
+          inner = recent ? (
+            <div className="continue-strip">
+              <BookCover book={recent} size="sm" />
+              <div><span className="eyebrow">{t('Continue studying')}</span><b>{recent.title}</b><Progress value={progressFor(recent.id)?.progress || 0} small /></div>
+              <button className="btn btn-primary" onClick={() => continueBook(recent)}>{t('Continue')} <ArrowRight size={16} className="flip-rtl" /></button>
+            </div>
+          ) : <p className="muted small">“Continue studying” appears here for signed-in learners with a course in progress.</p>;
+        } else if (section.type === 'slider') inner = <><>{content.title && <h2 className="hs-title" dir="auto">{content.title}</h2>}</><Slider content={content} follow={follow} /></>;
+        else if (section.type === 'courses') inner = <CourseShelf content={content} books={books} prefs={prefs} follow={follow} renderCard={renderCard} />;
+        else if (section.type === 'text') inner = <div className="hs-text">{content.title && <h2 className="hs-title" dir="auto">{content.title}</h2>}<Prose text={content.body} /></div>;
+        else if (section.type === 'image') {
+          if (!content.url) inner = preview ? <p className="muted small">Upload an image for this section.</p> : null;
+          else {
+            const img = <img src={content.url} alt={content.caption || ''} style={{ width: `${content.width}%` }} />;
+            inner = <figure className="hs-image">{content.link ? <button className="hs-image-link" onClick={() => follow(content.link)}>{img}</button> : img}{content.caption && <figcaption dir="auto">{content.caption}</figcaption>}</figure>;
+          }
+        } else if (section.type === 'cta') {
+          inner = <div className="hs-cta">{content.title && <h2 className="hs-title" dir="auto"><InlineText text={content.title} /></h2>}{content.body && <p dir="auto">{content.body}</p>}<ActionButton button={content.button} follow={follow} primary /></div>;
+        } else if (section.type === 'features') {
+          inner = (
+            <>
+              {content.title && <h2 className="hs-title" dir="auto">{content.title}</h2>}
+              <div className="how hs-features" style={{ gridTemplateColumns: `repeat(${content.columns}, minmax(0, 1fr))` }}>
+                {content.items.map((item, i) => <div key={i}>{item.icon && <span className="how-num">{item.icon}</span>}<b dir="auto">{item.title}</b>{item.text && <p dir="auto">{item.text}</p>}</div>)}
+              </div>
+            </>
+          );
+        } else if (section.type === 'spacer') inner = <div style={{ height: `${content.height}px` }} aria-hidden="true" />;
+        if (!inner) return null;
+        const style = sectionStyle(section.style, fallbackImage);
+        if (section.type === 'spacer') style.paddingBlock = 0;
+        return (
+          <section
+            key={section.id}
+            className={`hs hs-${section.type} ${section.style?.background || section.style?.backgroundImage || fallbackImage ? 'has-bg' : ''} ${preview && section.hidden ? 'is-hidden-preview' : ''} ${preview && selectedId === section.id ? 'is-selected' : ''}`}
+            style={style}
+            onClick={onSelect ? () => onSelect(section.id) : undefined}
+          >
+            <div className="hs-inner">{inner}</div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}

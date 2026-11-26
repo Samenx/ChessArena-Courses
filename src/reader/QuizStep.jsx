@@ -6,7 +6,7 @@ import Board from '../ui/Board.jsx';
 import Prose from '../ui/Prose.jsx';
 
 /** Multiple-choice question. One correct answer: click to answer. Several: select, then check. */
-export default function QuizStep({ step, solvedBefore = false, onSolved, renderLayout }) {
+export default function QuizStep({ step, solvedBefore = false, onSolved, onMistake, onHint, renderLayout }) {
   const multiple = (step.correct || []).length > 1;
   const [picked, setPicked] = useState([]);
   const [wrong, setWrong] = useState([]); // option ids already tried and wrong (single-answer)
@@ -26,6 +26,7 @@ export default function QuizStep({ step, solvedBefore = false, onSolved, renderL
     if (graded.correct) onSolved?.(step.id, mistakes === 0);
     else {
       setMistakes(m => m + 1);
+      onMistake?.(step.id);
       if (!multiple) setWrong(old => [...new Set([...old, ...ids])]);
     }
   };
@@ -75,7 +76,7 @@ export default function QuizStep({ step, solvedBefore = false, onSolved, renderL
       </div>
       {step.hint && !solved && (hint
         ? <div className="callout callout-hint"><Lightbulb size={16} /><Prose text={step.hint} /></div>
-        : <button className="btn btn-quiet btn-sm hint-btn" onClick={() => setHint(true)}><Lightbulb size={15} /> {t('Show a hint')}</button>)}
+        : <button className="btn btn-quiet btn-sm hint-btn" onClick={() => { setHint(true); onHint?.(step.id); }}><Lightbulb size={15} /> {t('Show a hint')}</button>)}
     </>
   );
   const board = step.fen ? <Board fen={step.fen} orientation={step.userColor === 'b' ? 'black' : 'white'} label={t('Quiz position')} /> : null;

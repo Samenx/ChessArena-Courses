@@ -15,7 +15,7 @@ import {
 const MAX_STEPS_PER_LESSON = 200;
 const SUB_LABELS = new Set(Object.values(STEP_LABELS).flat());
 const KNOWN = new Set([...STRUCTURE_LABELS, ...BOOK_LABELS, ...LESSON_LABELS, ...OTHER_LABELS, ...Object.keys(STEP_LABELS), ...SUB_LABELS]);
-const SINGLE_LINE = new Set(['TITLE', 'POSITION', 'START', 'PLAYER', 'AUTHOR', 'CATEGORY', 'LEVEL', 'LANGUAGE', 'PRICE', 'RETRY', 'CORRECT ANSWER', 'IMAGE', 'VIDEO', 'TEMPLATE', 'BOARD', 'BOOK', 'CHAPTER']);
+const SINGLE_LINE = new Set(['TITLE', 'POSITION', 'START', 'PLAYER', 'AUTHOR', 'CATEGORY', 'LEVEL', 'LANGUAGE', 'PRICE', 'HOURS', 'RETRY', 'CORRECT ANSWER', 'IMAGE', 'VIDEO', 'TEMPLATE', 'BOARD', 'BOOK', 'CHAPTER']);
 const LABEL_RE = /^\s*(#{1,4})?\s*([A-Z][A-Z ]*[A-Z])\s*:\s?(.*)$/;
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 
@@ -232,7 +232,7 @@ function segment(text, errors) {
 export function parseBookText(text) {
   const errors = [];
   const warnings = [];
-  const book = { title: '', author: '', description: '', category: 'Openings', level: 'Beginner', language: 'en', price: 0, objectives: [] };
+  const book = { title: '', author: '', description: '', category: 'Openings', categories: ['Openings'], level: 'Beginner', language: 'en', price: 0, expectedHours: null, objectives: [] };
   const chapters = [];
   const segs = segment(text, errors);
   if (!String(text || '').trim()) errors.push({ line: 1, message: 'The file is empty.' });
@@ -547,7 +547,16 @@ export function parseBookText(text) {
       const value = valueOf(seg);
       if (key === 'AUTHOR') book.author = value;
       if (key === 'DESCRIPTION') book.description = value;
-      if (key === 'CATEGORY') book.category = value || 'Openings';
+      if (key === 'CATEGORY') {
+        book.categories = [...new Set(value.split(',').map(c => c.trim()).filter(Boolean))];
+        if (!book.categories.length) book.categories = ['Openings'];
+        if (book.categories.length > 8) fail(seg.line, 'CATEGORY can list at most 8 categories.');
+        book.category = book.categories[0];
+      }
+      if (key === 'HOURS') {
+        const hours = value === '' ? null : Number(value.replace(/s*h(ours?)?$/i, ''));
+        if (hours !== null && (!Number.isFinite(hours) || hours < 0 || hours > 1000)) fail(seg.line, `HOURS must be a number of hours like 6 or 2.5, not “${value}”.`); else book.expectedHours = hours;
+      }
       if (key === 'LEVEL') {
         const level = LEVELS.find(l => l.toLowerCase() === value.toLowerCase());
         if (!level) fail(seg.line, `LEVEL must be Beginner, Intermediate or Advanced, not “${value}”.`); else book.level = level;

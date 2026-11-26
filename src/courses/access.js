@@ -1,4 +1,6 @@
 function hideLessonContent(lesson) {
+  // Free sample lessons stay readable so visitors can try the course before enrolling.
+  if (lesson?.isPreview === true) return lesson;
   return {
     ...lesson,
     text: '',

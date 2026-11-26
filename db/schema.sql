@@ -75,7 +75,7 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT NOT NULL,
   password_salt TEXT NOT NULL,
   password_hash TEXT NOT NULL,
-  role TEXT NOT NULL DEFAULT 'student' CHECK (role IN ('student','instructor','admin')),
+  role TEXT NOT NULL DEFAULT 'student' CHECK (role IN ('student','admin')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_idx ON users (LOWER(email));
@@ -187,6 +187,20 @@ CREATE TABLE IF NOT EXISTS app_settings (
   value JSONB NOT NULL DEFAULT '{}'::jsonb,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS manual_payments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  book_id TEXT REFERENCES books(id) ON DELETE SET NULL,
+  amount_jod NUMERIC(10,2) NOT NULL CHECK (amount_jod >= 0),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','rejected')),
+  reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  reviewed_at TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS manual_payments_one_pending_per_student_course
+  ON manual_payments(student_id, book_id) WHERE status='pending' AND student_id IS NOT NULL AND book_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS manual_payments_status_created_idx ON manual_payments(status, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS line_folders (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

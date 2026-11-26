@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Eye, FileUp, Loader2, Plus, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Eye, FileUp, Loader2, Medal, Plus, Trash2 } from 'lucide-react';
+import BadgeEditor from './BadgeEditor.jsx';
 import { api, enc } from '../app/api.js';
 import { bookReadiness, lessonStatus } from '../courses/steps.js';
 import { BookCover, Dialog, EmptyState, StatusBadge } from '../ui/common.jsx';
@@ -7,6 +8,7 @@ import BookSettings, { ReadinessList } from './BookSettings.jsx';
 import LessonEditor from './LessonEditor.jsx';
 import SiteSettings from './SiteSettings.jsx';
 import { ImportGuide, Importer } from './BookImport.jsx';
+import { AnalyticsPanel, PromoPanel, SupportInbox } from './AdminPanels.jsx';
 
 const STATE_LABEL = { empty: 'Empty', incomplete: 'Needs attention', ready: 'Ready' };
 
@@ -155,6 +157,10 @@ function Outline({ book, sel, onSelect, onAddChapter, onAddLesson, onMoveChapter
         ))}
       </ol>
       <button className="outline-add outline-add-chapter" disabled={busy} onClick={onAddChapter}><Plus size={14} /> Add chapter</button>
+      <button className={`outline-badge ${sel.type === 'badge' ? 'is-selected' : ''} ${book.badge ? 'has-badge' : ''}`} onClick={() => onSelect({ type: 'badge' })}>
+        <Medal size={16} />
+        <span><b>{book.badge ? book.badge.name : 'Add a completion badge'}</b><small>{book.badge ? 'Completion badge · end of the book' : 'Optional · awarded at the end of the book'}</small></span>
+      </button>
       <footer className="outline-foot">
         <span><span className="state-dot state-ready" /> Ready</span>
         <span><span className="state-dot state-incomplete" /> Needs attention</span>
@@ -178,7 +184,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
   const lesson = sel.type === 'lesson' ? chapter?.lessons?.find(l => l.id === sel.id) : null;
 
   useEffect(() => { if (bookId && !book) { setBookId(null); setSel({ type: 'book' }); } }, [book, bookId]);
-  useEffect(() => { if (sel.type !== 'book' && book && !chapter) setSel({ type: 'book' }); }, [book, chapter, sel.type]);
+  useEffect(() => { if (!['book', 'badge'].includes(sel.type) && book && !chapter) setSel({ type: 'book' }); }, [book, chapter, sel.type]);
 
   const reportSave = (status, error, flush) => setSaveState({ status, error, flush });
   const flushPending = async () => { if (saveState?.status === 'dirty' || saveState?.status === 'saving') await saveState.flush?.(); };
@@ -282,11 +288,17 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
         <div className="subnav" role="tablist">
           {tab('books', 'Books')}
           {tab('import', 'Book import')}
+          {isAdmin && tab('analytics', 'Analytics')}
+          {isAdmin && tab('promos', 'Promo codes')}
+          {isAdmin && tab('support', 'Help requests')}
           {isAdmin && tab('site', 'Site settings')}
         </div>
         {area === 'books' && <Shelf books={books} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onNew={() => setDialog('new')} onImport={() => setArea('importer')} />}
         {area === 'import' && <ImportGuide onStart={() => setArea('importer')} />}
-        {area === 'site' && isAdmin && <SiteSettings {...site} />}
+        {area === 'analytics' && isAdmin && <AnalyticsPanel />}
+        {area === 'promos' && isAdmin && <PromoPanel notify={notify} />}
+        {area === 'support' && isAdmin && <SupportInbox notify={notify} />}
+        {area === 'site' && isAdmin && <SiteSettings {...site} notify={notify} />}
         {dialog === 'new' && <NewBookDialog user={user} onClose={() => setDialog(null)} onCreate={createBook} />}
       </div>
     );
@@ -305,6 +317,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
             <button className={sel.type === 'book' ? 'crumb-on' : 'link-quiet'} onClick={() => select({ type: 'book' })}>{book.title}</button>
             {chapter && <><span className="crumb-sep">/</span><button className={sel.type === 'chapter' ? 'crumb-on' : 'link-quiet'} onClick={() => select({ type: 'chapter', id: chapter.id })}>Ch. {chapterIndex + 1} · {chapter.title}</button></>}
             {lesson && <><span className="crumb-sep">/</span><span className="crumb-on">{lesson.title}</span></>}
+            {sel.type === 'badge' && <><span className="crumb-sep">/</span><span className="crumb-on">Completion badge</span></>}
           </nav>
           <span className="ws-bar-spacer" />
           <SaveIndicator state={saveState} />
@@ -319,6 +332,9 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
               key={book.id}
               brandLogo={site.brand?.logoUrl}
               book={book}
+              allBooks={books}
+              refreshBooks={refreshBooks}
+              notify={notify}
               onSaveState={reportSave}
               onSaved={value => patchBook(book.id, b => ({ ...b, ...value }))}
               onOpenLesson={id => select({ type: 'lesson', id })}
@@ -330,6 +346,9 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
           )}
           {sel.type === 'chapter' && chapter && (
             <ChapterPanel key={chapter.id} book={book} chapter={chapter} index={chapterIndex} onRename={title => renameChapter(chapter, title)} onAddLesson={() => addLesson(chapter)} onOpenLesson={id => select({ type: 'lesson', id })} onDelete={() => deleteChapter(chapter)} />
+          )}
+          {sel.type === 'badge' && (
+            <BadgeEditor key={`badge-${book.id}`} book={book} brand={site.brand} notify={notify} onSaveState={reportSave} onSaved={badge => patchBook(book.id, b => ({ ...b, badge }))} />
           )}
           {sel.type === 'lesson' && lesson && (
             <LessonEditor key={lesson.id} book={book} chapter={chapter} lesson={lesson} onSaved={lessonSaved} onSaveState={reportSave} />

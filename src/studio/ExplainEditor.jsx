@@ -5,6 +5,7 @@ import { fenAfter, lastMoveSquares, lineFromMoves, moveLabel, parseMoveText, pos
 import Board from '../ui/Board.jsx';
 import PositionSetup from './PositionSetup.jsx';
 import { AutoTextarea, BoardTabs } from './fields.jsx';
+import StepTextEditor from './StepTextEditor.jsx';
 
 /** Explanation step: text, optionally with a position and a sequence of moves to play through. */
 export default function ExplainEditor({ step, onChange, previousFen }) {
@@ -127,11 +128,15 @@ export default function ExplainEditor({ step, onChange, previousFen }) {
           <span className="field-label">Heading <i>optional</i></span>
           <input className="input input-lg" value={step.title || ''} onChange={e => update({ title: e.target.value })} placeholder="e.g. Why the knight belongs on c3" maxLength={180} />
         </label>
-        <label className="field">
+        <div className="field">
           <span className="field-label">Text</span>
-          <AutoTextarea value={step.explanation || ''} onChange={value => update({ explanation: value })} placeholder={hasBoard ? 'Explain what the student should see in this position.' : 'Write this part of the lesson.'} rows={7} serif />
-          <span className="field-hint">Leave a blank line between paragraphs. **bold** and *italic* work.</span>
-        </label>
+          <StepTextEditor
+            text={step.explanation || ''}
+            media={step.media || []}
+            onChange={({ text, media }) => update({ explanation: text, media })}
+            placeholder={hasBoard ? 'Explain what the student should see in this position.' : 'Write this part of the lesson.'}
+          />
+        </div>
         {hasBoard && moves.length > 0 && (
           <section className="move-notes">
             <h4>Notes on the moves</h4>

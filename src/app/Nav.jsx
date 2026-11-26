@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LogOut, Menu, Moon, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react';
+import { LifeBuoy, LogOut, Menu, Moon, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react';
 import { t } from '../i18n.js';
 
 export default function Nav({ brand, view, go, user, cartCount, dark, toggleTheme, language, setLanguage, query, setQuery, signOut, canAuthor }) {
@@ -39,6 +39,7 @@ export default function Nav({ brand, view, go, user, cartCount, dark, toggleThem
           {nav('library', t('My Library'))}
           {user && nav('review', t('Practice'))}
           {canAuthor && nav('editor', t('Studio'))}
+          {!user && nav('start', t('Get started'))}
           {!user && <button className="topnav-link show-sm" onClick={() => { go('signin'); setOpen(false); }}>{t('Sign in')}</button>}
         </nav>
         <span className="topbar-spacer" />
@@ -63,6 +64,7 @@ export default function Nav({ brand, view, go, user, cartCount, dark, toggleThem
                 <div className="menu-head"><b>{user.name}</b><small>{user.email}</small></div>
                 <button role="menuitem" onClick={() => { setMenu(false); go('account'); }}><UserRound size={15} /> {t('Account settings')}</button>
                 <button role="menuitem" onClick={() => { setMenu(false); go('cart'); }}><ShoppingBag size={15} /> Cart & orders</button>
+                <button role="menuitem" onClick={() => { setMenu(false); go('help'); }}><LifeBuoy size={15} /> {t('Help and support')}</button>
                 <button role="menuitem" onClick={() => { setMenu(false); signOut(); }}><LogOut size={15} /> {t('Sign out')}</button>
               </div>
             )}

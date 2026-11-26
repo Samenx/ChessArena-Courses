@@ -64,6 +64,10 @@ export default function QuizEditor({ step, onChange, previousFen }) {
         <label className="field"><span className="field-label">After the correct answer</span><AutoTextarea value={step.successMessage || ''} onChange={value => set({ successMessage: value })} rows={2} placeholder="Explain why it is right." /></label>
         <label className="field"><span className="field-label">For other wrong answers</span><AutoTextarea value={step.wrongFeedback || ''} onChange={value => set({ wrongFeedback: value })} rows={1} placeholder="e.g. Not quite — think about the centre." /></label>
         <label className="field"><span className="field-label">Hint <i>optional</i></span><AutoTextarea value={step.hint || ''} onChange={value => set({ hint: value })} rows={1} /></label>
+        <label className="check final-quiz-check">
+          <input type="checkbox" checked={step.final === true} onChange={e => { const { final, ...rest } = step; onChange(e.target.checked ? { ...rest, final: true } : rest); }} />
+          <span><b>This is the final quiz of the book</b><small className="muted">When the book has a completion badge, learners can be required to pass this quiz to earn it. If no quiz is marked, the last quiz of the book counts as the final quiz.</small></span>
+        </label>
       </div>
     </div>
   );

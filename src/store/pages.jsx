@@ -1,25 +1,39 @@
-import React, { useMemo } from 'react';
-import { ArrowRight, BookOpen, Check, Lock, PenLine, Shield, ShoppingBag } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ArrowRight, BookOpen, BookmarkCheck, Check, Clock, Globe, Lock, Medal, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Tag } from 'lucide-react';
+import { api } from '../app/api.js';
+import { describePromo } from '../commerce/promo.js';
+import { categoriesOf, formatHours } from '../courses/metadata.js';
 import { lessonStatus, stepKind, stepsFromLesson } from '../courses/steps.js';
 import { completedLessonIds, lessonIsComplete } from '../progress/completion.js';
+import { courseOutcome, skillSummary } from '../progress/outcomes.js';
 import { t } from '../i18n.js';
-import ExerciseStep from '../reader/ExerciseStep.jsx';
-import Prose, { InlineText } from '../ui/Prose.jsx';
+import Prose from '../ui/Prose.jsx';
 import { DEFAULT_HOME } from '../branding/home.js';
+import { BadgeCard } from '../ui/Badge.jsx';
 import { BookCover, EmptyState, Price, Progress } from '../ui/common.jsx';
+import HomeSections from './HomeSections.jsx';
+import { ChangePassword } from './support.jsx';
 
 export function lessonCount(book) { return book.lessons?.length || 0; }
 
 export function BookCard({ book, progress, onOpen }) {
   const owned = book.owned;
   const pct = progress?.progress || 0;
+  const hours = formatHours(book.expectedHours);
+  const hasSample = !owned && (book.lessons || []).some(lesson => lesson.isPreview);
   return (
     <button className="book-card" onClick={() => onOpen(book)}>
       <BookCover book={book} />
       <span className="book-card-body">
         <b className="book-card-title">{book.title}</b>
         <span className="book-card-author">{book.author}</span>
-        <span className="book-card-meta">{book.level} · {lessonCount(book) || 'No'} {lessonCount(book) === 1 ? 'lesson' : 'lessons'}</span>
+        <span className="book-card-meta">{book.level} · {lessonCount(book) || 'No'} {lessonCount(book) === 1 ? 'lesson' : 'lessons'}{hours ? ` · ${hours}` : ''}</span>
+        {(hasSample || book.badge) && (
+          <span className="card-tags">
+            {hasSample && <span className="tag tag-free"><PlayCircle size={11} /> {t('Free sample')}</span>}
+            {book.badge && <span className="tag tag-badge" title={book.badge.name}><Medal size={11} /> {t('Badge')}</span>}
+          </span>
+        )}
         {owned
           ? <span className="book-card-owned"><Progress value={pct} small /><small>{pct ? `${pct}%` : t('Start learning')}</small></span>
           : <Price book={book} />}
@@ -28,75 +42,35 @@ export function BookCard({ book, progress, onOpen }) {
   );
 }
 
-export function Home({ books, user, owned, progressFor, heroImage, home = DEFAULT_HOME, go, openBook, continueBook }) {
-  const puzzle = useMemo(() => ({ id: 'home-puzzle', type: 'exercise', ...home.puzzle }), [home.puzzle]);
-  const showSecondary = home.secondaryLabel && !(user && ['signup', 'signin'].includes(home.secondaryTarget));
-  const recent = useMemo(() => owned.slice().sort((a, b) => new Date(progressFor(b.id)?.lastOpenedAt || 0) - new Date(progressFor(a.id)?.lastOpenedAt || 0))[0], [owned]);
-  const shelf = books.filter(b => b.status === 'published').slice(0, 8);
+export function Home({ books, user, owned, progressFor, heroImage, home = DEFAULT_HOME, go, openBook, continueBook, prefs }) {
+  const follow = target => {
+    if (typeof target === 'string' && target.startsWith('book:')) {
+      const book = books.find(item => item.id === target.slice(5));
+      if (book) openBook(book); else go('store');
+      return;
+    }
+    go(target);
+  };
   return (
-    <div className="home">
-      {recent && (
-        <section className="page continue-strip">
-          <BookCover book={recent} size="sm" />
-          <div>
-            <span className="eyebrow">{t('Continue studying')}</span>
-            <b>{recent.title}</b>
-            <Progress value={progressFor(recent.id)?.progress || 0} small />
-          </div>
-          <button className="btn btn-primary" onClick={() => continueBook(recent)}>{t('Continue')} <ArrowRight size={16} className="flip-rtl" /></button>
-        </section>
-      )}
-      <section className={`page hero ${home.showPuzzle ? '' : 'hero-solo'}`} style={heroImage ? { '--hero-image': `url(${heroImage})` } : undefined}>
-        <div className="hero-copy">
-          <h1 dir="auto"><InlineText text={home.title} /></h1>
-          {home.subtitle && <p className="lede" dir="auto">{home.subtitle}</p>}
-          <div className="hero-actions">
-            <button className="btn btn-primary btn-lg" onClick={() => go(home.primaryTarget)}>{home.primaryLabel} <ArrowRight size={17} className="flip-rtl" /></button>
-            {showSecondary && <button className="btn btn-lg" onClick={() => go(home.secondaryTarget)}>{home.secondaryLabel}</button>}
-          </div>
-        </div>
-        {home.showPuzzle && (
-          <div className="hero-demo">
-            <ExerciseStep
-              step={puzzle}
-              renderLayout={({ board, text }) => (
-                <div className="demo">
-                  <div className="demo-board">{board}</div>
-                  <div className="demo-text">{text}</div>
-                </div>
-              )}
-            />
-          </div>
-        )}
-      </section>
-      <section className="page section">
-        <header className="section-head">
-          <h2>{t('Choose your next study')}</h2>
-          <button className="link" onClick={() => go('store')}>{t('Browse all courses')} <ArrowRight size={14} className="flip-rtl" /></button>
-        </header>
-        {shelf.length ? (
-          <div className="book-grid">{shelf.map(book => <BookCard key={book.id} book={book} progress={progressFor(book.id)} onOpen={openBook} />)}</div>
-        ) : <EmptyState title="The shelves are being stocked">New courses will appear here soon.</EmptyState>}
-      </section>
-      <section className="page section how">
-        <div><span className="how-num">1</span><b>Read</b><p>Short explanations next to the board, written by the author.</p></div>
-        <div><span className="how-num">2</span><b>Play</b><p>Find the move yourself. Wrong tries get feedback, not just a red cross.</p></div>
-        <div><span className="how-num">3</span><b>Keep</b><p>Your library remembers where you stopped and what you have solved.</p></div>
-      </section>
-    </div>
+    <HomeSections
+      home={home} books={books} user={user} owned={owned} progressFor={progressFor} heroImage={heroImage} prefs={prefs}
+      follow={follow} continueBook={continueBook}
+      renderCard={book => <BookCard key={book.id} book={book} progress={progressFor(book.id)} onOpen={openBook} />}
+    />
   );
 }
 
-export function Catalog({ books, query, setQuery, category, setCategory, level, setLevel, progressFor, openBook }) {
-  const categories = ['All', ...new Set(['Openings', 'Middlegame', 'Tactics', 'Strategy', 'Endgames', ...books.map(b => b.category).filter(Boolean)])];
+export function Catalog({ books, query, setQuery, category, setCategory, level, setLevel, progressFor, openBook, go }) {
+  const categories = ['All', ...new Set(['Openings', 'Middlegame', 'Tactics', 'Strategy', 'Endgames', ...books.flatMap(categoriesOf)])];
   const list = books.filter(b => b.status !== 'draft'
-    && (category === 'All' || b.category === category)
+    && (category === 'All' || categoriesOf(b).includes(category))
     && (level === 'All' || b.level === level)
-    && `${b.title} ${b.author} ${b.category}`.toLowerCase().includes(query.trim().toLowerCase()));
+    && `${b.title} ${b.author} ${categoriesOf(b).join(' ')}`.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div className="page">
       <header className="page-head">
         <div><h1>{t('Courses')}</h1><p className="lede">Interactive books on every phase of the game.</p></div>
+        {go && <button className="btn" onClick={() => go('start')}>{t('Help me choose')}</button>}
       </header>
       <div className="filters">
         <div className="chips" role="radiogroup" aria-label="Category">
@@ -117,13 +91,72 @@ export function Catalog({ books, query, setQuery, category, setCategory, level, 
   );
 }
 
-export function Product({ book, progress, inCart, go, startBook, addToLibrary, openStudio }) {
+/** What the learner has actually achieved in a course, and what the badge still needs. */
+export function LearningProgress({ book, progress, badge, brand }) {
+  const outcome = useMemo(() => courseOutcome(book, progress), [book, progress]);
+  const req = outcome.badge;
+  return (
+    <section className="outcomes">
+      <header className="section-head"><h2>{t('Your progress')}</h2></header>
+      <div className="outcome-stats">
+        <div><b>{outcome.topicsDone} / {outcome.topics.length}</b><span>{t('topics completed')}</span></div>
+        <div><b>{req.lessonsCompleted} / {req.lessonsTotal}</b><span>{t('lessons completed')}</span></div>
+        <div><b>{outcome.exercisesSolved} / {outcome.exercisesTotal}</b><span>{t('exercises and quizzes solved')}</span></div>
+        {req.quizTotal > 0 && <div><b>{req.quizScore}%</b><span>{t('quiz score')}</span></div>}
+      </div>
+      <div className="outcome-grid">
+        <div>
+          <h3>{t('Topics')}</h3>
+          <ul className="topic-list">
+            {outcome.topics.map(topic => (
+              <li key={topic.id} className={topic.done ? 'is-done' : ''}>
+                <span className="toc-state">{topic.done ? <Check size={12} strokeWidth={3} /> : null}</span>
+                <span className="topic-title">{topic.title}</span>
+                <span className="topic-bar"><Progress value={topic.total ? topic.completed / topic.total * 100 : 0} small /></span>
+                <small className="muted">{topic.completed}/{topic.total}</small>
+              </li>
+            ))}
+          </ul>
+          {book.objectives?.length > 0 && (
+            <>
+              <h3>{t('Skills this course builds')}</h3>
+              <ul className="skill-list">{book.objectives.map(item => <li key={item}><Check size={13} /> {item}</li>)}</ul>
+            </>
+          )}
+        </div>
+        {(badge || book.badge) && <div className="badge-goal">
+          {badge ? (
+            <>
+              <h3><Medal size={17} /> {t('Badge earned')}</h3>
+              <BadgeCard badge={badge} brandName={brand?.name} accent={brand?.primary} />
+            </>
+          ) : (
+            <>
+              <h3><Medal size={17} /> {t('Earn the badge')}: {book.badge.name}</h3>
+              <ul className="checklist">
+                <li className={req.lessonsDone ? 'is-done' : ''}>{req.lessonsDone ? <Check size={15} strokeWidth={3} /> : <span className="dot" />} {t('Finish every lesson')} ({req.lessonsCompleted}/{req.lessonsTotal})</li>
+                {req.quizTotal > 0 && req.threshold > 0 && <li className={req.quizzesPassed ? 'is-done' : ''}>{req.quizzesPassed ? <Check size={15} strokeWidth={3} /> : <span className="dot" />} {t('Answer at least')} {req.threshold}% {t('of the quizzes')} ({req.quizSolved}/{req.quizTotal})</li>}
+                {req.hasFinalQuiz && <li className={req.finalSolved ? 'is-done' : ''}>{req.finalSolved ? <Check size={15} strokeWidth={3} /> : <span className="dot" />} {t('Pass the final quiz')}{req.finalQuizTitle ? `: ${req.finalQuizTitle.slice(0, 60)}` : ''}</li>}
+              </ul>
+              <p className="muted small">{t('The badge shows your name and the course title, and you can save it as an image.')}</p>
+            </>
+          )}
+        </div>}
+      </div>
+    </section>
+  );
+}
+
+export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand }) {
   const lessons = book.lessons || [];
   const done = completedLessonIds(progress);
   const canRead = book.owned || book.canManage;
   const exerciseCount = canRead ? lessons.reduce((n, l) => n + stepsFromLesson(l).filter(s => stepKind(s) === 'exercise').length, 0) : 0;
   const resumeLesson = progress?.lessonId && lessons.find(l => l.id === progress.lessonId);
   const price = Number(book.price) || 0;
+  const hours = formatHours(book.expectedHours);
+  const samples = lessons.filter(lesson => lesson.isPreview);
+  const editions = (book.editions || []).map(edition => books.find(item => item.id === edition.id) || edition).filter(edition => edition.status === 'published' || book.canManage);
 
   let action;
   if (book.owned) {
@@ -151,10 +184,13 @@ export function Product({ book, progress, inCart, go, startBook, addToLibrary, o
       <>
         <Price book={book} />
         <button className="btn btn-primary btn-lg btn-block" onClick={() => (inCart ? go('cart') : addToLibrary(book))}><ShoppingBag size={17} /> {inCart ? 'In your cart' : 'Add to cart'}</button>
-        <p className="muted small"><Shield size={13} /> {t('Paid checkout is currently unavailable.')}</p>
+        <p className="muted small"><Shield size={13} /> {t('Paid checkout is currently unavailable.')} {t('Promo codes can be applied in the cart.')}</p>
       </>
     );
   }
+  const sampleAction = !book.owned && !book.canManage && samples.length > 0 && (
+    <button className="btn btn-block" onClick={() => startBook(book, lessons.indexOf(samples[0]), true)}><PlayCircle size={16} /> {t('Try a free lesson')}</button>
+  );
 
   return (
     <div className="page product">
@@ -165,9 +201,20 @@ export function Product({ book, progress, inCart, go, startBook, addToLibrary, o
       <div className="product-top">
         <div className="product-cover"><BookCover book={book} size="lg" live /></div>
         <div className="product-info">
-          <span className="eyebrow">{book.category} · {book.level} · {t(book.language === 'ar' ? 'Arabic' : 'English')}</span>
+          <span className="eyebrow">{categoriesOf(book).join(' · ')} · {book.level} · {t(book.language === 'ar' ? 'Arabic' : 'English')}</span>
           <h1>{book.title}</h1>
           {book.author && <p className="byline">by {book.author}</p>}
+          <ul className="product-facts">
+            <li><BookOpen size={15} /> {lessons.length} {t('lessons')} · {book.chapterList?.length || 0} {t('chapters')}</li>
+            {hours && <li><Clock size={15} /> {t('About')} {hours} {t('to finish')}</li>}
+            {book.badge && <li><Medal size={15} /> {t('Completion badge')}: <b>{book.badge.name}</b></li>}
+            {samples.length > 0 && !book.owned && <li><PlayCircle size={15} /> {samples.length} {samples.length === 1 ? t('free sample lesson') : t('free sample lessons')}</li>}
+            {editions.length > 0 && (
+              <li className="edition-switch"><Globe size={15} /> {t('Also in')}: {editions.map(edition => (
+                <button key={edition.id} className="link" onClick={() => { const target = books.find(item => item.id === edition.id); if (target) openBook(target); }}>{edition.language === 'ar' ? 'العربية' : 'English'}</button>
+              ))}{book.owned ? <small className="muted"> — {t('included with your course')}</small> : null}</li>
+            )}
+          </ul>
           <Prose text={book.description} />
           {book.objectives?.length > 0 && (
             <div className="learn-list">
@@ -176,8 +223,29 @@ export function Product({ book, progress, inCart, go, startBook, addToLibrary, o
             </div>
           )}
         </div>
-        <aside className="buy-box">{action}</aside>
+        <aside className="buy-box">{action}{sampleAction}</aside>
       </div>
+
+      {book.owned && <LearningProgress book={book} progress={progress} badge={badge} brand={brand} />}
+
+      {book.owned && notes.length > 0 && (
+        <section className="contents">
+          <header className="section-head"><h2>{t('Your notes and bookmarks')}</h2><span className="muted">{notes.length}</span></header>
+          <ul className="note-list note-list-page">
+            {notes.map(note => {
+              const index = lessons.findIndex(lesson => lesson.id === note.lessonId);
+              return (
+                <li key={note.id} className={`note-item note-${note.kind}`}>
+                  <button className="note-open" disabled={index < 0} onClick={() => openLessonAt(index, note.stepIndex)}>
+                    {note.kind === 'bookmark' ? <BookmarkCheck size={15} /> : <NotebookPen size={15} />}
+                    <span><small className="muted">{lessons[index]?.title} · {t('Step')} {note.stepIndex + 1}</small><span className="note-body" dir="auto">{note.kind === 'note' ? note.body : note.stepTitle || t('Bookmark')}</span></span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       <section className="contents" id="contents">
         <header className="section-head">
@@ -191,12 +259,14 @@ export function Product({ book, progress, inCart, go, startBook, addToLibrary, o
               {(chapter.lessons || []).map((lesson, l) => {
                 const index = lessons.findIndex(item => item.id === lesson.id);
                 const complete = lessonIsComplete(progress, lesson.id);
-                const status = canRead ? lessonStatus(lesson) : null;
+                const open = canRead || lesson.isPreview;
+                const status = open ? lessonStatus(lesson) : null;
                 return (
                   <li key={lesson.id || l}>
-                    <button className="contents-lesson" disabled={!canRead} onClick={() => startBook(book, index, !book.owned)}>
-                      <span className={`toc-state ${complete ? 'is-done' : ''}`}>{complete ? <Check size={12} strokeWidth={3} /> : canRead ? <BookOpen size={12} /> : <Lock size={11} />}</span>
+                    <button className="contents-lesson" disabled={!open} onClick={() => startBook(book, index, !book.owned)}>
+                      <span className={`toc-state ${complete ? 'is-done' : ''}`}>{complete ? <Check size={12} strokeWidth={3} /> : open ? <BookOpen size={12} /> : <Lock size={11} />}</span>
                       <span className="contents-title">{lesson.title}</span>
+                      {lesson.isPreview && !book.owned && <span className="tag tag-free">{t('Free preview')}</span>}
                       {status && <span className="muted small">{status.steps} steps{status.exercises ? ` · ${status.exercises} to solve` : ''}</span>}
                     </button>
                   </li>
@@ -211,7 +281,8 @@ export function Product({ book, progress, inCart, go, startBook, addToLibrary, o
   );
 }
 
-export function Library({ owned, progressFor, orders, startBook, go, openBook }) {
+export function Library({ owned, progressFor, orders, startBook, go, openBook, badges = [], brand }) {
+  const skills = useMemo(() => skillSummary(owned, progressFor), [owned, progressFor]);
   return (
     <div className="page">
       <header className="page-head">
@@ -225,6 +296,8 @@ export function Library({ owned, progressFor, orders, startBook, go, openBook })
             const total = lessonCount(book);
             const doneCount = completedLessonIds(p).length;
             const next = p.lessonId && book.lessons?.find(l => l.id === p.lessonId);
+            const outcome = courseOutcome(book, p);
+            const earned = badges.find(item => item.bookId === book.id);
             return (
               <article key={book.id} className="library-row">
                 <button className="library-cover" onClick={() => openBook(book)} aria-label={book.title}><BookCover book={book} size="sm" /></button>
@@ -232,6 +305,7 @@ export function Library({ owned, progressFor, orders, startBook, go, openBook })
                   <button className="library-title" onClick={() => openBook(book)}>{book.title}</button>
                   <span className="muted small">{book.author}{p.lastOpenedAt ? ` · last opened ${new Date(p.lastOpenedAt).toLocaleDateString()}` : ''}</span>
                   <div className="library-progress"><Progress value={p.progress || 0} small /><span className="small">{doneCount} of {total} lessons</span></div>
+                  <span className="library-outcome small">{outcome.topicsDone}/{outcome.topics.length} {t('topics')} · {outcome.exercisesSolved}/{outcome.exercisesTotal} {t('solved')}{outcome.badge.quizTotal ? ` · ${t('quizzes')} ${outcome.badge.quizScore}%` : ''}{earned ? <> · <Medal size={12} /> {t('Badge earned')}</> : ''}</span>
                 </div>
                 <div className="library-actions">
                   <button className="btn btn-primary" onClick={() => startBook(book)}>{p.progress || next ? t('Continue') : t('Start learning')} <ArrowRight size={15} className="flip-rtl" /></button>
@@ -242,9 +316,29 @@ export function Library({ owned, progressFor, orders, startBook, go, openBook })
           })}
         </div>
       ) : (
-        <EmptyState glyph="♜" title="Your library is empty" action={<button className="btn btn-primary" onClick={() => go('store')}>{t('Browse the store')}</button>}>
+        <EmptyState glyph="♜" title="Your library is empty" action={<span className="inline-form"><button className="btn btn-primary" onClick={() => go('start')}>{t('Help me choose')}</button><button className="btn" onClick={() => go('store')}>{t('Browse the store')}</button></span>}>
           Free courses you add and books you buy appear here, with your progress.
         </EmptyState>
+      )}
+      {skills.length > 0 && (
+        <section className="section skills">
+          <header className="section-head"><h2>{t('Your skills')}</h2></header>
+          <div className="skill-grid">
+            {skills.map(skill => (
+              <div key={skill.skill} className="panel skill-card">
+                <b>{skill.skill}</b>
+                <Progress value={skill.lessonsTotal ? skill.lessonsDone / skill.lessonsTotal * 100 : 0} small />
+                <small className="muted">{skill.lessonsDone}/{skill.lessonsTotal} {t('lessons')} · {skill.topicsDone} {t('topics')} · {skill.exercisesSolved} {t('solved')}</small>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {badges.length > 0 && (
+        <section className="section">
+          <header className="section-head"><h2><Medal size={20} /> {t('Your badges')}</h2></header>
+          <div className="badge-grid">{badges.map(badge => <BadgeCard key={badge.id} badge={badge} brandName={brand?.name} accent={brand?.primary} />)}</div>
+        </section>
       )}
       {orders.length > 0 && (
         <details className="orders">
@@ -258,8 +352,26 @@ export function Library({ owned, progressFor, orders, startBook, go, openBook })
   );
 }
 
-export function Cart({ items, removeItem, go, openBook }) {
+export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoCheckout }) {
   const total = items.reduce((n, b) => n + Number(b.price), 0);
+  const [code, setCode] = useState('');
+  const [promo, setPromo] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const itemKey = items.map(item => item.id).join(',');
+  const [promoKey, setPromoKey] = useState('');
+  const active = promo && promoKey === itemKey ? promo : null;
+  const apply = async event => {
+    event.preventDefault();
+    setError(''); setBusy(true);
+    try { setPromo(await api('/api/promo/check', { method: 'POST', body: { code, clientId } })); setPromoKey(itemKey); } catch (e) { setPromo(null); setError(e.message); } finally { setBusy(false); }
+  };
+  const claim = async () => {
+    setBusy(true);
+    const ok = await onPromoCheckout(active.code);
+    setBusy(false);
+    if (ok) { setPromo(null); setCode(''); }
+  };
   return (
     <div className="page page-narrow">
       <header className="page-head"><div><h1>{t('Shopping cart')}</h1></div></header>
@@ -276,9 +388,30 @@ export function Cart({ items, removeItem, go, openBook }) {
             ))}
           </ul>
           <aside className="cart-total">
-            <div className="cart-sum"><span>Total</span><b>${total.toFixed(2)}</b></div>
-            <button className="btn btn-primary btn-block" disabled>{t('Checkout unavailable')}</button>
-            <p className="muted small">{t('Paid checkout is unavailable until a payment provider is configured. Your cart is saved.')}</p>
+            <form className="promo-form" onSubmit={apply}>
+              <label className="field">
+                <span className="field-label"><Tag size={13} /> {t('Promo code')}</span>
+                <span className="inline-form"><input className="input" value={code} onChange={e => setCode(e.target.value.toUpperCase())} maxLength={40} dir="ltr" placeholder="SPRING25" /><button className="btn btn-sm" disabled={busy || code.trim().length < 3}>{t('Apply')}</button></span>
+              </label>
+              {error && <span className="field-error" role="alert">{error}</span>}
+            </form>
+            {active ? (
+              <>
+                <div className="cart-sum"><span>{t('Subtotal')}</span><span>${active.subtotal.toFixed(2)}</span></div>
+                <div className="cart-sum is-discount"><span>{active.code} · {describePromo(active)}</span><span>−${active.discount.toFixed(2)}</span></div>
+                <div className="cart-sum"><span>Total</span><b>${active.total.toFixed(2)}</b></div>
+              </>
+            ) : <div className="cart-sum"><span>Total</span><b>${total.toFixed(2)}</b></div>}
+            {active && active.total === 0 ? (
+              user
+                ? <button className="btn btn-primary btn-block" disabled={busy} onClick={claim}>{t('Get these courses for free')}</button>
+                : <button className="btn btn-primary btn-block" onClick={() => go('signin')}>{t('Sign in to use the code')}</button>
+            ) : (
+              <>
+                <button className="btn btn-primary btn-block" disabled>{t('Checkout unavailable')}</button>
+                <p className="muted small">{t('Paid checkout is unavailable until a payment provider is configured. Your cart is saved.')}</p>
+              </>
+            )}
           </aside>
         </div>
       ) : (
@@ -288,7 +421,7 @@ export function Cart({ items, removeItem, go, openBook }) {
   );
 }
 
-export function Account({ user, go, signOut }) {
+export function Account({ user, go, signOut, notify, badges = [] }) {
   return (
     <div className="page page-narrow">
       <header className="page-head"><div><h1>{t('Account settings')}</h1></div></header>
@@ -297,16 +430,29 @@ export function Account({ user, go, signOut }) {
         <div><b>{user.name}</b><span className="muted">{user.email}</span><span className="badge">{user.role}</span></div>
         <button className="btn" onClick={signOut}>{t('Sign out')}</button>
       </section>
+      <ChangePassword notify={notify} />
       <nav className="link-list">
-        <button onClick={() => go('library')}><span><b>{t('My library')}</b><small>Your books and progress</small></span><ArrowRight size={16} className="flip-rtl" /></button>
+        <button onClick={() => go('library')}><span><b>{t('My library')}</b><small>{badges.length ? `${badges.length} ${badges.length === 1 ? t('badge') : t('badges')} · ` : ''}Your books and progress</small></span><ArrowRight size={16} className="flip-rtl" /></button>
         <button onClick={() => go('review')}><span><b>{t('Practice')}</b><small>Lines you saved to drill</small></span><ArrowRight size={16} className="flip-rtl" /></button>
         <button onClick={() => go('cart')}><span><b>Cart and orders</b><small>Your basket and past orders</small></span><ArrowRight size={16} className="flip-rtl" /></button>
+        <button onClick={() => go('help')}><span><b>{t('Help and support')}</b><small>{t('Questions, problems and account recovery')}</small></span><ArrowRight size={16} className="flip-rtl" /></button>
       </nav>
     </div>
   );
 }
 
-export function Auth({ mode, form, setForm, error, busy, onSubmit, go }) {
+function GoogleMark() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </svg>
+  );
+}
+
+export function Auth({ mode, form, setForm, error, busy, onSubmit, go, googleAuth = false }) {
   const signup = mode === 'signup';
   return (
     <div className="auth">
@@ -315,14 +461,22 @@ export function Auth({ mode, form, setForm, error, busy, onSubmit, go }) {
         <h1>{signup ? t('Create an account') : t('Sign in')}</h1>
         <p className="muted">{signup ? 'Keep your books, progress and saved lines in one place.' : t('Continue learning from your personal chess library.')}</p>
         {error && <p className="callout callout-bad" role="alert">{error}</p>}
+        {googleAuth && (
+          <>
+            <a className="btn btn-lg btn-block btn-google" href="/api/auth/google/start"><GoogleMark /> {signup ? t('Sign up with Google') : t('Continue with Google')}</a>
+            <div className="auth-or"><span>{t('or')}</span></div>
+          </>
+        )}
         {signup && <label className="field"><span className="field-label">{t('Your name')}</span><input className="input" autoComplete="name" required minLength={2} maxLength={100} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>}
         <label className="field"><span className="field-label">{t('Email address')}</span><input className="input" type="email" autoComplete="email" required value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} dir="ltr" /></label>
         <label className="field"><span className="field-label">{t('Password')}</span><input className="input" type="password" autoComplete={signup ? 'new-password' : 'current-password'} required minLength={signup ? 8 : undefined} value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} dir="ltr" />{signup && <span className="field-hint">{t('At least 8 characters')}</span>}</label>
+        {!signup && <button type="button" className="link auth-forgot" onClick={() => go('recover')}>{t('Forgot your password?')}</button>}
         <button className="btn btn-primary btn-lg btn-block" disabled={busy}>{busy ? '…' : signup ? t('Create an account') : t('Sign in')}</button>
         <p className="auth-switch">
           {signup ? t('Already have an account?') : t('New to Chess Arena?')}{' '}
           <button type="button" className="link" onClick={() => go(signup ? 'signin' : 'signup')}>{signup ? t('Sign in') : t('Create an account')}</button>
         </p>
+        <p className="auth-switch"><button type="button" className="link" onClick={() => go('help')}>{t('Need help?')}</button></p>
       </form>
     </div>
   );

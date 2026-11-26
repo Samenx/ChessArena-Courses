@@ -8,10 +8,14 @@ import { directionFor, t } from '../i18n.js';
 import { pageToStep, stepToPage } from '../courses/steps.js';
 import { courseCompletionPercent, completedLessonIds, recordExerciseCompletion, recordLessonCompletion } from '../progress/completion.js';
 import { Account, Auth, Cart, Catalog, Home, Library, Product } from '../store/pages.jsx';
+import GetStarted from '../store/GetStarted.jsx';
+import { HelpPage, RecoverPage, ReportDialog, ResetPage } from '../store/support.jsx';
 import LessonReader from '../reader/LessonReader.jsx';
 import Studio from '../studio/Studio.jsx';
 import Practice from '../practice/Practice.jsx';
-import { EmptyState } from '../ui/common.jsx';
+import { BadgeCard } from '../ui/Badge.jsx';
+import { celebrate } from '../ui/celebrate.js';
+import { Dialog, EmptyState } from '../ui/common.jsx';
 
 function readStore(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function writeStore(key, value) { try { localStorage.setItem(key, value); } catch { /* private mode */ } }
@@ -22,8 +26,18 @@ function getClientId() {
 }
 const withObjectives = rows => rows.map(b => ({ ...b, objectives: b.objectives || [], lessons: b.lessons || [], chapterList: b.chapterList || [] }));
 
+/** One-time values carried in the address bar (Google sign-in result, password reset link). */
+function readLaunchParams() {
+  if (typeof window === 'undefined') return {};
+  const params = new URLSearchParams(window.location.search);
+  const launch = { reset: params.get('reset') || '', google: params.get('signed_in') === 'google', isNew: params.get('new') === '1', authError: params.get('auth_error') || '' };
+  if (launch.reset || launch.google || launch.authError) window.history.replaceState(null, '', window.location.pathname);
+  return launch;
+}
+
 export default function App() {
   const [clientId] = useState(getClientId);
+  const [launch] = useState(readLaunchParams);
   const [books, setBooks] = useState([]);
   const [loadState, setLoadState] = useState('loading');
   const [user, setUser] = useState(null);
@@ -36,9 +50,15 @@ export default function App() {
   const [heroDraft, setHeroDraft] = useState('');
   const [home, setHome] = useState(DEFAULT_HOME);
   const [homeDraft, setHomeDraft] = useState(DEFAULT_HOME);
+  const [support, setSupport] = useState({ email: '', whatsapp: '', hours: '', intro: '', faq: [] });
+  const [googleAuth, setGoogleAuth] = useState(false);
   const [adminUsers, setAdminUsers] = useState([]);
+  const [badges, setBadges] = useState([]);
+  const [notes, setNotes] = useState({});
+  const [earnedBadge, setEarnedBadge] = useState(null);
+  const [report, setReport] = useState(null);
 
-  const [view, setView] = useState('home');
+  const [view, setView] = useState(() => (launch.reset ? 'reset' : launch.authError ? 'signin' : 'home'));
   const [activeId, setActiveId] = useState(null);
   const [lessonNo, setLessonNo] = useState(0);
   const [stepNo, setStepNo] = useState(0);
@@ -47,17 +67,26 @@ export default function App() {
 
   const [dark, setDark] = useState(() => readStore('chessarena-theme') === 'dark');
   const [language, setLanguage] = useState(() => (readStore('chessarena-language') === 'ar' ? 'ar' : 'en'));
+  const [prefs, setPrefsState] = useState(() => { try { return JSON.parse(readStore('chessarena-prefs') || '{}'); } catch { return {}; } });
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const [level, setLevel] = useState('All');
   const [toast, setToast] = useState('');
   const [authForm, setAuthForm] = useState({ name: '', email: '', password: '' });
-  const [authError, setAuthError] = useState('');
+  const [authError, setAuthError] = useState(launch.authError);
   const [authBusy, setAuthBusy] = useState(false);
 
   const notify = useCallback(message => setToast(message), []);
   const book = books.find(b => b.id === activeId) || null;
-  const canAuthor = ['admin', 'instructor'].includes(user?.role);
+  const canAuthor = user?.role === 'admin';
+  const setPrefs = next => { setPrefsState(next); writeStore('chessarena-prefs', JSON.stringify(next)); };
+
+  /** Analytics: fire and forget. */
+  const track = useCallback((name, extra = {}) => {
+    try {
+      fetch('/api/events', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, clientId, ...extra }), keepalive: true }).catch(() => {});
+    } catch { /* never let analytics break the page */ }
+  }, [clientId]);
 
   const refreshBooks = useCallback(async () => {
     const rows = await api(`/api/books?includeDrafts=1&clientId=${enc(clientId)}`);
@@ -83,12 +112,19 @@ export default function App() {
         setBrand(nextBrand); setBrandDraft(nextBrand);
         setHeroImage(settings.heroImage || ''); setHeroDraft(settings.heroImage || '');
         if (settings.home) { setHome(settings.home); setHomeDraft(settings.home); }
+        if (settings.support) setSupport(settings.support);
+        setGoogleAuth(Boolean(settings.googleAuth));
         if (!readStore('chessarena-theme')) setDark(nextBrand.theme === 'dark');
         setLoadState('ready');
+        if (launch.google && me?.user) {
+          setToast(launch.isNew ? 'Your account is ready.' : 'Welcome back.');
+          if (launch.isNew) setView('start');
+        }
       } catch {
         if (live) setLoadState('error');
       }
     })();
+    try { if (!sessionStorage.getItem('ca-visit')) { sessionStorage.setItem('ca-visit', '1'); track('visit'); } } catch { track('visit'); }
     return () => { live = false; };
   }, [clientId]);
 
@@ -98,10 +134,17 @@ export default function App() {
     if (user) {
       api('/api/progress').then(p => { if (live) setCourseProgress(p); }).catch(() => {});
       api('/api/orders').then(o => { if (live) setOrders(o); }).catch(() => {});
+      api('/api/badges').then(b => { if (live) setBadges(b); }).catch(() => {});
       if (user.role === 'admin') api('/api/admin/users').then(u => { if (live) setAdminUsers(u); }).catch(() => {});
-    } else { setCourseProgress({}); setOrders([]); setAdminUsers([]); }
+    } else { setCourseProgress({}); setOrders([]); setAdminUsers([]); setBadges([]); setNotes({}); }
     return () => { live = false; };
   }, [clientId, user?.id]);
+
+  // Notes and bookmarks of the open course.
+  useEffect(() => {
+    if (!user || !book?.owned || notes[book.id]) return;
+    api(`/api/notes?bookId=${enc(book.id)}`).then(list => setNotes(old => ({ ...old, [book.id]: list }))).catch(() => {});
+  }, [user?.id, book?.id, book?.owned]);
 
   useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; }, [dark]);
   useEffect(() => {
@@ -119,7 +162,7 @@ export default function App() {
     window.scrollTo({ top: 0 });
   };
   useEffect(() => {
-    window.history.replaceState({ view: 'home', activeId: null, lessonNo: 0 }, '');
+    window.history.replaceState({ view, activeId: null, lessonNo: 0 }, '');
     const onPop = event => {
       const s = event.state;
       if (!s?.view) return;
@@ -131,12 +174,15 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
   const go = next => {
-    if (next === 'editor' && !canAuthor) { notify('Instructor access required.'); return; }
+    if (next === 'editor' && !canAuthor) { notify('Admin access required.'); return; }
     if ((next === 'review' || next === 'library') && !user) { setReturnAfterAuth(next); navigate('signin'); return; }
-    if (next === 'signin' || next === 'signup') { setAuthError(''); if (!['signin', 'signup'].includes(view)) setReturnAfterAuth(view === 'product' ? 'product' : 'home'); }
+    if (next === 'signin' || next === 'signup') { setAuthError(''); if (!['signin', 'signup', 'recover'].includes(view)) setReturnAfterAuth(view === 'product' ? 'product' : view === 'start' ? 'start' : 'home'); }
+    if (next === 'signup') track('signup_view');
+    if (next === 'cart') track('cart_view');
+    if (next === 'help') track('help_open');
     navigate(next);
   };
-  const openBook = b => { setActiveId(b.id); navigate('product', { activeId: b.id }); };
+  const openBook = b => { setActiveId(b.id); track('course_view', { bookId: b.id }); navigate('product', { activeId: b.id }); };
 
   // ---- progress ----
   const saveProgress = (target, index, { stepIndex = 0, completed = false, exerciseId = null } = {}) => {
@@ -155,13 +201,24 @@ export default function App() {
     if (completed) entry = recordLessonCompletion(entry, lesson.id, target.lessons.length);
     setCourseProgress(old => ({ ...old, [target.id]: entry }));
     api(`/api/progress/${enc(target.id)}`, { method: 'PUT', body: { lessonIndex: index, lessonId: lesson.id, pageIndex, ...(pageId ? { pageId } : {}), completed, ...(exerciseId ? { exerciseId, exerciseCompleted: true } : {}) } })
-      .then(data => setCourseProgress(old => ({ ...old, [target.id]: { ...old[target.id], ...data } })))
+      .then(data => {
+        const { badge, ...saved } = data;
+        setCourseProgress(old => ({ ...old, [target.id]: { ...old[target.id], ...saved } }));
+        if (badge) { setBadges(list => [badge, ...list.filter(item => item.bookId !== badge.bookId)]); setEarnedBadge(badge); celebrate({ particles: 220, duration: 3200 }); }
+      })
       .catch(e => notify(`Progress could not be saved: ${e.message}`));
   };
 
+  const canOpenLesson = (b, lesson) => b.owned || b.canManage || lesson?.isPreview === true;
   const startBook = (b, requestedIndex = null, preview = false) => {
-    if (!b.owned && !b.canManage) { notify('Add this book to your library to start reading.'); return; }
     if (!b.lessons?.length) { notify('This book has no lessons yet.'); return; }
+    if (!b.owned && !b.canManage) {
+      const index = requestedIndex ?? b.lessons.findIndex(lesson => lesson.isPreview);
+      if (index < 0 || !b.lessons[index]?.isPreview) { notify('Add this book to your library to start reading.'); return; }
+      setActiveId(b.id); setLessonNo(index); setStepNo(0);
+      navigate('learn', { activeId: b.id, lessonNo: index });
+      return;
+    }
     const p = courseProgress[b.id] || {};
     const saved = p.lessonId ? b.lessons.findIndex(l => l.id === p.lessonId) : (p.lessonIndex ?? 0);
     const index = Math.min(Math.max(0, requestedIndex ?? Math.max(0, saved)), b.lessons.length - 1);
@@ -171,31 +228,66 @@ export default function App() {
     if (b.owned && !preview) saveProgress(b, index, { stepIndex: step });
     navigate('learn', { activeId: b.id, lessonNo: index });
   };
-  const openLesson = index => {
-    if (!book || index < 0 || index >= book.lessons.length) return;
-    const lesson = book.lessons[index];
-    const p = courseProgress[book.id] || {};
-    const step = pageToStep(lesson, p.lessonPages?.[lesson.id] ?? 0, p.lessonPageIds?.[lesson.id]);
-    setLessonNo(index); setStepNo(step);
-    if (book.owned) saveProgress(book, index, { stepIndex: step });
-    navigate('learn', { lessonNo: index }, true);
+  const openLessonAt = (index, stepIndex = null, target = book) => {
+    if (!target || index < 0 || index >= target.lessons.length) return;
+    const lesson = target.lessons[index];
+    if (!canOpenLesson(target, lesson)) { notify('Add this book to your library to open this lesson.'); return; }
+    const p = courseProgress[target.id] || {};
+    const step = stepIndex ?? pageToStep(lesson, p.lessonPages?.[lesson.id] ?? 0, p.lessonPageIds?.[lesson.id]);
+    setActiveId(target.id); setLessonNo(index); setStepNo(step);
+    if (target.owned) saveProgress(target, index, { stepIndex: step });
+    navigate('learn', { activeId: target.id, lessonNo: index }, view === 'learn');
+  };
+  const openLesson = index => openLessonAt(index);
+
+  // ---- notes ----
+  const saveNote = async (bookId, note) => {
+    try {
+      const saved = await api('/api/notes', { method: 'POST', body: { bookId, ...note } });
+      setNotes(old => ({ ...old, [bookId]: [...(old[bookId] || []).filter(item => item.id !== saved.id), saved] }));
+      if (note.kind === 'bookmark') notify(t('Bookmarked.'));
+      return true;
+    } catch (e) { notify(e.message); return false; }
+  };
+  const deleteNote = async (bookId, id) => {
+    try { await api(`/api/notes/${enc(id)}`, { method: 'DELETE' }); setNotes(old => ({ ...old, [bookId]: (old[bookId] || []).filter(item => item.id !== id) })); } catch (e) { notify(e.message); }
   };
 
   // ---- commerce ----
   const addToLibrary = async b => {
     if (Number(b.price) === 0) {
-      if (!user) { setReturnAfterAuth('product'); navigate('signin'); notify('Sign in to add this free course to your library.'); return; }
+      if (!user) { setReturnAfterAuth('product'); navigate('signin'); notify('Sign in to add this free course to your library.'); return false; }
       try {
         await api(`/api/books/${enc(b.id)}/enroll?clientId=${enc(clientId)}`, { method: 'POST' });
         await refreshBooks();
-        notify('Added to your library.');
-      } catch (e) { notify(e.message); }
-      return;
+        celebrate();
+        notify(t('Added to your library. Enjoy the course!'));
+        return true;
+      } catch (e) { notify(e.message); return false; }
     }
-    try { const data = await api('/api/cart', { method: 'POST', body: { clientId, bookId: b.id } }); setCart(data.items); notify('Added to your cart.'); } catch (e) { notify(e.message); }
+    try {
+      const data = await api('/api/cart', { method: 'POST', body: { clientId, bookId: b.id } });
+      setCart(data.items);
+      track('add_to_cart', { bookId: b.id });
+      notify('Added to your cart.');
+      return true;
+    } catch (e) { notify(e.message); return false; }
   };
   const removeCart = async id => {
     try { const data = await api(`/api/cart/${enc(id)}?clientId=${enc(clientId)}`, { method: 'DELETE' }); setCart(data.items); } catch (e) { notify(e.message); }
+  };
+  const promoCheckout = async code => {
+    track('checkout_start');
+    try {
+      await api('/api/orders', { method: 'POST', body: { clientId, promoCode: code } });
+      setCart([]);
+      await refreshBooks();
+      api('/api/orders').then(setOrders).catch(() => {});
+      celebrate();
+      notify(t('The courses are in your library.'));
+      navigate('library');
+      return true;
+    } catch (e) { notify(e.message); return false; }
   };
 
   // ---- auth ----
@@ -203,11 +295,12 @@ export default function App() {
     event.preventDefault();
     setAuthError(''); setAuthBusy(true);
     try {
-      const result = await api(`/api/auth/${mode}`, { method: 'POST', body: authForm });
+      const result = await api(`/api/auth/${mode}`, { method: 'POST', body: { ...authForm, clientId } });
       setUser(result.user);
       await refreshBooks();
       setAuthForm({ name: '', email: '', password: '' });
-      navigate(returnAfterAuth || 'home', {}, true);
+      const next = mode === 'signup' && (!returnAfterAuth || returnAfterAuth === 'home') ? 'start' : returnAfterAuth || 'home';
+      navigate(next, {}, true);
       notify(mode === 'signup' ? 'Your account is ready.' : 'Welcome back.');
     } catch (error) { setAuthError(error.message); } finally { setAuthBusy(false); }
   };
@@ -239,6 +332,9 @@ export default function App() {
       return true;
     } catch (e) { notify(e.message); return false; }
   };
+  const saveSupport = async next => {
+    try { const data = await api('/api/settings', { method: 'PUT', body: { support: next } }); setSupport(data.support || next); notify('Help page saved.'); return true; } catch (e) { notify(e.message); return false; }
+  };
   const updateUserRole = async (id, role) => {
     try { const data = await api(`/api/admin/users/${enc(id)}`, { method: 'PATCH', body: { role } }); setAdminUsers(list => list.map(u => (u.id === id ? data : u))); notify('Role updated.'); } catch (e) { notify(e.message); }
   };
@@ -246,14 +342,26 @@ export default function App() {
   const owned = useMemo(() => books.filter(b => b.owned), [books]);
   const progressFor = id => courseProgress[id];
   const cartBooks = cart.map(id => books.find(b => b.id === id)).filter(Boolean);
+  const badgeFor = id => badges.find(item => item.bookId === id) || null;
+  const homeProps = { books, user, owned, progressFor, heroImage, home, go, openBook, prefs, continueBook: b => startBook(b) };
 
   let page;
   if (loadState === 'loading') page = <div className="page loading" aria-busy="true"><span className="spinner" /></div>;
   else if (loadState === 'error') page = <div className="page"><EmptyState glyph="♚" title="The server could not be reached" action={<button className="btn" onClick={() => window.location.reload()}>Try again</button>}>Check that the API and PostgreSQL are running, then reload.</EmptyState></div>;
-  else if (view === 'home') page = <Home books={books} user={user} owned={owned} progressFor={progressFor} heroImage={heroImage} home={home} go={go} openBook={openBook} continueBook={b => startBook(b)} />;
-  else if (view === 'store') page = <Catalog books={books} query={query} setQuery={setQuery} category={category} setCategory={setCategory} level={level} setLevel={setLevel} progressFor={progressFor} openBook={openBook} />;
-  else if (view === 'product' && book) page = <Product book={book} progress={progressFor(book.id)} inCart={cart.includes(book.id)} go={go} startBook={startBook} addToLibrary={addToLibrary} openStudio={() => { setStudioBook(book.id); go('editor'); }} />;
-  else if (view === 'learn' && book?.lessons?.length) {
+  else if (view === 'home') page = <Home {...homeProps} />;
+  else if (view === 'store') page = <Catalog books={books} query={query} setQuery={setQuery} category={category} setCategory={setCategory} level={level} setLevel={setLevel} progressFor={progressFor} openBook={openBook} go={go} />;
+  else if (view === 'start') page = <GetStarted books={books} prefs={prefs} setPrefs={setPrefs} user={user} go={go} openBook={openBook} tryLesson={(b, index) => startBook(b, index, true)} track={track} />;
+  else if (view === 'product' && book) {
+    page = (
+      <Product
+        book={book} books={books} progress={progressFor(book.id)} inCart={cart.includes(book.id)} go={go} startBook={startBook} addToLibrary={addToLibrary}
+        openStudio={() => { setStudioBook(book.id); go('editor'); }} openBook={openBook}
+        notes={notes[book.id] || []} openLessonAt={(index, step) => openLessonAt(index, step)} badge={badgeFor(book.id)} brand={brand}
+      />
+    );
+  } else if (view === 'learn' && book?.lessons?.length) {
+    const ownedHere = Boolean(book.owned && user);
+    const price = Number(book.price) || 0;
     page = (
       <LessonReader
         key={`${book.id}-${lessonNo}`}
@@ -261,19 +369,30 @@ export default function App() {
         lessonIndex={lessonNo}
         initialStep={stepNo}
         progress={progressFor(book.id)}
-        canSave={Boolean(book.owned && user)}
+        canSave={ownedHere}
         preview={!book.owned}
         onExit={() => openBook(book)}
         onOpenLesson={openLesson}
+        onOpenAt={(index, step) => openLessonAt(index, step)}
         onStepChange={index => { setStepNo(index); saveProgress(book, lessonNo, { stepIndex: index }); }}
         onExerciseSolved={id => saveProgress(book, lessonNo, { stepIndex: stepNo, exerciseId: id })}
         onFinishLesson={() => saveProgress(book, lessonNo, { stepIndex: stepNo, completed: true })}
+        notes={ownedHere ? notes[book.id] || [] : null}
+        onSaveNote={note => saveNote(book.id, note)}
+        onDeleteNote={id => deleteNote(book.id, id)}
+        onReport={({ lesson, stepIndex }) => setReport({ bookId: book.id, context: `${book.title} › ${lesson.title} › ${t('Step')} ${stepIndex + 1}` })}
+        onTrack={(name, extra) => track(name, { bookId: book.id, ...extra })}
+        onEnroll={book.owned || book.canManage ? null : async () => { const ok = await addToLibrary(book); if (ok && price > 0) go('cart'); }}
+        enrollLabel={price ? `${t('Add the course to my cart')} — $${price.toFixed(2)}` : t('Add the full course to my library — free')}
       />
     );
-  } else if (view === 'library' && user) page = <Library owned={owned} progressFor={progressFor} orders={orders} startBook={startBook} go={go} openBook={openBook} />;
-  else if (view === 'cart') page = <Cart items={cartBooks} removeItem={removeCart} go={go} openBook={openBook} />;
-  else if (view === 'account' && user) page = <Account user={user} go={go} signOut={signOut} />;
-  else if (view === 'signin' || view === 'signup') page = <Auth mode={view} form={authForm} setForm={setAuthForm} error={authError} busy={authBusy} onSubmit={submitAuth} go={go} />;
+  } else if (view === 'library' && user) page = <Library owned={owned} progressFor={progressFor} orders={orders} startBook={startBook} go={go} openBook={openBook} badges={badges} brand={brand} />;
+  else if (view === 'cart') page = <Cart items={cartBooks} removeItem={removeCart} go={go} openBook={openBook} clientId={clientId} user={user} onPromoCheckout={promoCheckout} />;
+  else if (view === 'account' && user) page = <Account user={user} go={go} signOut={signOut} notify={notify} badges={badges} />;
+  else if (view === 'signin' || view === 'signup') page = <Auth mode={view} form={authForm} setForm={setAuthForm} error={authError} busy={authBusy} onSubmit={submitAuth} go={go} googleAuth={googleAuth} />;
+  else if (view === 'recover') page = <RecoverPage go={go} support={support} />;
+  else if (view === 'reset') page = <ResetPage token={launch.reset} onDone={async next => { setUser(next); await refreshBooks(); navigate('library', {}, true); notify(t('Your new password is saved. Welcome back.')); }} />;
+  else if (view === 'help') page = <HelpPage support={support} user={user} clientId={clientId} go={go} />;
   else if (view === 'review' && user) page = <Practice notify={notify} />;
   else if (view === 'editor' && canAuthor) {
     page = (
@@ -287,10 +406,10 @@ export default function App() {
         removeBook={removeBook}
         openBookPage={id => { setActiveId(id); navigate('product', { activeId: id }); }}
         notify={notify}
-        site={{ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole }}
+        site={{ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, books, user, progressFor }}
       />
     );
-  } else page = <Home books={books} user={user} owned={owned} progressFor={progressFor} heroImage={heroImage} home={home} go={go} openBook={openBook} continueBook={b => startBook(b)} />;
+  } else page = <Home {...homeProps} />;
 
   const immersive = view === 'learn' || view === 'editor';
   return (
@@ -305,8 +424,19 @@ export default function App() {
       {!immersive && (
         <footer className="site-foot">
           <span>{brand.name}</span>
-          <span className="muted">Interactive chess books</span>
+          <span className="site-foot-links">
+            <button className="link-quiet" onClick={() => go('start')}>{t('Getting started')}</button>
+            <button className="link-quiet" onClick={() => go('help')}>{t('Help and support')}</button>
+            <button className="link-quiet" onClick={() => setReport({ bookId: null, context: view })}>{t('Report a problem')}</button>
+          </span>
         </footer>
+      )}
+      {report && <ReportDialog user={user} clientId={clientId} context={report.context} bookId={report.bookId} onClose={() => setReport(null)} />}
+      {earnedBadge && (
+        <Dialog title={t('You earned a badge!')} onClose={() => setEarnedBadge(null)} footer={<><button className="btn btn-quiet" onClick={() => setEarnedBadge(null)}>{t('Close')}</button><button className="btn btn-primary" onClick={() => { setEarnedBadge(null); go('library'); }}>{t('See all my badges')}</button></>}>
+          <p className="muted">{t('Congratulations — you finished the course and passed its quizzes.')}</p>
+          <BadgeCard badge={earnedBadge} brandName={brand.name} accent={brand.primary} />
+        </Dialog>
       )}
       {toast && <div className="toast" role="status"><span>{toast}</span><button className="icon-btn icon-btn-sm" onClick={() => setToast('')} aria-label="Dismiss"><X size={14} /></button></div>}
     </div>

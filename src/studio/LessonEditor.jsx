@@ -82,17 +82,18 @@ export default function LessonEditor({ book, chapter, lesson, onSaved, onSaveSta
   const [selected, setSelected] = useState(0);
   const [adding, setAdding] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [isPreview, setIsPreview] = useState(lesson.isPreview === true);
   const stripRef = useRef(null);
 
   const draft = useMemo(() => {
     const pages = pagesFromSteps(prepareStepsForSave(steps));
-    return { ...lesson, title: title.trim() || 'Untitled lesson', text, pages, content: flattenLessonPages(pages), moves: '', note: '', fen: null };
-  }, [lesson, title, text, steps]);
+    return { ...lesson, title: title.trim() || 'Untitled lesson', text, pages, content: flattenLessonPages(pages), moves: '', note: '', fen: null, isPreview };
+  }, [lesson, title, text, steps, isPreview]);
 
   const autosave = useAutosave(draft, async value => {
     await api(`/api/books/${enc(book.id)}/lessons/${enc(lesson.id)}`, {
       method: 'PATCH',
-      body: { chapterId: chapter.id, title: value.title, text: value.text, pages: value.pages, fen: null, pgn: '', note: '' },
+      body: { chapterId: chapter.id, title: value.title, text: value.text, pages: value.pages, fen: null, pgn: '', note: '', preview: value.isPreview },
     });
     onSaved(value);
   });
@@ -152,7 +153,12 @@ export default function LessonEditor({ book, chapter, lesson, onSaved, onSaveSta
           <input className="title-input" value={title} onChange={e => change(() => setTitle(e.target.value))} placeholder="Lesson title" aria-label="Lesson title" maxLength={180} />
           <AutoTextarea value={text} onChange={value => change(() => setText(value))} placeholder="Introduction (optional) — a sentence or two shown before the first step." rows={1} />
         </div>
-        <button className="btn" onClick={async () => { await autosave.flush(); setPreview(true); }} disabled={!steps.length}><Eye size={16} /> Preview as student</button>
+        <div className="lesson-head-tools">
+          <button className="btn" onClick={async () => { await autosave.flush(); setPreview(true); }} disabled={!steps.length}><Eye size={16} /> Preview as student</button>
+          <label className="check" title="Anyone can open this lesson from the book page before enrolling or paying.">
+            <input type="checkbox" checked={isPreview} onChange={e => change(() => setIsPreview(e.target.checked))} /> Free sample lesson
+          </label>
+        </div>
       </div>
 
       {steps.length > 0 && (

@@ -7,6 +7,8 @@ export default function MediaEditor({ step, onChange }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [source, setSource] = useState(step.type === 'lichess' ? 'lichess' : 'upload');
+  const look = step.display || {};
+  const setLook = changes => onChange({ ...step, display: { ...look, ...changes } });
 
   const upload = async file => {
     if (!file) return;
@@ -35,6 +37,37 @@ export default function MediaEditor({ step, onChange }) {
             </label>
             <span className="field-hint">JPG, PNG, WebP, GIF, MP4 or WebM, up to 25 MB.</span>
             {error && <p className="field-error">{error}</p>}
+            {step.url && (
+              <div className="media-settings" onClick={e => e.stopPropagation()}>
+                <div className="media-settings-row">
+                  <span className="field-label">Size <i>{look.width || 100}% of the page width</i></span>
+                  <span className="inline-form">
+                    <input type="range" min="10" max="100" value={look.width || 100} onChange={e => setLook({ width: Number(e.target.value) })} aria-label="Width" />
+                    {[50, 75, 100].map(w => <button key={w} type="button" className={`btn btn-sm ${(look.width || 100) === w ? 'btn-primary' : 'btn-quiet'}`} onClick={() => setLook({ width: w })}>{w}%</button>)}
+                  </span>
+                </div>
+                <div className="media-settings-row">
+                  <span className="field-label">Alignment and frame</span>
+                  <span className="inline-form">
+                    <select className="select select-sm" value={look.align || 'center'} onChange={e => setLook({ align: e.target.value })} aria-label="Alignment"><option value="start">Left</option><option value="center">Centre</option><option value="end">Right</option></select>
+                    <label className="inline-select">Corners <input type="range" min="0" max="40" value={look.radius ?? 6} onChange={e => setLook({ radius: Number(e.target.value) })} aria-label="Corner radius" /></label>
+                    <label className="check"><input type="checkbox" checked={look.border === true} onChange={e => setLook({ border: e.target.checked })} /> Border</label>
+                    <label className="check"><input type="checkbox" checked={look.shadow === true} onChange={e => setLook({ shadow: e.target.checked })} /> Shadow</label>
+                  </span>
+                </div>
+                {step.type === 'video' && (
+                  <div className="media-settings-row">
+                    <span className="field-label">Playback</span>
+                    <span className="inline-form">
+                      <label className="check"><input type="checkbox" checked={look.controls !== false} onChange={e => setLook({ controls: e.target.checked })} /> Show controls</label>
+                      <label className="check"><input type="checkbox" checked={look.autoplay === true} onChange={e => setLook({ autoplay: e.target.checked })} /> Play automatically (muted)</label>
+                      <label className="check"><input type="checkbox" checked={look.loop === true} onChange={e => setLook({ loop: e.target.checked })} /> Loop</label>
+                      <label className="check"><input type="checkbox" checked={look.muted === true || look.autoplay === true} disabled={look.autoplay === true} onChange={e => setLook({ muted: e.target.checked })} /> Muted</label>
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         ) : (
           <label className="field">

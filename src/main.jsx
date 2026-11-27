@@ -7,5 +7,6 @@ import './styles/store.css';
 import './styles/reader.css';
 import './styles/studio.css';
 import './styles/features.css';
+import './styles/site.css';
 
 createRoot(document.getElementById('root')).render(<App />);

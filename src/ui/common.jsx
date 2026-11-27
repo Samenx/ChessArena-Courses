@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { defaultCoverDesign, resolveCoverText } from '../courses/cover.js';
+import { percentOff } from '../commerce/discount.js';
+import { t } from '../i18n.js';
 
 /** Style for one positioned cover layer (percentages of the cover; text sized in container units). */
 export function layerStyle(layer) {
@@ -108,11 +110,14 @@ export function Dialog({ title, onClose, children, footer, wide = false }) {
 
 export function Price({ book }) {
   const price = Number(book?.price) || 0;
-  if (!price) return <span className="price">Free</span>;
+  const off = percentOff(book);
+  if (!off) return <span className="price">{price ? `$${price.toFixed(2)}` : t('Free')}</span>;
+  const was = `$${Number(book.was).toFixed(2)}`;
   return (
-    <span className="price">
-      ${price.toFixed(2)}
-      {book.was ? <del>${Number(book.was).toFixed(2)}</del> : null}
+    <span className="price is-discounted">
+      <del aria-label={`${t('Regular price')} ${was}`}>{was}</del>
+      <span className="price-now">{price ? `$${price.toFixed(2)}` : t('Free')}</span>
+      <span className="price-off">−{off}%</span>
     </span>
   );
 }

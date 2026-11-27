@@ -5,6 +5,7 @@ import { legacyPositionToExercise } from '../courses/steps.js';
 import { moveLabel, safeGame } from '../lib/chess.js';
 import { t } from '../i18n.js';
 import Board from '../ui/Board.jsx';
+import { playCorrectSound } from '../ui/sound.js';
 import Prose from '../ui/Prose.jsx';
 import { SideDot } from '../ui/common.jsx';
 
@@ -68,7 +69,7 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
       setAttempt(null);
       const added = result.state.history.slice(state.history.length);
       if (added.length > 1) setPending({ fen: added[0].fenAfter, count: state.history.length + 1, squares: [from, to] });
-      if (result.state.complete && !state.complete) onSolved?.(step.id, result.state.totalMistakes === 0);
+      if (result.state.complete && !state.complete) { playCorrectSound({ delay: added.length > 1 ? 0.7 : 0.12 }); onSolved?.(step.id, result.state.totalMistakes === 0); }
       return true;
     }
     setAttempt({ san: result.playedMove, message: result.error, squares: [from, to], authored: result.authoredMistake });

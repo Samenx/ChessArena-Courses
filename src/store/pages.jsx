@@ -178,7 +178,7 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
   } else if (!lessons.length) {
     action = <p className="muted">This course is being prepared.</p>;
   } else if (!price) {
-    action = <button className="btn btn-primary btn-lg btn-block" onClick={() => addToLibrary(book)}>Add to my library — free</button>;
+    action = <>{book.was > 0 && <Price book={book} />}<button className="btn btn-primary btn-lg btn-block" onClick={() => addToLibrary(book)}>Add to my library — free</button></>;
   } else {
     action = (
       <>

@@ -4,6 +4,8 @@ import { api, enc } from './api.js';
 import Nav from './Nav.jsx';
 import { DEFAULT_BRAND, darkenHex, normalizeBrand } from '../branding/brand.js';
 import { DEFAULT_HOME, normalizeHome } from '../branding/home.js';
+import { appearanceVars, DEFAULT_APPEARANCE, DEFAULT_FOOTER } from '../branding/site.js';
+import SiteFooter from './SiteFooter.jsx';
 import { directionFor, t } from '../i18n.js';
 import { pageToStep, stepToPage } from '../courses/steps.js';
 import { courseCompletionPercent, completedLessonIds, recordExerciseCompletion, recordLessonCompletion } from '../progress/completion.js';
@@ -51,6 +53,9 @@ export default function App() {
   const [home, setHome] = useState(DEFAULT_HOME);
   const [homeDraft, setHomeDraft] = useState(DEFAULT_HOME);
   const [support, setSupport] = useState({ email: '', whatsapp: '', hours: '', intro: '', faq: [] });
+  const [appearance, setAppearance] = useState(DEFAULT_APPEARANCE);
+  const [appearanceDraft, setAppearanceDraft] = useState(null); // live preview while the admin edits
+  const [footer, setFooter] = useState(DEFAULT_FOOTER);
   const [googleAuth, setGoogleAuth] = useState(false);
   const [adminUsers, setAdminUsers] = useState([]);
   const [badges, setBadges] = useState([]);
@@ -113,6 +118,8 @@ export default function App() {
         setHeroImage(settings.heroImage || ''); setHeroDraft(settings.heroImage || '');
         if (settings.home) { setHome(settings.home); setHomeDraft(settings.home); }
         if (settings.support) setSupport(settings.support);
+        if (settings.appearance) setAppearance(settings.appearance);
+        if (settings.footer) setFooter(settings.footer);
         setGoogleAuth(Boolean(settings.googleAuth));
         if (!readStore('chessarena-theme')) setDark(nextBrand.theme === 'dark');
         setLoadState('ready');
@@ -335,6 +342,12 @@ export default function App() {
   const saveSupport = async next => {
     try { const data = await api('/api/settings', { method: 'PUT', body: { support: next } }); setSupport(data.support || next); notify('Help page saved.'); return true; } catch (e) { notify(e.message); return false; }
   };
+  const saveAppearance = async next => {
+    try { const data = await api('/api/settings', { method: 'PUT', body: { appearance: next } }); setAppearance(data.appearance || next); setAppearanceDraft(null); notify('Backgrounds saved.'); return true; } catch (e) { notify(e.message); return false; }
+  };
+  const saveFooter = async next => {
+    try { const data = await api('/api/settings', { method: 'PUT', body: { footer: next } }); setFooter(data.footer || next); notify('Footer saved.'); return true; } catch (e) { notify(e.message); return false; }
+  };
   const updateUserRole = async (id, role) => {
     try { const data = await api(`/api/admin/users/${enc(id)}`, { method: 'PATCH', body: { role } }); setAdminUsers(list => list.map(u => (u.id === id ? data : u))); notify('Role updated.'); } catch (e) { notify(e.message); }
   };
@@ -406,14 +419,15 @@ export default function App() {
         removeBook={removeBook}
         openBookPage={id => { setActiveId(id); navigate('product', { activeId: id }); }}
         notify={notify}
-        site={{ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, books, user, progressFor }}
+        site={{ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, appearance, setAppearanceDraft, saveAppearance, footer, saveFooter, books, user, progressFor }}
       />
     );
   } else page = <Home {...homeProps} />;
 
   const immersive = view === 'learn' || view === 'editor';
+  const shownAppearance = appearanceDraft || appearance;
   return (
-    <div className={`app ${immersive ? 'is-immersive' : ''}`} style={{ '--brand': brand.primary, '--brand-strong': darkenHex(brand.primary) }}>
+    <div className={`app ${immersive ? 'is-immersive' : ''} ${shownAppearance.page.backgroundImage ? 'has-app-image' : ''} ${shownAppearance.page.fixed ? 'is-bg-fixed' : ''}`} style={{ '--brand': brand.primary, '--brand-strong': darkenHex(brand.primary), ...appearanceVars(shownAppearance, dark) }}>
       <a className="skip" href="#main">Skip to content</a>
       <Nav
         brand={brand} view={view} go={go} user={user} cartCount={cart.length} canAuthor={canAuthor}
@@ -422,14 +436,7 @@ export default function App() {
       />
       <main id="main" key={language}>{page}</main>
       {!immersive && (
-        <footer className="site-foot">
-          <span>{brand.name}</span>
-          <span className="site-foot-links">
-            <button className="link-quiet" onClick={() => go('start')}>{t('Getting started')}</button>
-            <button className="link-quiet" onClick={() => go('help')}>{t('Help and support')}</button>
-            <button className="link-quiet" onClick={() => setReport({ bookId: null, context: view })}>{t('Report a problem')}</button>
-          </span>
-        </footer>
+        <SiteFooter footer={footer} brand={brand} user={user} go={go} support={support} hasImage={Boolean(shownAppearance.footer.backgroundImage)} onReport={() => setReport({ bookId: null, context: view })} />
       )}
       {report && <ReportDialog user={user} clientId={clientId} context={report.context} bookId={report.bookId} onClose={() => setReport(null)} />}
       {earnedBadge && (

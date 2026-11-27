@@ -1,4 +1,4 @@
-import { Chess } from 'chess.js';
+import { isFinished, isTrainingPosition, makeGame } from '../lib/chess.js';
 
 export const EXERCISE_VERSION = 1;
 export const DEFAULT_EXERCISE_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -34,7 +34,7 @@ function assertText(value, label, max = MAX_EXPLANATION_LENGTH) {
 
 function positionFrom(fen) {
   try {
-    return new Chess(fen);
+    return makeGame(fen);
   } catch {
     throw new ExerciseValidationError('The exercise starting position is not a valid FEN.');
   }
@@ -95,7 +95,7 @@ export function validateExercise(exercise) {
       if (typeof node.san !== 'string' || !node.san.trim() || node.san.length > 16) {
         throw new ExerciseValidationError('Every move node needs a SAN move.');
       }
-      const nextGame = new Chess(parentGame.fen());
+      const nextGame = makeGame(parentGame.fen());
       const played = applySan(nextGame, node.san);
       if (!played) throw new ExerciseValidationError(`“${node.san}” is not a legal SAN move in its parent position.`);
       if (siblingSans.has(played.san)) throw new ExerciseValidationError(`Move ${played.san} appears more than once at the same position.`);
@@ -122,7 +122,7 @@ export function validateExercise(exercise) {
       if (node.terminal && Array.isArray(node.children) && node.children.length) {
         throw new ExerciseValidationError('A terminal move cannot have continuations.');
       }
-      if (nextGame.isGameOver() && node.children?.length) {
+      if (isFinished(nextGame) && node.children?.length) {
         throw new ExerciseValidationError('A finished chess position cannot have continuation moves.');
       }
       visit(node.children ?? [], nextGame, depth + 1);
@@ -132,7 +132,7 @@ export function validateExercise(exercise) {
     }
   }
 
-  if (game.isGameOver()) throw new ExerciseValidationError('The exercise cannot start from a finished game.');
+  if (isFinished(game)) throw new ExerciseValidationError(isTrainingPosition(game.fen()) ? 'The side to move has no legal moves in the exercise position.' : 'The exercise cannot start from a finished game.');
   visit(exercise.root.children, game, 1);
   return exercise;
 }
@@ -179,7 +179,7 @@ export function playExerciseMove(exercise, state, moveInput) {
 
   let played = null;
   try {
-    const candidate = new Chess(state.fen);
+    const candidate = makeGame(state.fen);
     played = candidate.move(moveInput, { strict: true });
   } catch {
     played = null;
@@ -212,7 +212,7 @@ export function playExerciseMove(exercise, state, moveInput) {
 
   const history = [...state.history];
   let current = selected;
-  let currentGame = new Chess(state.fen);
+  let currentGame = makeGame(state.fen);
   const explanations = [];
   function record(node, san, beforeFen, afterGame) {
     const entry = { nodeId: node.id, san, fenBefore: beforeFen, fenAfter: afterGame.fen(), explanation: node.explanation || '' };
@@ -223,7 +223,7 @@ export function playExerciseMove(exercise, state, moveInput) {
   const acceptedMove = applySan(currentGame, selected.san);
   record(selected, acceptedMove.san, initialFen, currentGame);
 
-  while (!currentGame.isGameOver()) {
+  while (!isFinished(currentGame)) {
     const continuations = current.children ?? [];
     if (!continuations.length || currentGame.turn() === exercise.userColor) break;
     const reply = continuations[0];
@@ -243,7 +243,7 @@ export function playExerciseMove(exercise, state, moveInput) {
     expectedMove: '',
     mistakes: 0,
     totalMistakes: state.totalMistakes || 0,
-    complete: currentGame.isGameOver() || !(current.children ?? []).length,
+    complete: isFinished(currentGame) || !(current.children ?? []).length,
   };
   return { state: nextState, accepted: true, explanations, error: '', playedMove: acceptedMove.san };
 }

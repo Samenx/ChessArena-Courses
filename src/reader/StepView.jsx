@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Chess } from 'chess.js';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { stepKind } from '../courses/steps.js';
-import { fenAfter, lastMoveSquares, moveLabel, START_FEN, turnOf } from '../lib/chess.js';
+import { fenAfter, lastMoveSquares, makeGame, moveLabel, START_FEN, turnOf } from '../lib/chess.js';
 import { t } from '../i18n.js';
 import Board from '../ui/Board.jsx';
 import Prose from '../ui/Prose.jsx';
@@ -60,7 +59,7 @@ function LineStep({ step, renderLayout }) {
     const expected = moves[ply];
     if (!expected) return false;
     try {
-      const played = new Chess(fenAfter(start, moves, ply)).move({ from, to, promotion });
+      const played = makeGame(fenAfter(start, moves, ply)).move({ from, to, promotion });
       if (played?.san === expected.san) {
         go(ply + 1);
         if (moves[ply + 1] && moves[ply + 1].color !== learner) setAutoFrom(ply + 1);

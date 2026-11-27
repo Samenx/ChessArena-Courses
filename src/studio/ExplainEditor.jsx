@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Chess } from 'chess.js';
 import { ChevronLeft, ChevronRight, Plus, Undo2 } from 'lucide-react';
-import { fenAfter, lastMoveSquares, lineFromMoves, moveLabel, parseMoveText, positionProblem, START_FEN, turnOf } from '../lib/chess.js';
+import { fenAfter, lastMoveSquares, lineFromMoves, makeGame, moveLabel, parseMoveText, positionProblem, START_FEN, turnOf } from '../lib/chess.js';
 import Board from '../ui/Board.jsx';
 import PositionSetup from './PositionSetup.jsx';
 import { AutoTextarea, BoardTabs } from './fields.jsx';
@@ -31,7 +30,7 @@ export default function ExplainEditor({ step, onChange, previousFen }) {
   const playAt = (from, to, promotion) => {
     const base = fenAfter(step.fen, moves, ply);
     let played;
-    try { played = new Chess(base).move({ from, to, promotion }); } catch { return false; }
+    try { played = makeGame(base).move({ from, to, promotion }); } catch { return false; }
     if (!played) return false;
     if (moves[ply]?.san === played.san) { setPly(ply + 1); return true; }
     const after = moves.length - ply;

@@ -22,9 +22,87 @@ export function turnOf(fen) {
   return String(fen || '').split(' ')[1] === 'b' ? 'b' : 'w';
 }
 
+/** True when the placement has 8 ranks of 8 squares with only piece letters and digits. */
+function placementShapeOk(fen) {
+  const rows = String(fen || '').split(' ')[0].split('/');
+  return rows.length === 8 && rows.every(row => /^[pnbrqkPNBRQK1-8]+$/.test(row)
+    && [...row].reduce((n, c) => n + (/\d/.test(c) ? Number(c) : 1), 0) === 8);
+}
+
+/**
+ * A "training board" is a position without exactly one king per side — a lone pawn, an empty
+ * board, a knight and its targets. Such positions are shown and played normally (pieces move by
+ * the usual rules), but there is no check or checkmate for a side that has no king.
+ */
+export function isTrainingPosition(fen) {
+  const pieces = Object.values(readPlacement(fen));
+  const kings = color => pieces.filter(p => p.type === 'k' && p.color === color).length;
+  return kings('w') !== 1 || kings('b') !== 1;
+}
+
+/** A chess.js game for any position the app accepts, including training boards. Throws on a bad FEN. */
+export function makeGame(fen) {
+  if (!fen) return new Chess();
+  if (!isTrainingPosition(fen)) return new Chess(fen);
+  const fields = String(fen).trim().split(/\s+/);
+  if (!placementShapeOk(fen) || !/^[wb]$/.test(fields[1] || 'w')) throw new Error('Invalid FEN');
+  const start = passIfNoPieces(withFenFields(fields.join(' '), { castling: '-', enPassant: fields[3] && fields[3] !== '-' ? fields[3] : '-' }));
+  return withPasses(new Chess(start, { skipValidation: true }));
+}
+
+const hasPieces = (fen, color) => Object.values(readPlacement(fen)).some(p => p.color === color);
+
+/** On a one-sided training board the side without any pieces skips its turn. */
+function passIfNoPieces(fen) {
+  const f = String(fen).split(' ');
+  const other = f[1] === 'w' ? 'b' : 'w';
+  if (hasPieces(fen, f[1]) || !hasPieces(fen, other)) return fen;
+  if (f[1] === 'b') f[5] = String((Number(f[5]) || 1) + 1); // Black's skipped move completes the move pair
+  f[1] = other;
+  f[3] = '-';
+  return f.join(' ');
+}
+
+/**
+ * Wrap a training-board game so a side with no pieces passes automatically
+ * (a lone white pawn can walk e2–e4–e5). Keeps move history and undo working across passes.
+ */
+function withPasses(game) {
+  const rawMove = game.move.bind(game);
+  const rawLoad = game.load.bind(game);
+  const log = [];
+  game.move = (input, options) => {
+    const before = game.fen();
+    const move = rawMove(input, options);
+    if (!move) return move;
+    log.push({ move, before });
+    const after = game.fen();
+    const next = passIfNoPieces(after);
+    if (next !== after) rawLoad(next, { skipValidation: true });
+    return move;
+  };
+  game.history = ({ verbose = false } = {}) => (verbose ? log.map(e => e.move) : log.map(e => e.move.san));
+  game.undo = () => {
+    const last = log.pop();
+    if (!last) return null;
+    rawLoad(last.before, { skipValidation: true });
+    return last.move;
+  };
+  return game;
+}
+
+/**
+ * Whether play has ended. On a training board only "no legal moves" ends it: chess.js would
+ * otherwise call a knight against a pawn "insufficient material" because the kings are missing.
+ */
+export function isFinished(game) {
+  if (!game) return true;
+  return isTrainingPosition(game.fen()) ? game.moves().length === 0 : game.isGameOver();
+}
+
 export function safeGame(fen) {
   try {
-    return new Chess(fen || undefined);
+    return makeGame(fen);
   } catch {
     return null;
   }
@@ -87,9 +165,10 @@ export function sanitizeCastling(fen) {
 
 /** Explain why a set-up position cannot be played from, or return '' when it is legal. */
 export function positionProblem(fen) {
+  if (!placementShapeOk(fen)) return 'This position could not be read.';
   const pieces = Object.values(readPlacement(fen));
   const kings = color => pieces.filter(p => p.type === 'k' && p.color === color).length;
-  if (kings('w') !== 1 || kings('b') !== 1) return 'Place exactly one king of each colour.';
+  if (kings('w') > 1 || kings('b') > 1) return 'A side can have at most one king.';
   const board = readPlacement(fen);
   if (Object.entries(board).some(([sq, p]) => p.type === 'p' && /[18]$/.test(sq))) return 'Pawns cannot stand on the first or last rank.';
   const game = safeGame(fen);
@@ -110,7 +189,7 @@ export function parseMoveText(text, startFen = START_FEN) {
       if (pgn.history().length) return { moves: pgn.history({ verbose: true }), startFen: START_FEN };
     } catch { /* fall through to token parsing */ }
   }
-  const game = new Chess(startFen || undefined);
+  const game = makeGame(startFen || undefined);
   const tokens = source.replace(/\{[^}]*\}|\([^)]*\)|\$\d+/g, ' ').replace(/\d+\.(\.\.)?/g, ' ').split(/[\s,;]+/).filter(Boolean)
     .filter(token => !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(token));
   for (const token of tokens) {
@@ -128,7 +207,7 @@ export function parseMoveText(text, startFen = START_FEN) {
 
 /** Build the stored line representation: each step keeps the FEN *before* the move. */
 export function lineFromMoves(startFen, sans, notes = []) {
-  const game = new Chess(startFen);
+  const game = makeGame(startFen);
   return sans.map((san, index) => {
     const fen = game.fen();
     const played = game.move(san);
@@ -159,6 +238,12 @@ export function moveLabel(startFen, index, san) {
   const fields = String(startFen || START_FEN).split(' ');
   const blackFirst = fields[1] === 'b';
   const fullStart = Number(fields[5]) || 1;
+  const sides = ['w', 'b'].filter(color => hasPieces(startFen || START_FEN, color));
+  if (sides.length === 1) { // one-sided training board: every move is by the same side
+    const number = fullStart + index;
+    const isWhite = sides[0] === 'w';
+    return { number, isWhite, text: isWhite ? `${number}. ${san}` : `${number}… ${san}` };
+  }
   const ply = index + (blackFirst ? 1 : 0);
   const number = fullStart + Math.floor(ply / 2);
   const isWhite = ply % 2 === 0;

@@ -4,10 +4,10 @@
  * exercise and variation is real, legal chess. Nothing is guessed: unclear input is reported
  * with its line number and location, and an import with any error creates nothing.
  */
-import { Chess } from 'chess.js';
 import { validateExercise } from '../chess/exercise.js';
 import { quizIssues } from '../courses/quiz.js';
-import { positionProblem, safeGame, START_FEN, turnOf, uuid } from '../lib/chess.js';
+import { looksLikeSetup, parseSetup } from './setup.js';
+import { isFinished, makeGame, positionProblem, safeGame, START_FEN, turnOf, uuid } from '../lib/chess.js';
 import {
   BOOK_LABELS, LABEL_ALIASES, LESSON_LABELS, OTHER_LABELS, STEP_LABELS, STRUCTURE_LABELS, TEMPLATE_VERSION,
 } from './template.js';
@@ -48,7 +48,7 @@ export function playSan(game, raw) {
     const candidates = game.moves({ verbose: true }).filter(m => m.to === dest && m.piece === piece);
     if (candidates.length > 1) return { error: `“${raw}” is ambiguous: ${candidates.map(m => m.san).join(' or ')}? Write the move with its starting file or rank.` };
   }
-  if (game.isGameOver()) return { error: `“${raw}” cannot be played: the game is already over in this position.` };
+  if (isFinished(game)) return { error: `“${raw}” cannot be played: the side to move has no legal moves in this position.` };
   return { error: `“${raw}” is not a legal move for ${side} here.` };
 }
 
@@ -95,7 +95,7 @@ export function parseMovetext(text, startFen, firstLine = 1) {
   const { tokens, errors } = tokenize(text, firstLine);
   let pos = 0;
   function line(fen, depth) {
-    const game = new Chess(fen);
+    const game = makeGame(fen);
     const nodes = [];
     let lead = '';
     let expect = null;
@@ -277,23 +277,30 @@ export function parseBookText(text) {
     lessonSequences.push(nodes.map(n => ({ number: n.number, color: n.color, san: bareSan(n.san), fenAfter: n.fenAfter })));
   }
 
-  /** "After 3...Bc5", "After 1. e4 e5", "Start", or a FEN → FEN. */
+  /** "After 3...Bc5", "After 1. e4 e5", "Start", a set-up ("White: Ke1, e4; Black: Ke8"), or a FEN → FEN. */
   function resolvePosition(ref, line) {
     const s = String(ref || '').trim();
-    if (!s) { fail(line, 'A position is required here (for example “After 3...Bc5”, “Start”, or a FEN).'); return null; }
+    if (!s) { fail(line, 'A position is required here (for example “After 3...Bc5”, “Start”, “White: Ke1, e4; Black: Ke8”, or a FEN).'); return null; }
     if (/^(start|starting position|initial position)$/i.test(s)) return START_FEN;
+    if (looksLikeSetup(s)) {
+      const setup = parseSetup(s);
+      if (setup.error) { fail(line, setup.error); return null; }
+      const problem = positionProblem(setup.fen);
+      if (problem) { fail(line, `This set-up cannot be used: ${problem}`); return null; }
+      return setup.fen;
+    }
     if (s.includes('/')) {
       const fen = s.replace(/^fen\s*:?\s*/i, '');
       if (!safeGame(fen)) { fail(line, `“${fen}” is not a valid FEN.`); return null; }
       const problem = positionProblem(fen);
       if (problem) { fail(line, `This FEN cannot be played: ${problem}`); return null; }
-      return new Chess(fen).fen();
+      return makeGame(fen).fen();
     }
     const after = s.match(/^after\s+(.+)$/i);
     const body = after ? after[1] : s;
     const { tokens } = tokenize(body, line);
     const moves = tokens.filter(t => t.type === 'move');
-    if (!moves.length) { fail(line, `“${s}” is not a position. Write “After 3...Bc5”, “Start”, or a FEN.`); return null; }
+    if (!moves.length) { fail(line, `“${s}” is not a position. Write “After 3...Bc5”, “Start”, a set-up such as “White: Ke1, e4; Black: Ke8”, or a FEN.`); return null; }
     if (moves.length === 1 && after) {
       const numberTok = tokens.find(t => t.type === 'number' || t.type === 'number-black');
       const color = tokens.some(t => t.type === 'number-black' || t.type === 'black-marker') ? 'b' : numberTok ? 'w' : null;
@@ -421,7 +428,7 @@ export function parseBookText(text) {
       let ok = true;
       const add = (item, accepted) => {
         if (item.bad || !item.move) { fail(item.line, 'Write each move as “- c3: message” (one per line).'); ok = false; return null; }
-        const result = playSan(new Chess(fen), item.move);
+        const result = playSan(makeGame(fen), item.move);
         if (result.error) { fail(item.line, result.error); ok = false; return null; }
         const existing = children.find(c => c.san === result.move.san);
         if (existing) {

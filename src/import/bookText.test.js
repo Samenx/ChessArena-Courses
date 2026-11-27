@@ -20,7 +20,7 @@ test('the official template and the complete example import without errors', () 
   assert.equal(example.stats.chapters, 2);
   assert.equal(example.stats.lessons, 2);
   assert.equal(example.stats.quizzes, 2);
-  assert.equal(example.stats.exercises, 2);
+  assert.equal(example.stats.exercises, 3);
   for (const step of example.chapters.flatMap(c => c.lessons.flatMap(l => l.steps))) {
     assert.deepEqual(stepIssues(step), [], `${step.type} ${step.title}`);
   }

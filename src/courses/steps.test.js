@@ -43,7 +43,11 @@ test('classifies steps for the editor', () => {
 test('reports what an author still has to do on each step', () => {
   assert.match(stepIssues({ type: 'text', explanation: '' })[0], /Write the text/);
   assert.deepEqual(stepIssues({ type: 'text', explanation: 'Ready' }), []);
-  assert.match(stepIssues({ type: 'position', fen: '8/8/8/8/8/8/8/8 w - - 0 1', explanation: 'x' })[0], /king/);
+  // Training boards: an empty board or a lone pawn is a valid board to show; two kings of one colour is not.
+  assert.deepEqual(stepIssues({ type: 'position', fen: '8/8/8/8/8/8/8/8 w - - 0 1', explanation: 'x' }), []);
+  assert.deepEqual(stepIssues({ type: 'position', fen: '8/8/8/8/4P3/8/8/8 w - - 0 1', explanation: 'x' }), []);
+  assert.match(stepIssues({ type: 'position', fen: '8/8/8/8/8/8/8/KK6 w - - 0 1', explanation: 'x' })[0], /one king/);
+  assert.match(stepIssues({ type: 'position', fen: '8/8/8/8/8/8/8/4P3 w - - 0 1', explanation: 'x' })[0], /Pawns/);
   assert.match(stepIssues({ type: 'exercise', exercise: createEmptyExercise() }).join(' '), /correct move/);
   assert.deepEqual(stepIssues({ type: 'exercise', exercise: solved() }), []);
   assert.match(stepIssues({ type: 'image' })[0], /Upload/);

@@ -84,3 +84,16 @@ export function playCompleteSound() {
   [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => tone(ac, { at: i * 0.11, freq, dur: 0.9 - i * 0.1, gain: 0.11 }));
   tone(ac, { at: 0.44, freq: 1318.5, dur: 1.1, gain: 0.05, type: 'triangle' });
 }
+
+/**
+ * A small, bright "ding-ding" for a right answer or a solved exercise: two soft bell notes
+ * with a little sparkle on top. Short and quiet so it never gets tiring. The delay lets
+ * the piece's own move sound finish first.
+ */
+export function playCorrectSound({ delay = 0.12 } = {}) {
+  const ac = audio();
+  if (!ac) return;
+  tone(ac, { at: delay, freq: 1318.5, dur: 0.32, gain: 0.07 });
+  tone(ac, { at: delay + 0.09, freq: 1975.5, dur: 0.5, gain: 0.06 });
+  tone(ac, { at: delay + 0.09, freq: 3951, dur: 0.22, gain: 0.012, type: 'triangle' });
+}

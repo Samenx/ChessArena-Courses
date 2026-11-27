@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, KeyRound, Plus, Trash2 } from 'lucide-react';
 import { api, enc, uploadFile } from '../app/api.js';
 import { COURSE_SOURCES, DEFAULT_HOME, HOME_TARGETS, homeSections, newSection, SECTION_TYPES, VISIBILITY } from '../branding/home.js';
 import { DEFAULT_FAQ } from '../branding/support.js';
+import { APPEARANCE_AREAS, FOOTER_LINKS, normalizeAppearance, normalizeFooter, SOCIAL_NETWORKS } from '../branding/site.js';
+import SiteFooter from '../app/SiteFooter.jsx';
 import HomeSections from '../store/HomeSections.jsx';
 import { BookCover } from '../ui/common.jsx';
 import ExerciseEditor from './ExerciseEditor.jsx';
@@ -361,8 +363,142 @@ function HelpSettings({ support, saveSupport }) {
   );
 }
 
+/** Backgrounds: the whole application, the top bar, the footer, and every home page section. */
+function BackgroundSettings({ appearance, setAppearanceDraft, saveAppearance, home, homeDraft, setHomeDraft, saveHome }) {
+  const [draft, setDraft] = useState(() => normalizeAppearance(appearance));
+  const [error, setError] = useState('');
+  useEffect(() => () => setAppearanceDraft?.(null), []); // stop the live preview when leaving
+  const update = next => { setDraft(next); setAppearanceDraft?.(next); };
+  const setArea = (area, patch) => update({ ...draft, [area]: { ...draft[area], ...patch } });
+  const sections = homeSections(homeDraft);
+  const setSectionStyle = (id, patch) => setHomeDraft({ ...homeDraft, sections: sections.map(s => (s.id === id ? { ...s, style: { ...s.style, ...patch } } : s)) });
+  const appearanceChanged = JSON.stringify(draft) !== JSON.stringify(normalizeAppearance(appearance));
+  const homeChanged = JSON.stringify(home) !== JSON.stringify(homeDraft);
+  const save = async () => {
+    setError('');
+    if (appearanceChanged && !(await saveAppearance(draft))) return;
+    if (homeChanged) await saveHome();
+  };
+  const discard = () => { const original = normalizeAppearance(appearance); setDraft(original); setAppearanceDraft?.(null); if (homeChanged) setHomeDraft(home); };
+
+  const area = (key, cfg) => {
+    const value = draft[key];
+    const swatch = { backgroundColor: value.background || undefined, backgroundImage: value.backgroundImage ? `url("${value.backgroundImage}")` : undefined };
+    return (
+      <div key={key} className="bg-area">
+        <div className="bg-area-head">
+          <div><b>{cfg.label}</b><p className="muted small">{cfg.hint}</p></div>
+          <span className="bg-swatch" style={swatch} aria-hidden="true" />
+        </div>
+        <div className="field-row">
+          <ColorField label="Background colour" value={value.background} onChange={background => setArea(key, { background })} fallback="#f4f1ea" />
+          {cfg.darkColour && <ColorField label="In the dark theme" value={value.darkBackground} onChange={darkBackground => setArea(key, { darkBackground })} fallback="#1c1b19" />}
+          {cfg.text && <ColorField label="Text colour" value={value.color} onChange={color => setArea(key, { color })} fallback="#26231e" />}
+        </div>
+        {cfg.image && <ImageField label="Background image" value={value.backgroundImage} onChange={backgroundImage => setArea(key, { backgroundImage })} setError={setError} />}
+        {cfg.image && value.backgroundImage && (
+          <div className="field-row">
+            <Range label={key === 'page' ? 'Soften the image so text stays readable' : 'Darken the image'} value={value.veil} min={0} max={95} unit="%" onChange={veil => setArea(key, { veil })} />
+            {key === 'page' && <label className="field check-field"><span className="inline-form"><input type="checkbox" checked={value.fixed} onChange={e => setArea(key, { fixed: e.target.checked })} /> Keep the image still while scrolling</span></label>}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <section className="panel">
+      <header className="panel-head">
+        <div><h3>Backgrounds</h3><p className="muted small">Colours and images for the whole application, the top bar, the footer, and each home page section. Changes show live on the site behind this page; save to publish them.</p></div>
+        <span className="inline-form">
+          {(appearanceChanged || homeChanged) && <button className="btn btn-quiet btn-sm" onClick={discard}>Discard changes</button>}
+          <button className="btn btn-primary" disabled={!appearanceChanged && !homeChanged} onClick={save}>Save backgrounds</button>
+        </span>
+      </header>
+      {error && <p className="field-error">{error}</p>}
+      <div className="bg-areas">
+        {Object.entries(APPEARANCE_AREAS).map(([key, cfg]) => area(key, cfg))}
+        <div className="bg-area">
+          <div className="bg-area-head"><div><b>Home page sections</b><p className="muted small">Hero, course shelf and the other sections, in page order. For sizes and text colours, use the Style tab in the Home page builder above.</p></div></div>
+          {sections.map((section, i) => (
+            <fieldset key={section.id} className="builder-item">
+              <legend className="small"><b>{i + 1}. {SECTION_TYPES[section.type]}</b>{section.content?.title ? <span className="muted"> — {section.content.title}</span> : null}{section.hidden ? <span className="muted"> (hidden)</span> : null}</legend>
+              <div className="field-row">
+                <ColorField label="Background colour" value={section.style.background} onChange={background => setSectionStyle(section.id, { background })} />
+                <ImageField label="Background image" value={section.style.backgroundImage} onChange={backgroundImage => setSectionStyle(section.id, { backgroundImage })} setError={setError} />
+              </div>
+              {section.style.backgroundImage && <Range label="Darken the image" value={section.style.overlay} min={0} max={90} unit="%" onChange={overlay => setSectionStyle(section.id, { overlay })} />}
+            </fieldset>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Footer content: description, link columns, contact details and social links, with a live preview. */
+function FooterSettings({ footer, saveFooter, brand, support }) {
+  const [draft, setDraft] = useState(() => normalizeFooter(footer));
+  const [error, setError] = useState('');
+  const set = patch => { setDraft(old => ({ ...old, ...patch })); setError(''); };
+  const setSocial = (key, url) => set({ socials: { ...draft.socials, [key]: url } });
+  const setColumn = (i, patch) => set({ columns: draft.columns.map((c, j) => (j === i ? { ...c, ...patch } : c)) });
+  const toggleLink = (i, link) => { const c = draft.columns[i]; setColumn(i, { links: c.links.includes(link) ? c.links.filter(l => l !== link) : [...c.links, link] }); };
+  const changed = JSON.stringify(draft) !== JSON.stringify(normalizeFooter(footer));
+  const save = async () => {
+    let clean;
+    try { clean = normalizeFooter(draft); } catch (e) { setError(e.message); return; }
+    if (await saveFooter(clean)) setDraft(clean);
+  };
+  let preview = draft;
+  try { preview = normalizeFooter(draft); } catch { /* show the last valid shape while typing */ }
+
+  return (
+    <section className="panel">
+      <header className="panel-head">
+        <div><h3>Footer</h3><p className="muted small">Shown at the bottom of every page: a short description, links, how to contact you, and your social accounts.</p></div>
+        <span className="inline-form">
+          {changed && <button className="btn btn-quiet btn-sm" onClick={() => setDraft(normalizeFooter(footer))}>Discard changes</button>}
+          <button className="btn btn-primary" disabled={!changed} onClick={save}>Save footer</button>
+        </span>
+      </header>
+      {error && <p className="field-error">{error}</p>}
+      <label className="field"><span className="field-label">Short description</span><AutoTextarea value={draft.about} onChange={about => set({ about })} rows={2} /></label>
+      <div className="field-row">
+        <label className="field"><span className="field-label">Phone</span><input className="input" dir="ltr" value={draft.phone} maxLength={40} onChange={e => set({ phone: e.target.value })} placeholder="0770601798" /></label>
+        <label className="field"><span className="field-label">Email <i>{support?.email ? `empty = ${support.email}` : 'optional'}</i></span><input className="input" type="email" dir="ltr" value={draft.email} onChange={e => set({ email: e.target.value })} /></label>
+        <label className="field"><span className="field-label">Address <i>optional</i></span><input className="input" value={draft.address} maxLength={200} onChange={e => set({ address: e.target.value })} dir="auto" /></label>
+      </div>
+      <h4>Social accounts <span className="muted small">— leave empty to hide</span></h4>
+      <div className="field-row field-row-wrap">
+        {Object.entries(SOCIAL_NETWORKS).map(([key, net]) => (
+          <label key={key} className="field"><span className="field-label">{net.label}</span><input className="input" dir="ltr" type="url" value={draft.socials[key] || ''} onChange={e => setSocial(key, e.target.value)} placeholder="https://" /></label>
+        ))}
+      </div>
+      <h4>Link columns</h4>
+      <div className="footer-columns">
+        {draft.columns.map((column, i) => (
+          <fieldset key={i} className="builder-item">
+            <label className="field"><span className="field-label">Heading</span><input className="input" value={column.title} maxLength={60} onChange={e => setColumn(i, { title: e.target.value })} dir="auto" /></label>
+            <div className="footer-links-pick">
+              {Object.entries(FOOTER_LINKS).map(([link, name]) => (
+                <label key={link}><input type="checkbox" checked={column.links.includes(link)} onChange={() => toggleLink(i, link)} /> {name}</label>
+              ))}
+            </div>
+            <button className="btn btn-sm btn-quiet danger-text" onClick={() => set({ columns: draft.columns.filter((_, j) => j !== i) })}><Trash2 size={14} /> Remove column</button>
+          </fieldset>
+        ))}
+      </div>
+      {draft.columns.length < 4 && <button className="btn btn-sm" onClick={() => set({ columns: [...draft.columns, { title: 'Links', links: [] }] })}><Plus size={14} /> Add a column</button>}
+      <label className="field"><span className="field-label">Copyright line <i>empty = “© {new Date().getFullYear()} {brand.name}. All rights reserved.”</i></span><input className="input" value={draft.copyright} maxLength={200} onChange={e => set({ copyright: e.target.value })} dir="auto" /></label>
+      <span className="field-label">Preview</span>
+      <div className="footer-preview"><SiteFooter footer={preview} brand={brand} support={support} preview /></div>
+    </section>
+  );
+}
+
 /** Admin-only: home page builder, brand and logo, help page, people. */
-export default function SiteSettings({ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, books = [], user, notify }) {
+export default function SiteSettings({ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, appearance, setAppearanceDraft, saveAppearance, footer, saveFooter, books = [], user, notify }) {
   const [error, setError] = useState('');
   const [links, setLinks] = useState({});
   const upload = async (file, apply) => {
@@ -404,6 +540,10 @@ export default function SiteSettings({ heroDraft, setHeroDraft, saveHero, heroIm
           <button className="btn btn-primary" onClick={saveHero}>Save</button>
         </div>
       </section>
+
+      {appearance && <BackgroundSettings appearance={appearance} setAppearanceDraft={setAppearanceDraft} saveAppearance={saveAppearance} home={home} homeDraft={homeDraft} setHomeDraft={setHomeDraft} saveHome={saveHome} />}
+
+      {footer && <FooterSettings footer={footer} saveFooter={saveFooter} brand={brandDraft} support={support} />}
 
       <HelpSettings support={support} saveSupport={saveSupport} />
 

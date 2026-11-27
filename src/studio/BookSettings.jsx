@@ -4,6 +4,7 @@ import { api, enc, uploadFile } from '../app/api.js';
 import { bookReadiness } from '../courses/steps.js';
 import { categoriesOf, formatHours } from '../courses/metadata.js';
 import { BookCover, Price, StatusBadge } from '../ui/common.jsx';
+import { discountOf, pricingFields } from '../commerce/discount.js';
 import { AutoTextarea } from './fields.jsx';
 import CoverDesigner from './CoverDesigner.jsx';
 import { useAutosave } from './useAutosave.js';
@@ -76,6 +77,51 @@ function EditionLink({ book, allBooks, refreshBooks, notify }) {
   );
 }
 
+const pricingForm = book => { const d = discountOf(book); return { regular: d.regular, discountMode: d.mode, discountValue: d.value }; };
+const money = n => `$${n.toFixed(2)}`;
+
+/** Regular price plus an optional discount, given as a new price or a percentage. */
+function PriceField({ form, set }) {
+  const { price, was } = pricingFields(form.regular, form.discountMode, form.discountValue);
+  const regular = Math.max(0, Number(form.regular) || 0);
+  const value = Number(form.discountValue);
+  const percent = form.discountMode === 'percent';
+  const invalid = form.discountMode === 'none' || form.discountValue === '' ? false
+    : percent ? value <= 0 || value > 100 : value < 0 || value >= regular;
+  const changeMode = mode => {
+    // Carry the current discount over when switching between "new price" and "percentage".
+    if (mode === 'price') set('discountValue', was ? price : '');
+    else if (mode === 'percent') set('discountValue', was ? Math.round((1 - price / was) * 100) : '');
+    else set('discountValue', '');
+    set('discountMode', mode);
+  };
+  return (
+    <div className="field price-field">
+      <span className="field-label">Price (USD) <i>0 = free</i></span>
+      <div className="price-inputs">
+        <input className="input" type="number" min="0" step="0.01" value={form.regular} onChange={e => set('regular', e.target.value)} aria-label="Regular price" />
+        <select className="select" value={form.discountMode} onChange={e => changeMode(e.target.value)} aria-label="Discount" disabled={!regular && form.discountMode === 'none'}>
+          <option value="none">No discount</option>
+          <option value="percent">Discount by percentage</option>
+          <option value="price">Discount to a new price</option>
+        </select>
+        {form.discountMode !== 'none' && (
+          <span className="price-discount-input">
+            <input className={`input ${invalid ? 'is-invalid' : ''}`} type="number" min="0" step={percent ? 1 : 0.01} max={percent ? 100 : undefined}
+              value={form.discountValue} onChange={e => set('discountValue', e.target.value)} aria-label={percent ? 'Percentage off' : 'New price'} placeholder={percent ? '20' : '19.99'} />
+            <span className="price-unit">{percent ? '% off' : 'USD'}</span>
+          </span>
+        )}
+      </div>
+      {form.discountMode !== 'none' && (invalid
+        ? <span className="field-error">{percent ? 'Enter a percentage between 1 and 100.' : 'The new price must be lower than the regular price.'}</span>
+        : was
+          ? <span className="field-hint">Students pay <b>{price ? money(price) : 'nothing (free)'}</b> instead of <del>{money(was)}</del>. Choose “No discount” to go back to the regular price.</span>
+          : <span className="field-hint">Enter the discount; the course page then shows the old price crossed out next to the new one.</span>)}
+    </div>
+  );
+}
+
 export default function BookSettings({ brandLogo, book, allBooks = [], refreshBooks, notify, onSaved, onSaveState, onDelete, onViewPage, onOpenLesson, onPublish, onUnpublish }) {
   const [form, setForm] = useState(() => ({
     title: book.title || '', author: book.author || '', description: book.description || '',
@@ -83,7 +129,7 @@ export default function BookSettings({ brandLogo, book, allBooks = [], refreshBo
     categories: categoriesOf(book).length ? categoriesOf(book) : ['Openings'],
     expectedHours: book.expectedHours ?? '',
     level: book.level || 'Beginner',
-    language: book.language || 'en', price: Number(book.price) || 0, coverImage: book.coverImage || '', coverType: book.coverType || 'image', coverDesign: book.coverDesign || null,
+    language: book.language || 'en', ...pricingForm(book), coverImage: book.coverImage || '', coverType: book.coverType || 'image', coverDesign: book.coverDesign || null,
   }));
   const [designing, setDesigning] = useState(false);
   const [categories, setCategories] = useState(BASE_CATEGORIES);
@@ -94,7 +140,7 @@ export default function BookSettings({ brandLogo, book, allBooks = [], refreshBo
   const payload = useMemo(() => ({
     ...form,
     title: form.title.trim(),
-    price: Math.max(0, Number(form.price) || 0),
+    ...pricingFields(form.regular, form.discountMode, form.discountValue),
     objectives: form.objectives.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 20),
     category: form.categories[0] || 'Openings',
     expectedHours: form.expectedHours === '' || form.expectedHours === null ? null : Math.max(0, Number(form.expectedHours) || 0),
@@ -102,7 +148,7 @@ export default function BookSettings({ brandLogo, book, allBooks = [], refreshBo
   const autosave = useAutosave(payload, async value => {
     if (!value.title) throw new Error('A book needs a title.');
     if (!value.categories.length) throw new Error('Choose at least one category.');
-    const { category, ...changes } = value;
+    const { category, regular, discountMode, discountValue, ...changes } = value;
     await api(`/api/books/${enc(book.id)}`, { method: 'PATCH', body: changes });
     onSaved(value);
   });
@@ -215,11 +261,8 @@ export default function BookSettings({ brandLogo, book, allBooks = [], refreshBo
               <span className="field-label">Language</span>
               <select className="select" value={form.language} onChange={e => set('language', e.target.value)}><option value="en">English</option><option value="ar">Arabic</option></select>
             </label>
-            <label className="field">
-              <span className="field-label">Price (USD) <i>0 = free</i></span>
-              <input className="input" type="number" min="0" step="0.01" value={form.price} onChange={e => set('price', e.target.value)} />
-            </label>
           </div>
+          <PriceField form={form} set={set} />
           <EditionLink book={book} allBooks={allBooks} refreshBooks={refreshBooks} notify={notify} />
           <div className="field">
             <span className="field-label">Cover</span>

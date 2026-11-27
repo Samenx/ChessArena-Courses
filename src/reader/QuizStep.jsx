@@ -3,6 +3,7 @@ import { Check, Lightbulb, X } from 'lucide-react';
 import { gradeQuiz, quizIssues } from '../courses/quiz.js';
 import { t } from '../i18n.js';
 import Board from '../ui/Board.jsx';
+import { playCorrectSound } from '../ui/sound.js';
 import Prose from '../ui/Prose.jsx';
 
 /** Multiple-choice question. One correct answer: click to answer. Several: select, then check. */
@@ -23,7 +24,7 @@ export default function QuizStep({ step, solvedBefore = false, onSolved, onMista
   const submit = ids => {
     const graded = gradeQuiz(step, ids);
     setResult(graded);
-    if (graded.correct) onSolved?.(step.id, mistakes === 0);
+    if (graded.correct) { playCorrectSound({ delay: 0 }); onSolved?.(step.id, mistakes === 0); }
     else {
       setMistakes(m => m + 1);
       onMistake?.(step.id);

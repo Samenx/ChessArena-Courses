@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Chess } from 'chess.js';
 import { ArrowRight, Check, RefreshCw, Trash2, X } from 'lucide-react';
 import { createEmptyExercise, revealThreshold } from '../chess/exercise.js';
 import { legacyPositionToExercise } from '../courses/steps.js';
-import { moveLabel, positionProblem, safeGame, turnOf, uuid } from '../lib/chess.js';
+import { isFinished, isTrainingPosition, makeGame, moveLabel, positionProblem, safeGame, turnOf, uuid } from '../lib/chess.js';
 import Board from '../ui/Board.jsx';
 import { SideDot } from '../ui/common.jsx';
 import PositionSetup from './PositionSetup.jsx';
@@ -39,7 +38,7 @@ function extendFrom(node) {
   return ids;
 }
 function squaresOf(fen, san) {
-  try { const move = new Chess(fen).move(san); return move ? [move.from, move.to] : null; } catch { return null; }
+  try { const move = makeGame(fen).move(san); return move ? [move.from, move.to] : null; } catch { return null; }
 }
 
 export function exerciseFromStep(step, fallbackFen) {
@@ -99,7 +98,7 @@ export default function ExerciseEditor({ step, onChange }) {
   const fen = fenAt(at);
   const game = safeGame(fen);
   const studentTurn = turnOf(fen) === exercise.userColor;
-  const gameOver = game?.isGameOver();
+  const gameOver = game ? isFinished(game) : false;
 
   const setExercise = patch => onChange({ ...step, exercise: { ...exercise, ...patch } });
   const setRoot = nextRoot => setExercise({ root: nextRoot });
@@ -116,7 +115,7 @@ export default function ExerciseEditor({ step, onChange }) {
   const onBoardMove = (from, to, promotion) => {
     if (!game) return false;
     let played;
-    try { played = new Chess(fen).move({ from, to, promotion }); } catch { return false; }
+    try { played = makeGame(fen).move({ from, to, promotion }); } catch { return false; }
     if (!played) return false;
     const base = pathNodes.slice(0, at + 1).map(n => n.id);
 
@@ -163,7 +162,7 @@ export default function ExerciseEditor({ step, onChange }) {
   // ---- Board instruction (always says what playing a move will do) ----
   const correctHere = studentTurn ? (cursorNode.children || []).filter(c => c.accepted !== false) : [];
   let instruction;
-  if (gameOver) instruction = game.isCheckmate() ? 'Checkmate — the exercise ends here.' : 'The game is over in this position.';
+  if (gameOver) instruction = game.isCheckmate() ? 'Checkmate — the exercise ends here.' : isTrainingPosition(fen) ? 'The side to move has no legal moves here — the exercise ends.' : 'The game is over in this position.';
   else if (studentTurn) {
     instruction = mode === 'wrong'
       ? `Play a wrong move ${sideName(exercise.userColor)} might try. You will write what to tell the student.`
@@ -233,7 +232,7 @@ export default function ExerciseEditor({ step, onChange }) {
     const reply = chosen.children?.[0];
     const chosenIndex = decisionIndex + 1;
     if (!reply) {
-      const over = safeGame(fenAt(chosenIndex))?.isGameOver();
+      const over = isFinished(safeGame(fenAt(chosenIndex)));
       script.push(
         <div key={`end-${chosen.id}`} className={`line-end ${at === chosenIndex ? 'is-cursor' : ''}`}>
           {over ? <p>The game ends after <b dir="ltr">{chosen.san}</b>. Solving this completes the exercise.</p> : (

@@ -2,7 +2,7 @@
  * The single specification for text book import.
  * The parser (bookText.js), the downloadable files, and the in-app reference all read from here.
  */
-export const TEMPLATE_VERSION = '1.0';
+export const TEMPLATE_VERSION = '1.1';
 export const TEMPLATE_HEADER = `TEMPLATE: Chess Arena Book Template ${TEMPLATE_VERSION}`;
 
 /** Labels that start a step inside a lesson, with the labels each step accepts. */
@@ -70,7 +70,20 @@ export const SYNTAX = [
       { label: 'After 3...Bc5', use: 'The position after that move in an earlier MOVES block of this lesson (or earlier lessons of the chapter). 3. Bc4 is White’s move, 3...Bc5 Black’s.' },
       { label: 'After 1. e4 e5 2. Nf3', use: 'Several moves are played from the starting position.' },
       { label: 'Start', use: 'The normal starting position.' },
-      { label: 'A FEN', use: 'Any legal FEN, for endgames or composed positions.' },
+      { label: 'White: Ke1, e4; Black: Ke8', use: 'Set up the board yourself: only the pieces you list are placed. K Q R B N = king, queen, rook, bishop, knight; a square on its own (e4) is a pawn. You may also write words: "White: King g1, Rook d1, Pawns f2 g2 h2". Separate the sides with ";". A side can be left out or written "Black: none".' },
+      { label: 'Black to move', use: 'Add it to a set-up ("White: Ra1; Black: Kh8; Black to move"). Without it White moves first, unless only Black has pieces.' },
+      { label: 'Empty board', use: 'A board with no pieces at all, to show the squares, files and ranks.' },
+      { label: 'A FEN', use: 'Any FEN, for endgames or composed positions.' },
+    ],
+  },
+  {
+    title: 'Set-up boards — any pieces, kings optional',
+    items: [
+      { label: 'BOARD: White: e2', use: 'A board with a single white pawn. Kings are not required: lessons about one piece, the squares or a simple pattern can show only what matters.' },
+      { label: 'Without kings', use: 'Pieces move by the normal rules. A side without a king can never be in check. Use both kings when check or checkmate matters.' },
+      { label: 'Only one side', use: 'If one side has no pieces at all, it simply skips its turn, so "START: White: e2" followed by "1. e4 2. e5 3. e6" walks one pawn up the board. Number the moves 1. 2. 3. as usual.' },
+      { label: 'Not allowed', use: 'Two kings of the same colour, two pieces on one square, or a pawn on the first or last rank (it would have promoted).' },
+      { label: 'Works everywhere', use: 'BOARD:, START: (for MOVES), and POSITION: (for EXERCISE and QUIZ) all accept a set-up.' },
     ],
   },
   {
@@ -106,6 +119,8 @@ export const TEMPLATE_TEXT = `${TEMPLATE_HEADER}
 %% Lines starting with %% are notes for you and are not imported.
 %% Labels are written in CAPITALS followed by a colon. Everything else is your text.
 %% Write moves in normal chess notation. The importer builds every position for you.
+%% To place pieces yourself, write a set-up instead of moves, e.g. "BOARD: White: Ke1, e4; Black: Ke8".
+%% Only the listed pieces appear, kings are optional, and "Empty board" gives a board with no pieces.
 
 # BOOK: Your book title
 AUTHOR: Your name
@@ -151,6 +166,18 @@ B. Second answer
 C. Third answer
 CORRECT ANSWER: A
 EXPLANATION: Why A is right.
+
+%% A set-up board: only the pieces you list. Kings are optional.
+BOARD: White: Ke1, e4; Black: Ke8
+TITLE: A position you set up yourself
+Explain what the student should see on this board.
+
+%% A single piece on an empty board. The side with no pieces skips its turn.
+MOVES:
+1. e4 2. e5
+START: White: e2
+EXPLANATION:
+The pawn moves two squares on its first move, then one square at a time.
 `;
 
 export const EXAMPLE_TEXT = `${TEMPLATE_HEADER}
@@ -249,6 +276,25 @@ EXPLANATION: c3 supports d4 and opens the b1–h7 diagonal retreat via c2. It do
 ### LESSON: Promoting a pawn
 INTRO:
 Every opening advantage has to be converted at the end.
+
+BOARD: White: e2
+TITLE: A pawn on its own
+Before the real endgame, look at a pawn alone on the board. It only moves forward.
+
+MOVES:
+1. e4 2. e5 3. e6 4. e7
+START: White: e2
+PLAYER: White
+EXPLANATION:
+From its starting square the pawn may move two squares, then one square at a time. With no other pieces on the board, only the pawn moves.
+
+EXERCISE:
+POSITION: White: e7; Black: Kh2
+QUESTION: The pawn is one step from the last rank. Make a queen.
+CORRECT MOVES: e8=Q
+WRONG MOVES:
+- e8=N: A knight is allowed, but a queen is far stronger.
+RETRY: Allow another attempt
 
 BOARD: 8/4P3/8/8/8/8/k7/4K3 w - - 0 1
 TITLE: One step from a queen

@@ -27,6 +27,7 @@ import { normalizeBadgeSettings } from '../src/courses/badge.js';
 import { validateQuizShape } from '../src/courses/quiz.js';
 import { parseBookText } from '../src/import/bookText.js';
 import { pagesFromSteps } from '../src/courses/steps.js';
+import { normalizeCurrency } from '../src/commerce/money.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const port=Number(process.env.API_PORT||3001);
@@ -59,13 +60,35 @@ async function booksList(includeDrafts=false,clientKey='',userId=null,isAdmin=fa
 function validBookInput(input){return typeof input.title==='string'&&input.title.trim().length>0&&input.title.length<=180}
 function validateLessonContent(content){if(!Array.isArray(content))throw new Error('Lesson content must be a list.');if(content.length>200)throw new Error('A lesson cannot contain more than 200 content blocks.');for(const block of content){if(block?.type==='exercise')validateExercise(block.exercise);if(block?.type==='quiz')validateQuizShape(block);if(block?.media!==undefined)block.media=normalizeStepMedia(block.media)}}
 async function persistLessonPages(database,lessonId,pages){const ids=pages.map(page=>page.id).filter(Boolean),{rows:removed}=await database.query('SELECT id FROM lesson_pages WHERE lesson_id=$1 AND NOT(id=ANY($2::uuid[]))',[lessonId,ids]),removedIds=removed.map(page=>page.id);if(removedIds.length)await database.query('UPDATE lesson_progress SET page_id=NULL,page_index=0 WHERE page_id=ANY($1::uuid[])',[removedIds]);await database.query('DELETE FROM lesson_pages WHERE lesson_id=$1 AND NOT(id=ANY($2::uuid[]))',[lessonId,ids]);await database.query('UPDATE lesson_pages SET position=position+200 WHERE lesson_id=$1',[lessonId]);for(const page of pages){const pageId=page.id||randomUUID(),{rowCount}=await database.query('INSERT INTO lesson_pages(id,lesson_id,title,position,schema_version,blocks) VALUES($1,$2,$3,$4,$5,$6::jsonb) ON CONFLICT(id) DO UPDATE SET title=EXCLUDED.title,position=EXCLUDED.position,schema_version=EXCLUDED.schema_version,blocks=EXCLUDED.blocks,updated_at=NOW() WHERE lesson_pages.lesson_id=EXCLUDED.lesson_id',[pageId,lessonId,page.title,page.position,page.schemaVersion,JSON.stringify(page.blocks)]);if(!rowCount)throw new Error('A lesson page ID is already used by another lesson.')}}
+/** Parse and validate a template book file into what the importer inserts. Returns the plan or { error, problems }. */
+function planImportedBook(source,label=''){
+ const parsed=parseBookText(source);
+ if(parsed.errors.length)return{error:`${label}The book was not created: ${parsed.errors.length} problem${parsed.errors.length===1?'':'s'} need fixing in the text.`,problems:parsed.errors.slice(0,200)};
+ try{
+  if(parsed.book.title.length>180)throw new Error('The book title must be at most 180 characters.');
+  const objectives=normalizeObjectives(parsed.book.objectives.slice(0,20));
+  const categories=normalizeCategories(parsed.book.categories||[parsed.book.category]);
+  const hours=normalizeHours(parsed.book.expectedHours);
+  const chapters=parsed.chapters.map(chapter=>{if(chapter.title.length>180)throw new Error(`Chapter title “${chapter.title.slice(0,40)}…” is longer than 180 characters.`);return{title:chapter.title,lessons:chapter.lessons.map(lesson=>{if(lesson.title.length>180)throw new Error(`Lesson title “${lesson.title.slice(0,40)}…” is longer than 180 characters.`);const pages=normalizeLessonPages({pages:pagesFromSteps(lesson.steps)}),content=flattenLessonPages(pages);validateLessonContent(content);return{title:lesson.title,intro:lesson.intro,pages,content}})}});
+  return{book:parsed.book,objectives,categories:categories.length?categories:['Openings'],hours,chapters,stats:parsed.stats};
+ }catch(error){return{error:`${label}${error.message}`}}
+}
+async function insertImportedChapters(client,bookId,chapters){
+ for(const [c,chapter] of chapters.entries()){
+  const {rows:[chapterRow]}=await client.query('INSERT INTO chapters(book_id,title,position) VALUES($1,$2,$3) RETURNING id',[bookId,chapter.title,c]);
+  for(const [l,lesson] of chapter.lessons.entries()){
+   const {rows:[lessonRow]}=await client.query("INSERT INTO lessons (chapter_id,title,body,pgn,starting_fen,key_idea,content,position) VALUES ($1,$2,$3,'',NULL,'',$4::jsonb,$5) RETURNING id",[chapterRow.id,lesson.title,lesson.intro||'',JSON.stringify(lesson.content),l]);
+   await persistLessonPages(client,lessonRow.id,lesson.pages);
+  }
+ }
+}
 async function api(req,res,url){
  try{
   if(await handleFeatureRoute(req,res,url,{pool,send,body,currentUser,requireUser,requireAdmin,issueSession,scrypt,userCartKey}))return;
-  if(req.method==='GET'&&url.pathname==='/api/settings'){const {rows}=await pool.query("SELECT key,value FROM app_settings WHERE key IN ('hero_image','brand','home','support','appearance','footer')");const stored=Object.fromEntries(rows.map(row=>[row.key,row.value]));let home=DEFAULT_HOME;try{if(stored.home)home=normalizeHome(stored.home)}catch{}let support=normalizeSupport({});try{support=normalizeSupport(stored.support||{})}catch{}let appearance=normalizeAppearance({});try{appearance=normalizeAppearance(stored.appearance||{})}catch{}let footer=normalizeFooter(undefined);try{footer=normalizeFooter(stored.footer)}catch{}return send(res,200,{heroImage:stored.hero_image?.url||'',brand:stored.brand?normalizeBrand(stored.brand):DEFAULT_BRAND,home,support,appearance,footer,googleAuth:googleEnabled()})}
+  if(req.method==='GET'&&url.pathname==='/api/settings'){const {rows}=await pool.query("SELECT key,value FROM app_settings WHERE key IN ('hero_image','brand','home','support','appearance','footer','currency')");const stored=Object.fromEntries(rows.map(row=>[row.key,row.value]));let home=DEFAULT_HOME;try{if(stored.home)home=normalizeHome(stored.home)}catch{}let support=normalizeSupport({});try{support=normalizeSupport(stored.support||{})}catch{}let appearance=normalizeAppearance({});try{appearance=normalizeAppearance(stored.appearance||{})}catch{}let footer=normalizeFooter(undefined);try{footer=normalizeFooter(stored.footer)}catch{}let currency=normalizeCurrency(null);try{currency=normalizeCurrency(stored.currency)}catch{}return send(res,200,{heroImage:stored.hero_image?.url||'',brand:stored.brand?normalizeBrand(stored.brand):DEFAULT_BRAND,home,support,appearance,footer,currency,googleAuth:googleEnabled()})}
   if(req.method==='GET'&&url.pathname==='/api/categories'){const {rows}=await pool.query('SELECT name FROM course_categories UNION SELECT DISTINCT category AS name FROM books WHERE category <> \'\' UNION SELECT DISTINCT unnest(categories) AS name FROM books ORDER BY name');return send(res,200,rows.map(row=>row.name))}
   if(req.method==='POST'&&url.pathname==='/api/categories'){if(!await requireCourseManager(req,res))return;const data=await body(req),name=String(data.name||'').trim();if(!name||name.length>80)return send(res,400,{error:'Category name is required (max 80 characters).'});const {rows}=await pool.query('INSERT INTO course_categories(name) VALUES($1) ON CONFLICT(name) DO UPDATE SET name=EXCLUDED.name RETURNING name',[name]);return send(res,201,{name:rows[0].name})}
-  if(req.method==='PUT'&&url.pathname==='/api/settings'){if(!await requireAdmin(req,res))return;const data=await body(req);if(data.heroImage!==undefined&&(typeof data.heroImage!=='string'||data.heroImage.length>2000))return send(res,400,{error:'Hero image URL must be text up to 2000 characters.'});let brand;if(data.brand!==undefined){try{brand=normalizeBrand(data.brand)}catch(error){return send(res,400,{error:error.message})}}let home;if(data.home!==undefined){try{home=normalizeHome(data.home)}catch(error){return send(res,400,{error:error.message})}}let support;if(data.support!==undefined){try{support=normalizeSupport(data.support)}catch(error){return send(res,400,{error:error.message})}}let appearance,footer;try{if(data.appearance!==undefined)appearance=normalizeAppearance(data.appearance);if(data.footer!==undefined)footer=normalizeFooter(data.footer??{})}catch(error){return send(res,400,{error:error.message})}const {rows}=await pool.query("SELECT key,value FROM app_settings WHERE key IN ('hero_image','brand','home')");const previous=Object.fromEntries(rows.map(row=>[row.key,row.value]));const heroImage=data.heroImage===undefined?previous.hero_image?.url||'':data.heroImage.trim(),nextBrand=brand|| (previous.brand?normalizeBrand(previous.brand):DEFAULT_BRAND),client=await pool.connect();try{await client.query('BEGIN');if(data.heroImage!==undefined)await client.query("INSERT INTO app_settings(key,value) VALUES ('hero_image',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value",[JSON.stringify({url:heroImage})]);if(brand)await client.query("INSERT INTO app_settings(key,value) VALUES ('brand',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value",[JSON.stringify(brand)]);if(home)await client.query("INSERT INTO app_settings(key,value) VALUES ('home',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=NOW()",[JSON.stringify(home)]);if(support)await client.query("INSERT INTO app_settings(key,value) VALUES ('support',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=NOW()",[JSON.stringify(support)]);for(const [key,value] of [['appearance',appearance],['footer',footer]])if(value)await client.query("INSERT INTO app_settings(key,value) VALUES ($1,$2::jsonb) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=NOW()",[key,JSON.stringify(value)]);await client.query('COMMIT');let nextHome=home||DEFAULT_HOME;if(!home&&previous.home){try{nextHome=normalizeHome(previous.home)}catch{}}return send(res,200,{heroImage,brand:nextBrand,home:nextHome,...(support?{support}:{}),...(appearance?{appearance}:{}),...(footer?{footer}:{})})}catch(error){await client.query('ROLLBACK');throw error}finally{client.release()}}
+  if(req.method==='PUT'&&url.pathname==='/api/settings'){if(!await requireAdmin(req,res))return;const data=await body(req);if(data.heroImage!==undefined&&(typeof data.heroImage!=='string'||data.heroImage.length>2000))return send(res,400,{error:'Hero image URL must be text up to 2000 characters.'});let brand;if(data.brand!==undefined){try{brand=normalizeBrand(data.brand)}catch(error){return send(res,400,{error:error.message})}}let home;if(data.home!==undefined){try{home=normalizeHome(data.home)}catch(error){return send(res,400,{error:error.message})}}let support;if(data.support!==undefined){try{support=normalizeSupport(data.support)}catch(error){return send(res,400,{error:error.message})}}let appearance,footer,currency;try{if(data.appearance!==undefined)appearance=normalizeAppearance(data.appearance);if(data.footer!==undefined)footer=normalizeFooter(data.footer??{});if(data.currency!==undefined)currency=normalizeCurrency(data.currency)}catch(error){return send(res,400,{error:error.message})}const {rows}=await pool.query("SELECT key,value FROM app_settings WHERE key IN ('hero_image','brand','home')");const previous=Object.fromEntries(rows.map(row=>[row.key,row.value]));const heroImage=data.heroImage===undefined?previous.hero_image?.url||'':data.heroImage.trim(),nextBrand=brand|| (previous.brand?normalizeBrand(previous.brand):DEFAULT_BRAND),client=await pool.connect();try{await client.query('BEGIN');if(data.heroImage!==undefined)await client.query("INSERT INTO app_settings(key,value) VALUES ('hero_image',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value",[JSON.stringify({url:heroImage})]);if(brand)await client.query("INSERT INTO app_settings(key,value) VALUES ('brand',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value",[JSON.stringify(brand)]);if(home)await client.query("INSERT INTO app_settings(key,value) VALUES ('home',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=NOW()",[JSON.stringify(home)]);if(support)await client.query("INSERT INTO app_settings(key,value) VALUES ('support',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=NOW()",[JSON.stringify(support)]);for(const [key,value] of [['appearance',appearance],['footer',footer],['currency',currency]])if(value)await client.query("INSERT INTO app_settings(key,value) VALUES ($1,$2::jsonb) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=NOW()",[key,JSON.stringify(value)]);await client.query('COMMIT');let nextHome=home||DEFAULT_HOME;if(!home&&previous.home){try{nextHome=normalizeHome(previous.home)}catch{}}return send(res,200,{heroImage,brand:nextBrand,home:nextHome,...(support?{support}:{}),...(appearance?{appearance}:{}),...(footer?{footer}:{}),...(currency?{currency}:{})})}catch(error){await client.query('ROLLBACK');throw error}finally{client.release()}}
   if(req.method==='GET'&&url.pathname==='/api/admin/users'){if(!await requireAdmin(req,res))return;const {rows}=await pool.query('SELECT id,display_name AS name,email,role,created_at AS "createdAt" FROM users ORDER BY created_at DESC');return send(res,200,rows)}
   const adminUserMatch=url.pathname.match(/^\/api\/admin\/users\/([^/]+)$/);
   if(req.method==='PATCH'&&adminUserMatch){if(!await requireAdmin(req,res))return;const data=await body(req);if(!['student','admin'].includes(data.role))return send(res,400,{error:'Invalid role.'});const result=await pool.query('UPDATE users SET role=$1 WHERE id=$2 RETURNING id,display_name AS name,email,role,created_at AS "createdAt"',[data.role,adminUserMatch[1]]);return result.rowCount?send(res,200,result.rows[0]):send(res,404,{error:'User not found.'})}
@@ -144,17 +167,9 @@ async function api(req,res,url){
    const sources=[data.text];if(typeof data.secondText==='string'&&data.secondText.trim())sources.push(data.secondText);
    const plans=[];
    for(const [index,source] of sources.entries()){
-    const label=sources.length>1?(index?'Second file: ':'First file: '):'';
-    const parsed=parseBookText(source);
-    if(parsed.errors.length)return send(res,400,{error:`${label}The book was not created: ${parsed.errors.length} problem${parsed.errors.length===1?'':'s'} need fixing in the text.`,problems:parsed.errors.slice(0,200)});
-    try{
-     if(parsed.book.title.length>180)throw new Error('The book title must be at most 180 characters.');
-     const objectives=normalizeObjectives(parsed.book.objectives.slice(0,20));
-     const categories=normalizeCategories(parsed.book.categories||[parsed.book.category]);
-     const hours=normalizeHours(parsed.book.expectedHours);
-     const chapters=parsed.chapters.map(chapter=>{if(chapter.title.length>180)throw new Error(`Chapter title “${chapter.title.slice(0,40)}…” is longer than 180 characters.`);return{title:chapter.title,lessons:chapter.lessons.map(lesson=>{if(lesson.title.length>180)throw new Error(`Lesson title “${lesson.title.slice(0,40)}…” is longer than 180 characters.`);const pages=normalizeLessonPages({pages:pagesFromSteps(lesson.steps)}),content=flattenLessonPages(pages);validateLessonContent(content);return{title:lesson.title,intro:lesson.intro,pages,content}})}});
-     plans.push({book:parsed.book,objectives,categories:categories.length?categories:['Openings'],hours,chapters,stats:parsed.stats});
-    }catch(error){return send(res,400,{error:`${label}${error.message}`})}
+    const planned=planImportedBook(source,sources.length>1?(index?'Second file: ':'First file: '):'');
+    if(planned.error)return send(res,400,planned);
+    plans.push(planned);
    }
    if(plans.length===2&&plans[0].book.language===plans[1].book.language)return send(res,400,{error:'The two files must be in different languages: set LANGUAGE: English in one and LANGUAGE: Arabic in the other.'});
    const group=plans.length>1?randomUUID():null,ids=[],client=await pool.connect();
@@ -163,16 +178,43 @@ async function api(req,res,url){
     for(const plan of plans){
      const book=plan.book,id=`book-${randomUUID()}`;ids.push(id);
      await client.query(`INSERT INTO books (id,title,author,description,category,categories,expected_hours,level,price,cover,duration,objectives,status,language,created_by,edition_group) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'cover-new','New book',$10,'draft',$11,$12,$13)`,[id,book.title.trim(),book.author,book.description,plan.categories[0],plan.categories,plan.hours,book.level,book.price,JSON.stringify(plan.objectives),book.language,creator.id,group]);
-     for(const [c,chapter] of plan.chapters.entries()){
-      const {rows:[chapterRow]}=await client.query('INSERT INTO chapters(book_id,title,position) VALUES($1,$2,$3) RETURNING id',[id,chapter.title,c]);
-      for(const [l,lesson] of chapter.lessons.entries()){
-       const {rows:[lessonRow]}=await client.query("INSERT INTO lessons (chapter_id,title,body,pgn,starting_fen,key_idea,content,position) VALUES ($1,$2,$3,'',NULL,'',$4::jsonb,$5) RETURNING id",[chapterRow.id,lesson.title,lesson.intro||'',JSON.stringify(lesson.content),l]);
-       await persistLessonPages(client,lessonRow.id,lesson.pages);
-      }
-     }
+     await insertImportedChapters(client,id,plan.chapters);
     }
     await client.query('COMMIT');
     return send(res,201,{id:ids[0],ids,stats:plans[0].stats});
+   }catch(error){await client.query('ROLLBACK');throw error}finally{client.release()}
+  }
+  const editionImportMatch=url.pathname.match(/^\/api\/books\/([^/]+)\/edition\/import$/);
+  if(req.method==='POST'&&editionImportMatch){
+   // Upload the same course in the other language from a template file. The translation becomes
+   // (or replaces the content of) this course's edition in that language; price, cover, level,
+   // categories and publishing state are taken from this course.
+   const manager=await requireBookManager(req,res,editionImportMatch[1]);if(!manager)return;
+   const data=await body(req);if(typeof data.text!=='string'||!data.text.trim())return send(res,400,{error:'Upload the translated book text first.'});
+   const plan=planImportedBook(data.text,'');if(plan.error)return send(res,400,plan);
+   const client=await pool.connect();
+   try{
+    await client.query('BEGIN');
+    const {rows:[self]}=await client.query('SELECT * FROM books WHERE id=$1 FOR UPDATE',[editionImportMatch[1]]);
+    if(!self){await client.query('ROLLBACK');return send(res,404,{error:'Course not found.'})}
+    const language=['en','ar'].includes(data.language)?data.language:plan.book.language;
+    if(language===self.language){await client.query('ROLLBACK');const name=language==='ar'?'Arabic':'English',other=language==='ar'?'English':'Arabic';return send(res,400,{error:`This file says LANGUAGE: ${name}, the same language as this course. Set LANGUAGE: ${other} at the top of the translated file.`})}
+    const group=self.edition_group||randomUUID();
+    if(!self.edition_group)await client.query('UPDATE books SET edition_group=$1 WHERE id=$2',[group,self.id]);
+    const {rows:[existing]}=await client.query('SELECT id FROM books WHERE edition_group=$1 AND language=$2 AND id<>$3 FOR UPDATE',[group,language,self.id]);
+    let id;
+    if(existing){
+     id=existing.id;
+     await client.query('UPDATE books SET title=$2,author=$3,description=$4,objectives=$5,updated_at=NOW() WHERE id=$1',[id,plan.book.title.trim(),plan.book.author||self.author,plan.book.description,JSON.stringify(plan.objectives)]);
+     await client.query('DELETE FROM chapters WHERE book_id=$1',[id]);
+    }else{
+     id=`book-${randomUUID()}`;
+     await client.query(`INSERT INTO books (id,title,author,description,category,categories,expected_hours,level,price,list_price,cover,cover_image,cover_media_type,duration,objectives,status,language,created_by,edition_group)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,[id,plan.book.title.trim(),plan.book.author||self.author,plan.book.description,self.category,self.categories,self.expected_hours,self.level,self.price,self.list_price,self.cover,self.cover_image,self.cover_media_type,self.duration,JSON.stringify(plan.objectives),self.status==='archived'?'draft':self.status,language,self.created_by,group]);
+    }
+    await insertImportedChapters(client,id,plan.chapters);
+    await client.query('COMMIT');
+    return send(res,existing?200:201,{ok:true,id,replaced:Boolean(existing),stats:plan.stats});
    }catch(error){await client.query('ROLLBACK');throw error}finally{client.release()}
   }
   const editionMatch=url.pathname.match(/^\/api\/books\/([^/]+)\/edition$/);
@@ -223,7 +265,11 @@ async function api(req,res,url){
    if(data.status!==undefined){if(!['draft','published','archived'].includes(data.status))return send(res,400,{error:'Invalid book status.'});values.push(data.status);sets.push(`status=$${values.length}`)}
    if(!sets.length)return send(res,400,{error:'No supported changes provided.'});
    values.push(bookMatch[1]);const result=await pool.query(`UPDATE books SET ${sets.join(',')},updated_at=NOW() WHERE id=$${values.length} RETURNING id`,values);
-   return result.rowCount?send(res,200,{ok:true}):send(res,404,{error:'Book not found.'});
+   if(!result.rowCount)return send(res,404,{error:'Book not found.'});
+   // Language editions are one course: keep what the learner pays for and sees on the shelf identical.
+   if(['price','was','level','category','categories','expectedHours','coverImage','coverType','status'].some(key=>data[key]!==undefined))
+    await pool.query(`UPDATE books o SET price=b.price,list_price=b.list_price,level=b.level,category=b.category,categories=b.categories,expected_hours=b.expected_hours,cover_image=b.cover_image,cover_media_type=b.cover_media_type,status=CASE WHEN b.status='archived' THEN o.status ELSE b.status END,updated_at=NOW() FROM books b WHERE b.id=$1 AND b.edition_group IS NOT NULL AND o.edition_group=b.edition_group AND o.id<>b.id`,[bookMatch[1]]);
+   return send(res,200,{ok:true});
   }
   const chapterOrderMatch=url.pathname.match(/^\/api\/books\/([^/]+)\/chapters\/order$/);
   const chapterEditMatch=url.pathname.match(/^\/api\/books\/([^/]+)\/chapters\/([^/]+)$/);

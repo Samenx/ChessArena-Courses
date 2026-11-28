@@ -1,3 +1,4 @@
+import { formatMoney } from './money.js';
 /* Promo codes: admin input validation and price calculation, shared by the server and the cart. */
 
 export function normalizePromoCode(value) {
@@ -25,7 +26,8 @@ export function normalizePromoInput(input = {}) {
     maxUses = Number(input.maxUses);
     if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1_000_000) throw new Error('The number of people allowed must be a whole number of at least 1.');
   }
-  return { code, type, value, expiresAt, maxUses, active: input.active !== false };
+  const bookId = typeof input.bookId === 'string' && input.bookId.trim() ? input.bookId.trim().slice(0, 200) : null;
+  return { code, type, value, expiresAt, maxUses, active: input.active !== false, bookId };
 }
 
 /** Why a stored promo cannot be used right now, or '' when it can. */
@@ -37,16 +39,29 @@ export function promoProblem(promo, now = new Date()) {
   return '';
 }
 
-/** Discount for a subtotal (in dollars, rounded to cents). Never more than the subtotal. */
-export function applyPromo(subtotal, promo) {
-  const base = Math.max(0, Math.round(Number(subtotal || 0) * 100) / 100);
+const cents = n => Math.round(Number(n || 0) * 100) / 100;
+
+/**
+ * Discount for a subtotal (in dollars, rounded to cents). `eligible` is the part of the subtotal
+ * the code may discount — for a code limited to one course, that course's price. Never more than it.
+ */
+export function applyPromo(subtotal, promo, eligible = subtotal) {
+  const base = Math.max(0, cents(subtotal));
   if (!promo) return { subtotal: base, discount: 0, total: base };
-  const raw = promo.type === 'amount' ? Number(promo.value) : base * Number(promo.value) / 100;
-  const discount = Math.min(base, Math.round(raw * 100) / 100);
+  const target = Math.min(base, Math.max(0, cents(eligible)));
+  const raw = promo.type === 'amount' ? Number(promo.value) : target * Number(promo.value) / 100;
+  const discount = Math.min(target, cents(raw));
   return { subtotal: base, discount, total: Math.round((base - discount) * 100) / 100 };
+}
+
+/** Cart items a promo may discount: all of them, or only the course it is limited to (any language edition). */
+export function eligibleItems(items, promo, bookIds = promo?.bookId ? [promo.bookId] : null) {
+  if (!promo?.bookId) return items;
+  return items.filter(item => bookIds.includes(item.id));
 }
 
 export function describePromo(promo) {
   if (!promo) return '';
-  return promo.type === 'amount' ? `$${Number(promo.value).toFixed(2)} off` : `${Number(promo.value)}% off`;
+  const off = promo.type === 'amount' ? `${formatMoney(promo.value)} off` : `${Number(promo.value)}% off`;
+  return promo.bookTitle ? `${off} “${promo.bookTitle}”` : off;
 }

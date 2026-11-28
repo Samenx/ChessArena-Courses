@@ -29,12 +29,12 @@ export default function Nav({ brand, view, go, user, cartCount, dark, toggleThem
   return (
     <header className="topbar">
       <div className="topbar-inner">
-        <button className="icon-btn topbar-menu" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}>{open ? <X size={20} /> : <Menu size={20} />}</button>
+        <button className="icon-btn topbar-menu" onClick={() => setOpen(!open)} aria-label={t('Menu')} aria-expanded={open}>{open ? <X size={20} /> : <Menu size={20} />}</button>
         <button className="brand" onClick={() => go('home')}>
           {brand.logoUrl ? <img src={brand.logoUrl} alt="" /> : <span className="brand-mark" aria-hidden="true">♞</span>}
           <span>{brand.name}</span>
         </button>
-        <nav className={`topnav ${open ? 'is-open' : ''}`} aria-label="Main">
+        <nav className={`topnav ${open ? 'is-open' : ''}`} aria-label={t('Main')}>
           {nav('store', t('Courses'))}
           {nav('library', t('My Library'))}
           {user && nav('review', t('Practice'))}
@@ -49,10 +49,10 @@ export default function Nav({ brand, view, go, user, cartCount, dark, toggleThem
           <kbd>/</kbd>
         </label>
         {cartCount > 0 && (
-          <button className="icon-btn cart-btn" onClick={() => go('cart')} aria-label={`Cart, ${cartCount} items`}><ShoppingBag size={18} /><span>{cartCount}</span></button>
+          <button className="icon-btn cart-btn" onClick={() => go('cart')} aria-label={t('Cart, {n} items', { n: cartCount })}><ShoppingBag size={18} /><span>{cartCount}</span></button>
         )}
-        <button className="icon-btn" onClick={toggleTheme} title={dark ? 'Light theme' : 'Dark theme'} aria-label="Toggle theme">{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
-        <select className="lang" aria-label="Language" value={language} onChange={event => setLanguage(event.target.value)}>
+        <button className="icon-btn" onClick={toggleTheme} title={dark ? t('Light theme') : t('Dark theme')} aria-label={t('Toggle theme')}>{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
+        <select className="lang" aria-label={t('Language')} value={language} onChange={event => setLanguage(event.target.value)}>
           <option value="en">EN</option>
           <option value="ar">ع</option>
         </select>
@@ -63,7 +63,7 @@ export default function Nav({ brand, view, go, user, cartCount, dark, toggleThem
               <div className="menu" role="menu">
                 <div className="menu-head"><b>{user.name}</b><small>{user.email}</small></div>
                 <button role="menuitem" onClick={() => { setMenu(false); go('account'); }}><UserRound size={15} /> {t('Account settings')}</button>
-                <button role="menuitem" onClick={() => { setMenu(false); go('cart'); }}><ShoppingBag size={15} /> Cart & orders</button>
+                <button role="menuitem" onClick={() => { setMenu(false); go('cart'); }}><ShoppingBag size={15} /> {t('Cart and orders')}</button>
                 <button role="menuitem" onClick={() => { setMenu(false); go('help'); }}><LifeBuoy size={15} /> {t('Help and support')}</button>
                 <button role="menuitem" onClick={() => { setMenu(false); signOut(); }}><LogOut size={15} /> {t('Sign out')}</button>
               </div>

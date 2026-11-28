@@ -68,7 +68,7 @@ export default function QuizStep({ step, solvedBefore = false, onSolved, onMista
       {multiple && !solved && <button className="btn btn-primary quiz-check" disabled={!picked.length} onClick={() => submit(picked)}>{t('Check answer')}</button>}
       <div aria-live="polite" className="feedback-slot">
         {result && !result.correct && (
-          <div className="callout callout-bad"><X size={18} /><div><b>{t('Not quite')}</b>{result.feedback ? <Prose text={result.feedback} /> : null}<p className="callout-extra">{t('Try again.')}</p></div></div>
+          <div className="callout callout-bad"><X size={18} /><div><b>{t('Not quite')}</b>{result.feedback ? <Prose text={t(result.feedback)} /> : null}<p className="callout-extra">{t('Try again.')}</p></div></div>
         )}
         {solved && (
           <div className="callout callout-good callout-solved"><Check size={20} /><div><b>{mistakes === 0 ? t('Correct on the first try') : t('Correct')}</b>{result.feedback ? <Prose text={result.feedback} /> : <p>{t('Continue when you are ready.')}</p>}</div></div>

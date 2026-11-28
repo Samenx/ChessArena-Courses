@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Download } from 'lucide-react';
+import { t } from '../i18n.js';
 
 const W = 640;
 const H = 820;
@@ -27,7 +28,7 @@ export function BadgeArt({ badge, brandName = 'Chess Arena', accent: brandAccent
   const serif = "'Source Serif 4', 'Noto Naskh Arabic', Georgia, 'Times New Roman', serif";
   const sans = "'Source Sans 3', 'Noto Sans Arabic', 'Segoe UI', Arial, sans-serif";
   return (
-    <svg ref={svgRef} className="badge-art" viewBox={`0 0 ${W} ${H}`} xmlns="http://www.w3.org/2000/svg" role="img" aria-label={`Completion badge: ${badge.learnerName}, ${badge.bookTitle}`}>
+    <svg ref={svgRef} className="badge-art" viewBox={`0 0 ${W} ${H}`} xmlns="http://www.w3.org/2000/svg" role="img" aria-label={`${t('Completion badge')}: ${badge.learnerName}, ${badge.bookTitle}`}>
       <defs>
         <linearGradient id="badge-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fffaf0" /><stop offset="1" stopColor="#f1e7d2" /></linearGradient>
         <linearGradient id="badge-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f7dc85" /><stop offset="0.5" stopColor="#d4a537" /><stop offset="1" stopColor="#9c741c" /></linearGradient>
@@ -48,17 +49,17 @@ export function BadgeArt({ badge, brandName = 'Chess Arena', accent: brandAccent
       })}
       <circle cx={W / 2} cy="210" r="86" fill="#1f2a36" />
       <text x={W / 2} y="246" textAnchor="middle" fontSize="104" fill="#f4dc8c" fontFamily={serif}>♞</text>
-      <text x={W / 2} y="476" textAnchor="middle" fontSize={badge.badgeName ? 22 : 15} letterSpacing={badge.badgeName ? 3 : 5} fill="#8a6d2a" fontFamily={sans} fontWeight="700">{(badge.badgeName || 'Course completed').toUpperCase().slice(0, 40)}</text>
-      <text x={W / 2} y="512" textAnchor="middle" fontSize="15" fill="#6d6455" fontFamily={sans}>This badge is awarded to</text>
+      <text x={W / 2} y="476" textAnchor="middle" fontSize={badge.badgeName ? 22 : 15} letterSpacing={badge.badgeName ? 3 : 5} fill="#8a6d2a" fontFamily={sans} fontWeight="700">{t(badge.badgeName || 'Course completed').toUpperCase().slice(0, 40)}</text>
+      <text x={W / 2} y="512" textAnchor="middle" fontSize="15" fill="#6d6455" fontFamily={sans}>{t('This badge is awarded to')}</text>
       <text x={W / 2} y="562" textAnchor="middle" fontSize="40" fill="#1f2a36" fontFamily={serif} fontWeight="600">{badge.learnerName}</text>
       <line x1={W / 2 - 150} y1="580" x2={W / 2 + 150} y2="580" stroke="#c9a54c" strokeWidth="1.5" />
-      <text x={W / 2} y="612" textAnchor="middle" fontSize="15" fill="#6d6455" fontFamily={sans}>for completing</text>
+      <text x={W / 2} y="612" textAnchor="middle" fontSize="15" fill="#6d6455" fontFamily={sans}>{t('for completing')}</text>
       {titleLines.map((line, i) => (
         <text key={i} x={W / 2} y={648 + i * 32} textAnchor="middle" fontSize="26" fill="#1f2a36" fontFamily={serif} fontStyle="italic">{line}</text>
       ))}
       <text x="70" y={H - 62} fontSize="13" fill="#6d6455" fontFamily={sans}>{date}</text>
       <text x={W / 2} y={H - 62} textAnchor="middle" fontSize="13" fill="#6d6455" fontFamily={sans} fontWeight="700">{brandName}</text>
-      <text x={W - 70} y={H - 62} textAnchor="end" fontSize="13" fill="#6d6455" fontFamily={sans}>{badge.quizScore != null ? `Quizzes ${badge.quizScore}%` : ''}{serial ? ` · #${serial}` : ''}</text>
+      <text x={W - 70} y={H - 62} textAnchor="end" fontSize="13" fill="#6d6455" fontFamily={sans}>{badge.quizScore != null ? t('Quizzes {pct}%', { pct: badge.quizScore }) : ''}{serial ? ` · #${serial}` : ''}</text>
     </svg>
   );
 }
@@ -84,13 +85,13 @@ async function svgToPng(svg, name) {
 export function BadgeCard({ badge, brandName, accent, compact = false }) {
   const ref = useRef(null);
   const [error, setError] = useState('');
-  const save = () => svgToPng(ref.current, `badge-${(badge.bookTitle || 'course').replace(/[^\w؀-ۿ]+/g, '-').slice(0, 60)}.png`).catch(() => setError('The image could not be created in this browser.'));
+  const save = () => svgToPng(ref.current, `badge-${(badge.bookTitle || 'course').replace(/[^\w؀-ۿ]+/g, '-').slice(0, 60)}.png`).catch(() => setError(t('The image could not be created in this browser.')));
   return (
     <figure className={`badge-card ${compact ? 'is-compact' : ''}`}>
       <BadgeArt badge={badge} brandName={brandName} accent={accent} svgRef={ref} />
       {!compact && (
         <figcaption>
-          <button className="btn btn-sm" onClick={save}><Download size={14} /> Save as image</button>
+          <button className="btn btn-sm" onClick={save}><Download size={14} /> {t('Save as image')}</button>
           {error && <span className="field-error">{error}</span>}
         </figcaption>
       )}

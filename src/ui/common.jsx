@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { defaultCoverDesign, resolveCoverText } from '../courses/cover.js';
 import { percentOff } from '../commerce/discount.js';
 import { t } from '../i18n.js';
+import { formatMoney } from '../commerce/money.js';
 
 /** Style for one positioned cover layer (percentages of the cover; text sized in container units). */
 export function layerStyle(layer) {
@@ -62,7 +63,7 @@ export function BookCover({ book, size = 'md', live = false }) {
 export function Progress({ value = 0, label, small = false }) {
   const pct = Math.max(0, Math.min(100, Math.round(value)));
   return (
-    <span className={`progress ${small ? 'progress-sm' : ''}`} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label || 'Progress'}>
+    <span className={`progress ${small ? 'progress-sm' : ''}`} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label || t('Progress')}>
       <span style={{ width: `${pct}%` }} />
     </span>
   );
@@ -81,7 +82,7 @@ export function EmptyState({ glyph = '♟', title, children, action }) {
 
 export function StatusBadge({ status }) {
   const label = status === 'published' ? 'Published' : status === 'archived' ? 'Archived' : 'Draft';
-  return <span className={`badge badge-${status || 'draft'}`}>{label}</span>;
+  return <span className={`badge badge-${status || 'draft'}`}>{t(label)}</span>;
 }
 
 /** Modal dialog with focus on open and Escape to close. */
@@ -99,7 +100,7 @@ export function Dialog({ title, onClose, children, footer, wide = false }) {
       <div className={`dialog ${wide ? 'dialog-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} ref={ref}>
         <header>
           <h2>{title}</h2>
-          <button className="icon-btn dialog-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
+          <button className="icon-btn dialog-close" onClick={onClose} aria-label={t('Close')}><X size={18} /></button>
         </header>
         <div className="dialog-body">{children}</div>
         {footer && <footer>{footer}</footer>}
@@ -111,13 +112,13 @@ export function Dialog({ title, onClose, children, footer, wide = false }) {
 export function Price({ book }) {
   const price = Number(book?.price) || 0;
   const off = percentOff(book);
-  if (!off) return <span className="price">{price ? `$${price.toFixed(2)}` : t('Free')}</span>;
-  const was = `$${Number(book.was).toFixed(2)}`;
+  if (!off) return <span className="price">{price ? formatMoney(price) : t('Free')}</span>;
+  const was = formatMoney(book.was);
   return (
     <span className="price is-discounted">
       <del aria-label={`${t('Regular price')} ${was}`}>{was}</del>
-      <span className="price-now">{price ? `$${price.toFixed(2)}` : t('Free')}</span>
-      <span className="price-off">−{off}%</span>
+      <span className="price-now">{price ? formatMoney(price) : t('Free')}</span>
+      <span className="price-off" dir="ltr">−{off}%</span>
     </span>
   );
 }

@@ -5,6 +5,7 @@ import { api, enc } from '../app/api.js';
 import { bookReadiness, lessonStatus } from '../courses/steps.js';
 import { BookCover, Dialog, EmptyState, StatusBadge } from '../ui/common.jsx';
 import BookSettings, { ReadinessList } from './BookSettings.jsx';
+import { editionsOf, studioBooks } from '../courses/editions.js';
 import LessonEditor from './LessonEditor.jsx';
 import SiteSettings from './SiteSettings.jsx';
 import { ImportGuide, Importer } from './BookImport.jsx';
@@ -49,7 +50,7 @@ function NewBookDialog({ user, onClose, onCreate }) {
   );
 }
 
-function Shelf({ books, onOpen, onNew, onImport }) {
+function Shelf({ books, allBooks = books, onOpen, onNew, onImport }) {
   if (!books.length) {
     return (
       <EmptyState glyph="♘" title="Write your first chess book" action={<span className="inline-form"><button className="btn btn-primary btn-lg" onClick={onNew}><Plus size={17} /> Start a new book</button><button className="btn btn-lg" onClick={onImport}><FileUp size={17} /> Import from a text file</button></span>}>
@@ -65,7 +66,7 @@ function Shelf({ books, onOpen, onNew, onImport }) {
           <button key={book.id} className="shelf-row" onClick={() => onOpen(book.id)}>
             <BookCover book={book} size="sm" />
             <span className="shelf-main">
-              <b>{book.title}</b>
+              <b>{book.title}{editionsOf(book, allBooks).filter(item => item.id !== book.id).map(item => <span key={item.id} className="badge edition-tag">{item.language === 'ar' ? 'العربية' : 'English'}</span>)}</b>
               <small>{book.author || 'No author yet'} · {book.chapterList?.length || 0} chapters · {r.lessonCount} lessons · {r.exerciseCount} exercises</small>
             </span>
             <span className="shelf-state">
@@ -293,10 +294,10 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
           {isAdmin && tab('support', 'Help requests')}
           {isAdmin && tab('site', 'Site settings')}
         </div>
-        {area === 'books' && <Shelf books={books} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onNew={() => setDialog('new')} onImport={() => setArea('importer')} />}
+        {area === 'books' && <Shelf books={studioBooks(books)} allBooks={books} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onNew={() => setDialog('new')} onImport={() => setArea('importer')} />}
         {area === 'import' && <ImportGuide onStart={() => setArea('importer')} />}
         {area === 'analytics' && isAdmin && <AnalyticsPanel />}
-        {area === 'promos' && isAdmin && <PromoPanel notify={notify} />}
+        {area === 'promos' && isAdmin && <PromoPanel notify={notify} books={books} />}
         {area === 'support' && isAdmin && <SupportInbox notify={notify} />}
         {area === 'site' && isAdmin && <SiteSettings {...site} notify={notify} />}
         {dialog === 'new' && <NewBookDialog user={user} onClose={() => setDialog(null)} onCreate={createBook} />}
@@ -333,6 +334,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
               brandLogo={site.brand?.logoUrl}
               book={book}
               allBooks={books}
+              onOpenBook={async id => { await flushPending(); setSaveState(null); setBookId(id); setSel({ type: 'book' }); window.scrollTo({ top: 0 }); }}
               refreshBooks={refreshBooks}
               notify={notify}
               onSaveState={reportSave}

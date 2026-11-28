@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 /*
  * Editable book covers. A design is a background plus absolutely positioned layers.
  * Positions and sizes are percentages of the cover width/height, so one design renders
@@ -34,8 +35,8 @@ export function resolveCoverText(text, book = {}) {
   return String(text || '')
     .replaceAll('{title}', book.title || 'Untitled book')
     .replaceAll('{author}', book.author || '')
-    .replaceAll('{category}', book.category || '')
-    .replaceAll('{level}', book.level || '');
+    .replaceAll('{category}', t(book.category || ''))
+    .replaceAll('{level}', t(book.level || ''));
 }
 
 function num(value, label, min, max) {

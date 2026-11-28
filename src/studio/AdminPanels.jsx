@@ -3,6 +3,7 @@ import { Check, Copy, RefreshCw, Trash2 } from 'lucide-react';
 import { api, enc } from '../app/api.js';
 import { describePromo, promoProblem } from '../commerce/promo.js';
 import { EmptyState } from '../ui/common.jsx';
+import { currentCurrency } from '../commerce/money.js';
 
 // ---------------------------------------------------------------- analytics
 
@@ -107,10 +108,12 @@ export function AnalyticsPanel() {
 
 // ---------------------------------------------------------------- promo codes
 
-const EMPTY_PROMO = { code: '', type: 'percent', value: '', expiresAt: '', maxUses: '', active: true };
+const EMPTY_PROMO = { code: '', type: 'percent', value: '', expiresAt: '', maxUses: '', active: true, bookId: '' };
 const dateInput = iso => (iso ? new Date(iso).toISOString().slice(0, 10) : '');
 
-export function PromoPanel({ notify }) {
+export function PromoPanel({ notify, books = [] }) {
+  // One entry per course: language editions share a code, so list only the main (first) edition.
+  const courses = books.filter(book => !book.editionGroup || books.find(item => item.editionGroup === book.editionGroup)?.id === book.id);
   const [list, setList] = useState(null);
   const [form, setForm] = useState(EMPTY_PROMO);
   const [editing, setEditing] = useState(null);
@@ -149,7 +152,7 @@ export function PromoPanel({ notify }) {
           <label className="field"><span className="field-label">Discount</span>
             <span className="inline-form">
               <input className="input" required type="number" min="0.01" step="0.01" max={form.type === 'percent' ? 100 : undefined} value={form.value} onChange={e => setForm({ ...form, value: e.target.value })} />
-              <select className="select" value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}><option value="percent">% off</option><option value="amount">$ off</option></select>
+              <select className="select" value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}><option value="percent">% off</option><option value="amount">{currentCurrency().symbol} off</option></select>
             </span>
           </label>
         </div>
@@ -157,6 +160,14 @@ export function PromoPanel({ notify }) {
           <label className="field"><span className="field-label">Expires <i>last day it works · empty = never</i></span><input className="input" type="date" value={form.expiresAt} onChange={e => setForm({ ...form, expiresAt: e.target.value })} /></label>
           <label className="field"><span className="field-label">How many people can use it <i>empty = unlimited</i></span><input className="input" type="number" min="1" step="1" value={form.maxUses} onChange={e => setForm({ ...form, maxUses: e.target.value })} /></label>
         </div>
+        <label className="field"><span className="field-label">Works on <i>choose a course to limit the code to it</i></span>
+          <select className="select" value={form.bookId || ''} onChange={e => setForm({ ...form, bookId: e.target.value })}>
+            <option value="">All courses — the whole cart</option>
+            {form.bookId && !courses.some(book => book.id === form.bookId) && <option value={form.bookId}>{list?.find(p => p.bookId === form.bookId)?.bookTitle || 'Selected course'}</option>}
+            {courses.map(book => <option key={book.id} value={book.id}>Only “{book.title}”{book.status !== 'published' ? ' (draft)' : ''}</option>)}
+          </select>
+          {form.bookId && <span className="field-hint">The discount applies only to this course (in either language). In a cart without it, the code is declined.</span>}
+        </label>
         <label className="check"><input type="checkbox" checked={form.active} onChange={e => setForm({ ...form, active: e.target.checked })} /> Active</label>
         <div className="inline-form">
           <button className="btn btn-primary" disabled={busy}>{editing ? 'Save changes' : 'Create promo code'}</button>
@@ -167,19 +178,20 @@ export function PromoPanel({ notify }) {
         <header className="panel-head"><div><h3>Promo codes</h3></div><span className="muted small">{list?.length || 0} codes</span></header>
         {!list ? <span className="spinner" /> : list.length ? (
           <div className="table-wrap"><table className="table">
-            <thead><tr><th>Code</th><th>Discount</th><th>Expires</th><th className="num">Used</th><th>Status</th><th /></tr></thead>
+            <thead><tr><th>Code</th><th>Discount</th><th>Works on</th><th>Expires</th><th className="num">Used</th><th>Status</th><th /></tr></thead>
             <tbody>{list.map(promo => {
               const problem = promoProblem(promo);
               return (
                 <tr key={promo.id}>
                   <td><code>{promo.code}</code></td>
-                  <td>{describePromo(promo)}</td>
+                  <td>{describePromo({ ...promo, bookTitle: null })}</td>
+                  <td>{promo.bookId ? <span dir="auto">{promo.bookTitle}</span> : <span className="muted">All courses</span>}</td>
                   <td>{promo.expiresAt ? new Date(promo.expiresAt).toLocaleDateString() : 'Never'}</td>
                   <td className="num">{promo.usedCount}{promo.maxUses ? ` / ${promo.maxUses}` : ''}</td>
                   <td>{problem ? <span className="badge badge-draft">{problem.replace('That promo code ', '').replace(/\.$/, '')}</span> : <span className="badge badge-published"><Check size={11} /> Usable</span>}</td>
                   <td className="row-actions">
                     <button className="btn btn-sm btn-quiet" onClick={() => toggle(promo)}>{promo.active ? 'Deactivate' : 'Activate'}</button>
-                    <button className="btn btn-sm btn-quiet" onClick={() => { setEditing(promo.id); setForm({ code: promo.code, type: promo.type, value: promo.value, expiresAt: dateInput(promo.expiresAt), maxUses: promo.maxUses ?? '', active: promo.active }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</button>
+                    <button className="btn btn-sm btn-quiet" onClick={() => { setEditing(promo.id); setForm({ code: promo.code, type: promo.type, value: promo.value, expiresAt: dateInput(promo.expiresAt), maxUses: promo.maxUses ?? '', active: promo.active, bookId: promo.bookId || '' }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</button>
                     <button className="icon-btn icon-btn-sm danger-text" onClick={() => remove(promo)} aria-label={`Delete ${promo.code}`}><Trash2 size={14} /></button>
                   </td>
                 </tr>

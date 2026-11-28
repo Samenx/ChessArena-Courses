@@ -32,7 +32,7 @@ export default function SiteFooter({ footer, brand, user, go, onReport, support,
             {brand.logoUrl ? <img src={brand.logoUrl} alt="" /> : <span className="brand-mark" aria-hidden="true">♞</span>}
             <b>{brand.name}</b>
           </span>
-          {footer.about && <p dir="auto">{footer.about}</p>}
+          {footer.about && <p dir="auto">{t(footer.about)}</p>}
           {socials.length > 0 && (
             <div className="foot-socials" aria-label={t('Follow us')}>
               {socials.map(key => {
@@ -48,7 +48,7 @@ export default function SiteFooter({ footer, brand, user, go, onReport, support,
         </div>
 
         {footer.columns.filter(column => column.links.some(visible)).map((column, i) => (
-          <nav key={i} className="foot-col" aria-label={column.title || undefined}>
+          <nav key={i} className="foot-col" aria-label={column.title ? t(column.title) : undefined}>
             {column.title && <h4>{t(column.title)}</h4>}
             <ul>
               {column.links.filter(visible).map(link => (

@@ -21,3 +21,30 @@ test('Arabic translates core navigation and declares RTL direction', () => {
   assert.equal(directionFor('ar'), 'rtl');
   assert.equal(directionFor('en'), 'ltr');
 });
+
+test('every phrase the learner screens pass to t() has an Arabic translation', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const root = path.dirname(new URL(import.meta.url).pathname);
+  // Learner-facing code. The admin Studio is English-only.
+  const dirs = ['app', 'store', 'reader', 'practice', 'ui'];
+  const files = dirs.flatMap(dir => fs.readdirSync(path.join(root, dir)).filter(name => /\.jsx?$/.test(name) && !/test/.test(name)).map(name => path.join(root, dir, name)));
+  const missing = [];
+  for (const file of files) {
+    const source = fs.readFileSync(file, 'utf8');
+    for (const match of source.matchAll(/\bt\('((?:[^'\\]|\\.)+)'/g)) {
+      const phrase = match[1].replace(/\\'/g, "'");
+      if (translate(phrase, 'ar') === phrase) missing.push(`${path.basename(file)}: ${phrase}`);
+    }
+    for (const match of source.matchAll(/\btn\([^,]+,\s*'((?:[^'\\]|\\.)+)',\s*'((?:[^'\\]|\\.)+)'/g)) {
+      for (const phrase of [match[1], match[2]]) if (translate(phrase, 'ar') === phrase) missing.push(`${path.basename(file)}: ${phrase}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test('placeholders are filled and server messages with names are translated', () => {
+  assert.equal(translate('Step {n} of {total}', 'ar', { n: 2, total: 9 }), 'الخطوة 2 من 9');
+  assert.equal(translate('Step {n} of {total}', 'en', { n: 2, total: 9 }), 'Step 2 of 9');
+  assert.match(translate('This promo code only works for “Tactics”. It cannot be used on the courses in your cart.', 'ar'), /«Tactics»/);
+});

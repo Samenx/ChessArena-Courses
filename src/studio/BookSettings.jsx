@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Check, CircleDot, ExternalLink, Globe, Plus, Star, Trash2, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, ArrowLeft, Check, CircleDot, ExternalLink, FileUp, Globe, Plus, Star, Trash2, X } from 'lucide-react';
 import { api, enc, uploadFile } from '../app/api.js';
 import { bookReadiness } from '../courses/steps.js';
 import { categoriesOf, formatHours } from '../courses/metadata.js';
@@ -8,6 +8,9 @@ import { discountOf, pricingFields } from '../commerce/discount.js';
 import { AutoTextarea } from './fields.jsx';
 import CoverDesigner from './CoverDesigner.jsx';
 import { useAutosave } from './useAutosave.js';
+import { parseBookText } from '../import/bookText.js';
+import { editionsOf, mainEdition } from '../courses/editions.js';
+import { currentCurrency, formatMoney } from '../commerce/money.js';
 
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 const BASE_CATEGORIES = ['Openings', 'Middlegame', 'Tactics', 'Strategy', 'Endgames'];
@@ -38,47 +41,104 @@ export function ReadinessList({ book, onOpenLesson, compact = false }) {
   );
 }
 
-/** Link this book with its translation, so one purchase opens both languages. */
-function EditionLink({ book, allBooks, refreshBooks, notify }) {
+/**
+ * The course in the other language, kept inside this book: upload the translated template file
+ * (or link a book you already have). Learners see the edition that matches the app language,
+ * and owning the course opens both.
+ */
+function EditionPanel({ book, allBooks, refreshBooks, notify, onOpenBook }) {
   const [busy, setBusy] = useState(false);
-  const linked = book.editions || [];
-  const otherLanguage = book.language === 'ar' ? 'English' : 'Arabic';
-  const candidates = allBooks.filter(other => other.id !== book.id && other.language !== book.language
-    && !(other.editions || []).some(item => item.language === book.language));
+  const [problems, setProblems] = useState(null); // { title, list }
+  const fileRef = useRef(null);
+  const main = mainEdition(book, allBooks);
+  const otherCode = book.language === 'ar' ? 'en' : 'ar';
+  const otherLanguage = otherCode === 'ar' ? 'Arabic' : 'English';
+  const edition = editionsOf(book, allBooks).find(item => item.id !== book.id && item.language === otherCode);
+  const candidates = allBooks.filter(other => other.id !== book.id && other.language !== book.language && !other.editionGroup);
+
+  if (main.id !== book.id) {
+    return (
+      <div className="field edition-panel">
+        <span className="field-label"><Globe size={13} /> {book.language === 'ar' ? 'Arabic' : 'English'} edition</span>
+        <p className="callout"><Globe size={16} /> This is the {book.language === 'ar' ? 'Arabic' : 'English'} version of “{main.title}”. Price, discount, level, categories, cover picture and publishing follow that book. Here you edit the translated title, description and lessons.</p>
+        <span className="inline-form"><button className="btn btn-sm" onClick={() => onOpenBook?.(main.id)}><ArrowLeft size={14} className="flip-rtl" /> Back to “{main.title}”</button></span>
+      </div>
+    );
+  }
+
   const link = async otherId => {
     setBusy(true);
     try {
       await api(`/api/books/${enc(book.id)}/edition`, { method: 'PUT', body: { otherId } });
       await refreshBooks?.();
-      notify?.(otherId ? 'The two editions are linked.' : 'The edition link was removed.');
+      notify?.(otherId ? `The ${otherLanguage} version is now part of this book.` : `The ${otherLanguage} version was detached. It is a separate book again.`);
     } catch (e) { notify?.(e.message); } finally { setBusy(false); }
   };
+
+  const upload = file => {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { notify?.('The file is larger than 5 MB.'); return; }
+    const reader = new FileReader();
+    reader.onerror = () => notify?.('The file could not be read.');
+    reader.onload = async () => {
+      const text = String(reader.result || '');
+      const parsed = parseBookText(text);
+      if (parsed.errors.length) { setProblems({ title: `${parsed.errors.length} problem${parsed.errors.length === 1 ? '' : 's'} in ${file.name}`, list: parsed.errors.slice(0, 50) }); return; }
+      if (edition && !window.confirm(`Replace all lessons of the ${otherLanguage} version with the content of ${file.name}?`)) return;
+      setProblems(null);
+      setBusy(true);
+      try {
+        const result = await api(`/api/books/${enc(book.id)}/edition/import`, { method: 'POST', body: { text, language: otherCode } });
+        await refreshBooks?.();
+        notify?.(result.replaced ? `The ${otherLanguage} version was replaced.` : `The ${otherLanguage} version was added to this book.`);
+      } catch (e) {
+        setProblems({ title: e.message, list: [] });
+      } finally { setBusy(false); }
+    };
+    reader.readAsText(file, 'utf-8');
+  };
+
+  const lessons = edition?.lessons?.length || 0;
   return (
-    <div className="field">
-      <span className="field-label"><Globe size={13} /> {otherLanguage} edition <i>optional</i></span>
-      {linked.length > 0 ? (
-        <ul className="edition-list">
-          {linked.map(item => (
-            <li key={item.id}>
-              <span className="badge">{item.language === 'ar' ? 'Arabic' : 'English'}</span>
-              <span>{item.title}</span>
-              <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => link(null)}><X size={13} /> Unlink</button>
-            </li>
-          ))}
-        </ul>
+    <div className="field edition-panel">
+      <span className="field-label"><Globe size={13} /> {otherLanguage} version <i>optional</i></span>
+      {edition ? (
+        <div className="edition-card">
+          <span className="badge">{otherLanguage}</span>
+          <span className="edition-card-main"><b dir="auto">{edition.title}</b><small className="muted">{edition.chapterList?.length || 0} chapters · {lessons} lessons</small></span>
+          <span className="inline-form">
+            <button className="btn btn-sm" disabled={busy} onClick={() => onOpenBook?.(edition.id)}>Edit its lessons</button>
+            <button className="btn btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}><FileUp size={14} /> Replace from a file</button>
+            <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => window.confirm(`Detach the ${otherLanguage} version? It becomes a separate book.`) && link(null)}><X size={13} /> Detach</button>
+          </span>
+        </div>
       ) : (
-        <select className="select" value="" disabled={busy || !candidates.length} onChange={e => e.target.value && link(e.target.value)}>
-          <option value="">{candidates.length ? `Link the ${otherLanguage} version of this book…` : `No ${otherLanguage} book to link yet`}</option>
-          {candidates.map(other => <option key={other.id} value={other.id}>{other.title}</option>)}
-        </select>
+        <div className="stack">
+          <span className="inline-form">
+            <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => fileRef.current?.click()}><FileUp size={14} /> {busy ? 'Uploading…' : `Upload the ${otherLanguage} version (.txt)`}</button>
+            {candidates.length > 0 && (
+              <select className="select select-sm" value="" disabled={busy} onChange={e => e.target.value && link(e.target.value)}>
+                <option value="">…or use a book you already have</option>
+                {candidates.map(other => <option key={other.id} value={other.id}>{other.title}</option>)}
+              </select>
+            )}
+          </span>
+        </div>
       )}
-      <span className="field-hint">Learners who own one edition can read both, and the book page offers a language switch. You can also import both files at once.</span>
+      <input ref={fileRef} type="file" hidden accept=".txt,.md,.text,text/plain" onChange={e => { upload(e.target.files?.[0]); e.target.value = ''; }} />
+      {problems && (
+        <div className="callout callout-bad edition-problems">
+          <b><AlertCircle size={15} /> {problems.title}</b>
+          {problems.list.length > 0 && <ul>{problems.list.map((p, i) => <li key={i}>Line {p.line}: {p.message}</li>)}</ul>}
+        </div>
+      )}
+      <span className="field-hint">Write the translation with the same template. When a learner uses the app in {otherLanguage}, this course opens in {otherLanguage}; buying it once opens both languages. Price, cover and publishing are shared.</span>
     </div>
   );
 }
 
 const pricingForm = book => { const d = discountOf(book); return { regular: d.regular, discountMode: d.mode, discountValue: d.value }; };
-const money = n => `$${n.toFixed(2)}`;
+const money = n => formatMoney(n);
 
 /** Regular price plus an optional discount, given as a new price or a percentage. */
 function PriceField({ form, set }) {
@@ -97,7 +157,7 @@ function PriceField({ form, set }) {
   };
   return (
     <div className="field price-field">
-      <span className="field-label">Price (USD) <i>0 = free</i></span>
+      <span className="field-label">Price ({currentCurrency().code}) <i>0 = free</i></span>
       <div className="price-inputs">
         <input className="input" type="number" min="0" step="0.01" value={form.regular} onChange={e => set('regular', e.target.value)} aria-label="Regular price" />
         <select className="select" value={form.discountMode} onChange={e => changeMode(e.target.value)} aria-label="Discount" disabled={!regular && form.discountMode === 'none'}>
@@ -109,7 +169,7 @@ function PriceField({ form, set }) {
           <span className="price-discount-input">
             <input className={`input ${invalid ? 'is-invalid' : ''}`} type="number" min="0" step={percent ? 1 : 0.01} max={percent ? 100 : undefined}
               value={form.discountValue} onChange={e => set('discountValue', e.target.value)} aria-label={percent ? 'Percentage off' : 'New price'} placeholder={percent ? '20' : '19.99'} />
-            <span className="price-unit">{percent ? '% off' : 'USD'}</span>
+            <span className="price-unit">{percent ? '% off' : currentCurrency().symbol}</span>
           </span>
         )}
       </div>
@@ -122,7 +182,7 @@ function PriceField({ form, set }) {
   );
 }
 
-export default function BookSettings({ brandLogo, book, allBooks = [], refreshBooks, notify, onSaved, onSaveState, onDelete, onViewPage, onOpenLesson, onPublish, onUnpublish }) {
+export default function BookSettings({ brandLogo, book, allBooks = [], refreshBooks, onOpenBook, notify, onSaved, onSaveState, onDelete, onViewPage, onOpenLesson, onPublish, onUnpublish }) {
   const [form, setForm] = useState(() => ({
     title: book.title || '', author: book.author || '', description: book.description || '',
     objectives: (book.objectives || []).join('\n'),
@@ -263,7 +323,7 @@ export default function BookSettings({ brandLogo, book, allBooks = [], refreshBo
             </label>
           </div>
           <PriceField form={form} set={set} />
-          <EditionLink book={book} allBooks={allBooks} refreshBooks={refreshBooks} notify={notify} />
+          <EditionPanel book={book} allBooks={allBooks} refreshBooks={refreshBooks} notify={notify} onOpenBook={onOpenBook} />
           <div className="field">
             <span className="field-label">Cover</span>
             <div className="cover-field">

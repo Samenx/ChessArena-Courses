@@ -1,3 +1,4 @@
+import { t, tn } from '../i18n.js';
 export function normalizeObjectives(value) {
   if (!Array.isArray(value) || value.length > 20) {
     throw new Error('Learning objectives must be a list of at most 20 items.');
@@ -43,6 +44,6 @@ export function normalizeHours(value) {
 export function formatHours(hours) {
   const n = Number(hours);
   if (hours === null || hours === undefined || hours === '' || !Number.isFinite(n) || n <= 0) return '';
-  if (n < 1) return `${Math.round(n * 60)} min`;
-  return `${Number.isInteger(n) ? n : n.toFixed(1)} ${n === 1 ? 'hour' : 'hours'}`;
+  if (n < 1) return t('{n} min', { n: Math.round(n * 60) });
+  return tn(n, '{n} hour', '{n} hours', { n: Number.isInteger(n) ? n : n.toFixed(1) });
 }

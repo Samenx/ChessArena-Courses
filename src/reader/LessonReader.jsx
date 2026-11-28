@@ -3,7 +3,8 @@ import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, Check, Flag, List, Lock
 import { playCompleteSound, setSoundEnabled, soundEnabled } from '../ui/sound.js';
 import { isGraded, stepsFromLesson } from '../courses/steps.js';
 import { completedExerciseIds, completedLessonIds, lessonIsComplete } from '../progress/completion.js';
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
+import { formatHours } from '../courses/metadata.js';
 import Prose from '../ui/Prose.jsx';
 import StepView from './StepView.jsx';
 
@@ -22,7 +23,7 @@ export function ContentsDrawer({ book, currentId, progress, onOpen, onClose, can
       <aside className="drawer" aria-label={t('Contents')}>
         <header>
           <div><small>{t('Contents')}</small><b>{book.title}</b></div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
+          <button className="icon-btn" onClick={onClose} aria-label={t('Close')}><X size={18} /></button>
         </header>
         <div className="drawer-body">
           {(book.chapterList || []).map((chapter, c) => (
@@ -71,12 +72,12 @@ function NotesDrawer({ book, notes, lesson, stepIndex, stepTitle, onSave, onDele
       <aside className="drawer" aria-label={t('Notes and bookmarks')}>
         <header>
           <div><small>{t('Notes and bookmarks')}</small><b>{book.title}</b></div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
+          <button className="icon-btn" onClick={onClose} aria-label={t('Close')}><X size={18} /></button>
         </header>
         <div className="drawer-body">
           <form className="note-form" onSubmit={add}>
             <label className="field">
-              <span className="field-label">{t('Note on this step')} <i>{lesson.title} · {t('Step')} {stepIndex + 1}</i></span>
+              <span className="field-label">{t('Note on this step')} <i>{lesson.title} · {t('Step {n}', { n: stepIndex + 1 })}</i></span>
               <textarea className="input textarea" rows={3} value={text} onChange={e => setText(e.target.value)} maxLength={5000} placeholder={t('What do you want to remember here?')} dir="auto" />
             </label>
             <button className="btn btn-primary btn-sm" disabled={busy || !text.trim()}>{t('Save note')}</button>
@@ -91,7 +92,7 @@ function NotesDrawer({ book, notes, lesson, stepIndex, stepTitle, onSave, onDele
                     <button className="note-open" disabled={index < 0} onClick={() => onOpenAt(index, note.stepIndex)}>
                       {note.kind === 'bookmark' ? <BookmarkCheck size={15} /> : <NotebookPen size={15} />}
                       <span>
-                        <small className="muted">{target?.title || t('Removed lesson')} · {t('Step')} {note.stepIndex + 1}{note.stepTitle ? ` · ${note.stepTitle}` : ''}</small>
+                        <small className="muted">{target?.title || t('Removed lesson')} · {t('Step {n}', { n: note.stepIndex + 1 })}{note.stepTitle ? ` · ${note.stepTitle}` : ''}</small>
                         {note.kind === 'note' ? <span className="note-body" dir="auto">{note.body}</span> : <span className="note-body">{t('Bookmark')}</span>}
                       </span>
                     </button>
@@ -176,7 +177,7 @@ export default function LessonReader({
   const footer = (
     <nav className="step-nav" aria-label={t('Lesson navigation')}>
       <button className="btn btn-quiet" disabled={stepIndex === 0} onClick={() => goStep(stepIndex - 1)}><ArrowLeft size={16} className="flip-rtl" /> {t('Back')}</button>
-      <span className="step-count">{t('Step')} {Math.min(stepIndex + 1, steps.length || 1)} / {steps.length || 1}</span>
+      <span className="step-count">{t('Step {n} of {total}', { n: Math.min(stepIndex + 1, steps.length || 1), total: steps.length || 1 })}</span>
       {isExercise && !isSolved(step.id)
         ? <button className="btn btn-quiet" onClick={() => { onTrack?.('exercise_skip', { lessonId: lesson.id, stepId: step.id }); if (isLast) finish(); else goStep(stepIndex + 1); }}>{t('Skip for now')}</button>
         : <button className="btn btn-primary" onClick={() => (isLast ? finish() : goStep(stepIndex + 1))}>{isLast ? t('Finish lesson') : t('Continue')} <ArrowRight size={16} className="flip-rtl" /></button>}
@@ -193,20 +194,20 @@ export default function LessonReader({
       <section className="finish">
         <span className="finish-mark is-open" aria-hidden="true">♙</span>
         <h1>{t('Almost there')}</h1>
-        <p>{openExercises.length === 1 ? t('One exercise in this lesson is still open.') : `${openExercises.length} ${t('exercises in this lesson are still open.')}`} {t('Solve them to complete the lesson.')}</p>
+        <p>{openExercises.length === 1 ? t('One exercise in this lesson is still open. Solve it to complete the lesson.') : t('{n} exercises in this lesson are still open. Solve them to complete the lesson.', { n: openExercises.length })}</p>
         <ul className="finish-open">
           {openExercises.map(item => (
-            <li key={item.id}><button className="btn" onClick={() => { setFinished(false); goStep(steps.indexOf(item)); }}>{item.title || `${t('Step')} ${steps.indexOf(item) + 1}`} <ArrowRight size={15} className="flip-rtl" /></button></li>
+            <li key={item.id}><button className="btn" onClick={() => { setFinished(false); goStep(steps.indexOf(item)); }}>{item.title || t('Step {n}', { n: steps.indexOf(item) + 1 })} <ArrowRight size={15} className="flip-rtl" /></button></li>
           ))}
         </ul>
         <button className="btn btn-quiet" onClick={finishAnyway}>{t('Finish the lesson anyway')}</button>
-        {book.badge && <p className="muted small">{t('Open quizzes count against the badge')} “{book.badge.name}”: {t('you need')} {book.badge.threshold}% {t('of the quizzes')}{book.badge.requireFinal ? ` ${t('and the final quiz')}` : ''}.</p>}
+        {book.badge && <p className="muted small">{book.badge.requireFinal ? t('Open quizzes count against the badge “{name}”: you need {pct}% of the quizzes and the final quiz.', { name: book.badge.name, pct: book.badge.threshold }) : t('Open quizzes count against the badge “{name}”: you need {pct}% of the quizzes.', { name: book.badge.name, pct: book.badge.threshold })}</p>}
       </section>
     ) : sampleOnly ? (
       <section className="finish">
         <span className="finish-mark" aria-hidden="true"><Sparkles size={32} /></span>
         <h1>{t('That was a free sample')}</h1>
-        <p className="finish-sub">{t('Liked it? The whole course has')} {book.lessons.length} {t('lessons')}{book.expectedHours ? ` · ${book.expectedHours} h` : ''}.</p>
+        <p className="finish-sub">{tn(book.lessons.length, 'Liked it? The whole course has {n} lesson.', 'Liked it? The whole course has {n} lessons.')}{book.expectedHours ? ` ${t('About {hours} to finish', { hours: formatHours(book.expectedHours) })}.` : ''}</p>
         <div className="finish-actions">
           {onEnroll && <button className="btn btn-primary btn-lg" onClick={onEnroll}>{enrollLabel || t('Get the full course')} <ArrowRight size={17} className="flip-rtl" /></button>}
           {nextOpenable && <button className="btn btn-lg" onClick={() => onOpenLesson(lessonIndex + 1)}>{t('Next free lesson')}: {nextLesson.title}</button>}
@@ -217,7 +218,7 @@ export default function LessonReader({
       <section className="finish">
         <span className="finish-mark" aria-hidden="true">{courseDone ? '♔' : <Check size={34} strokeWidth={2.5} />}</span>
         <h1>{courseDone ? t('Course complete') : t('Lesson complete')}</h1>
-        <p className="finish-sub">{courseDone ? `${t('You have finished every lesson in')} ${book.title}.` : lesson.title}</p>
+        <p className="finish-sub">{courseDone ? t('You have finished every lesson in {title}.', { title: book.title }) : lesson.title}</p>
         <dl className="finish-stats">
           <div><dt>{t('Steps')}</dt><dd>{steps.length}</dd></div>
           {exerciseSteps.length > 0 && <div><dt>{t('Exercises solved')}</dt><dd>{exerciseSteps.filter(item => isSolved(item.id)).length} / {exerciseSteps.length}</dd></div>}
@@ -258,7 +259,7 @@ export default function LessonReader({
       <header className="reader-bar">
         <button className="btn btn-quiet btn-sm" onClick={onExit}><ArrowLeft size={16} className="flip-rtl" /> <span className="reader-book">{book.title}</span></button>
         <div className="reader-where">
-          <small>{where.chapter && !/^chapter \d+$/i.test(where.chapter.title.trim()) ? `${t('Chapter')} ${where.chapterNumber} · ${where.chapter.title}` : `${t('Chapter')} ${where.chapterNumber}`}</small>
+          <small>{where.chapter && !/^chapter \d+$/i.test(where.chapter.title.trim()) ? `${t('Chapter {n}', { n: where.chapterNumber })} · ${where.chapter.title}` : t('Chapter {n}', { n: where.chapterNumber })}</small>
           <b>{lesson.title}</b>
         </div>
         <span className="reader-tools">
@@ -283,8 +284,8 @@ export default function LessonReader({
                 role="listitem"
                 className={`seg ${index === stepIndex ? 'is-current' : ''} ${done ? 'is-done' : ''} ${exercise ? 'is-exercise' : ''} ${marked ? 'is-marked' : ''}`}
                 onClick={() => goStep(index)}
-                title={`${t('Step')} ${index + 1}${item.title ? ` · ${item.title}` : ''}`}
-                aria-label={`${t('Step')} ${index + 1}`}
+                title={`${t('Step {n}', { n: index + 1 })}${item.title ? ` · ${item.title}` : ''}`}
+                aria-label={t('Step {n}', { n: index + 1 })}
               />
             );
           })}

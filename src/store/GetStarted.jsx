@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, BookOpen, Check, Medal, PlayCircle, Target } from 'lucide-react';
 import { categoriesOf, formatHours } from '../courses/metadata.js';
 import { firstPreviewLesson, recommendBooks } from '../courses/recommend.js';
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 import { BookCover, EmptyState, Price } from '../ui/common.jsx';
 
 const LEVELS = [
@@ -53,7 +53,7 @@ export default function GetStarted({ books, prefs, setPrefs, user, go, openBook,
             ))}
           </div>
           <h2>{t('What do you want to get better at?')} <small className="muted">{t('choose any')}</small></h2>
-          <div className="chips">{categories.map(name => <button key={name} className={`chip ${interests.includes(name) ? 'is-on' : ''}`} aria-pressed={interests.includes(name)} onClick={() => toggle(name)}>{name}</button>)}</div>
+          <div className="chips">{categories.map(name => <button key={name} className={`chip ${interests.includes(name) ? 'is-on' : ''}`} aria-pressed={interests.includes(name)} onClick={() => toggle(name)}>{t(name)}</button>)}</div>
           <div className="onboard-actions"><button className="btn btn-primary btn-lg" disabled={!level} onClick={confirm}>{t('Show my courses')} <ArrowRight size={17} className="flip-rtl" /></button><button className="btn btn-quiet" onClick={() => setStage(0)}>{t('Back')}</button></div>
         </section>
       )}
@@ -61,7 +61,7 @@ export default function GetStarted({ books, prefs, setPrefs, user, go, openBook,
       {stage === 2 && (
         <section className="onboard-card">
           <h1>{t('Courses that fit you')}</h1>
-          <p className="muted">{level ? `${t(level)}${interests.length ? ` · ${interests.join(', ')}` : ''}` : ''} <button className="link" onClick={() => setStage(1)}>{t('Change')}</button></p>
+          <p className="muted">{level ? `${t(level)}${interests.length ? ` · ${interests.map(name => t(name)).join('، ')}` : ''}` : ''} <button className="link" onClick={() => setStage(1)}>{t('Change')}</button></p>
           {picks.length ? (
             <ul className="onboard-picks">
               {picks.map((book, i) => {
@@ -72,7 +72,7 @@ export default function GetStarted({ books, prefs, setPrefs, user, go, openBook,
                     <div>
                       {i === 0 && <span className="eyebrow">{t('Best match')}</span>}
                       <b>{book.title}</b>
-                      <small className="muted">{book.level} · {book.lessons.length} {t('lessons')}{formatHours(book.expectedHours) ? ` · ${formatHours(book.expectedHours)}` : ''}</small>
+                      <small className="muted">{t(book.level)} · {tn(book.lessons.length, '{n} lesson', '{n} lessons')}{formatHours(book.expectedHours) ? ` · ${formatHours(book.expectedHours)}` : ''}</small>
                       <Price book={book} />
                     </div>
                     <div className="onboard-pick-actions">

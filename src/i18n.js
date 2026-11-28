@@ -1,3 +1,5 @@
+import { AR_EXTRA, AR_PATTERNS } from './i18n.ar.js';
+
 const ar = {
   'Course store':'متجر الدورات','Inside the course':'محتويات الدورة','Interactive lesson':'درس تفاعلي','Study at your pace':'تعلّم بإيقاعك','Chapter contents':'محتويات الفصل','This course has no lesson content yet.':'لا يحتوي هذا الدرس على محتوى بعد.','Position':'الموقف','White to move':'الأبيض يلعب','Black to move':'الأسود يلعب','Chess exercise':'تمرين شطرنج','Line complete':'اكتمل الخط','Play the move you think is best':'العب النقلة الأفضل في رأيك','Choose a move on the board.':'اختر نقلة على الرقعة.','Exercise complete.':'اكتمل التمرين.','Exercise completed earlier.':'أكملت التمرين سابقًا.','Completed':'مكتمل','move played':'نقلة لُعبت','moves played':'نقلات لُعبت','One correct move:':'إحدى النقلات الصحيحة:','COMPLETE':'مكتمل','YOUR TURN':'دورك','Previous decision':'القرار السابق','Restart exercise':'أعد التمرين','Try the position':'جرّب الوضعية','What you’ll learn':'ما ستتعلمه','Lifetime access · Digital course':'وصول دائم · دورة رقمية','Course overview':'نظرة عامة على الدورة','Study each page in order, or choose a page below.':'ادرس الصفحات بالترتيب أو اختر صفحة أدناه.','POSITION IDEA':'فكرة الوضعية','MAIN LINE':'الخط الرئيسي','Replay main line':'أعد تشغيل الخط الرئيسي','Recall this line':'تذكّر هذا الخط','Start line training':'ابدأ التدريب على الخط','Next lesson':'الدرس التالي','Finish course':'إنهاء الدورة','Previous':'السابق','Free':'مجانًا','Enroll free':'التحق مجانًا','New course':'دورة جديدة','Course contents':'محتويات الدورة','About this course':'عن هذه الدورة','Course language':'لغة الدورة','guided lessons':'دروس إرشادية','chapters':'فصول','level':'المستوى',
   'Courses':'الدورات','My Library':'مكتبتي','Study':'تعلّم','Practice':'تدريب','Admin studio':'استوديو الإدارة',
@@ -22,16 +24,47 @@ const ar = {
   'Page':'الصفحة','of':'من','Lesson pages':'صفحات الدرس','Previous page':'الصفحة السابقة','Next page':'الصفحة التالية','Exercise completed':'اكتمل التمرين','Your cart':'سلة التسوق'
 };
 
-export function translate(value, language='en') {
-  return language === 'ar' ? (ar[value] || value) : value;
+Object.assign(ar, AR_EXTRA);
+
+/** Fill {name} placeholders. */
+const fill = (text, params) => (params ? String(text).replace(/\{(\w+)\}/g, (m, key) => (params[key] ?? m)) : text);
+
+/**
+ * Translate a phrase. Unknown text (an author's own words) comes back unchanged.
+ * Phrases with variable parts use placeholders: t('{n} lessons', { n: 4 }).
+ * Messages that arrive whole from the server are matched against AR_PATTERNS.
+ */
+export function translate(value, language = 'en', params) {
+  if (language !== 'ar' || typeof value !== 'string') return fill(value, params);
+  if (ar[value]) return fill(ar[value], params);
+  for (const [pattern, replacement] of AR_PATTERNS) if (pattern.test(value)) return value.replace(pattern, replacement);
+  return fill(value, params);
 }
 
 /** Translate using the document's current language; safe to call from any component. */
-export function t(value) {
+export function t(value, params) {
   const language = typeof document !== 'undefined' && document.documentElement.lang === 'ar' ? 'ar' : 'en';
-  return translate(value, language);
+  return translate(value, language, params);
+}
+
+/** Pick the singular or plural phrase, then translate it. Arabic uses its own wording for 1, 2 and many. */
+export function tn(count, one, many, params = {}) {
+  return t(Number(count) === 1 ? one : many, { n: count, ...params });
 }
 
 export function directionFor(language) {
   return language === 'ar' ? 'rtl' : 'ltr';
+}
+
+const AUTHORED_KEYS = new Set(['title', 'subtitle', 'text', 'body', 'label', 'caption', 'explanation', 'incorrectFeedback', 'hint', 'feedback', 'question', 'answer', 'about', 'prompt']);
+
+/**
+ * Translate the built-in default wording inside admin-editable content (home page, footer, FAQ).
+ * Text the admin wrote themselves is not in the dictionary, so it is shown exactly as written.
+ */
+export function tDeep(value, key = '') {
+  if (typeof value === 'string') return AUTHORED_KEYS.has(key) ? t(value) : value;
+  if (Array.isArray(value)) return value.map(item => tDeep(item, key));
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, tDeep(v, k)]));
+  return value;
 }

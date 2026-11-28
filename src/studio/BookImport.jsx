@@ -8,6 +8,7 @@ import { moveLabel, uuid } from '../lib/chess.js';
 import LessonReader from '../reader/LessonReader.jsx';
 import MiniBoard from '../ui/MiniBoard.jsx';
 import { BookCover } from '../ui/common.jsx';
+import { formatMoney } from '../commerce/money.js';
 
 const KIND_ICON = { explain: FileText, exercise: Target, quiz: ListChecks, media: ImageIcon };
 
@@ -210,7 +211,7 @@ export function Importer({ onBack, onCreated, notify }) {
               <section className="import-summary">
                 <BookCover book={previewBook} size="sm" />
                 <div className="import-summary-main">
-                  <span className="eyebrow">{previewBook.category} · {previewBook.level} · {previewBook.language === 'ar' ? 'Arabic' : 'English'} · {Number(previewBook.price) ? `$${Number(previewBook.price).toFixed(2)}` : 'Free'}</span>
+                  <span className="eyebrow">{previewBook.category} · {previewBook.level} · {previewBook.language === 'ar' ? 'Arabic' : 'English'} · {Number(previewBook.price) ? formatMoney(previewBook.price) : 'Free'}</span>
                   <h2>{previewBook.title}</h2>
                   {previewBook.author && <p className="muted">by {previewBook.author}</p>}
                   <ul className="import-stats">

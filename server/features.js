@@ -4,7 +4,8 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { badgeStatus } from '../src/courses/badge.js';
-import { applyPromo, describePromo, normalizePromoCode, normalizePromoInput, promoProblem } from '../src/commerce/promo.js';
+import { applyPromo, describePromo, eligibleItems, normalizePromoCode, normalizePromoInput, promoProblem } from '../src/commerce/promo.js';
+import { formatMoney, normalizeCurrency } from '../src/commerce/money.js';
 
 export const EVENT_NAMES = new Set([
   'visit', 'signup_view', 'signup_complete', 'signin_complete', 'onboarding_pick', 'search',
@@ -64,14 +65,39 @@ async function cartSubtotal(pool, key) {
   return { items: rows, subtotal: rows.reduce((sum, row) => sum + Number(row.price), 0) };
 }
 
+async function siteCurrency(db) {
+  const { rows } = await db.query("SELECT value FROM app_settings WHERE key='currency'");
+  try { return normalizeCurrency(rows[0]?.value); } catch { return normalizeCurrency(null); }
+}
+
 async function findPromo(db, code, lock = false) {
   const { rows } = await db.query(
-    `SELECT id,code,discount_type AS type,discount_value AS value,expires_at AS "expiresAt",max_uses AS "maxUses",used_count AS "usedCount",active
+    `SELECT id,code,discount_type AS type,discount_value AS value,expires_at AS "expiresAt",max_uses AS "maxUses",used_count AS "usedCount",active,
+       book_id AS "bookId",(SELECT b.title FROM books b WHERE b.id=promo_codes.book_id) AS "bookTitle"
      FROM promo_codes WHERE UPPER(code)=UPPER($1)${lock ? ' FOR UPDATE' : ''}`, [code]);
   return rows[0] ? { ...rows[0], value: Number(rows[0].value) } : null;
 }
 
-const PROMO_COLUMNS = `id,code,discount_type AS type,discount_value::float AS value,expires_at AS "expiresAt",max_uses AS "maxUses",used_count AS "usedCount",active,created_at AS "createdAt"`;
+const PROMO_COLUMNS = `id,code,discount_type AS type,discount_value::float AS value,expires_at AS "expiresAt",max_uses AS "maxUses",used_count AS "usedCount",active,created_at AS "createdAt",book_id AS "bookId",(SELECT b.title FROM books b WHERE b.id=promo_codes.book_id) AS "bookTitle"`;
+
+/**
+ * The part of the cart a promo may discount. A code limited to one course covers that course in
+ * any language edition; if none of it is in the cart the code is declined.
+ */
+async function promoTarget(db, promo, items) {
+  if (!promo.bookId) return { eligible: items.reduce((sum, row) => sum + Number(row.price), 0) };
+  const { rows } = await db.query(
+    'SELECT id FROM books WHERE id=$1 OR (edition_group IS NOT NULL AND edition_group=(SELECT edition_group FROM books WHERE id=$1))', [promo.bookId]);
+  const matching = eligibleItems(items, promo, rows.map(row => row.id));
+  if (!matching.length) return { error: `This promo code only works for “${promo.bookTitle || 'another course'}”. It cannot be used on the courses in your cart.` };
+  return { eligible: matching.reduce((sum, row) => sum + Number(row.price), 0) };
+}
+
+async function promoBookError(db, bookId) {
+  if (!bookId) return '';
+  const { rowCount } = await db.query('SELECT 1 FROM books WHERE id=$1', [bookId]);
+  return rowCount ? '' : 'The selected course no longer exists.';
+}
 
 function googleConfig(req) {
   const clientId = process.env.GOOGLE_CLIENT_ID, secret = process.env.GOOGLE_CLIENT_SECRET;
@@ -168,7 +194,10 @@ export async function handleFeatureRoute(req, res, url, ctx) {
   if (method === 'POST' && pathname === '/api/admin/promos') {
     if (!await requireAdmin(req, res)) return true;
     let promo; try { promo = normalizePromoInput(await body(req)); } catch (error) { send(res, 400, { error: error.message }); return true; }
-    const { rows } = await pool.query(`INSERT INTO promo_codes(code,discount_type,discount_value,expires_at,max_uses,active) VALUES($1,$2,$3,$4,$5,$6) RETURNING ${PROMO_COLUMNS}`, [promo.code, promo.type, promo.value, promo.expiresAt, promo.maxUses, promo.active]);
+    const bookError = await promoBookError(pool, promo.bookId); if (bookError) { send(res, 400, { error: bookError }); return true; }
+    const taken = await pool.query('SELECT 1 FROM promo_codes WHERE UPPER(code)=UPPER($1)', [promo.code]);
+    if (taken.rowCount) { send(res, 409, { error: `The code ${promo.code} already exists.` }); return true; }
+    const { rows } = await pool.query(`INSERT INTO promo_codes(code,discount_type,discount_value,expires_at,max_uses,active,book_id) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING ${PROMO_COLUMNS}`, [promo.code, promo.type, promo.value, promo.expiresAt, promo.maxUses, promo.active, promo.bookId]);
     send(res, 201, rows[0]);
     return true;
   }
@@ -181,7 +210,8 @@ export async function handleFeatureRoute(req, res, url, ctx) {
       return true;
     }
     let promo; try { promo = normalizePromoInput(await body(req)); } catch (error) { send(res, 400, { error: error.message }); return true; }
-    const { rows } = await pool.query(`UPDATE promo_codes SET code=$2,discount_type=$3,discount_value=$4,expires_at=$5,max_uses=$6,active=$7 WHERE id=$1 RETURNING ${PROMO_COLUMNS}`, [m[1], promo.code, promo.type, promo.value, promo.expiresAt, promo.maxUses, promo.active]);
+    const bookError = await promoBookError(pool, promo.bookId); if (bookError) { send(res, 400, { error: bookError }); return true; }
+    const { rows } = await pool.query(`UPDATE promo_codes SET code=$2,discount_type=$3,discount_value=$4,expires_at=$5,max_uses=$6,active=$7,book_id=$8 WHERE id=$1 RETURNING ${PROMO_COLUMNS}`, [m[1], promo.code, promo.type, promo.value, promo.expiresAt, promo.maxUses, promo.active, promo.bookId]);
     rows.length ? send(res, 200, rows[0]) : send(res, 404, { error: 'Promo code not found.' });
     return true;
   }
@@ -196,8 +226,10 @@ export async function handleFeatureRoute(req, res, url, ctx) {
       const used = await pool.query('SELECT 1 FROM promo_redemptions WHERE promo_id=$1 AND user_id=$2', [promo.id, user.id]);
       if (used.rowCount) { send(res, 409, { error: 'You have already used this promo code.' }); return true; }
     }
-    const { subtotal } = await cartSubtotal(pool, userCartKey(user, clientId));
-    send(res, 200, { code: promo.code, type: promo.type, value: promo.value, description: describePromo(promo), ...applyPromo(subtotal, promo) });
+    const { items, subtotal } = await cartSubtotal(pool, userCartKey(user, clientId));
+    const target = await promoTarget(pool, promo, items);
+    if (target.error) { send(res, 409, { error: target.error }); return true; }
+    send(res, 200, { code: promo.code, type: promo.type, value: promo.value, bookId: promo.bookId, bookTitle: promo.bookTitle, description: describePromo(promo), ...applyPromo(subtotal, promo, target.eligible) });
     return true;
   }
   if (method === 'POST' && pathname === '/api/orders') {
@@ -216,16 +248,19 @@ export async function handleFeatureRoute(req, res, url, ctx) {
       if (used.rowCount) { await client.query('ROLLBACK'); send(res, 409, { error: 'You have already used this promo code.' }); return true; }
       const { items, subtotal } = await cartSubtotal(client, key);
       if (!items.length) { await client.query('ROLLBACK'); send(res, 400, { error: 'Your cart is empty.' }); return true; }
-      const price = applyPromo(subtotal, promo);
+      const target = await promoTarget(client, promo, items);
+      if (target.error) { await client.query('ROLLBACK'); send(res, 409, { error: target.error }); return true; }
+      const price = applyPromo(subtotal, promo, target.eligible);
+      const currency = await siteCurrency(client);
       if (price.total > 0) {
         await client.query('ROLLBACK');
-        send(res, 503, { error: `With ${promo.code} the total is $${price.total.toFixed(2)}. Paid checkout is unavailable until a payment provider is configured; the code will apply when it is.` });
+        send(res, 503, { error: `With ${promo.code} the total is ${formatMoney(price.total, currency)}. Paid checkout is unavailable until a payment provider is configured; the code will apply when it is.` });
         return true;
       }
       const number = `CA-${Date.now().toString(36).toUpperCase()}-${randomBytes(2).toString('hex').toUpperCase()}`;
       const { rows: [order] } = await client.query(
-        `INSERT INTO orders(order_number,customer_email,client_key,user_id,status,currency,subtotal,promo_id,discount) VALUES($1,$2,$3,$4,'paid','USD',$5,$6,$7) RETURNING id`,
-        [number, user.email, key, user.id, price.subtotal, promo.id, price.discount]);
+        `INSERT INTO orders(order_number,customer_email,client_key,user_id,status,currency,subtotal,promo_id,discount) VALUES($1,$2,$3,$4,'paid',$8,$5,$6,$7) RETURNING id`,
+        [number, user.email, key, user.id, price.subtotal, promo.id, price.discount, currency.code]);
       for (const item of items) {
         await client.query('INSERT INTO order_items(order_id,book_id,title_at_purchase,unit_price) VALUES($1,$2,$3,$4)', [order.id, item.id, item.title, item.price]);
         await client.query('INSERT INTO purchases(client_key,user_id,book_id,order_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING', [key, user.id, item.id, order.id]);

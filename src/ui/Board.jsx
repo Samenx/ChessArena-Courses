@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
 import { safeGame } from '../lib/chess.js';
 import { playCaptureSound, playMoveSound } from './sound.js';
+import { t } from '../i18n.js';
 
 /** The legal move that turns `before` into `after`, if they are exactly one move apart. */
 function singleMoveBetween(before, after) {
@@ -81,7 +82,7 @@ export default function Board({
 
   const draggable = Boolean(onMove) && (free || Boolean(movable));
   return (
-    <div className={`board board-${size}`} aria-label={label || 'Chessboard'} role="group" dir="ltr">
+    <div className={`board board-${size}`} aria-label={label || t('Chessboard')} role="group" dir="ltr">
       <Chessboard
         id={id}
         position={fen}

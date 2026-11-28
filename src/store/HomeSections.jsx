@@ -3,7 +3,7 @@ import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { homeSections } from '../branding/home.js';
 import { categoriesOf } from '../courses/metadata.js';
 import { recommendBooks } from '../courses/recommend.js';
-import { t } from '../i18n.js';
+import { t, tDeep } from '../i18n.js';
 import ExerciseStep from '../reader/ExerciseStep.jsx';
 import Prose, { InlineText } from '../ui/Prose.jsx';
 import { BookCover, EmptyState, Progress } from '../ui/common.jsx';
@@ -60,9 +60,9 @@ function Slider({ content, follow }) {
       ))}
       {slides.length > 1 && (
         <>
-          <button className="hs-slider-arrow is-prev" onClick={() => go(index - 1)} aria-label="Previous slide"><ChevronLeft size={22} className="flip-rtl" /></button>
-          <button className="hs-slider-arrow is-next" onClick={() => go(index + 1)} aria-label="Next slide"><ChevronRight size={22} className="flip-rtl" /></button>
-          <div className="hs-dots">{slides.map((_, i) => <button key={i} className={i === index ? 'is-on' : ''} onClick={() => go(i)} aria-label={`Slide ${i + 1}`} />)}</div>
+          <button className="hs-slider-arrow is-prev" onClick={() => go(index - 1)} aria-label={t('Previous slide')}><ChevronLeft size={22} className="flip-rtl" /></button>
+          <button className="hs-slider-arrow is-next" onClick={() => go(index + 1)} aria-label={t('Next slide')}><ChevronRight size={22} className="flip-rtl" /></button>
+          <div className="hs-dots">{slides.map((_, i) => <button key={i} className={i === index ? 'is-on' : ''} onClick={() => go(i)} aria-label={t('Slide {n}', { n: i + 1 })} />)}</div>
         </>
       )}
     </div>
@@ -87,15 +87,15 @@ function CourseShelf({ content, books, prefs, follow, renderCard }) {
           {content.showAllLink && <button className="link" onClick={() => follow('store')}>{t('Browse all courses')} <ArrowRight size={14} className="flip-rtl" /></button>}
         </header>
       )}
-      {list.length ? <div className="book-grid">{list.map(renderCard)}</div> : <EmptyState title="The shelves are being stocked">New courses will appear here soon.</EmptyState>}
+      {list.length ? <div className="book-grid">{list.map(renderCard)}</div> : <EmptyState title={t('The shelves are being stocked')}>{t('New courses will appear here soon.')}</EmptyState>}
     </>
   );
 }
 
 /** Renders the admin-built home page. Also used, unchanged, as the live preview in Site settings. */
 export default function HomeSections({ home, books, user, owned = [], progressFor = () => null, heroImage, follow, continueBook, renderCard, prefs = {}, preview = false, selectedId, onSelect }) {
-  const sections = homeSections(home);
-  const puzzle = useMemo(() => ({ id: 'home-puzzle', type: 'exercise', ...home.puzzle }), [home.puzzle]);
+  const sections = homeSections(home).map(section => ({ ...section, content: tDeep(section.content) }));
+  const puzzle = useMemo(() => ({ id: 'home-puzzle', type: 'exercise', ...tDeep(home.puzzle) }), [home.puzzle]);
   const recent = useMemo(() => owned.slice().sort((a, b) => new Date(progressFor(b.id)?.lastOpenedAt || 0) - new Date(progressFor(a.id)?.lastOpenedAt || 0))[0], [owned]);
   let firstHero = true;
   return (
@@ -136,12 +136,12 @@ export default function HomeSections({ home, books, user, owned = [], progressFo
               <div><span className="eyebrow">{t('Continue studying')}</span><b>{recent.title}</b><Progress value={progressFor(recent.id)?.progress || 0} small /></div>
               <button className="btn btn-primary" onClick={() => continueBook(recent)}>{t('Continue')} <ArrowRight size={16} className="flip-rtl" /></button>
             </div>
-          ) : <p className="muted small">“Continue studying” appears here for signed-in learners with a course in progress.</p>;
+          ) : <p className="muted small">{t('“Continue studying” appears here for signed-in learners with a course in progress.')}</p>;
         } else if (section.type === 'slider') inner = <><>{content.title && <h2 className="hs-title" dir="auto">{content.title}</h2>}</><Slider content={content} follow={follow} /></>;
         else if (section.type === 'courses') inner = <CourseShelf content={content} books={books} prefs={prefs} follow={follow} renderCard={renderCard} />;
         else if (section.type === 'text') inner = <div className="hs-text">{content.title && <h2 className="hs-title" dir="auto">{content.title}</h2>}<Prose text={content.body} /></div>;
         else if (section.type === 'image') {
-          if (!content.url) inner = preview ? <p className="muted small">Upload an image for this section.</p> : null;
+          if (!content.url) inner = preview ? <p className="muted small">{t('Upload an image for this section.')}</p> : null;
           else {
             const img = <img src={content.url} alt={content.caption || ''} style={{ width: `${content.width}%` }} />;
             inner = <figure className="hs-image">{content.link ? <button className="hs-image-link" onClick={() => follow(content.link)}>{img}</button> : img}{content.caption && <figcaption dir="auto">{content.caption}</figcaption>}</figure>;

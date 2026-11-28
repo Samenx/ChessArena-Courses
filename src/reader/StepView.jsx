@@ -109,7 +109,7 @@ function LineStep({ step, renderLayout }) {
           </div>
           {current?.explanation
             ? <div className="note-card"><span className="note-move" dir="ltr">{moveLabel(start, ply - 1, current.san).text}</span><Prose text={current.explanation} /></div>
-            : ply === 0 ? <p className="muted small">{`${t('Play')} ${learner === 'w' ? t('White') : t('Black')}${t('’s moves on the board —')} ${learner === 'w' ? t('Black') : t('White')} ${t('answers automatically. Or press → to watch.')}`}</p> : null}
+            : ply === 0 ? <p className="muted small">{learner === 'w' ? t('Play White’s moves on the board — Black answers automatically. Or press → to watch.') : t('Play Black’s moves on the board — White answers automatically. Or press → to watch.')}</p> : null}
           {nudge && <p className="nudge" role="status">{nudge}</p>}
         </>
       )}

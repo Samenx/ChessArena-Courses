@@ -48,7 +48,7 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
   if (!exercise || !state) {
     return renderLayout({
       board: null,
-      text: <div className="callout callout-bad"><X size={16} /><div><b>{t('This exercise cannot be shown.')}</b><p>{error}</p></div></div>,
+      text: <div className="callout callout-bad"><X size={16} /><div><b>{t('This exercise cannot be shown.')}</b><p>{t(error)}</p></div></div>,
     });
   }
 
@@ -104,9 +104,9 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
   const solvedCleanly = state.complete && state.totalMistakes === 0;
   const text = (
     <>
-      <div className="step-kicker"><SideDot color={exercise.userColor} /> {t('Your move')} · {sideName} {t('to play')}</div>
+      <div className="step-kicker"><SideDot color={exercise.userColor} /> {t('Your move')} · {exercise.userColor === 'w' ? t('White to play') : t('Black to play')}</div>
       <h2 className="step-title" dir="auto">{step.title || t('Find the best move')}</h2>
-      <Prose text={step.explanation || (step.type === 'position' ? '' : `${t('Find the best move for')} ${sideName}.`)} />
+      <Prose text={step.explanation || (step.type === 'position' ? '' : (exercise.userColor === 'w' ? t('Find the best move for White.') : t('Find the best move for Black.')))} />
 
       {visibleHistory.length > 0 && (
         <ol className="move-log" aria-label={t('Moves played')}>
@@ -129,7 +129,7 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
             <X size={18} />
             <div>
               <b dir="auto"><span dir="ltr">{attempt.san}</span> — {attempt.authored ? t('not this time') : t('not the move')}</b>
-              <Prose text={attempt.message} />
+              <Prose text={t(attempt.message)} />
               {state.expectedMove
                 ? <p className="callout-extra">{t('The move here is')} <strong dir="ltr">{state.expectedMove}</strong>. {t('Play it to continue.')}</p>
                 : <p className="callout-extra">{t('Try again.')}</p>}

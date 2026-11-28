@@ -18,6 +18,8 @@ import Practice from '../practice/Practice.jsx';
 import { BadgeCard } from '../ui/Badge.jsx';
 import { celebrate } from '../ui/celebrate.js';
 import { Dialog, EmptyState } from '../ui/common.jsx';
+import { editionFor, localizeBooks } from '../courses/editions.js';
+import { DEFAULT_CURRENCY, formatMoney, setCurrency } from '../commerce/money.js';
 
 function readStore(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function writeStore(key, value) { try { localStorage.setItem(key, value); } catch { /* private mode */ } }
@@ -56,6 +58,8 @@ export default function App() {
   const [appearance, setAppearance] = useState(DEFAULT_APPEARANCE);
   const [appearanceDraft, setAppearanceDraft] = useState(null); // live preview while the admin edits
   const [footer, setFooter] = useState(DEFAULT_FOOTER);
+  const [currency, setCurrencyState] = useState(DEFAULT_CURRENCY);
+  setCurrency(currency); // prices below render in the site currency
   const [googleAuth, setGoogleAuth] = useState(false);
   const [adminUsers, setAdminUsers] = useState([]);
   const [badges, setBadges] = useState([]);
@@ -120,6 +124,7 @@ export default function App() {
         if (settings.support) setSupport(settings.support);
         if (settings.appearance) setAppearance(settings.appearance);
         if (settings.footer) setFooter(settings.footer);
+        if (settings.currency) setCurrencyState(settings.currency);
         setGoogleAuth(Boolean(settings.googleAuth));
         if (!readStore('chessarena-theme')) setDark(nextBrand.theme === 'dark');
         setLoadState('ready');
@@ -159,6 +164,17 @@ export default function App() {
     document.documentElement.dir = directionFor(language);
     writeStore('chessarena-language', language);
   }, [language]);
+  // Switching the app language swaps an open course (page or reader) to its edition in that language.
+  useEffect(() => {
+    const current = books.find(b => b.id === activeId);
+    const target = editionFor(current, books, language);
+    if (target && target.id !== current.id) {
+      setActiveId(target.id);
+      if (lessonNo >= (target.lessons?.length || 0)) setLessonNo(0);
+      setStepNo(0);
+      window.history.replaceState({ ...(window.history.state || {}), activeId: target.id }, '');
+    }
+  }, [language]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!toast) return undefined; const id = setTimeout(() => setToast(''), 3200); return () => clearTimeout(id); }, [toast]);
 
   // ---- navigation (with browser history) ----
@@ -213,7 +229,7 @@ export default function App() {
         setCourseProgress(old => ({ ...old, [target.id]: { ...old[target.id], ...saved } }));
         if (badge) { setBadges(list => [badge, ...list.filter(item => item.bookId !== badge.bookId)]); setEarnedBadge(badge); celebrate({ particles: 220, duration: 3200 }); }
       })
-      .catch(e => notify(`Progress could not be saved: ${e.message}`));
+      .catch(e => notify(t('Progress could not be saved: {reason}', { reason: e.message })));
   };
 
   const canOpenLesson = (b, lesson) => b.owned || b.canManage || lesson?.isPreview === true;
@@ -348,22 +364,27 @@ export default function App() {
   const saveFooter = async next => {
     try { const data = await api('/api/settings', { method: 'PUT', body: { footer: next } }); setFooter(data.footer || next); notify('Footer saved.'); return true; } catch (e) { notify(e.message); return false; }
   };
+  const saveCurrency = async next => {
+    try { const data = await api('/api/settings', { method: 'PUT', body: { currency: next } }); setCurrencyState(data.currency || next); notify('Currency saved.'); return true; } catch (e) { notify(e.message); return false; }
+  };
   const updateUserRole = async (id, role) => {
     try { const data = await api(`/api/admin/users/${enc(id)}`, { method: 'PATCH', body: { role } }); setAdminUsers(list => list.map(u => (u.id === id ? data : u))); notify('Role updated.'); } catch (e) { notify(e.message); }
   };
 
-  const owned = useMemo(() => books.filter(b => b.owned), [books]);
+  // Shelves show each course once, in the app's language when that edition exists.
+  const shelfBooks = useMemo(() => localizeBooks(books, language), [books, language]);
+  const owned = useMemo(() => shelfBooks.filter(b => b.owned), [shelfBooks]);
   const progressFor = id => courseProgress[id];
   const cartBooks = cart.map(id => books.find(b => b.id === id)).filter(Boolean);
   const badgeFor = id => badges.find(item => item.bookId === id) || null;
-  const homeProps = { books, user, owned, progressFor, heroImage, home, go, openBook, prefs, continueBook: b => startBook(b) };
+  const homeProps = { books: shelfBooks, user, owned, progressFor, heroImage, home, go, openBook, prefs, continueBook: b => startBook(b) };
 
   let page;
   if (loadState === 'loading') page = <div className="page loading" aria-busy="true"><span className="spinner" /></div>;
-  else if (loadState === 'error') page = <div className="page"><EmptyState glyph="♚" title="The server could not be reached" action={<button className="btn" onClick={() => window.location.reload()}>Try again</button>}>Check that the API and PostgreSQL are running, then reload.</EmptyState></div>;
+  else if (loadState === 'error') page = <div className="page"><EmptyState glyph="♚" title={t('The server could not be reached')} action={<button className="btn" onClick={() => window.location.reload()}>{t('Try again')}</button>}>{t('Check your internet connection, then reload the page.')}</EmptyState></div>;
   else if (view === 'home') page = <Home {...homeProps} />;
-  else if (view === 'store') page = <Catalog books={books} query={query} setQuery={setQuery} category={category} setCategory={setCategory} level={level} setLevel={setLevel} progressFor={progressFor} openBook={openBook} go={go} />;
-  else if (view === 'start') page = <GetStarted books={books} prefs={prefs} setPrefs={setPrefs} user={user} go={go} openBook={openBook} tryLesson={(b, index) => startBook(b, index, true)} track={track} />;
+  else if (view === 'store') page = <Catalog books={shelfBooks} query={query} setQuery={setQuery} category={category} setCategory={setCategory} level={level} setLevel={setLevel} progressFor={progressFor} openBook={openBook} go={go} />;
+  else if (view === 'start') page = <GetStarted books={shelfBooks} prefs={prefs} setPrefs={setPrefs} user={user} go={go} openBook={openBook} tryLesson={(b, index) => startBook(b, index, true)} track={track} />;
   else if (view === 'product' && book) {
     page = (
       <Product
@@ -396,7 +417,7 @@ export default function App() {
         onReport={({ lesson, stepIndex }) => setReport({ bookId: book.id, context: `${book.title} › ${lesson.title} › ${t('Step')} ${stepIndex + 1}` })}
         onTrack={(name, extra) => track(name, { bookId: book.id, ...extra })}
         onEnroll={book.owned || book.canManage ? null : async () => { const ok = await addToLibrary(book); if (ok && price > 0) go('cart'); }}
-        enrollLabel={price ? `${t('Add the course to my cart')} — $${price.toFixed(2)}` : t('Add the full course to my library — free')}
+        enrollLabel={price ? `${t('Add the course to my cart')} — ${formatMoney(price)}` : t('Add the full course to my library — free')}
       />
     );
   } else if (view === 'library' && user) page = <Library owned={owned} progressFor={progressFor} orders={orders} startBook={startBook} go={go} openBook={openBook} badges={badges} brand={brand} />;
@@ -419,7 +440,7 @@ export default function App() {
         removeBook={removeBook}
         openBookPage={id => { setActiveId(id); navigate('product', { activeId: id }); }}
         notify={notify}
-        site={{ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, appearance, setAppearanceDraft, saveAppearance, footer, saveFooter, books, user, progressFor }}
+        site={{ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, appearance, setAppearanceDraft, saveAppearance, footer, saveFooter, currency, saveCurrency, books, user, progressFor }}
       />
     );
   } else page = <Home {...homeProps} />;
@@ -428,7 +449,7 @@ export default function App() {
   const shownAppearance = appearanceDraft || appearance;
   return (
     <div className={`app ${immersive ? 'is-immersive' : ''} ${shownAppearance.page.backgroundImage ? 'has-app-image' : ''} ${shownAppearance.page.fixed ? 'is-bg-fixed' : ''}`} style={{ '--brand': brand.primary, '--brand-strong': darkenHex(brand.primary), ...appearanceVars(shownAppearance, dark) }}>
-      <a className="skip" href="#main">Skip to content</a>
+      <a className="skip" href="#main">{t('Skip to content')}</a>
       <Nav
         brand={brand} view={view} go={go} user={user} cartCount={cart.length} canAuthor={canAuthor}
         dark={dark} toggleTheme={() => { const next = !dark; writeStore('chessarena-theme', next ? 'dark' : 'light'); setDark(next); }}
@@ -445,7 +466,7 @@ export default function App() {
           <BadgeCard badge={earnedBadge} brandName={brand.name} accent={brand.primary} />
         </Dialog>
       )}
-      {toast && <div className="toast" role="status"><span>{toast}</span><button className="icon-btn icon-btn-sm" onClick={() => setToast('')} aria-label="Dismiss"><X size={14} /></button></div>}
+      {toast && <div className="toast" role="status"><span>{t(toast)}</span><button className="icon-btn icon-btn-sm" onClick={() => setToast('')} aria-label={t('Dismiss')}><X size={14} /></button></div>}
     </div>
   );
 }

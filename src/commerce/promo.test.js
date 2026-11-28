@@ -1,10 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyPromo, normalizePromoInput, promoProblem } from './promo.js';
+import { applyPromo, eligibleItems, normalizePromoInput, promoProblem } from './promo.js';
+
+test('a code limited to one course discounts only that course', () => {
+  const promo = { type: 'percent', value: 50, bookId: 'b1' };
+  const items = [{ id: 'b1', price: 20 }, { id: 'b2', price: 30 }];
+  const eligible = eligibleItems(items, promo).reduce((n, i) => n + i.price, 0);
+  assert.equal(eligible, 20);
+  assert.deepEqual(applyPromo(50, promo, eligible), { subtotal: 50, discount: 10, total: 40 });
+  assert.deepEqual(eligibleItems([{ id: 'b2', price: 30 }], promo), []);
+  assert.deepEqual(applyPromo(50, { type: 'amount', value: 25 }, 20), { subtotal: 50, discount: 20, total: 30 });
+  assert.equal(eligibleItems(items, { type: 'percent', value: 10 }).length, 2);
+  assert.equal(eligibleItems([{ id: 'ar1', price: 20 }], promo, ['b1', 'ar1']).length, 1);
+});
 
 test('validates admin promo input', () => {
   assert.deepEqual(normalizePromoInput({ code: ' spring-25 ', type: 'percent', value: '25', maxUses: '10', expiresAt: '2030-01-01' }),
-    { code: 'SPRING-25', type: 'percent', value: 25, expiresAt: '2030-01-01T00:00:00.000Z', maxUses: 10, active: true });
+    { code: 'SPRING-25', type: 'percent', value: 25, expiresAt: '2030-01-01T00:00:00.000Z', maxUses: 10, active: true, bookId: null });
   assert.throws(() => normalizePromoInput({ code: 'x', value: 10 }), /3–40/);
   assert.throws(() => normalizePromoInput({ code: 'ABC', value: 120 }), /at most 100%/);
   assert.throws(() => normalizePromoInput({ code: 'ABC', value: 0 }), /more than zero/);

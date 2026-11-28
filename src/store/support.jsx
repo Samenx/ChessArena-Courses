@@ -48,17 +48,17 @@ export function HelpPage({ support, user, clientId, go }) {
   const faq = support?.faq || [];
   return (
     <div className="page page-narrow help-page">
-      <header className="page-head"><div><h1><LifeBuoy size={26} /> {t('Help and support')}</h1><p className="lede">{support?.intro || t('Answers to common questions, and a direct line to us when you need it.')}</p></div></header>
+      <header className="page-head"><div><h1><LifeBuoy size={26} /> {t('Help and support')}</h1><p className="lede">{t(support?.intro) || t('Answers to common questions, and a direct line to us when you need it.')}</p></div></header>
       <div className="help-contact">
         {support?.email && <div className="panel"><Mail size={18} /><div><b>{t('Email')}</b><span dir="ltr">{support.email}</span></div></div>}
-        {support?.whatsapp && <div className="panel"><MessageCircle size={18} /><div><b>WhatsApp</b><span dir="ltr">{support.whatsapp}</span></div></div>}
+        {support?.whatsapp && <div className="panel"><MessageCircle size={18} /><div><b>{t('WhatsApp')}</b><span dir="ltr">{support.whatsapp}</span></div></div>}
         {support?.hours && <div className="panel"><Check size={18} /><div><b>{t('When we answer')}</b><span>{support.hours}</span></div></div>}
         <div className="panel"><ShieldQuestion size={18} /><div><b>{t('Locked out?')}</b><button className="link" onClick={() => go('recover')}>{t('Recover your account')}</button></div></div>
       </div>
       {faq.length > 0 && (
         <section className="faq">
           <h2>{t('Frequently asked questions')}</h2>
-          {faq.map((item, i) => <details key={i} className="faq-item"><summary dir="auto">{item.q}</summary><Prose text={item.a} /></details>)}
+          {faq.map((item, i) => <details key={i} className="faq-item"><summary dir="auto">{t(item.q)}</summary><Prose text={t(item.a)} /></details>)}
         </section>
       )}
       <section className="panel">

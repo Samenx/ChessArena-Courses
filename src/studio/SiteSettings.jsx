@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, KeyRound, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AlertCircle, ArrowDown, ArrowUp, Coins, Copy, Eye, EyeOff, Image as ImageIcon, KeyRound, LayoutTemplate, LifeBuoy, Paintbrush, PanelBottom, Plus, Shapes, Trash2, Users } from 'lucide-react';
 import { api, enc, uploadFile } from '../app/api.js';
 import { COURSE_SOURCES, DEFAULT_HOME, HOME_TARGETS, homeSections, newSection, SECTION_TYPES, VISIBILITY } from '../branding/home.js';
 import { DEFAULT_FAQ } from '../branding/support.js';
 import { APPEARANCE_AREAS, FOOTER_LINKS, normalizeAppearance, normalizeFooter, SOCIAL_NETWORKS } from '../branding/site.js';
 import SiteFooter from '../app/SiteFooter.jsx';
+import { CURRENCIES, DEFAULT_CURRENCY, formatMoney } from '../commerce/money.js';
 import HomeSections from '../store/HomeSections.jsx';
 import { BookCover } from '../ui/common.jsx';
 import ExerciseEditor from './ExerciseEditor.jsx';
@@ -497,10 +498,90 @@ function FooterSettings({ footer, saveFooter, brand, support }) {
   );
 }
 
-/** Admin-only: home page builder, brand and logo, help page, people. */
-export default function SiteSettings({ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, appearance, setAppearanceDraft, saveAppearance, footer, saveFooter, books = [], user, notify }) {
+/** Store currency: how every price on the site is labelled. Prices themselves are not converted. */
+function CurrencySettings({ currency, saveCurrency }) {
+  const [draft, setDraft] = useState(currency || DEFAULT_CURRENCY);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (currency) setDraft(currency); }, [currency]);
+  const known = CURRENCIES.find(item => item.code === draft.code) || CURRENCIES[0];
+  const changed = JSON.stringify(draft) !== JSON.stringify(currency || DEFAULT_CURRENCY);
+  const pick = code => { const next = CURRENCIES.find(item => item.code === code); setDraft({ code, symbol: next.symbol, position: next.position }); };
+  const save = async () => { setBusy(true); await saveCurrency?.(draft); setBusy(false); };
+  return (
+    <section className="panel">
+      <header className="panel-head">
+        <div><h3>Currency</h3><p className="muted small">The currency shown next to every price: on the shelf, the course page, the cart, promo codes and orders.</p></div>
+      </header>
+      <div className="currency-grid">
+        <div className="stack">
+          <label className="field"><span className="field-label">Currency</span>
+            <select className="select" value={draft.code} onChange={e => pick(e.target.value)}>
+              {CURRENCIES.map(item => <option key={item.code} value={item.code}>{item.code} — {item.name}</option>)}
+            </select>
+          </label>
+          <div className="field-row">
+            <label className="field"><span className="field-label">Symbol <i>as learners see it</i></span>
+              <input className="input" value={draft.symbol} maxLength={6} onChange={e => setDraft({ ...draft, symbol: e.target.value })} placeholder={known.symbol} dir="auto" />
+            </label>
+            <div className="field"><span className="field-label">Symbol position</span>
+              <div className="segmented" role="radiogroup" aria-label="Symbol position">
+                {[['before', 'Before'], ['after', 'After']].map(([value, label]) => (
+                  <button key={value} type="button" role="radio" aria-checked={draft.position === value} className={draft.position === value ? 'is-on' : ''} onClick={() => setDraft({ ...draft, position: value })}>{label}</button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+        <figure className="currency-preview" aria-label="Preview">
+          <figcaption className="eyebrow">Preview</figcaption>
+          <div className="currency-sample">
+            <span className="price"><del>{formatMoney(29.99, draft)}</del> <span className="price-now">{formatMoney(19.99, draft)}</span></span>
+            <span className="muted small">Course page, with a discount</span>
+          </div>
+          <div className="currency-sample">
+            <b>{formatMoney(49.98, draft)}</b>
+            <span className="muted small">Cart total</span>
+          </div>
+        </figure>
+      </div>
+      <p className="callout"><AlertCircle size={16} /> Changing the currency changes only the label. A course priced 20 stays 20, so update your prices in each book if needed.</p>
+      <div className="inline-form"><span className="setup-row-spacer" /><button className="btn btn-primary" disabled={!changed || busy || !draft.symbol.trim()} onClick={save}>{busy ? 'Saving…' : 'Save currency'}</button></div>
+    </section>
+  );
+}
+
+const SETTINGS_NAV = [
+  { group: 'Site', items: [
+    { key: 'home', label: 'Home page', icon: LayoutTemplate },
+    { key: 'brand', label: 'Logo and brand', icon: Shapes },
+    { key: 'hero', label: 'Hero image', icon: ImageIcon },
+    { key: 'backgrounds', label: 'Backgrounds', icon: Paintbrush },
+    { key: 'footer', label: 'Footer', icon: PanelBottom },
+  ] },
+  { group: 'Store', items: [{ key: 'currency', label: 'Currency', icon: Coins }] },
+  { group: 'Support', items: [{ key: 'help', label: 'Help page', icon: LifeBuoy }] },
+  { group: 'Accounts', items: [{ key: 'people', label: 'People', icon: Users }] },
+];
+const SETTINGS_KEYS = SETTINGS_NAV.flatMap(group => group.items.map(item => item.key));
+const readSection = () => { try { const v = localStorage.getItem('chessarena-site-section'); return SETTINGS_KEYS.includes(v) ? v : 'home'; } catch { return 'home'; } };
+
+/** Admin-only site settings: a side menu of sections, one shown at a time. */
+export default function SiteSettings({ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, appearance, setAppearanceDraft, saveAppearance, footer, saveFooter, currency, saveCurrency, books = [], user, notify }) {
   const [error, setError] = useState('');
   const [links, setLinks] = useState({});
+  const [section, setSection] = useState(readSection);
+  const navRef = useRef(null);
+  // On phones the menu is a scrolling row of tabs: keep the open one in view.
+  useEffect(() => {
+    const nav = navRef.current, on = nav?.querySelector('.is-on');
+    if (nav && on && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: on.offsetLeft - nav.clientWidth / 2 + on.offsetWidth / 2, behavior: 'smooth' });
+  }, [section]);
+  const open = key => {
+    setSection(key);
+    setError('');
+    try { localStorage.setItem('chessarena-site-section', key); } catch { /* per-browser convenience only */ }
+    document.querySelector('.settings-body')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
   const upload = async (file, apply) => {
     setError('');
     try { const media = await uploadFile(file); if (media) apply(media.url); } catch (e) { setError(e.message); }
@@ -508,64 +589,94 @@ export default function SiteSettings({ heroDraft, setHeroDraft, saveHero, heroIm
   const resetLink = async id => {
     try { const data = await api(`/api/admin/users/${enc(id)}/reset-link`, { method: 'POST' }); setLinks(old => ({ ...old, [id]: `${window.location.origin}${data.path}` })); } catch (e) { notify?.(e.message); }
   };
+  // Every section stays mounted (hidden when not shown), so unsaved edits survive switching.
+  const pane = (key, content) => <div className="settings-pane" hidden={section !== key} key={key}>{content}</div>;
 
   return (
-    <div className="site-settings">
-      {error && <p className="field-error">{error}</p>}
-
-      <HomeBuilder home={home} homeDraft={homeDraft} setHomeDraft={setHomeDraft} saveHome={saveHome} heroImage={heroImage} books={books} user={user} />
-
-      <section className="panel">
-        <header className="panel-head"><div><h3>Logo and brand</h3><p className="muted small">Shown in the top bar on every page.</p></div>
-          <span className="brand-sample" style={{ '--sample': brandDraft.primary }}>{brandDraft.logoUrl ? <img src={brandDraft.logoUrl} alt="" /> : <span>♞</span>}<b>{brandDraft.name || brand.name}</b></span>
-        </header>
-        <div className="inline-form">
-          <label className="btn">{brandDraft.logoUrl ? 'Replace logo' : 'Upload logo'}<input hidden type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={e => upload(e.target.files?.[0], url => setBrandDraft({ ...brandDraft, logoUrl: url }))} /></label>
-          {brandDraft.logoUrl && <button className="btn btn-quiet btn-sm" onClick={() => setBrandDraft({ ...brandDraft, logoUrl: '' })}>Use the knight mark</button>}
-          <span className="field-hint">A square PNG with a transparent background works best.</span>
-        </div>
-        <div className="field-row">
-          <label className="field"><span className="field-label">Platform name</span><input className="input" maxLength={60} value={brandDraft.name} onChange={e => setBrandDraft({ ...brandDraft, name: e.target.value })} /></label>
-          <label className="field"><span className="field-label">Accent colour</span><input className="input color-input" type="color" value={brandDraft.primary} onChange={e => setBrandDraft({ ...brandDraft, primary: e.target.value })} /></label>
-          <label className="field"><span className="field-label">Default theme</span><select className="select" value={brandDraft.theme || 'light'} onChange={e => setBrandDraft({ ...brandDraft, theme: e.target.value })}><option value="light">Light</option><option value="dark">Dark</option></select></label>
-        </div>
-        <div className="inline-form"><span className="setup-row-spacer" /><button className="btn btn-primary" onClick={saveBrand}>Save logo and brand</button></div>
-      </section>
-
-      <section className="panel">
-        <header className="panel-head"><div><h3>Default hero image</h3><p className="muted small">Used behind the first hero banner when that section has no background image of its own.</p></div>{heroImage && <img className="hero-thumb" src={heroImage} alt="" />}</header>
-        <div className="inline-form">
-          <input className="input" value={heroDraft} onChange={e => setHeroDraft(e.target.value)} placeholder="Image URL, or upload" />
-          <label className="btn btn-sm">Upload<input hidden type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={e => upload(e.target.files?.[0], setHeroDraft)} /></label>
-          <button className="btn btn-primary" onClick={saveHero}>Save</button>
-        </div>
-      </section>
-
-      {appearance && <BackgroundSettings appearance={appearance} setAppearanceDraft={setAppearanceDraft} saveAppearance={saveAppearance} home={home} homeDraft={homeDraft} setHomeDraft={setHomeDraft} saveHome={saveHome} />}
-
-      {footer && <FooterSettings footer={footer} saveFooter={saveFooter} brand={brandDraft} support={support} />}
-
-      <HelpSettings support={support} saveSupport={saveSupport} />
-
-      <section className="panel">
-        <header className="panel-head"><div><h3>People</h3><p className="muted small">Admins manage courses and the site. Create a one-time password reset link for a learner who is locked out.</p></div><span className="muted small">{adminUsers.length} accounts</span></header>
-        <div className="table-wrap">
-          <table className="table">
-            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Account recovery</th></tr></thead>
-            <tbody>
-              {adminUsers.map(item => (
-                <tr key={item.id}>
-                  <td>{item.name}</td><td className="muted">{item.email}</td>
-                  <td><select className="select select-sm" value={item.role} onChange={e => updateUserRole(item.id, e.target.value)}><option value="student">Student</option><option value="admin">Admin</option></select></td>
-                  <td>{links[item.id]
-                    ? <span className="reset-link"><input className="input input-sm" readOnly value={links[item.id]} onFocus={e => e.target.select()} dir="ltr" /><small className="muted">48 hours, one use</small></span>
-                    : <button className="btn btn-sm btn-quiet" onClick={() => resetLink(item.id)}><KeyRound size={13} /> Reset link</button>}</td>
-                </tr>
+    <div className="site-settings settings-layout">
+      <nav className="settings-nav" aria-label="Site settings" ref={navRef}>
+        {SETTINGS_NAV.map(group => (
+          <div key={group.group} className="settings-nav-group">
+            <span className="settings-nav-label">{group.group}</span>
+            <ul>
+              {group.items.map(({ key, label, icon: Icon }) => (
+                <li key={key}>
+                  <button type="button" className={section === key ? 'is-on' : ''} aria-current={section === key ? 'page' : undefined} onClick={() => open(key)}>
+                    <Icon size={16} strokeWidth={1.75} aria-hidden="true" /><span>{label}</span>
+                  </button>
+                </li>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      <div className="settings-body">
+        {error && <p className="field-error">{error}</p>}
+
+        {pane('home', <HomeBuilder home={home} homeDraft={homeDraft} setHomeDraft={setHomeDraft} saveHome={saveHome} heroImage={heroImage} books={books} user={user} />)}
+
+        {pane('brand', (
+          <section className="panel">
+            <header className="panel-head"><div><h3>Logo and brand</h3><p className="muted small">Your name, logo and accent colour, shown in the top bar on every page.</p></div>
+              <span className="brand-sample" style={{ '--sample': brandDraft.primary }}>{brandDraft.logoUrl ? <img src={brandDraft.logoUrl} alt="" /> : <span>♞</span>}<b>{brandDraft.name || brand.name}</b></span>
+            </header>
+            <div className="inline-form">
+              <label className="btn">{brandDraft.logoUrl ? 'Replace logo' : 'Upload logo'}<input hidden type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={e => upload(e.target.files?.[0], url => setBrandDraft({ ...brandDraft, logoUrl: url }))} /></label>
+              {brandDraft.logoUrl && <button className="btn btn-quiet btn-sm" onClick={() => setBrandDraft({ ...brandDraft, logoUrl: '' })}>Use the knight mark</button>}
+              <span className="field-hint">A square PNG with a transparent background works best.</span>
+            </div>
+            <div className="field-row">
+              <label className="field"><span className="field-label">Platform name</span><input className="input" maxLength={60} value={brandDraft.name} onChange={e => setBrandDraft({ ...brandDraft, name: e.target.value })} /></label>
+              <label className="field"><span className="field-label">Accent colour</span><input className="input color-input" type="color" value={brandDraft.primary} onChange={e => setBrandDraft({ ...brandDraft, primary: e.target.value })} /></label>
+              <label className="field"><span className="field-label">Default theme</span><select className="select" value={brandDraft.theme || 'light'} onChange={e => setBrandDraft({ ...brandDraft, theme: e.target.value })}><option value="light">Light</option><option value="dark">Dark</option></select></label>
+            </div>
+            <div className="inline-form"><span className="setup-row-spacer" /><button className="btn btn-primary" onClick={saveBrand}>Save logo and brand</button></div>
+          </section>
+        ))}
+
+        {pane('hero', (
+          <section className="panel">
+            <header className="panel-head"><div><h3>Hero image</h3><p className="muted small">Used behind the first hero banner on the home page when that section has no background image of its own.</p></div></header>
+            {(heroDraft || heroImage) && <img className="hero-wide" src={heroDraft || heroImage} alt="" />}
+            <div className="inline-form">
+              <input className="input" value={heroDraft} onChange={e => setHeroDraft(e.target.value)} placeholder="Image URL, or upload" />
+              <label className="btn">Upload<input hidden type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={e => upload(e.target.files?.[0], setHeroDraft)} /></label>
+              <button className="btn btn-primary" onClick={saveHero}>Save</button>
+            </div>
+          </section>
+        ))}
+
+        {pane('backgrounds', appearance && <BackgroundSettings appearance={appearance} setAppearanceDraft={setAppearanceDraft} saveAppearance={saveAppearance} home={home} homeDraft={homeDraft} setHomeDraft={setHomeDraft} saveHome={saveHome} />)}
+
+        {pane('footer', footer && <FooterSettings footer={footer} saveFooter={saveFooter} brand={brandDraft} support={support} />)}
+
+        {pane('currency', <CurrencySettings currency={currency} saveCurrency={saveCurrency} />)}
+
+        {pane('help', <HelpSettings support={support} saveSupport={saveSupport} />)}
+
+        {pane('people', (
+          <section className="panel">
+            <header className="panel-head"><div><h3>People</h3><p className="muted small">Admins manage courses and the site. Create a one-time password reset link for a learner who is locked out.</p></div><span className="muted small">{adminUsers.length} accounts</span></header>
+            <div className="table-wrap">
+              <table className="table">
+                <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Account recovery</th></tr></thead>
+                <tbody>
+                  {adminUsers.map(item => (
+                    <tr key={item.id}>
+                      <td>{item.name}</td><td className="muted">{item.email}</td>
+                      <td><select className="select select-sm" value={item.role} onChange={e => updateUserRole(item.id, e.target.value)}><option value="student">Student</option><option value="admin">Admin</option></select></td>
+                      <td>{links[item.id]
+                        ? <span className="reset-link"><input className="input input-sm" readOnly value={links[item.id]} onFocus={e => e.target.select()} dir="ltr" /><small className="muted">48 hours, one use</small></span>
+                        : <button className="btn btn-sm btn-quiet" onClick={() => resetLink(item.id)}><KeyRound size={13} /> Reset link</button>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

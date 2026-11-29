@@ -94,17 +94,17 @@
 .outline-badge { display: flex; gap: 10px; align-items: center; width: calc(100% - 16px); margin: 10px 8px 4px; padding: 10px; text-align: start; border: 1px dashed var(--border-strong); border-radius: var(--r); color: var(--muted); }
 .outline-badge > span { display: grid; min-width: 0; }
 .outline-badge small { font-size: 12px; color: var(--muted); }
-.outline-badge.has-badge { border-style: solid; border-color: #d4a537; background: color-mix(in srgb, #f7dc85 18%, var(--surface)); color: var(--ink); }
-.outline-badge.has-badge > svg { color: #b8891f; }
+.outline-badge.has-badge { border-style: solid; border-color: var(--gold); background: var(--gold-soft); color: var(--ink); }
+.outline-badge.has-badge > svg { color: var(--gold-icon); }
 .outline-badge.is-selected { box-shadow: 0 0 0 2px var(--accent); }
 .badge-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 340px); gap: 32px; align-items: start; }
 .badge-editor-form { display: grid; gap: 14px; }
 .badge-editor-preview { position: sticky; top: calc(var(--topbar-h) + 60px); display: grid; gap: 8px; justify-items: center; }
 .badge-editor-preview .badge-art { max-width: 320px; }
 .badge-editor.is-empty { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 12px; padding: 48px 20px; max-width: 620px; margin: 0 auto; }
-.badge-editor.is-empty > svg { color: #b8891f; }
+.badge-editor.is-empty > svg { color: var(--gold-icon); }
 .card-tags { display: flex; gap: 4px; flex-wrap: wrap; }
-.tag-badge { background: color-mix(in srgb, #f7dc85 40%, var(--surface)); color: #7a5a12; }
+.tag-badge { background: var(--gold-soft); color: var(--gold-ink); }
 @media (max-width: 860px) { .badge-editor { grid-template-columns: 1fr; } .badge-editor-preview { position: static; } }
 
 /* ---------- Book settings ---------- */

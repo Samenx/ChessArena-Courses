@@ -16,6 +16,7 @@ import { ChangePassword } from './support.jsx';
 import { formatMoney } from '../commerce/money.js';
 import Avatar from '../ui/Avatar.jsx';
 import AvatarEditor from '../ui/AvatarEditor.jsx';
+import Reviews, { Stars } from './Reviews.jsx';
 
 export function lessonCount(book) { return book.lessons?.length || 0; }
 
@@ -30,6 +31,7 @@ export function BookCard({ book, progress, onOpen }) {
       <span className="book-card-body">
         <b className="book-card-title">{book.title}</b>
         <span className="book-card-author">{book.author}</span>
+        {book.reviews > 0 && <span className="book-card-rating"><Stars value={book.rating} size={12} /> <b>{Number(book.rating).toFixed(1)}</b> <span>({book.reviews})</span></span>}
         <span className="book-card-meta">{t(book.level)} · {lessonCount(book) ? tn(lessonCount(book), '{n} lesson', '{n} lessons') : t('No lessons yet')}{hours ? ` · ${hours}` : ''}</span>
         {(hasSample || book.badge) && (
           <span className="card-tags">
@@ -150,7 +152,7 @@ export function LearningProgress({ book, progress, badge, brand }) {
   );
 }
 
-export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand }) {
+export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange }) {
   const lessons = book.lessons || [];
   const done = completedLessonIds(progress);
   const canRead = book.owned || book.canManage;
@@ -207,6 +209,7 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
           <span className="eyebrow">{categoriesOf(book).map(c => t(c)).join(' · ')} · {t(book.level)} · {t(book.language === 'ar' ? 'Arabic' : 'English')}</span>
           <h1>{book.title}</h1>
           {book.author && <p className="byline">{t('by {author}', { author: book.author })}</p>}
+          {book.reviews > 0 && <a className="rating-line" href="#reviews"><Stars value={book.rating} /> <b>{Number(book.rating).toFixed(1)}</b> <span className="muted">({tn(book.reviews, '{n} rating', '{n} ratings')})</span></a>}
           <ul className="product-facts">
             <li><BookOpen size={15} /> {tn(lessons.length, '{n} lesson', '{n} lessons')} · {tn(book.chapterList?.length || 0, '{n} chapter', '{n} chapters')}</li>
             {hours && <li><Clock size={15} /> {t('About {hours} to finish', { hours })}</li>}
@@ -280,6 +283,15 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
         ))}
         {!book.chapterList?.length && <p className="muted">{t('The author is preparing the contents.')}</p>}
       </section>
+
+      {book.authorBio && (
+        <section className="contents instructor">
+          <header className="section-head"><h2>{t('About the instructor')}</h2></header>
+          <div className="instructor-body"><b>{book.author}</b><Prose text={book.authorBio} /></div>
+        </section>
+      )}
+
+      {book.status === 'published' && <Reviews book={book} notify={notify} onChange={onReviewsChange} />}
     </div>
   );
 }

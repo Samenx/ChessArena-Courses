@@ -447,7 +447,7 @@ export default function App() {
       <Product
         book={book} books={books} progress={progressFor(book.id)} inCart={cart.includes(book.id)} go={go} startBook={startBook} addToLibrary={addToLibrary}
         openStudio={() => { setStudioBook(book.id); go('editor'); }} openBook={openBook}
-        notes={notes[book.id] || []} openLessonAt={(index, step) => openLessonAt(index, step)} badge={badgeFor(book.id)} brand={brand}
+        notes={notes[book.id] || []} openLessonAt={(index, step) => openLessonAt(index, step)} badge={badgeFor(book.id)} brand={brand} notify={notify} onReviewsChange={() => refreshBooks().catch(() => {})}
       />
     );
   } else if (view === 'learn' && book?.lessons?.length) {

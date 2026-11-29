@@ -4,6 +4,9 @@
  */
 export const AR_EXTRA = {
   // ---- general / navigation
+  '{n} out of 5 stars': '{n} من 5 نجوم', 'Your rating': 'تقييمك', '{n} star': 'نجمة واحدة', '{n} stars': '{n} نجوم', 'Choose a rating from 1 to 5 stars.': 'اختر تقييمًا من نجمة إلى 5 نجوم.',
+  'Thank you for your review.': 'شكرًا على مراجعتك.', 'Delete your review?': 'حذف مراجعتك؟', 'Learner reviews': 'مراجعات المتعلّمين', '{n} rating': 'تقييم واحد', '{n} ratings': '{n} تقييمات', 'Ratings by stars': 'التقييمات حسب النجوم',
+  'Edit your review': 'عدّل مراجعتك', 'How was this course?': 'كيف كانت هذه الدورة؟', 'What helped you most? Who would you recommend it to? (optional)': 'ما الذي أفادك أكثر؟ لمن تنصح بها؟ (اختياري)', 'Publish review': 'انشر المراجعة', 'Cancel': 'إلغاء', 'Edit': 'تعديل', 'Your review': 'مراجعتك', 'About the instructor': 'عن المدرّب',
   '{n} due': '{n} مستحقة', 'Due for review': 'مستحق للمراجعة', 'Start review': 'ابدأ المراجعة', 'Next due line': 'الخط المستحق التالي', 'new': 'جديد', 'and {n} more': 'و{n} أخرى', 'next {date}': 'التالية {date}',
   'You will see this line again tomorrow.': 'سترى هذا الخط مجددًا غدًا.', 'Clean recall. Next review in {n} day.': 'تذكّر بلا أخطاء. المراجعة التالية بعد يوم واحد.', 'Clean recall. Next review in {n} days.': 'تذكّر بلا أخطاء. المراجعة التالية بعد {n} أيام.',
   'Move your pawn.': 'حرّك بيدقك.', 'Move your knight.': 'حرّك حصانك.', 'Move your bishop.': 'حرّك فيلك.', 'Move your rook.': 'حرّك رخّك.', 'Move your queen.': 'حرّك وزيرك.', 'Move your king.': 'حرّك ملكك.', 'Move your piece.': 'حرّك قطعتك.',

@@ -210,3 +210,29 @@ html[lang='ar'] .hero[style*='--hero-font-ar:'] .hero-copy h1 { font-family: var
   .hero-stage-fallback, [dir='rtl'] .hero-stage-fallback { inset: 0; width: 100%; }
 }
 .account-verify { align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 0 0 20px; }
+
+/* ---- ratings and reviews */
+.stars { display: inline-flex; gap: 1px; color: var(--border-strong); vertical-align: -2px; }
+.stars .is-on { color: var(--brass); fill: var(--brass); }
+.stars-input button { padding: 2px; color: var(--border-strong); background: none; border: 0; border-radius: 4px; }
+.stars-input button.is-on { color: var(--brass); }
+.stars-input button.is-on svg { fill: var(--brass); }
+.rating-line { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); text-decoration: none; margin: -4px 0 12px; }
+.book-card-rating { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--ink-2); }
+.book-card-rating span { color: var(--muted); }
+.review-summary { display: flex; gap: 32px; align-items: center; flex-wrap: wrap; margin-bottom: 20px; }
+.review-score { display: grid; justify-items: start; gap: 4px; }
+.review-score b { font: 400 44px/1 var(--font-display); }
+.review-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; min-width: 220px; flex: 1; max-width: 360px; }
+.review-bars li { display: grid; grid-template-columns: 12px 1fr 28px; gap: 8px; align-items: center; }
+.review-bars .bar { height: 6px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
+.review-bars .bar span { display: block; height: 100%; background: var(--brass); }
+.review-form { display: grid; gap: 10px; max-width: 640px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); margin-bottom: 20px; }
+.review-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; max-width: 720px; }
+.review { display: grid; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.review.is-mine { padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.review-head { display: flex; gap: 10px; align-items: center; }
+.review-head > div { display: grid; gap: 2px; }
+.review-meta { display: inline-flex; align-items: center; gap: 6px; }
+.review-text { margin: 0; white-space: pre-line; }
+.instructor-body { display: grid; gap: 6px; max-width: 720px; }

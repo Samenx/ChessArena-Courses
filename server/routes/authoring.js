@@ -293,6 +293,11 @@ export async function handleAuthoringRoute(req, res, url) {
     if (data.title !== undefined && !validBookInput(data)) return send(res, 400, { error: 'Book title is required.' });
     if (data.language !== undefined && !['en', 'ar'].includes(data.language))
       return send(res, 400, { error: 'Course language must be en or ar.' });
+    if (data.authorBio !== undefined) {
+      if (typeof data.authorBio !== 'string' || data.authorBio.length > 3000)
+        return send(res, 400, { error: 'The instructor bio must be text of at most 3000 characters.' });
+      data.authorBio = data.authorBio.trim();
+    }
     let objectives;
     if (data.objectives !== undefined) {
       try {
@@ -317,8 +322,7 @@ export async function handleAuthoringRoute(req, res, url) {
       price: 'price',
       was: 'list_price',
       duration: 'duration',
-      rating: 'rating',
-      reviews: 'review_count',
+      authorBio: 'author_bio',
       cover: 'cover',
       coverImage: 'cover_image',
       coverType: 'cover_media_type',

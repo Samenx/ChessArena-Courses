@@ -97,6 +97,25 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     assert.notEqual(owned, true);
   });
 
+  await t.test('only learners who own a course can review it', async () => {
+    assert.equal((await call('PUT', `/api/books/${encodeURIComponent(id)}/reviews`, { cookie: student, body: { rating: 5 } })).status, 403);
+    const free = await call('POST', '/api/books', { cookie: admin, body: { title: 'Integration free course', price: 0, status: 'draft' } });
+    const freeId = encodeURIComponent(free.data.id);
+    await call('POST', `/api/books/${freeId}/lessons`, { cookie: admin, body: { title: 'Lesson', body: 'Free words', content: [{ type: 'text', text: 'Free words' }] } });
+    await call('PATCH', `/api/books/${freeId}`, { cookie: admin, body: { status: 'published' } });
+    assert.equal((await call('POST', `/api/books/${freeId}/enroll`, { cookie: student })).status < 300, true);
+    assert.equal((await call('PUT', `/api/books/${freeId}/reviews`, { cookie: student, body: { rating: 9 } })).status, 400);
+    assert.equal((await call('PUT', `/api/books/${freeId}/reviews`, { cookie: student, body: { rating: 4, body: 'Clear and useful.' } })).status, 200);
+    const listed = await call('GET', `/api/books/${freeId}/reviews`, { cookie: student });
+    assert.equal(listed.data.count, 1);
+    assert.equal(listed.data.average, 4);
+    assert.equal(listed.data.reviews[0].mine, true);
+    const book = (await call('GET', '/api/books')).data.find(item => item.id === free.data.id);
+    assert.equal(book.reviews, 1);
+    assert.equal(book.rating, 4);
+    assert.equal((await call('DELETE', `/api/books/${freeId}`, { cookie: admin })).status, 200);
+  });
+
   await t.test('the admin can delete the course', async () => {
     assert.equal((await call('DELETE', `/api/books/${encodeURIComponent(id)}`, { cookie: admin })).status, 200);
   });

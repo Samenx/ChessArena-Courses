@@ -21,6 +21,11 @@ export async function booksList(includeDrafts = false, clientKey = '', userId = 
   const { rows: pageRows } = await pool.query(
     'SELECT id,lesson_id,title,position,schema_version,blocks FROM lesson_pages ORDER BY lesson_id,position',
   );
+  // Real learner ratings, shared by a course's language editions.
+  const { rows: ratingRows } = await pool.query(
+    `SELECT b.id,ROUND(AVG(r.rating)::numeric,1)::float AS average,COUNT(r.id)::int AS count FROM books b JOIN books f ON f.id=b.id OR (b.edition_group IS NOT NULL AND f.edition_group=b.edition_group) JOIN course_reviews r ON r.book_id=f.id GROUP BY b.id`,
+  );
+  const ratings = new Map(ratingRows.map(row => [row.id, row]));
   const books = bookRows.map(b => {
     const ls = lessonRows.filter(l => l.book_id === b.id);
     const chapters = [
@@ -75,8 +80,9 @@ export async function booksList(includeDrafts = false, clientKey = '', userId = 
       coverType: b.cover_media_type || 'image',
       coverDesign: b.cover_design || null,
       duration: b.duration,
-      rating: b.rating,
-      reviews: b.review_count,
+      authorBio: b.author_bio || '',
+      rating: ratings.get(b.id)?.average ?? null,
+      reviews: ratings.get(b.id)?.count ?? 0,
       objectives: b.objectives || [],
       chapters: Number(b.chapter_count),
       owned: b.is_owned,

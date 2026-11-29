@@ -94,7 +94,8 @@ export function PlayerBar({ avatar, seed, name, rating, captured, plus, active, 
 
 function MoveTable({ sans, current }) {
   const ref = useRef(null);
-  useEffect(() => { ref.current?.scrollTo({ top: ref.current.scrollHeight }); }, [sans.length]);
+  // Newest move in view: at the bottom of the table, or at the end of the strip on phones.
+  useEffect(() => { ref.current?.scrollTo({ top: ref.current.scrollHeight, left: ref.current.scrollWidth }); }, [sans.length]);
   const rows = [];
   for (let i = 0; i < sans.length; i += 2) rows.push(
     <li key={i}><span className="mv-n">{i / 2 + 1}</span><span className={`mv ${current === i ? 'is-last' : ''}`}>{sans[i]}</span><span className={`mv ${current === i + 1 ? 'is-last' : ''}`}>{sans[i + 1] || ''}</span></li>,

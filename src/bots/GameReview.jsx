@@ -1,13 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
-import { ArrowLeft, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ClipboardCopy, Cpu, Download, Equal, FlipVertical2, History, Minus, Play, Plus, Swords, Target, Timer } from 'lucide-react';
+import { ArrowLeft, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ClipboardCopy, Download, Equal, FlipVertical2, Minus, Play, Plus, Timer } from 'lucide-react';
 import Avatar from '../ui/Avatar.jsx';
 import { api, enc } from '../app/api.js';
 import Board from '../ui/Board.jsx';
 import { EmptyState } from '../ui/common.jsx';
 import { t, tn } from '../i18n.js';
 import { dateLabel } from './format.js';
-import { MOTIF } from './BotProfile.jsx';
 import { loadOpenings, material, openingOf, pgnOf, PlayerBar, resultLine, TIME_ICON, TIME_LABEL, useBoardSize } from './BotGame.jsx';
 
 const ENDED = { checkmate: 'Checkmate', resigned: 'Resignation', stalemate: 'Stalemate', repetition: 'Repetition', insufficient: 'Insufficient material', fifty: '50-move rule' };
@@ -15,7 +14,6 @@ const RESULT_ICON = { win: Plus, loss: Minus, draw: Equal };
 
 const statusLabel = g => (g.status === 'active' ? t('In progress') : g.result === 'win' ? t('Win') : g.result === 'loss' ? t('Loss') : t('Draw'));
 const statusKey = g => (g.status === 'active' ? 'active' : g.result);
-const moveLabel = (i, san) => `${Math.floor(i / 2) + 1}${i % 2 === 0 ? '.' : '…'} ${san}`;
 
 function downloadPgn(game, bot, user) {
   const blob = new Blob([pgnOf(game, bot, user?.name || t('You'))], { type: 'application/x-chess-pgn' });
@@ -158,10 +156,6 @@ function Review({ game, bot, user, opening, notify, onBack }) {
   const m = material(pos.fen);
   const userColor = game.userColor;
   const botColor = userColor === 'w' ? 'b' : 'w';
-  const turn = pos.fen.split(' ')[1];
-  const index = ply - 1; // the move that led to this position
-  const byBot = index >= 0 && (index % 2 === 0 ? 'w' : 'b') === botColor;
-  const reason = byBot ? (game.reasons || []).find(r => r.ply === index) : null;
   const finished = game.status === 'finished';
   const atEnd = ply === total;
   const flippedView = flipped !== (userColor === 'b');
@@ -197,7 +191,6 @@ function Review({ game, bot, user, opening, notify, onBack }) {
         </header>
 
         <ReviewMoves positions={positions} ply={ply} onPick={go} />
-        <WhyCard ply={ply} index={index} san={pos.san} byBot={byBot} reason={reason} bot={bot} turn={turn} />
 
         <footer className="play-panel-foot">
           <div className="review-nav" dir="ltr" role="group" aria-label={t('Move through the game')}>
@@ -232,26 +225,3 @@ function ReviewMoves({ positions, ply, onPick }) {
   return <ol className="play-moves review-moves" ref={ref} dir="ltr">{rows}</ol>;
 }
 
-/** Why the bot chose the move on the board, from the reasons stored when it played it. */
-function WhyCard({ ply, index, san, byBot, reason, bot }) {
-  const player = bot.username;
-  if (ply === 0) return <div className="review-why is-quiet"><p>{t('Step through the game with the arrows below or the ← → keys. Click any move to jump to it.')}</p></div>;
-  if (!byBot) return <div className="review-why is-quiet"><b><bdi dir="ltr">{moveLabel(index, san)}</bdi></b><p>{t('Your move. Step to one of {name}’s moves to see why it chose it.', { name: bot.name })}</p></div>;
-  if (!reason) return <div className="review-why is-quiet"><b><bdi dir="ltr">{moveLabel(index, san)}</bdi></b><p>{t('No notes were saved for this move.')}</p></div>;
-  const facts = [];
-  if (reason.seen > 0) facts.push([History, tn(reason.seen, '{player} played this once in this exact position.', '{player} played this {n} times in this exact position.', { player })]);
-  else if (reason.similar > 0) facts.push([History, tn(reason.similar, 'Like a move {player} made in a similar position.', 'Like moves {player} made in {n} similar positions.', { player })]);
-  if (reason.trap) facts.push([Target, t('A trap {player} likes to set.', { player })]);
-  if (reason.engineRank === 1) facts.push([Cpu, t('Also the engine’s top choice.')]);
-  else if (reason.engineRank > 1) facts.push([Cpu, t('The engine ranked it number {n}.', { n: reason.engineRank })]);
-  else facts.push([Cpu, t('Not an engine favourite: a human choice.')]);
-  const motifs = (reason.motifs || []).filter(k => MOTIF[k]);
-  return (
-    <div className="review-why">
-      <span className="review-why-kicker">{t('Why {name} played', { name: bot.name })}</span>
-      <b className="review-why-move"><bdi dir="ltr">{moveLabel(index, san)}</bdi></b>
-      <ul>{facts.map(([Icon, text]) => <li key={text}><Icon size={15} aria-hidden="true" /><span>{text}</span></li>)}</ul>
-      {motifs.length > 0 && <p className="review-motifs"><Swords size={14} aria-hidden="true" />{motifs.map(k => <span key={k}>{t(MOTIF[k])}</span>)}</p>}
-    </div>
-  );
-}

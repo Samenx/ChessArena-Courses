@@ -6,6 +6,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { chargeMove, clockFor, liveClock } from '../../src/bots/clock.js';
+import { sleep, thinkMs } from './think.js';
 import { Chess } from 'chess.js';
 import { EnginePool } from './engine.js';
 import { chooseMove, applyUci } from './select.js';
@@ -326,7 +327,9 @@ export async function handleBotRoute(req, res, url, ctx) {
         await client.query('COMMIT');
       } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
       if (color === 'b') {
+        const started = Date.now();
         const move = await botReply(db, bot, row);
+        await sleep(Math.max(0, thinkMs({ timeClass, ply: 0, obvious: move.reason?.obvious }) - (Date.now() - started)));
         // The clock starts for the learner once the bot's first move is on the board.
         ({ rows: [row] } = await db.query('UPDATE bot_games SET moves=array_append(moves,$2),reasons=reasons || $3::jsonb,turn_started_at=CASE WHEN white_ms IS NULL THEN NULL ELSE clock_timestamp() END,updated_at=NOW() WHERE id=$1 RETURNING *', [row.id, move.uci, JSON.stringify([{ ply: 0, ...move.reason }])]));
       }
@@ -338,6 +341,7 @@ export async function handleBotRoute(req, res, url, ctx) {
     const user = await requireUser(req, res); if (!user) return true;
     const action = m[2] || '';
     const client = await db.connect();
+    let deferred = null; // a bot reply shown after its thinking pause, once the connection is back in the pool
     try {
       await client.query('BEGIN');
       const { rows: [locked] } = await client.query('SELECT * FROM bot_games WHERE id=$1 AND user_id=$2 FOR UPDATE', [m[1], user.id]);
@@ -381,24 +385,38 @@ export async function handleBotRoute(req, res, url, ctx) {
       // Timed game: charge the learner for their thinking time, then the bot for its own.
       let times = row.white_ms == null ? null : chargeMove({ white: row.white_ms, black: row.black_ms, increment: row.increment_ms }, row.user_color, Date.now() - new Date(row.turn_started_at).getTime());
       if (times?.flagged) { moves.pop(); over = { result: 'loss', ending: 'timeout' }; }
+      // Human pace: the reply appears after a short think. The pause is charged to the bot's clock and
+      // the learner's clock starts when the move appears; the lock is released before waiting.
+      let pause = 0;
       if (!over) {
         const bot = await loadBot(client, row.bot_id);
         const thinking = Date.now();
         const reply = await botReply(db, bot, { ...row, moves });
+        const computed = Date.now() - thinking;
+        const botSide = row.user_color === 'w' ? 'b' : 'w';
+        const remaining = times ? (botSide === 'w' ? times.white : times.black) : null;
+        pause = Math.max(0, thinkMs({ timeClass: row.time_class, ply: moves.length, obvious: reply.reason?.obvious, remainingMs: remaining }) - computed);
         moves.push(reply.uci);
         applyUci(chess, reply.uci);
         reasons = [...reasons, { ply: moves.length - 1, ...reply.reason }];
         over = ending(chess, row.user_color);
         if (times) {
-          times = chargeMove({ ...times, increment: row.increment_ms }, row.user_color === 'w' ? 'b' : 'w', Date.now() - thinking);
+          times = chargeMove({ ...times, increment: row.increment_ms }, botSide, computed + pause);
           if (times.flagged && !over) over = { result: 'win', ending: 'timeout' };
         }
       }
-      const { rows: [next] } = await client.query('UPDATE bot_games SET moves=$2,reasons=$3::jsonb,status=$4,result=$5,ending=$6,white_ms=COALESCE($7,white_ms),black_ms=COALESCE($8,black_ms),turn_started_at=CASE WHEN white_ms IS NULL THEN NULL ELSE clock_timestamp() END,updated_at=NOW() WHERE id=$1 RETURNING *',
-        [row.id, moves, JSON.stringify(reasons), over ? 'finished' : 'active', over?.result || null, over?.ending || null, times?.white ?? null, times?.black ?? null]);
+      const { rows: [next] } = await client.query('UPDATE bot_games SET moves=$2,reasons=$3::jsonb,status=$4,result=$5,ending=$6,white_ms=COALESCE($7,white_ms),black_ms=COALESCE($8,black_ms),turn_started_at=CASE WHEN white_ms IS NULL THEN NULL ELSE clock_timestamp() + make_interval(secs => $9::float / 1000) END,updated_at=NOW() WHERE id=$1 RETURNING *',
+        [row.id, moves, JSON.stringify(reasons), over ? 'finished' : 'active', over?.result || null, over?.ending || null, times?.white ?? null, times?.black ?? null, pause]);
       await client.query('COMMIT');
-      send(res, 200, gameState(next)); return true;
+      deferred = { next, pause };
     } catch (error) { await client.query('ROLLBACK').catch(() => {}); if (error.status) { send(res, error.status, { error: error.message }); return true; } throw error; } finally { client.release(); }
+    if (deferred) {
+      if (deferred.pause) await sleep(deferred.pause);
+      const shown = gameState(deferred.next);
+      if (shown.clock) shown.clock.serverNow = new Date().toISOString();
+      send(res, 200, shown);
+    }
+    return true;
   }
 
   if (method === 'POST' && pathname === '/api/bot-subscription') {

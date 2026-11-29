@@ -268,3 +268,17 @@ test('personal obvious-move miss rate and ratings from games', () => {
   const r = ratingsFromGames([{ timeClass: 'blitz', playerRating: 1600, playedAt: '2026-01-01' }, { timeClass: 'blitz', playerRating: 1700, playedAt: '2026-02-01' }, { timeClass: 'rapid' }]);
   assert.deepEqual(r, { blitz: { latest: 1700, average: 1650, games: 2 } });
 });
+
+// ---- human pace
+import { MAX_THINK, thinkMs } from './think.js';
+
+test('the bot thinks at a human pace: quicker in the opening, for obvious moves and on a low clock', () => {
+  const mid = thinkMs({ timeClass: 'blitz', ply: 20, random: () => 0.5 });
+  assert.ok(mid >= 700 && mid <= 2200);
+  assert.ok(thinkMs({ timeClass: 'blitz', ply: 2, random: () => 0.5 }) < mid);
+  assert.ok(thinkMs({ timeClass: 'blitz', ply: 20, obvious: true, random: () => 0.5 }) < mid);
+  assert.ok(thinkMs({ timeClass: 'rapid', ply: 20, random: () => 0.5 }) > mid);
+  assert.equal(thinkMs({ timeClass: 'blitz', ply: 20, remainingMs: 9000, random: () => 0.99 }), 300);
+  assert.ok(thinkMs({ timeClass: 'classical', ply: 40, random: () => 0.999 }) <= MAX_THINK);
+  assert.ok(thinkMs({ ply: 0, obvious: true, random: () => 0 }) >= 150);
+});

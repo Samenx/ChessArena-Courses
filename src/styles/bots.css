@@ -144,7 +144,8 @@
 .viz-radar-area { fill: color-mix(in srgb, var(--viz-1) 12%, transparent); stroke: var(--viz-1); stroke-width: 2; stroke-linejoin: round; }
 .viz-hit { outline: none; cursor: default; }
 .viz-hit:focus-visible .viz-dot, .viz-hit:hover .viz-dot { r: 6; }
-.viz-line svg { display: block; overflow: visible; }
+.viz-line { width: 100%; min-width: 0; }
+.viz-line svg { display: block; overflow: visible; max-width: 100%; }
 .viz-meters, .viz-ranked, .viz-stacked, .viz-legend { list-style: none; padding: 0; margin: 0; }
 .viz-meters { display: grid; gap: 12px; }
 .viz-meters li { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(80px, 1.2fr) 36px; gap: 12px; align-items: center; }
@@ -554,14 +555,6 @@ main:has(.bot-home.is-play) { background: #1a1916; }
 .review-moves .mv:hover:not(.is-last) { background: var(--surface-2); color: var(--ink); }
 .review-panel .play-moves { min-height: 90px; }
 
-.review-why { display: grid; gap: 8px; margin: 0 20px 16px; padding: 14px 16px; border-radius: 6px; background: var(--surface-2); }
-.review-why.is-quiet b { font-size: 14px; color: var(--ink); }
-.review-why p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
-.review-why-kicker { font-size: 12px; font-weight: 600; color: var(--brass); }
-.review-why-move { font-size: 16px; color: var(--ink); margin-top: -4px; }
-.review-why ul { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 7px; }
-.review-why li { display: grid; grid-template-columns: 16px 1fr; gap: 9px; align-items: start; font-size: 13.5px; line-height: 1.45; color: var(--ink-2); }
-.review-why li svg { margin-top: 2px; color: var(--muted); }
 .review-motifs { display: flex !important; flex-wrap: wrap; align-items: center; gap: 6px; }
 .review-motifs svg { color: var(--muted); margin-inline-end: 2px; }
 .review-motifs span { padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; color: var(--ink); background: var(--brass-soft); }
@@ -574,7 +567,6 @@ main:has(.bot-home.is-play) { background: #1a1916; }
 @media (max-width: 1000px) {
   .review-panel.is-playing { grid-template-areas: 'head' 'foot' 'why' 'moves'; }
   .review-panel.is-playing .play-panel-foot { border-top: 1px solid var(--border); }
-  .review-panel .review-why { grid-area: why; margin: 14px 16px 4px; }
 }
 /* ---- game clock */
 .play-clock { margin-inline-start: auto; padding: 4px 10px; border-radius: 4px; font: 600 18px/1 var(--font-ui); font-variant-numeric: tabular-nums; background: rgba(255, 255, 255, 0.06); color: #cfc8ba; min-width: 64px; text-align: center; }
@@ -584,3 +576,66 @@ main:has(.bot-home.is-play) { background: #1a1916; }
 .play-clocks button { flex: 1; min-height: 40px; padding: 0 10px; border-radius: 6px; background: var(--surface-2); border: 1px solid transparent; font-size: 13px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .play-clocks button:hover { background: #312e28; color: var(--ink); }
 .play-clocks button.is-on { border-color: var(--brass); background: #2f2b24; color: var(--ink); }
+
+/* ================================================================ phones: the bot tab like a chess app
+   Board edge to edge with slim player strips, a horizontal move strip right under it, a compact
+   action toolbar, equal tabs, and the Play button kept in reach at the bottom of the screen. */
+@media (max-width: 600px) {
+  /* header: one compact row, the access note on its own line underneath */
+  .bot-switch { flex-wrap: nowrap; overflow-x: auto; margin-bottom: 12px; scrollbar-width: none; }
+  .bot-switch::-webkit-scrollbar { display: none; }
+  .bot-switch button { flex: none; }
+  .bot-head { flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+  .bot-head-avatar .face-avatar { width: 40px; height: 40px; }
+  .bot-head-text { flex: 1 1 0; min-width: 0; }
+  .bot-head-text h2 { font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bot-head-text p { font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .bot-head .bot-access { flex-basis: 100%; margin: 4px 0 0; font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+  /* tabs: equal segments */
+  .bot-tabs { gap: 0; margin-bottom: 12px; }
+  .bot-tabs button { flex: 1; text-align: center; padding: 10px 6px; font-size: 14px; }
+
+  /* board: full width of the screen */
+  .play { gap: 0; }
+  .play-board-col { width: calc(100% + 2 * var(--gutter)) !important; max-width: none; margin-inline: calc(-1 * var(--gutter)); gap: 0; }
+  .play-board .board-frame, .play-board .board { border-radius: 0; }
+  .play-resize { display: none; }
+  .play-player { height: auto; padding: 8px 12px; min-height: 48px; gap: 10px; }
+  .play-player .face-avatar { width: 28px; height: 28px; }
+  .play-player-name b { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
+  .play-status { font-size: 12px; padding: 3px 8px; }
+  .play-clock { font-size: 17px; min-width: 58px; padding: 5px 8px; }
+
+  /* panel: flush, no card */
+  .play-panel { width: calc(100% + 2 * var(--gutter)) !important; min-width: 0; margin-inline: calc(-1 * var(--gutter)); border-radius: 0; border-inline: 0; overflow: visible; }
+
+  /* in a game: move strip, then the toolbar, then the opening name */
+  .play-panel.is-playing { grid-template-areas: 'result' 'moves' 'foot' 'head'; }
+  .play-panel.is-playing .play-moves { display: flex; flex-wrap: nowrap; gap: 2px; overflow-x: auto; overflow-y: hidden; max-height: none; padding: 8px 12px; margin: 0; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+  .play-panel.is-playing .play-moves::-webkit-scrollbar { display: none; }
+  .play-panel.is-playing .play-moves li { display: inline-flex; flex: none; align-items: center; gap: 2px; padding: 0; border: 0; background: none; min-height: 0; }
+  .play-panel.is-playing .play-moves .mv-n { width: auto; padding-inline: 6px 2px; font-size: 12.5px; }
+  .play-panel.is-playing .play-moves .mv { padding: 4px 6px; min-width: 0; font-size: 14px; }
+  .play-panel.is-playing .play-moves .mv:empty { display: none; }
+  .play-panel.is-playing .play-moves.is-empty { padding: 10px 12px; }
+  .play-panel.is-playing .play-panel-foot { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .play-actions { gap: 6px; }
+  .play-action { min-height: 48px; padding: 6px 4px; gap: 2px; font-size: 12px; }
+  .play-tools { margin-top: 6px; }
+  .play-panel.is-playing .play-panel-head { padding: 10px 12px; }
+  .play-panel.is-playing .play-result { margin: 0; border-radius: 0; }
+
+  /* setup: tighter choices and a Play button that stays at the bottom of the screen */
+  .play-panel.is-setup .play-setup { padding: 16px 12px; gap: 16px; }
+  .play-sides button { padding: 8px 4px; }
+  .play-clocks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .play-clocks button { min-height: 38px; padding: 0 2px; font-size: 12px; white-space: nowrap; }
+  .play-times button { min-height: 46px; }
+  .play-panel.is-setup .play-panel-foot { position: fixed; inset-inline: 0; bottom: 0; z-index: 30; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); box-shadow: 0 -8px 18px -10px rgba(0, 0, 0, 0.6); }
+  .play-panel.is-setup .play-panel-foot .play-note { margin: 0; font-size: 12.5px; }
+  .play-panel.is-setup .play-cta { min-height: 50px; }
+  /* room for the fixed Play bar, so it never covers the last choices or the site footer */
+  .play-panel.is-setup { padding-bottom: 4px; }
+  body:has(.play-panel.is-setup) { padding-bottom: 130px; }
+}

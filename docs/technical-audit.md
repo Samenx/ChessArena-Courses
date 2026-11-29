@@ -82,3 +82,14 @@ Migration `007_lesson_pages.sql` copied each existing JSONB content block into a
 - **Import:** `POST /api/books/import` re-parses the raw text on the server and creates the book, chapters, lessons and pages in one transaction (as a draft). Any error means nothing is created.
 - **New step type:** `quiz` (single or multiple correct answers, feedback per answer, hint, optional board). It is in `src/courses/quiz.js`, with a reader in `reader/QuizStep.jsx` and an editor in `studio/QuizEditor.jsx`. Quiz completion uses the existing per-lesson exercise-progress record.
 - **Exercise blocks** gain an optional `solution` text shown once solved.
+
+## Roadmap round — 2026-11-29
+
+- **Addresses:** every view has a path (`src/app/routes.js`); refresh, back/forward and shared links work. The server injects per-page title, description, canonical and Open Graph tags (`server/lib/seo.js`) and serves `robots.txt` and `sitemap.xml`.
+- **Server structure:** `server/index.js` is a dispatcher; helpers live in `server/lib/` and routes in `server/routes/`. Each route module returns `NOT_HANDLED` for requests it does not own. A catch-all wrapper keeps one failing request from stopping the process (a malformed URL used to).
+- **Security:** per-client rate limits and body caps (`server/lib/security.js`), security headers, hourly expired-session cleanup, constant-time password comparison, emailed reset links and address confirmation when `SMTP_URL` is set.
+- **Tests:** 183 unit and route-level tests. `server/integration.test.js` runs the API against a throwaway database (`TEST_DATABASE_URL`) and checks paid-content filtering, role checks, reviews and stats. CI runs both suites and the build.
+- **Learning:** hint ladder in exercises, spaced repetition with a due queue, streaks and weekly goal (`learning_days`), level check, reviews and ratings, puzzle of the day, keyboard shortcuts, optional clock in bot games.
+- **Authoring:** drag-to-reorder, autosave retries, PGN and Lichess study import.
+- **Migrations added:** 017 email verification, 018 review streak, 019 reviews and instructor bio, 020 learning days and weekly goal, 021 bot game clock.
+- **Open:** real payment provider (needs a provider choice), instructor roles with revenue share and course approval, email digests, and `booksList` loading every lesson and page on each catalogue request (fine at today's size; split into summary and per-course queries before the catalogue grows).

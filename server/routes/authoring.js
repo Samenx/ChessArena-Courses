@@ -1,0 +1,649 @@
+import { randomUUID } from 'node:crypto';
+import { pool } from '../../db/pool.js';
+import { isExactReorder } from '../../src/courses/order.js';
+import { normalizeCategories, normalizeHours, normalizeObjectives } from '../../src/courses/metadata.js';
+import { normalizePricing } from '../../src/commerce/discount.js';
+import { flattenLessonPages, normalizeLessonPages } from '../../src/courses/pages.js';
+import { normalizeCoverDesign } from '../../src/courses/cover.js';
+import { normalizeBadgeSettings } from '../../src/courses/badge.js';
+import { send, body, NOT_HANDLED } from '../lib/http.js';
+import { requireCourseManager, requireBookManager } from '../lib/auth.js';
+import {
+  validBookInput,
+  validateLessonContent,
+  persistLessonPages,
+  planImportedBook,
+  insertImportedChapters,
+} from '../lib/catalog.js';
+
+/** Book import, editions, books, chapters and lessons (course managers). Returns NOT_HANDLED when the request is for another route. */
+export async function handleAuthoringRoute(req, res, url) {
+  if (req.method === 'POST' && url.pathname === '/api/books/import') {
+    // Text book import: the server re-parses each source with the same parser the preview used,
+    // and creates the whole book in one transaction — or nothing at all. An optional second file
+    // in the other language becomes a linked edition of the same course.
+    const creator = await requireCourseManager(req, res);
+    if (!creator) return;
+    const data = await body(req);
+    if (typeof data.text !== 'string' || !data.text.trim())
+      return send(res, 400, { error: 'Upload the book text first.' });
+    const sources = [data.text];
+    if (typeof data.secondText === 'string' && data.secondText.trim()) sources.push(data.secondText);
+    const plans = [];
+    for (const [index, source] of sources.entries()) {
+      const planned = planImportedBook(source, sources.length > 1 ? (index ? 'Second file: ' : 'First file: ') : '');
+      if (planned.error) return send(res, 400, planned);
+      plans.push(planned);
+    }
+    if (plans.length === 2 && plans[0].book.language === plans[1].book.language)
+      return send(res, 400, {
+        error:
+          'The two files must be in different languages: set LANGUAGE: English in one and LANGUAGE: Arabic in the other.',
+      });
+    const group = plans.length > 1 ? randomUUID() : null,
+      ids = [],
+      client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      for (const plan of plans) {
+        const book = plan.book,
+          id = `book-${randomUUID()}`;
+        ids.push(id);
+        await client.query(
+          `INSERT INTO books (id,title,author,description,category,categories,expected_hours,level,price,cover,duration,objectives,status,language,created_by,edition_group) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'cover-new','New book',$10,'draft',$11,$12,$13)`,
+          [
+            id,
+            book.title.trim(),
+            book.author,
+            book.description,
+            plan.categories[0],
+            plan.categories,
+            plan.hours,
+            book.level,
+            book.price,
+            JSON.stringify(plan.objectives),
+            book.language,
+            creator.id,
+            group,
+          ],
+        );
+        await insertImportedChapters(client, id, plan.chapters);
+      }
+      await client.query('COMMIT');
+      return send(res, 201, { id: ids[0], ids, stats: plans[0].stats });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  const editionImportMatch = url.pathname.match(/^\/api\/books\/([^/]+)\/edition\/import$/);
+  if (req.method === 'POST' && editionImportMatch) {
+    // Upload the same course in the other language from a template file. The translation becomes
+    // (or replaces the content of) this course's edition in that language; price, cover, level,
+    // categories and publishing state are taken from this course.
+    const manager = await requireBookManager(req, res, editionImportMatch[1]);
+    if (!manager) return;
+    const data = await body(req);
+    if (typeof data.text !== 'string' || !data.text.trim())
+      return send(res, 400, { error: 'Upload the translated book text first.' });
+    const plan = planImportedBook(data.text, '');
+    if (plan.error) return send(res, 400, plan);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const {
+        rows: [self],
+      } = await client.query('SELECT * FROM books WHERE id=$1 FOR UPDATE', [editionImportMatch[1]]);
+      if (!self) {
+        await client.query('ROLLBACK');
+        return send(res, 404, { error: 'Course not found.' });
+      }
+      const language = ['en', 'ar'].includes(data.language) ? data.language : plan.book.language;
+      if (language === self.language) {
+        await client.query('ROLLBACK');
+        const name = language === 'ar' ? 'Arabic' : 'English',
+          other = language === 'ar' ? 'English' : 'Arabic';
+        return send(res, 400, {
+          error: `This file says LANGUAGE: ${name}, the same language as this course. Set LANGUAGE: ${other} at the top of the translated file.`,
+        });
+      }
+      const group = self.edition_group || randomUUID();
+      if (!self.edition_group) await client.query('UPDATE books SET edition_group=$1 WHERE id=$2', [group, self.id]);
+      const {
+        rows: [existing],
+      } = await client.query('SELECT id FROM books WHERE edition_group=$1 AND language=$2 AND id<>$3 FOR UPDATE', [
+        group,
+        language,
+        self.id,
+      ]);
+      let id;
+      if (existing) {
+        id = existing.id;
+        await client.query(
+          'UPDATE books SET title=$2,author=$3,description=$4,objectives=$5,updated_at=NOW() WHERE id=$1',
+          [
+            id,
+            plan.book.title.trim(),
+            plan.book.author || self.author,
+            plan.book.description,
+            JSON.stringify(plan.objectives),
+          ],
+        );
+        await client.query('DELETE FROM chapters WHERE book_id=$1', [id]);
+      } else {
+        id = `book-${randomUUID()}`;
+        await client.query(
+          `INSERT INTO books (id,title,author,description,category,categories,expected_hours,level,price,list_price,cover,cover_image,cover_media_type,duration,objectives,status,language,created_by,edition_group)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+          [
+            id,
+            plan.book.title.trim(),
+            plan.book.author || self.author,
+            plan.book.description,
+            self.category,
+            self.categories,
+            self.expected_hours,
+            self.level,
+            self.price,
+            self.list_price,
+            self.cover,
+            self.cover_image,
+            self.cover_media_type,
+            self.duration,
+            JSON.stringify(plan.objectives),
+            self.status === 'archived' ? 'draft' : self.status,
+            language,
+            self.created_by,
+            group,
+          ],
+        );
+      }
+      await insertImportedChapters(client, id, plan.chapters);
+      await client.query('COMMIT');
+      return send(res, existing ? 200 : 201, { ok: true, id, replaced: Boolean(existing), stats: plan.stats });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  const editionMatch = url.pathname.match(/^\/api\/books\/([^/]+)\/edition$/);
+  if (req.method === 'PUT' && editionMatch) {
+    // Link this course with its translation (or unlink it with otherId: null).
+    if (!(await requireBookManager(req, res, editionMatch[1]))) return;
+    const data = await body(req),
+      client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const {
+        rows: [self],
+      } = await client.query('SELECT id,language,edition_group FROM books WHERE id=$1 FOR UPDATE', [editionMatch[1]]);
+      if (!self) {
+        await client.query('ROLLBACK');
+        return send(res, 404, { error: 'Course not found.' });
+      }
+      if (!data.otherId) {
+        await client.query('UPDATE books SET edition_group=NULL WHERE id=$1', [self.id]);
+        if (self.edition_group)
+          await client.query(
+            'UPDATE books SET edition_group=NULL WHERE edition_group=$1 AND (SELECT COUNT(*) FROM books x WHERE x.edition_group=$1)<2',
+            [self.edition_group],
+          );
+        await client.query('COMMIT');
+        return send(res, 200, { ok: true, editionGroup: null });
+      }
+      const {
+        rows: [other],
+      } = await client.query('SELECT id,language,edition_group FROM books WHERE id=$1 FOR UPDATE', [
+        String(data.otherId),
+      ]);
+      if (!other || other.id === self.id) {
+        await client.query('ROLLBACK');
+        return send(res, 404, { error: 'Choose another course to link.' });
+      }
+      if (other.language === self.language) {
+        await client.query('ROLLBACK');
+        return send(res, 400, { error: 'Linked editions must be in different languages.' });
+      }
+      const group = self.edition_group || other.edition_group || randomUUID();
+      const {
+        rows: [clash],
+      } = await client.query('SELECT id FROM books WHERE edition_group=$1 AND language=$2 AND id<>$3', [
+        group,
+        other.language,
+        other.id,
+      ]);
+      if (clash) {
+        await client.query('ROLLBACK');
+        return send(res, 409, { error: 'This course already has an edition in that language.' });
+      }
+      await client.query('UPDATE books SET edition_group=$1 WHERE id IN ($2,$3)', [group, self.id, other.id]);
+      await client.query('COMMIT');
+      return send(res, 200, { ok: true, editionGroup: group });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  if (req.method === 'POST' && url.pathname === '/api/books') {
+    const creator = await requireCourseManager(req, res);
+    if (!creator) return;
+    const data = await body(req);
+    if (!validBookInput(data)) return send(res, 400, { error: 'A book title is required (max 180 characters).' });
+    const status = data.status || 'draft';
+    if (!['draft', 'published'].includes(status))
+      return send(res, 400, { error: 'New books can be saved as drafts or published.' });
+    if (data.language !== undefined && !['en', 'ar'].includes(data.language))
+      return send(res, 400, { error: 'Course language must be en or ar.' });
+    let objectives, categories, hours;
+    try {
+      objectives = normalizeObjectives(data.objectives || []);
+      categories = normalizeCategories(data.categories ?? [data.category || 'Openings']);
+      hours = normalizeHours(data.expectedHours);
+    } catch (error) {
+      return send(res, 400, { error: error.message });
+    }
+    if (!categories.length) categories = ['Openings'];
+    const id = data.id || `book-${randomUUID()}`;
+    const { rows } = await pool.query(
+      `INSERT INTO books (id,title,author,description,category,level,price,list_price,cover,cover_image,cover_media_type,duration,objectives,status,language,created_by,categories,expected_hours)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING id`,
+      [
+        id,
+        data.title.trim(),
+        data.author || '',
+        data.description || '',
+        categories[0],
+        data.level || 'Beginner',
+        Math.max(0, Number(data.price) || 0),
+        data.was || null,
+        data.cover || 'cover-new',
+        data.coverImage || null,
+        data.coverType || 'image',
+        data.duration || 'New book',
+        JSON.stringify(objectives),
+        status,
+        data.language || 'en',
+        creator.id,
+        categories,
+        hours,
+      ],
+    );
+    return send(res, 201, { id: rows[0].id });
+  }
+  const bookMatch = url.pathname.match(/^\/api\/books\/([^/]+)$/);
+  if (req.method === 'DELETE' && bookMatch) {
+    if (!(await requireBookManager(req, res, bookMatch[1]))) return;
+    const result = await pool.query(
+      'DELETE FROM books WHERE id=$1 AND NOT EXISTS(SELECT 1 FROM order_items WHERE book_id=$1)',
+      [bookMatch[1]],
+    );
+    return result.rowCount
+      ? send(res, 200, { ok: true })
+      : send(res, 409, { error: 'Book not found or attached to an order.' });
+  }
+  if (req.method === 'PATCH' && bookMatch) {
+    if (!(await requireBookManager(req, res, bookMatch[1]))) return;
+    const data = await body(req);
+    if (data.title !== undefined && !validBookInput(data)) return send(res, 400, { error: 'Book title is required.' });
+    if (data.language !== undefined && !['en', 'ar'].includes(data.language))
+      return send(res, 400, { error: 'Course language must be en or ar.' });
+    let objectives;
+    if (data.objectives !== undefined) {
+      try {
+        objectives = normalizeObjectives(data.objectives);
+      } catch (error) {
+        return send(res, 400, { error: error.message });
+      }
+    }
+    try {
+      const pricing = normalizePricing(data);
+      if (pricing.price !== undefined) data.price = pricing.price;
+      if (pricing.was !== undefined) data.was = pricing.was;
+    } catch (error) {
+      return send(res, 400, { error: error.message });
+    }
+    const allowed = {
+      title: 'title',
+      author: 'author',
+      language: 'language',
+      description: 'description',
+      level: 'level',
+      price: 'price',
+      was: 'list_price',
+      duration: 'duration',
+      rating: 'rating',
+      reviews: 'review_count',
+      cover: 'cover',
+      coverImage: 'cover_image',
+      coverType: 'cover_media_type',
+      objectives: 'objectives',
+    };
+    const sets = [],
+      values = [];
+    if (data.category !== undefined && data.categories === undefined) {
+      values.push(data.category);
+      sets.push(`category=$${values.length}`);
+    }
+    for (const [key, col] of Object.entries(allowed))
+      if (data[key] !== undefined) {
+        values.push(key === 'objectives' ? JSON.stringify(objectives) : data[key]);
+        sets.push(`${col}=$${values.length}`);
+      }
+    if (data.categories !== undefined) {
+      let categories;
+      try {
+        categories = normalizeCategories(data.categories);
+      } catch (error) {
+        return send(res, 400, { error: error.message });
+      }
+      if (!categories.length) return send(res, 400, { error: 'Choose at least one category.' });
+      values.push(categories);
+      sets.push(`categories=$${values.length}`);
+      values.push(categories[0]);
+      sets.push(`category=$${values.length}`);
+    }
+    if (data.expectedHours !== undefined) {
+      let hours;
+      try {
+        hours = normalizeHours(data.expectedHours);
+      } catch (error) {
+        return send(res, 400, { error: error.message });
+      }
+      values.push(hours);
+      sets.push(`expected_hours=$${values.length}`);
+    }
+    if (data.badge !== undefined) {
+      let badge;
+      try {
+        badge = normalizeBadgeSettings(data.badge);
+      } catch (error) {
+        return send(res, 400, { error: error.message });
+      }
+      values.push(badge === null ? null : JSON.stringify(badge));
+      sets.push(`badge=$${values.length}::jsonb`);
+    }
+    if (data.coverDesign !== undefined) {
+      let design;
+      try {
+        design = normalizeCoverDesign(data.coverDesign);
+      } catch (error) {
+        return send(res, 400, { error: error.message });
+      }
+      values.push(design === null ? null : JSON.stringify(design));
+      sets.push(`cover_design=$${values.length}::jsonb`);
+    }
+    if (data.status !== undefined) {
+      if (!['draft', 'published', 'archived'].includes(data.status))
+        return send(res, 400, { error: 'Invalid book status.' });
+      values.push(data.status);
+      sets.push(`status=$${values.length}`);
+    }
+    if (!sets.length) return send(res, 400, { error: 'No supported changes provided.' });
+    values.push(bookMatch[1]);
+    const result = await pool.query(
+      `UPDATE books SET ${sets.join(',')},updated_at=NOW() WHERE id=$${values.length} RETURNING id`,
+      values,
+    );
+    if (!result.rowCount) return send(res, 404, { error: 'Book not found.' });
+    // Language editions are one course: keep what the learner pays for and sees on the shelf identical.
+    if (
+      ['price', 'was', 'level', 'category', 'categories', 'expectedHours', 'coverImage', 'coverType', 'status'].some(
+        key => data[key] !== undefined,
+      )
+    )
+      await pool.query(
+        `UPDATE books o SET price=b.price,list_price=b.list_price,level=b.level,category=b.category,categories=b.categories,expected_hours=b.expected_hours,cover_image=b.cover_image,cover_media_type=b.cover_media_type,status=CASE WHEN b.status='archived' THEN o.status ELSE b.status END,updated_at=NOW() FROM books b WHERE b.id=$1 AND b.edition_group IS NOT NULL AND o.edition_group=b.edition_group AND o.id<>b.id`,
+        [bookMatch[1]],
+      );
+    return send(res, 200, { ok: true });
+  }
+  const chapterOrderMatch = url.pathname.match(/^\/api\/books\/([^/]+)\/chapters\/order$/);
+  const chapterEditMatch = url.pathname.match(/^\/api\/books\/([^/]+)\/chapters\/([^/]+)$/);
+  if (req.method === 'PATCH' && chapterEditMatch) {
+    if (!(await requireBookManager(req, res, chapterEditMatch[1]))) return;
+    const data = await body(req),
+      title = typeof data.title === 'string' ? data.title.trim() : '';
+    if (!title || title.length > 180)
+      return send(res, 400, { error: 'Chapter name is required (max 180 characters).' });
+    const { rows } = await pool.query(
+      'UPDATE chapters SET title=$3 WHERE id=$2 AND book_id=$1 RETURNING id,title,position',
+      [chapterEditMatch[1], chapterEditMatch[2], title],
+    );
+    return rows.length ? send(res, 200, rows[0]) : send(res, 404, { error: 'Chapter not found in this book.' });
+  }
+  if (req.method === 'DELETE' && chapterEditMatch) {
+    if (!(await requireBookManager(req, res, chapterEditMatch[1]))) return;
+    const { rows } = await pool.query('DELETE FROM chapters WHERE id=$2 AND book_id=$1 RETURNING id', [
+      chapterEditMatch[1],
+      chapterEditMatch[2],
+    ]);
+    return rows.length
+      ? send(res, 200, { ok: true, id: rows[0].id })
+      : send(res, 404, { error: 'Chapter not found in this book.' });
+  }
+  if (req.method === 'PATCH' && chapterOrderMatch) {
+    if (!(await requireBookManager(req, res, chapterOrderMatch[1]))) return;
+    const data = await body(req);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query('SELECT id FROM chapters WHERE book_id=$1 ORDER BY position FOR UPDATE', [
+        chapterOrderMatch[1],
+      ]);
+      const ids = rows.map(row => row.id);
+      if (!isExactReorder(ids, data.ids)) {
+        await client.query('ROLLBACK');
+        return send(res, 400, { error: 'Provide each chapter ID exactly once to reorder this course.' });
+      }
+      if (ids.length) {
+        const {
+          rows: [maximum],
+        } = await client.query('SELECT COALESCE(MAX(position),-1)+1 AS offset FROM chapters WHERE book_id=$1', [
+          chapterOrderMatch[1],
+        ]);
+        await client.query('UPDATE chapters SET position=position+$2 WHERE book_id=$1', [
+          chapterOrderMatch[1],
+          maximum.offset,
+        ]);
+        await client.query(
+          'UPDATE chapters item SET position=ordered.ordinality-1 FROM unnest($2::uuid[]) WITH ORDINALITY AS ordered(id,ordinality) WHERE item.id=ordered.id AND item.book_id=$1',
+          [chapterOrderMatch[1], data.ids],
+        );
+      }
+      await client.query('COMMIT');
+      return send(res, 200, { ok: true });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  const lessonOrderMatch = url.pathname.match(/^\/api\/books\/([^/]+)\/chapters\/([^/]+)\/lessons\/order$/);
+  if (req.method === 'PATCH' && lessonOrderMatch) {
+    if (!(await requireBookManager(req, res, lessonOrderMatch[1]))) return;
+    const data = await body(req);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        'SELECT l.id FROM lessons l JOIN chapters c ON c.id=l.chapter_id WHERE c.book_id=$1 AND c.id=$2 ORDER BY l.position FOR UPDATE OF l',
+        [lessonOrderMatch[1], lessonOrderMatch[2]],
+      );
+      const ids = rows.map(row => row.id);
+      if (!isExactReorder(ids, data.ids)) {
+        await client.query('ROLLBACK');
+        return send(res, 400, { error: 'Provide each lesson ID exactly once to reorder this chapter.' });
+      }
+      if (ids.length) {
+        const {
+          rows: [maximum],
+        } = await client.query('SELECT COALESCE(MAX(position),-1)+1 AS offset FROM lessons WHERE chapter_id=$1', [
+          lessonOrderMatch[2],
+        ]);
+        await client.query('UPDATE lessons SET position=position+$2 WHERE chapter_id=$1', [
+          lessonOrderMatch[2],
+          maximum.offset,
+        ]);
+        await client.query(
+          'UPDATE lessons item SET position=ordered.ordinality-1 FROM unnest($2::uuid[]) WITH ORDINALITY AS ordered(id,ordinality) WHERE item.id=ordered.id AND item.chapter_id=$1',
+          [lessonOrderMatch[2], data.ids],
+        );
+      }
+      await client.query('COMMIT');
+      return send(res, 200, { ok: true });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  const chapterMatch = url.pathname.match(/^\/api\/books\/([^/]+)\/chapters$/);
+  if (req.method === 'POST' && chapterMatch) {
+    if (!(await requireBookManager(req, res, chapterMatch[1]))) return;
+    const data = await body(req);
+    const title = String(data.title || '').trim();
+    if (!title || title.length > 180)
+      return send(res, 400, { error: 'Chapter name is required (max 180 characters).' });
+    const book = await pool.query('SELECT id FROM books WHERE id=$1', [chapterMatch[1]]);
+    if (!book.rowCount) return send(res, 404, { error: 'Book not found.' });
+    const position = await pool.query('SELECT COALESCE(MAX(position),-1)+1 AS n FROM chapters WHERE book_id=$1', [
+      chapterMatch[1],
+    ]);
+    const { rows } = await pool.query(
+      'INSERT INTO chapters(book_id,title,position) VALUES($1,$2,$3) RETURNING id,title,position',
+      [chapterMatch[1], title, position.rows[0].n],
+    );
+    return send(res, 201, rows[0]);
+  }
+  const lessonMatch = url.pathname.match(/^\/api\/books\/([^/]+)\/lessons$/);
+  const lessonEditMatch = url.pathname.match(/^\/api\/books\/([^/]+)\/lessons\/([^/]+)$/);
+  if (req.method === 'DELETE' && lessonEditMatch) {
+    if (!(await requireBookManager(req, res, lessonEditMatch[1]))) return;
+    const { rows } = await pool.query(
+      'DELETE FROM lessons WHERE id=$2 AND chapter_id IN (SELECT id FROM chapters WHERE book_id=$1) RETURNING id',
+      [lessonEditMatch[1], lessonEditMatch[2]],
+    );
+    return rows.length
+      ? send(res, 200, { ok: true, id: rows[0].id })
+      : send(res, 404, { error: 'Lesson not found in this book.' });
+  }
+  if (req.method === 'PATCH' && lessonEditMatch) {
+    if (!(await requireBookManager(req, res, lessonEditMatch[1]))) return;
+    const data = await body(req);
+    if (!validBookInput({ title: data.title })) return send(res, 400, { error: 'Lesson title is required.' });
+    let pages, content;
+    try {
+      pages = normalizeLessonPages(data);
+      content = flattenLessonPages(pages);
+      validateLessonContent(content);
+    } catch (error) {
+      return send(res, 400, { error: error.message });
+    }
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        `UPDATE lessons SET title=$3,body=$4,pgn=$5,starting_fen=$6,key_idea=$7,content=$8::jsonb,is_preview=COALESCE($9,is_preview) WHERE id=$2 AND chapter_id IN (SELECT id FROM chapters WHERE book_id=$1) RETURNING id`,
+        [
+          lessonEditMatch[1],
+          lessonEditMatch[2],
+          data.title.trim(),
+          data.text || '',
+          data.pgn || '',
+          data.fen || null,
+          data.note || '',
+          JSON.stringify(content),
+          typeof data.preview === 'boolean' ? data.preview : null,
+        ],
+      );
+      if (!rows.length) {
+        await client.query('ROLLBACK');
+        return send(res, 404, { error: 'Lesson not found in this book.' });
+      }
+      await persistLessonPages(client, rows[0].id, pages);
+      await client.query('COMMIT');
+      return send(res, 200, { id: rows[0].id });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  if (req.method === 'POST' && lessonMatch) {
+    if (!(await requireBookManager(req, res, lessonMatch[1]))) return;
+    const data = await body(req);
+    if (!validBookInput({ title: data.title })) return send(res, 400, { error: 'Lesson title is required.' });
+    let pages, content;
+    try {
+      pages = normalizeLessonPages(data);
+      content = flattenLessonPages(pages);
+      validateLessonContent(content);
+    } catch (error) {
+      return send(res, 400, { error: error.message });
+    }
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const bookResult = await client.query('SELECT id FROM books WHERE id=$1', [lessonMatch[1]]);
+      if (!bookResult.rowCount) {
+        await client.query('ROLLBACK');
+        return send(res, 404, { error: 'Book not found.' });
+      }
+      const chapterTitle =
+        typeof data.chapterTitle === 'string' && data.chapterTitle.trim() ? data.chapterTitle.trim() : 'Chapter 1';
+      let chapter = data.chapterId
+        ? await client.query('SELECT id FROM chapters WHERE book_id=$1 AND id=$2', [lessonMatch[1], data.chapterId])
+        : await client.query('SELECT id FROM chapters WHERE book_id=$1 AND title=$2', [lessonMatch[1], chapterTitle]);
+      if (!chapter.rowCount) {
+        const pos = await client.query('SELECT COALESCE(MAX(position),-1)+1 AS n FROM chapters WHERE book_id=$1', [
+          lessonMatch[1],
+        ]);
+        chapter = await client.query('INSERT INTO chapters (book_id,title,position) VALUES ($1,$2,$3) RETURNING id', [
+          lessonMatch[1],
+          chapterTitle,
+          pos.rows[0].n,
+        ]);
+      }
+      const pos = await client.query('SELECT COALESCE(MAX(position),-1)+1 AS n FROM lessons WHERE chapter_id=$1', [
+        chapter.rows[0].id,
+      ]);
+      const lesson = await client.query(
+        'INSERT INTO lessons (chapter_id,title,body,pgn,starting_fen,key_idea,content,position) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8) RETURNING id',
+        [
+          chapter.rows[0].id,
+          data.title,
+          data.text || '',
+          data.pgn || '',
+          data.fen || null,
+          data.note || '',
+          JSON.stringify(content),
+          pos.rows[0].n,
+        ],
+      );
+      await persistLessonPages(client, lesson.rows[0].id, pages);
+      for (const [ply, explanation] of Object.entries(data.annotations || {}))
+        if (explanation)
+          await client.query(
+            'INSERT INTO move_annotations (lesson_id,ply,explanation) VALUES ($1,$2,$3) ON CONFLICT (lesson_id,ply) DO UPDATE SET explanation=EXCLUDED.explanation',
+            [lesson.rows[0].id, Number(ply), explanation],
+          );
+      await client.query('COMMIT');
+      return send(res, 201, { id: lesson.rows[0].id });
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+  return NOT_HANDLED;
+}

@@ -4,6 +4,7 @@
  */
 export const AR_EXTRA = {
   // ---- general / navigation
+  'About {n} minute left.': 'بقيت دقيقة تقريبًا.', 'About {n} minutes left.': 'بقيت {n} دقائق تقريبًا.', 'Notify me when it is ready': 'نبّهني عندما يجهز', 'We will notify you when it is ready, if this tab is still open.': 'سننبّهك عندما يجهز، إن بقيت هذه الصفحة مفتوحة.', '{name} is ready to play.': '{name} جاهز للعب.',
   'Loading': 'جارٍ التحميل', 'You are offline. Your progress and edits will be saved when the connection returns.': 'أنت غير متصل. سيُحفظ تقدّمك وتعديلاتك عند عودة الاتصال.',
   'continue': 'متابعة', 'steps': 'الخطوات', 'flip board': 'اقلب الرقعة',
   'Mon': 'الإثنين', 'Tue': 'الثلاثاء', 'Wed': 'الأربعاء', 'Thu': 'الخميس', 'Fri': 'الجمعة', 'Sat': 'السبت', 'Sun': 'الأحد',

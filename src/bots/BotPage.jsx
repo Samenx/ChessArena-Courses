@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Copy, FileUp, Link2, Lock, PenLine, RefreshCw, Share2, Trash2, Users } from 'lucide-react';
+import { Bell, Check, Copy, FileUp, Link2, Lock, PenLine, RefreshCw, Share2, Trash2, Users } from 'lucide-react';
+import { minutesLeft } from './eta.js';
+import { playCompleteSound } from '../ui/sound.js';
 import { api, enc } from '../app/api.js';
 import { Dialog, EmptyState, Progress } from '../ui/common.jsx';
 import { formatMoney } from '../commerce/money.js';
@@ -107,9 +109,13 @@ function CreateBot({ me, notify, onCreated }) {
   );
 }
 
-function BuildProgress({ bot, onDelete }) {
+const canNotify = () => typeof window !== 'undefined' && 'Notification' in window;
+
+function BuildProgress({ bot, onDelete, samples = [] }) {
   const v = bot.latest;
   const current = STAGES.findIndex(([key]) => key === v.stage);
+  const eta = v.status === 'queued' ? null : minutesLeft(samples);
+  const [permission, setPermission] = useState(() => (canNotify() ? Notification.permission : 'unsupported'));
   return (
     <section className="panel bot-build" aria-live="polite">
       <div className="bot-build-head">
@@ -124,7 +130,14 @@ function BuildProgress({ bot, onDelete }) {
           </li>
         ))}
       </ol>
-      <p className="muted small">{v.status === 'queued' ? t('Waiting for a free analysis slot.') : t('You can leave this page. The bot keeps building.')}</p>
+      <p className="muted small">
+        {v.status === 'queued' ? t('Waiting for a free analysis slot.') : t('You can leave this page. The bot keeps building.')}
+        {eta ? ` ${tn(eta, 'About {n} minute left.', 'About {n} minutes left.')}` : ''}
+      </p>
+      {permission === 'default' && (
+        <button className="btn btn-sm" onClick={() => Notification.requestPermission().then(setPermission).catch(() => {})}><Bell size={14} /> {t('Notify me when it is ready')}</button>
+      )}
+      {permission === 'granted' && <p className="muted small"><Bell size={13} /> {t('We will notify you when it is ready, if this tab is still open.')}</p>}
       {onDelete && <button className="btn btn-quiet btn-sm" onClick={onDelete}><Trash2 size={14} /> {t('Cancel and delete')}</button>}
     </section>
   );
@@ -294,7 +307,27 @@ export default function BotPage({ user, go, notify, shareToken, clearShareToken,
   const [openId, setOpenId] = useState(null);
   const [subscribe, setSubscribe] = useState(false);
   const timer = useRef(null);
-  const load = () => api('/api/bots/me').then(setMe).catch(e => notify(e.message));
+  const samples = useRef({}); // version id -> [{ at, progress }] for the time estimate
+  const wasBuilding = useRef(new Set());
+  const load = () => api('/api/bots/me').then(next => {
+    const bots = [next.bot, ...(next.shared || [])].filter(Boolean);
+    for (const bot of bots) {
+      if (building(bot)) {
+        const list = (samples.current[bot.latest.id] ||= []);
+        if (!list.length || list.at(-1).progress !== bot.latest.progress) list.push({ at: Date.now(), progress: bot.latest.progress });
+        wasBuilding.current.add(bot.id);
+      } else if (wasBuilding.current.has(bot.id)) {
+        wasBuilding.current.delete(bot.id);
+        if (bot.active && bot.latest?.status !== 'failed') {
+          const message = t('{name} is ready to play.', { name: bot.name });
+          notify(message);
+          playCompleteSound();
+          if (canNotify() && Notification.permission === 'granted' && document.hidden) { try { new Notification(message); } catch { /* some browsers only allow service-worker notifications */ } }
+        }
+      }
+    }
+    setMe(next);
+  }).catch(e => notify(e.message));
   const [guestSettings, setGuestSettings] = useState(null);
   useEffect(() => { if (user) load(); else api('/api/bot-settings').then(setGuestSettings).catch(() => {}); }, [user?.id]);
   useEffect(() => {
@@ -313,7 +346,7 @@ export default function BotPage({ user, go, notify, shareToken, clearShareToken,
 
   let body;
   if (opened && opened.active) body = <BotHome key={opened.id} bot={opened} me={me} user={user} notify={notify} reload={load} onSubscribe={() => setSubscribe(true)} onBack={() => setOpenId(null)} />;
-  else if (opened && building(opened)) body = <BuildProgress bot={opened} onDelete={opened === own ? del : null} />;
+  else if (opened && building(opened)) body = <BuildProgress bot={opened} onDelete={opened === own ? del : null} samples={samples.current[opened.latest?.id] || []} />;
   else if (opened && opened === own) body = (
     <section className="panel bot-failed">
       <h2>{t('The bot could not be built')}</h2>

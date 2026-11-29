@@ -2,11 +2,12 @@
  * Learner and admin features: completion badges, promo codes, analytics, help & account recovery,
  * study notes and bookmarks, and Google sign-in. `handleFeatureRoute` returns true when it answered.
  */
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { badgeStatus } from '../src/courses/badge.js';
 import { applyPromo, describePromo, eligibleItems, normalizePromoCode, normalizePromoInput, promoProblem } from '../src/commerce/promo.js';
 import { formatMoney, normalizeCurrency } from '../src/commerce/money.js';
 import { normalizeAvatar } from '../src/ui/avatar.js';
+import { appUrl, composeEmail, mailEnabled, sendMail } from './lib/mail.js';
 
 export const EVENT_NAMES = new Set([
   'visit', 'signup_view', 'signup_complete', 'signin_complete', 'onboarding_pick', 'search',
@@ -17,6 +18,21 @@ export const EVENT_NAMES = new Set([
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BADGE_COLUMNS = `id,book_id AS "bookId",learner_name AS "learnerName",book_title AS "bookTitle",quiz_score AS "quizScore",issued_at AS "issuedAt",badge_name AS "badgeName",badge_color AS "badgeColor"`;
 const hash = value => createHash('sha256').update(value).digest('hex');
+const sameHex = (a, b) => { const x = Buffer.from(a, 'hex'), y = Buffer.from(String(b), 'hex'); return x.length === y.length && timingSafeEqual(x, y); };
+async function brandName(database) {
+  try {
+    const { rows } = await database.query("SELECT value FROM app_settings WHERE key='brand'");
+    return rows[0]?.value?.name || 'Chess Arena';
+  } catch { return 'Chess Arena'; }
+}
+/** Emails a link that confirms the account's address. Does nothing when email is not configured. */
+export async function sendVerification(database, user, language = 'en') {
+  if (!mailEnabled()) return false;
+  const token = randomBytes(32).toString('base64url');
+  await database.query(`INSERT INTO email_verifications(token_hash,user_id,expires_at) VALUES($1,$2,NOW() + INTERVAL '3 days')`, [hash(token), user.id]);
+  const mail = composeEmail('verify', { link: `${appUrl()}/?verify=${token}`, name: user.name, language, brand: await brandName(database) });
+  try { return await sendMail({ to: user.email, ...mail }); } catch (error) { console.error('Verification email failed:', error.message); return false; }
+}
 const clip = (value, max) => String(value ?? '').trim().slice(0, max);
 
 /** Record an analytics event. Never throws: analytics must not break the action that caused it. */
@@ -338,10 +354,42 @@ export async function handleFeatureRoute(req, res, url, ctx) {
     send(res, 201, { ok: true });
     return true;
   }
+  if (method === 'POST' && pathname === '/api/auth/verify') {
+    const token = String((await body(req)).token || '');
+    const { rows } = await pool.query(`UPDATE email_verifications SET used_at=NOW() WHERE token_hash=$1 AND used_at IS NULL AND expires_at > NOW() RETURNING user_id`, [hash(token)]);
+    if (!rows.length) { send(res, 400, { error: 'This confirmation link has expired or was already used.' }); return true; }
+    await pool.query('UPDATE users SET email_verified_at=COALESCE(email_verified_at,NOW()) WHERE id=$1', [rows[0].user_id]);
+    send(res, 200, { ok: true });
+    return true;
+  }
+  if (method === 'POST' && pathname === '/api/auth/verify/resend') {
+    const user = await requireUser(req, res); if (!user) return true;
+    const { rows: [row] } = await pool.query('SELECT email_verified_at FROM users WHERE id=$1', [user.id]);
+    if (row?.email_verified_at) { send(res, 200, { ok: true, verified: true }); return true; }
+    const recent = await pool.query(`SELECT COUNT(*)::int AS n FROM email_verifications WHERE user_id=$1 AND created_at > NOW() - INTERVAL '1 hour'`, [user.id]);
+    if (recent.rows[0].n >= 3) { send(res, 429, { error: 'We sent several emails in the last hour. Check your inbox and spam folder.' }); return true; }
+    const sent = await sendVerification(pool, user, (await body(req)).language);
+    sent ? send(res, 200, { ok: true }) : send(res, 503, { error: 'Email could not be sent right now. Please try again later.' });
+    return true;
+  }
   if (method === 'POST' && pathname === '/api/auth/recover') {
     const data = await body(req), email = clip(data.email, 254).toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { send(res, 400, { error: 'Enter the email address of your account.' }); return true; }
-    const { rows } = await pool.query('SELECT id FROM users WHERE LOWER(email)=$1', [email]);
+    const { rows } = await pool.query('SELECT id,display_name AS name FROM users WHERE LOWER(email)=$1', [email]);
+    if (mailEnabled()) {
+      // Self-serve: email a one-hour link, at most three per hour per account.
+      if (rows.length) {
+        const recentLinks = await pool.query(`SELECT COUNT(*)::int AS n FROM password_resets WHERE user_id=$1 AND created_at > NOW() - INTERVAL '1 hour'`, [rows[0].id]);
+        if (recentLinks.rows[0].n < 3) {
+          const token = randomBytes(32).toString('base64url');
+          await pool.query(`INSERT INTO password_resets(token_hash,user_id,expires_at) VALUES($1,$2,NOW() + INTERVAL '1 hour')`, [hash(token), rows[0].id]);
+          const mail = composeEmail('reset', { link: `${appUrl()}/?reset=${token}`, name: rows[0].name, language: data.language, brand: await brandName(pool) });
+          try { await sendMail({ to: email, ...mail }); } catch (error) { console.error('Reset email failed:', error.message); }
+        }
+      }
+      send(res, 200, { ok: true, emailed: true });
+      return true;
+    }
     const recent = await pool.query(`SELECT 1 FROM support_requests WHERE kind='recovery' AND email=$1 AND status='open' AND created_at > NOW() - INTERVAL '1 day'`, [email]);
     if (rows.length && !recent.rowCount) await pool.query(`INSERT INTO support_requests(kind,user_id,email,subject,message) VALUES('recovery',$1,$2,'Account recovery',$3)`, [rows[0].id, email, clip(data.message, 2000) || 'Password reset requested.']);
     // Same answer whether or not the address is registered, so the form cannot be used to find accounts.
@@ -382,7 +430,7 @@ export async function handleFeatureRoute(req, res, url, ctx) {
     if (next.length < 8 || next.length > 200) { send(res, 400, { error: 'The new password must be at least 8 characters.' }); return true; }
     const { rows: [row] } = await pool.query('SELECT password_salt,password_hash,google_sub FROM users WHERE id=$1', [user.id]);
     const candidate = (await scrypt(current.slice(0, 200), row.password_salt, 64)).toString('hex');
-    if (!row.google_sub && candidate !== row.password_hash) { send(res, 400, { error: 'Your current password is not correct.' }); return true; }
+    if (!row.google_sub && !sameHex(candidate, row.password_hash)) { send(res, 400, { error: 'Your current password is not correct.' }); return true; }
     const salt = randomBytes(16).toString('hex'), digest = (await scrypt(next, salt, 64)).toString('hex');
     await pool.query('UPDATE users SET password_salt=$2,password_hash=$3 WHERE id=$1', [user.id, salt, digest]);
     send(res, 200, { ok: true });

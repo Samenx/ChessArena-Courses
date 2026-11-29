@@ -424,8 +424,12 @@ export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoC
   );
 }
 
-export function Account({ user, go, signOut, notify, badges = [], onUser }) {
+export function Account({ user, go, signOut, notify, badges = [], onUser, mailOn = false, language = 'en' }) {
   const [editing, setEditing] = useState(false);
+  const [resent, setResent] = useState(false);
+  const resend = async () => {
+    try { await api('/api/auth/verify/resend', { method: 'POST', body: { language } }); setResent(true); notify(t('We sent you a new confirmation email.')); } catch (e) { notify(e.message); }
+  };
   const [saving, setSaving] = useState(false);
   const saveAvatar = async avatar => {
     setSaving(true);
@@ -455,6 +459,12 @@ export function Account({ user, go, signOut, notify, badges = [], onUser }) {
           <button className="btn btn-quiet" onClick={signOut}><LogOut size={15} /> {t('Sign out')}</button>
         </div>
       </header>
+      {mailOn && user.emailVerified === false && (
+        <p className="callout account-verify" role="status">
+          <span>{t('Confirm your email address so you can always recover your account. Open the link we emailed to {email}.', { email: user.email })}</span>
+          <button className="btn btn-sm" onClick={resend} disabled={resent}>{resent ? t('Email sent') : t('Send the email again')}</button>
+        </p>
+      )}
       <div className="account-grid">
         <ChangePassword notify={notify} />
         <nav className="panel account-section account-links" aria-label={t('Your account')}>

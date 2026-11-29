@@ -2,6 +2,7 @@ import { pool } from '../../db/pool.js';
 import { normalizeSupport } from '../../src/branding/support.js';
 import { normalizeAppearance, normalizeFooter } from '../../src/branding/site.js';
 import { googleEnabled } from '../features.js';
+import { mailEnabled } from '../lib/mail.js';
 import { DEFAULT_BRAND, normalizeBrand } from '../../src/branding/brand.js';
 import { DEFAULT_HOME, normalizeHome } from '../../src/branding/home.js';
 import { normalizePages } from '../../src/branding/pages.js';
@@ -50,6 +51,7 @@ export async function handleSettingsRoute(req, res, url) {
       currency,
       pages,
       googleAuth: googleEnabled(),
+      mail: mailEnabled(),
     });
   }
   if (req.method === 'GET' && url.pathname === '/api/categories') {

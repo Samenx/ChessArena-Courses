@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { pool } from '../../db/pool.js';
-import { track } from '../features.js';
+import { sendVerification, track } from '../features.js';
+import { mailEnabled } from '../lib/mail.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { scrypt, sessionToken, digestToken, currentUser, issueSession } from '../lib/auth.js';
 
@@ -29,7 +30,8 @@ export async function handleAuthRoute(req, res, url) {
     );
     await issueSession(rows[0].id, res);
     await track(pool, 'signup_complete', { userId: rows[0].id, clientId: data.clientId });
-    return send(res, 201, { user: rows[0] });
+    await sendVerification(pool, rows[0], data.language);
+    return send(res, 201, { user: { ...rows[0], emailVerified: false } });
   }
   if (req.method === 'POST' && url.pathname === '/api/auth/signin') {
     const data = await body(req);
@@ -60,7 +62,9 @@ export async function handleAuthRoute(req, res, url) {
   }
   if (req.method === 'GET' && url.pathname === '/api/auth/me') {
     const user = await currentUser(req);
-    return user ? send(res, 200, { user }) : send(res, 401, { error: 'Sign in required.' });
+    if (!user) return send(res, 401, { error: 'Sign in required.' });
+    const { rows } = await pool.query('SELECT email_verified_at IS NOT NULL AS verified FROM users WHERE id=$1', [user.id]);
+    return send(res, 200, { user: { ...user, emailVerified: Boolean(rows[0]?.verified) }, mailEnabled: mailEnabled() });
   }
   if (req.method === 'POST' && url.pathname === '/api/auth/signout') {
     const token = sessionToken(req);

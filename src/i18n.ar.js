@@ -4,6 +4,9 @@
  */
 export const AR_EXTRA = {
   // ---- general / navigation
+  'Your email address is confirmed.': 'تم تأكيد بريدك الإلكتروني.', 'We sent you a new confirmation email.': 'أرسلنا إليك رسالة تأكيد جديدة.', 'Email sent': 'أُرسلت الرسالة', 'Send the email again': 'أعد إرسال الرسالة',
+  'Confirm your email address so you can always recover your account. Open the link we emailed to {email}.': 'أكّد بريدك الإلكتروني لتتمكن دائمًا من استعادة حسابك. افتح الرابط الذي أرسلناه إلى {email}.',
+  'If an account uses this address, we have emailed it a link to choose a new password. The link works for one hour. Check your spam folder too.': 'إن كان هناك حساب بهذا العنوان فقد أرسلنا إليه رابطًا لاختيار كلمة مرور جديدة. يعمل الرابط لمدة ساعة. تحقّق من مجلد الرسائل غير المرغوب فيها أيضًا.',
   'Cart': 'السلة', 'Account': 'الحساب', 'Page not found': 'الصفحة غير موجودة', 'Browse courses': 'تصفّح الدورات', 'Go to the home page': 'اذهب إلى الصفحة الرئيسية',
   'This address does not match any page. The course may have been moved or unpublished.': 'هذا العنوان لا يطابق أي صفحة. ربما نُقلت الدورة أو أُلغي نشرها.',
   'Close': 'إغلاق', 'Dismiss': 'إخفاء', 'Menu': 'القائمة', 'Main': 'الرئيسية', 'Get started': 'ابدأ هنا', 'Cart, {n} items': 'السلة، {n} عناصر',

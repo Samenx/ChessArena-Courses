@@ -209,3 +209,4 @@ html[lang='ar'] .hero[style*='--hero-font-ar:'] .hero-copy h1 { font-family: var
   .hero-scene-canvas, [dir='rtl'] .hero-scene-canvas { mask-image: radial-gradient(ellipse 62% 42% at 52% 46%, #000 55%, transparent 100%); -webkit-mask-image: radial-gradient(ellipse 62% 42% at 52% 46%, #000 55%, transparent 100%); }
   .hero-stage-fallback, [dir='rtl'] .hero-stage-fallback { inset: 0; width: 100%; }
 }
+.account-verify { align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 0 0 20px; }

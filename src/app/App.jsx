@@ -38,8 +38,8 @@ const withObjectives = rows => rows.map(b => ({ ...b, objectives: b.objectives |
 function readLaunchParams() {
   if (typeof window === 'undefined') return {};
   const params = new URLSearchParams(window.location.search);
-  const launch = { reset: params.get('reset') || '', google: params.get('signed_in') === 'google', isNew: params.get('new') === '1', authError: params.get('auth_error') || '', bot: /^[A-Za-z0-9_-]{16,64}$/.test(params.get('bot') || '') ? params.get('bot') : '' };
-  if (launch.reset || launch.google || launch.authError || launch.bot) window.history.replaceState(null, '', window.location.pathname);
+  const launch = { reset: params.get('reset') || '', google: params.get('signed_in') === 'google', isNew: params.get('new') === '1', authError: params.get('auth_error') || '', verify: params.get('verify') || '', bot: /^[A-Za-z0-9_-]{16,64}$/.test(params.get('bot') || '') ? params.get('bot') : '' };
+  if (launch.reset || launch.google || launch.authError || launch.bot || launch.verify) window.history.replaceState(null, '', window.location.pathname);
   launch.route = parsePath(window.location.pathname);
   return launch;
 }
@@ -67,6 +67,7 @@ export default function App() {
   const [pages, setPages] = useState({});
   setCurrency(currency); // prices below render in the site currency
   const [googleAuth, setGoogleAuth] = useState(false);
+  const [mailOn, setMailOn] = useState(false);
   const [adminUsers, setAdminUsers] = useState([]);
   const [badges, setBadges] = useState([]);
   const [notes, setNotes] = useState({});
@@ -134,8 +135,14 @@ export default function App() {
         if (settings.currency) setCurrencyState(settings.currency);
         if (settings.pages) setPages(settings.pages);
         setGoogleAuth(Boolean(settings.googleAuth));
+        setMailOn(Boolean(settings.mail));
         if (!readStore('chessarena-theme')) setDark(nextBrand.theme === 'dark');
         setLoadState('ready');
+        if (launch.verify) {
+          api('/api/auth/verify', { method: 'POST', body: { token: launch.verify } })
+            .then(() => { setToast(t('Your email address is confirmed.')); setUser(u => (u ? { ...u, emailVerified: true } : u)); })
+            .catch(e => setToast(e.message));
+        }
         if (launch.google && me?.user) {
           setToast(launch.isNew ? 'Your account is ready.' : 'Welcome back.');
           if (launch.isNew) setView('start');
@@ -350,7 +357,7 @@ export default function App() {
     event.preventDefault();
     setAuthError(''); setAuthBusy(true);
     try {
-      const result = await api(`/api/auth/${mode}`, { method: 'POST', body: { ...authForm, clientId } });
+      const result = await api(`/api/auth/${mode}`, { method: 'POST', body: { ...authForm, clientId, language } });
       setUser(result.user);
       await refreshBooks();
       setAuthForm({ name: '', email: '', password: '' });
@@ -469,9 +476,9 @@ export default function App() {
     );
   } else if (view === 'library' && user) page = <Library owned={owned} progressFor={progressFor} orders={orders} startBook={startBook} go={go} openBook={openBook} badges={badges} brand={brand} />;
   else if (view === 'cart') page = <Cart items={cartBooks} removeItem={removeCart} go={go} openBook={openBook} clientId={clientId} user={user} onPromoCheckout={promoCheckout} />;
-  else if (view === 'account' && user) page = <Account user={user} go={go} signOut={signOut} notify={notify} badges={badges} onUser={setUser} />;
+  else if (view === 'account' && user) page = <Account user={user} go={go} signOut={signOut} notify={notify} badges={badges} onUser={setUser} mailOn={mailOn} language={language} />;
   else if (view === 'signin' || view === 'signup') page = <Auth mode={view} form={authForm} setForm={setAuthForm} error={authError} busy={authBusy} onSubmit={submitAuth} go={go} googleAuth={googleAuth} />;
-  else if (view === 'recover') page = <RecoverPage go={go} support={support} />;
+  else if (view === 'recover') page = <RecoverPage go={go} support={support} language={language} />;
   else if (view === 'reset') page = <ResetPage token={launch.reset} onDone={async next => { setUser(next); await refreshBooks(); navigate('library', {}, true); notify(t('Your new password is saved. Welcome back.')); }} />;
   else if (view === 'help') page = <HelpPage support={support} user={user} clientId={clientId} go={go} />;
   else if (view === 'review' && user) page = <Practice notify={notify} />;

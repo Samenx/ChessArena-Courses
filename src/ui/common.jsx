@@ -88,10 +88,22 @@ export function StatusBadge({ status }) {
 /** Modal dialog with focus on open and Escape to close. */
 export function Dialog({ title, onClose, children, footer, wide = false }) {
   const ref = useRef(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const previous = document.activeElement;
     ref.current?.querySelector('input,textarea,select,button:not(.dialog-close)')?.focus();
-    const onKey = event => { if (event.key === 'Escape') onClose(); };
+    const onKey = event => {
+      if (event.key === 'Escape') { closeRef.current(); return; }
+      if (event.key !== 'Tab' || !ref.current) return;
+      // Keep Tab inside the dialog while it is open.
+      const focusable = [...ref.current.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(el => el.offsetParent !== null);
+      if (!focusable.length) return;
+      const first = focusable[0], last = focusable.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      else if (!ref.current.contains(document.activeElement)) { event.preventDefault(); first.focus(); }
+    };
     window.addEventListener('keydown', onKey);
     return () => { window.removeEventListener('keydown', onKey); previous?.focus?.(); };
   }, []);

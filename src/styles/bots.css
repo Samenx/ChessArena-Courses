@@ -479,7 +479,6 @@ main:has(.bot-home.is-play) { background: #1a1916; }
 .games-score .is-win::before, .games-result.is-win::before { background: #6fae8c; }
 .games-score .is-draw::before, .games-result.is-draw::before { background: #8a8375; }
 .games-score .is-loss::before, .games-result.is-loss::before { background: #d0715f; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* the archive table: time control, both players, score, opening, moves, date, actions */
 .games-table { --gc: 64px minmax(0, 1.25fr) 76px minmax(0, 1.4fr) 60px 112px 132px; display: grid; gap: 4px; }

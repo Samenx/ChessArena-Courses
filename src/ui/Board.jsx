@@ -40,12 +40,16 @@ export default function Board({
 }) {
   const [selected, setSelected] = useState(null);
   const previousFen = useRef(fen);
+  const [announcement, setAnnouncement] = useState('');
   useEffect(() => {
     const before = previousFen.current;
     previousFen.current = fen;
-    if (free || !sound || before === fen) return;
+    if (free || before === fen) return;
     const move = singleMoveBetween(before, fen);
-    if (move) (move.captured ? playCaptureSound : playMoveSound)();
+    if (!move) return;
+    // Screen readers hear each move in algebraic notation, like a scoresheet.
+    setAnnouncement(`${move.color === 'w' ? t('White') : t('Black')} ${move.san}`);
+    if (sound) (move.captured ? playCaptureSound : playMoveSound)();
   }, [fen, free, sound]);
   const game = useMemo(() => (free ? null : safeGame(fen)), [fen, free]);
   useEffect(() => setSelected(null), [fen]);
@@ -83,6 +87,7 @@ export default function Board({
   const draggable = Boolean(onMove) && (free || Boolean(movable));
   return (
     <div className={`board board-${size}`} aria-label={label || t('Chessboard')} role="group" dir="ltr">
+      <span className="sr-only" aria-live="polite">{announcement}</span>
       <Chessboard
         id={id}
         position={fen}

@@ -16,7 +16,7 @@
   --ink: #26231e;
   --ink-2: #4b463d;
   --muted: #736c60;
-  --faint: #a39b8c;
+  --faint: #787064; /* 4.3:1 on paper, 4.8:1 on panels */
   --baize: #1e4636;
   --baize-deep: #163528;
   --brass: #a7772a;
@@ -82,7 +82,7 @@
   --ink: #e3ded4;
   --ink-2: #c7c0b3;
   --muted: #9a9284;
-  --faint: #6d665b;
+  --faint: #908879; /* 5.2:1 on the dark page */
   --baize: #1b3d2f;
   --baize-deep: #132c22;
   --brass: #d2a653;

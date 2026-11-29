@@ -31,11 +31,16 @@ function LineStep({ step, renderLayout }) {
   const [orientation, setOrientation] = useState(step.userColor === 'b' ? 'black' : 'white');
   const [nudge, setNudge] = useState('');
   useEffect(() => { setPly(0); setNudge(''); setOrientation(step.userColor === 'b' ? 'black' : 'white'); }, [step.id]);
+  useEffect(() => {
+    const flip = () => setOrientation(o => (o === 'white' ? 'black' : 'white'));
+    window.addEventListener('chessarena:flip', flip);
+    return () => window.removeEventListener('chessarena:flip', flip);
+  }, []);
 
   useEffect(() => {
     if (!moves.length) return undefined;
     const onKey = event => {
-      if (event.target.closest?.('input,textarea,select,[contenteditable]')) return;
+      if (event.shiftKey || event.target.closest?.('input,textarea,select,[contenteditable]')) return;
       if (event.key === 'ArrowRight') { setPly(p => Math.min(moves.length, p + 1)); setNudge(''); }
       if (event.key === 'ArrowLeft') { setPly(p => Math.max(0, p - 1)); setNudge(''); }
     };

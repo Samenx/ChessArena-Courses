@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, Check, Flag, List, Lock, NotebookPen, Sparkles, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { playCompleteSound, setSoundEnabled, soundEnabled } from '../ui/sound.js';
 import { isGraded, stepsFromLesson } from '../courses/steps.js';
@@ -112,6 +112,15 @@ function NotesDrawer({ book, notes, lesson, stepIndex, stepTitle, onSave, onDele
  * The student's reading experience for one lesson: one step at a time, board on the left,
  * text and feedback on the right, a step track on top and a clear finish.
  */
+/** Window keydown listener calling whatever handler `ref.current` holds at the time. */
+function useKeys(ref) {
+  useEffect(() => {
+    const onKey = event => ref.current?.(event);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [ref]);
+}
+
 export default function LessonReader({
   book, lessonIndex, initialStep = 0, progress, canSave, onExit, onOpenLesson, onOpenAt, onStepChange, onExerciseSolved, onFinishLesson,
   preview = false, notes = null, onSaveNote, onDeleteNote, onReport, onTrack, onEnroll, enrollLabel,
@@ -135,6 +144,9 @@ export default function LessonReader({
   }, [lesson?.id]);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [stepIndex, finished, lesson?.id]);
   useEffect(() => { if (lesson?.id) onTrack?.(preview && !book.canManage ? 'preview_start' : 'lesson_start', { lessonId: lesson.id }); }, [lesson?.id]);
+
+  const keyHandler = useRef(null);
+  useKeys(keyHandler);
 
   if (!lesson) return null;
   const sampleOnly = preview && !book.owned && !book.canManage;
@@ -174,6 +186,16 @@ export default function LessonReader({
     else onSaveNote?.({ lessonId: lesson.id, stepIndex, stepTitle: step?.title || '', kind: 'bookmark', body: '' });
   };
 
+  const canAdvance = !(isExercise && !isSolved(step.id));
+  // Keyboard: Enter continues, Shift+arrows change step, F flips the board. Plain arrows stay with the board's moves.
+  keyHandler.current = event => {
+    if (finished || panel || event.target.closest?.('input,textarea,select,button,a,[contenteditable]')) return;
+    if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey && canAdvance) { event.preventDefault(); if (isLast) finish(); else goStep(stepIndex + 1); }
+    else if (event.shiftKey && event.key === 'ArrowRight') { event.preventDefault(); goStep(stepIndex + (document.documentElement.dir === 'rtl' ? -1 : 1)); }
+    else if (event.shiftKey && event.key === 'ArrowLeft') { event.preventDefault(); goStep(stepIndex + (document.documentElement.dir === 'rtl' ? 1 : -1)); }
+    else if ((event.key === 'f' || event.key === 'F') && !event.ctrlKey && !event.metaKey && !event.altKey) window.dispatchEvent(new Event('chessarena:flip'));
+  };
+
   const footer = (
     <nav className="step-nav" aria-label={t('Lesson navigation')}>
       <button className="btn btn-quiet" disabled={stepIndex === 0} onClick={() => goStep(stepIndex - 1)}><ArrowLeft size={16} className="flip-rtl" /> {t('Back')}</button>
@@ -181,6 +203,7 @@ export default function LessonReader({
       {isExercise && !isSolved(step.id)
         ? <button className="btn btn-quiet" onClick={() => { onTrack?.('exercise_skip', { lessonId: lesson.id, stepId: step.id }); if (isLast) finish(); else goStep(stepIndex + 1); }}>{t('Skip for now')}</button>
         : <button className="btn btn-primary" onClick={() => (isLast ? finish() : goStep(stepIndex + 1))}>{isLast ? t('Finish lesson') : t('Continue')} <ArrowRight size={16} className="flip-rtl" /></button>}
+      <p className="key-hints" aria-hidden="true"><kbd>Enter</kbd> {t('continue')} · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> {t('steps')} · <kbd>F</kbd> {t('flip board')}</p>
     </nav>
   );
 

@@ -38,6 +38,11 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
   }, [pending]);
 
   useEffect(() => {
+    const flip = () => setOrientation(o => (o === 'white' ? 'black' : 'white'));
+    window.addEventListener('chessarena:flip', flip);
+    return () => window.removeEventListener('chessarena:flip', flip);
+  }, []);
+  useEffect(() => {
     setState(exercise ? createExerciseState(exercise) : null);
     setOrientation(exercise?.userColor === 'b' ? 'black' : 'white');
     setAttempt(null);

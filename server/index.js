@@ -53,6 +53,7 @@ import { handleAuthoringRoute } from './routes/authoring.js';
 import { handleReviewRoute } from './routes/reviews.js';
 import { handleStatsRoute } from './routes/stats.js';
 import { handlePgnImportRoute } from './routes/pgnImport.js';
+import { handlePuzzleRoute } from './routes/puzzle.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = Number(process.env.API_PORT || 3001);
@@ -93,6 +94,7 @@ async function api(req, res, url) {
     if ((await handleReviewRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleStatsRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePgnImportRoute(req, res, url)) !== NOT_HANDLED) return;
+    if ((await handlePuzzleRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleAuthoringRoute(req, res, url)) !== NOT_HANDLED) return;
     send(res, 404, { error: 'API route not found.' });
   } catch (error) {

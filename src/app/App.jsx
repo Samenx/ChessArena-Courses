@@ -505,7 +505,7 @@ export default function App() {
   else if (view === 'recover') page = <RecoverPage go={go} support={support} language={language} />;
   else if (view === 'reset') page = <ResetPage token={launch.reset} onDone={async next => { setUser(next); await refreshBooks(); navigate('library', {}, true); notify(t('Your new password is saved. Welcome back.')); }} />;
   else if (view === 'help') page = <HelpPage support={support} user={user} clientId={clientId} go={go} />;
-  else if (view === 'review' && user) page = <Practice notify={notify} onDueChange={setDueCount} />;
+  else if (view === 'review' && user) page = <Practice notify={notify} onDueChange={setDueCount} onOpenBook={id => { const found = books.find(item => item.id === id); if (found) openBook(found); }} />;
   else if (view === 'bots') page = <BotPage copy={pageCopy} user={user} go={go} notify={notify} shareToken={botShare} clearShareToken={() => setBotShare('')} />;
   else if (view === 'editor' && canAuthor) {
     page = (

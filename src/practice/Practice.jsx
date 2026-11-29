@@ -7,6 +7,7 @@ import Board from '../ui/Board.jsx';
 import { EmptyState, SideDot } from '../ui/common.jsx';
 import { t, tn } from '../i18n.js';
 import { dueLines, nextReview } from '../progress/review.js';
+import DailyPuzzle from './DailyPuzzle.jsx';
 
 function sequenceOf(pgn) {
   const game = new Chess();
@@ -15,7 +16,7 @@ function sequenceOf(pgn) {
 }
 
 /** Saved opening lines: record a line by playing it, then drill it from memory. */
-export default function Practice({ notify, onDueChange }) {
+export default function Practice({ notify, onDueChange, onOpenBook }) {
   const [folders, setFolders] = useState([]);
   const [folderId, setFolderId] = useState('');
   const [newFolder, setNewFolder] = useState('');
@@ -92,6 +93,8 @@ export default function Practice({ notify, onDueChange }) {
   return (
     <div className="page practice">
       <header className="page-head"><div><h1>{t('Practice')}</h1><p className="lede">{t('Play a line once to save it. Then drill it from memory until it sticks.')}</p></div></header>
+      {!drill && <DailyPuzzle onOpenBook={onOpenBook} />}
+
       {due.length > 0 && (
         <section className="section due-section">
           <header className="section-head">

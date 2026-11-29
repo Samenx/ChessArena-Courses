@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { api, enc } from './api.js';
 import Nav from './Nav.jsx';
@@ -12,10 +12,11 @@ import { courseCompletionPercent, completedLessonIds, recordExerciseCompletion, 
 import { Account, Auth, BookCard, Cart, Catalog, Home, Library, Product } from '../store/pages.jsx';
 import GetStarted from '../store/GetStarted.jsx';
 import { HelpPage, RecoverPage, ReportDialog, ResetPage } from '../store/support.jsx';
-import LessonReader from '../reader/LessonReader.jsx';
-import Studio from '../studio/Studio.jsx';
-import Practice from '../practice/Practice.jsx';
-import BotPage from '../bots/BotPage.jsx';
+// Large areas load on first visit, so the store and home page stay light.
+const LessonReader = lazy(() => import('../reader/LessonReader.jsx'));
+const Studio = lazy(() => import('../studio/Studio.jsx'));
+const Practice = lazy(() => import('../practice/Practice.jsx'));
+const BotPage = lazy(() => import('../bots/BotPage.jsx'));
 import { BadgeCard } from '../ui/Badge.jsx';
 import { celebrate } from '../ui/celebrate.js';
 import { Dialog, EmptyState } from '../ui/common.jsx';
@@ -524,7 +525,7 @@ export default function App() {
         dark={dark} toggleTheme={() => { const next = !dark; writeStore('chessarena-theme', next ? 'dark' : 'light'); setDark(next); }}
         language={language} setLanguage={setLanguage} query={query} setQuery={setQuery} signOut={signOut}
       />
-      <main id="main" key={language}>{page}</main>
+      <main id="main" key={language}><Suspense fallback={<div className="page loading" aria-busy="true"><span className="spinner" /></div>}>{page}</Suspense></main>
       {!immersive && (
         <SiteFooter footer={footer} brand={brand} user={user} go={go} support={support} hasImage={Boolean(shownAppearance.footer.backgroundImage)} onReport={() => setReport({ bookId: null, context: view })} />
       )}

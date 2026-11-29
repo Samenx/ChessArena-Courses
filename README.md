@@ -55,3 +55,14 @@ How a bot decides: candidates come from Stockfish (MultiPV), the player's moves 
 `npm run bots:selftest` builds a bot from a synthetic player with known habits (the unsound 4.Bxf7+, the dubious 3...Nd4, a liking for checks) and checks that the bot reproduces them. It needs `BOT_SELFTEST_DATABASE_URL` pointing at a throwaway database.
 
 Not implemented yet: rating calibration by simulated games against reference engines (strength is matched by mistake rate instead), detection of decoys and deflections (in-between moves are approximate), and a game clock (the user picks which time control's behaviour to imitate).
+
+## Tests
+
+`npm test` runs the unit tests. The route-level access tests start a real API server and need a **throwaway** database (they create accounts and courses in it):
+
+```sh
+createdb chessarena_test
+TEST_DATABASE_URL=postgresql://postgres:PASSWORD@localhost:5432/chessarena_test npm run test:integration
+```
+
+Without `TEST_DATABASE_URL` they are skipped.

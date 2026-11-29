@@ -1,0 +1,103 @@
+/**
+ * Route-level access tests against a real server and a THROWAWAY database.
+ * Skipped unless TEST_DATABASE_URL is set. Never point it at a database you care about:
+ * the test creates accounts and books in it.
+ *
+ *   createdb chessarena_test
+ *   TEST_DATABASE_URL=postgresql://postgres:PASS@localhost:5432/chessarena_test npm test
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DB = process.env.TEST_DATABASE_URL;
+const port = 3400 + Math.floor(Math.random() * 400);
+const base = `http://127.0.0.1:${port}`;
+const adminEmail = 'integration-admin@example.test';
+const adminPassword = 'integration-password-123';
+const env = { ...process.env, DATABASE_URL: DB, API_PORT: String(port), API_HOST: '127.0.0.1', ADMIN_EMAIL: adminEmail, ADMIN_PASSWORD: adminPassword, SMTP_URL: '', PAYMENTS_MODE: 'disabled' };
+
+async function call(method, url, { cookie = '', body } = {}) {
+  const response = await fetch(base + url, {
+    method,
+    headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(cookie ? { cookie } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const setCookie = response.headers.get('set-cookie') || '';
+  const data = await response.json().catch(() => null);
+  return { status: response.status, data, cookie: setCookie.split(';')[0] };
+}
+
+test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to a throwaway database' }, async t => {
+  execFileSync(process.execPath, ['db/setup.js'], { cwd: root, env, stdio: 'ignore' });
+  const server = spawn(process.execPath, ['server/index.js'], { cwd: root, env, stdio: process.env.TEST_VERBOSE ? 'inherit' : 'ignore' });
+  t.after(() => server.kill());
+  for (let i = 0; i < 50; i++) {
+    try { if ((await fetch(`${base}/api/health`)).ok) break; } catch { /* starting */ }
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+
+  const email = `student-${Date.now()}@example.test`;
+  const signup = await call('POST', '/api/auth/signup', { body: { name: 'Test Student', email, password: 'student-password' } });
+  assert.equal(signup.status, 201);
+  const student = signup.cookie;
+  const admin = (await call('POST', '/api/auth/signin', { body: { email: adminEmail, password: adminPassword } })).cookie;
+  assert.ok(admin, 'admin signs in');
+
+  // An admin creates a paid course with real lesson content.
+  const created = await call('POST', '/api/books', { cookie: admin, body: { title: 'Integration paid course', price: 9.99, status: 'draft' } });
+  assert.equal(created.status, 201);
+  const id = created.data.id;
+  const lesson = await call('POST', `/api/books/${encodeURIComponent(id)}/lessons`, { cookie: admin, body: { title: 'Secret lesson', body: 'Paid words', pgn: '1. e4 e5', content: [{ type: 'text', text: 'Paid words' }] } });
+  assert.equal(lesson.status, 201);
+  assert.equal((await call('PATCH', `/api/books/${encodeURIComponent(id)}`, { cookie: admin, body: { status: 'published' } })).status, 200);
+
+  await t.test('paid lesson content is hidden from someone who does not own it', async () => {
+    for (const cookie of [student, '']) {
+      const { data } = await call('GET', '/api/books', { cookie });
+      const book = data.find(item => item.id === id);
+      assert.ok(book, 'the published course is listed');
+      const listed = book.lessons[0];
+      assert.equal(listed.text, '');
+      assert.equal(listed.moves, '');
+      assert.deepEqual(listed.content, []);
+      assert.deepEqual(listed.pages, []);
+      assert.equal(JSON.stringify(book).includes('Paid words'), false);
+    }
+  });
+
+  await t.test('admins see their own content', async () => {
+    const { data } = await call('GET', '/api/books?includeDrafts=1', { cookie: admin });
+    assert.ok(JSON.stringify(data.find(item => item.id === id)).includes('Paid words'));
+  });
+
+  await t.test('students cannot use course management or admin routes', async () => {
+    assert.equal((await call('POST', '/api/books', { cookie: student, body: { title: 'Nope' } })).status, 403);
+    assert.equal((await call('PATCH', `/api/books/${encodeURIComponent(id)}`, { cookie: student, body: { title: 'Hacked' } })).status, 403);
+    assert.equal((await call('DELETE', `/api/books/${encodeURIComponent(id)}`, { cookie: student })).status, 403);
+    assert.equal((await call('GET', '/api/admin/users', { cookie: student })).status, 403);
+    assert.equal((await call('PUT', '/api/settings', { cookie: student, body: { brand: { name: 'x' } } })).status, 403);
+  });
+
+  await t.test('signed-out visitors are asked to sign in', async () => {
+    assert.equal((await call('POST', '/api/books', { body: { title: 'Nope' } })).status, 401);
+    assert.equal((await call('GET', '/api/progress')).status, 401);
+  });
+
+  await t.test('progress cannot be saved in a course the student does not own', async () => {
+    const result = await call('PUT', `/api/progress/${encodeURIComponent(id)}`, { cookie: student, body: { lessonIndex: 0, pageIndex: 0, completed: true } });
+    assert.equal(result.status, 403);
+  });
+
+  await t.test('paid checkout does not grant access without a payment provider', async () => {
+    const owned = (await call('GET', '/api/books', { cookie: student })).data.find(item => item.id === id).owned;
+    assert.notEqual(owned, true);
+  });
+
+  await t.test('the admin can delete the course', async () => {
+    assert.equal((await call('DELETE', `/api/books/${encodeURIComponent(id)}`, { cookie: admin })).status, 200);
+  });
+});

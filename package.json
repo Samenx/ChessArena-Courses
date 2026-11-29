@@ -13,7 +13,8 @@
     "start": "node server/index.js",
     "db:setup": "node db/setup.js",
     "bots:worker": "node server/bots/worker.js",
-    "bots:selftest": "node server/bots/selftest.js"
+    "bots:selftest": "node server/bots/selftest.js",
+    "test:integration": "node --test server/integration.test.js"
   },
   "dependencies": {
     "chess.js": "^1.4.0",

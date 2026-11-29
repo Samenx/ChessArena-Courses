@@ -4,6 +4,49 @@ import { categoriesOf, formatHours } from '../courses/metadata.js';
 import { firstPreviewLesson, recommendBooks } from '../courses/recommend.js';
 import { t, tn } from '../i18n.js';
 import { BookCover, EmptyState, Price } from '../ui/common.jsx';
+import ExerciseStep from '../reader/ExerciseStep.jsx';
+import { LEVEL_PUZZLES, levelFromScore } from '../courses/levelCheck.js';
+
+/** Five quick puzzles; the number solved on the first try (without hints) suggests a level. */
+function LevelCheck({ onDone, onCancel }) {
+  const [index, setIndex] = useState(0);
+  const [results, setResults] = useState({}); // id -> true (clean) | false
+  const [hinted, setHinted] = useState({});
+  const step = LEVEL_PUZZLES[index];
+  // Stable per puzzle: a new object would make the board start the puzzle over.
+  const shownStep = useMemo(() => (step ? { ...step, title: t(step.title), exercise: { ...step.exercise, hint: t(step.exercise.hint), incorrectFeedback: t(step.exercise.incorrectFeedback) } } : null), [step]);
+  const finished = index >= LEVEL_PUZZLES.length;
+  const score = Object.values(results).filter(Boolean).length;
+  if (finished) {
+    const level = levelFromScore(score);
+    return (
+      <section className="onboard-card">
+        <h1>{t('Suggested level: {level}', { level: t(level) })}</h1>
+        <p className="muted">{t('You solved {n} of {total} puzzles on the first try.', { n: score, total: LEVEL_PUZZLES.length })}</p>
+        <div className="onboard-actions"><button className="btn btn-primary btn-lg" onClick={() => onDone(level)}>{t('Use this level')} <ArrowRight size={17} className="flip-rtl" /></button><button className="btn btn-quiet" onClick={onCancel}>{t('Choose myself')}</button></div>
+      </section>
+    );
+  }
+  const solved = step.id in results;
+  return (
+    <section className="onboard-card level-check">
+      <p className="muted small">{t('Puzzle {n} of {total}', { n: index + 1, total: LEVEL_PUZZLES.length })}</p>
+      <ExerciseStep
+        key={step.id}
+        step={shownStep}
+        onSolved={(id, clean) => setResults(old => ({ ...old, [id]: clean && !hinted[id] }))}
+        onHint={id => setHinted(old => ({ ...old, [id]: true }))}
+        renderLayout={({ board, text }) => <div className="level-check-stage"><div className="level-check-board">{board}</div><div>{text}</div></div>}
+      />
+      <div className="onboard-actions">
+        <button className={`btn ${solved ? 'btn-primary' : ''}`} onClick={() => { if (!solved) setResults(old => ({ ...old, [step.id]: false })); setIndex(index + 1); }}>
+          {solved ? t('Next puzzle') : t('Skip this one')} <ArrowRight size={16} className="flip-rtl" />
+        </button>
+        <button className="btn btn-quiet" onClick={onCancel}>{t('Stop the check')}</button>
+      </div>
+    </section>
+  );
+}
 
 const LEVELS = [
   ['Beginner', 'I know how the pieces move', 'You are learning the rules, basic tactics and simple checkmates.'],
@@ -14,6 +57,7 @@ const LEVELS = [
 /** A clear first session: what the site offers → level and interests → matching courses with a free sample. */
 export default function GetStarted({ books, prefs, setPrefs, user, go, openBook, tryLesson, track }) {
   const [stage, setStage] = useState(prefs?.level ? 2 : 0);
+  const [checking, setChecking] = useState(false);
   const [level, setLevel] = useState(prefs?.level || '');
   const [interests, setInterests] = useState(prefs?.interests || []);
   const categories = useMemo(() => [...new Set(['Openings', 'Middlegame', 'Tactics', 'Strategy', 'Endgames', ...books.filter(b => b.status === 'published').flatMap(categoriesOf)])], [books]);
@@ -42,9 +86,12 @@ export default function GetStarted({ books, prefs, setPrefs, user, go, openBook,
         </section>
       )}
 
-      {stage === 1 && (
+      {stage === 1 && checking && <LevelCheck onDone={value => { setLevel(value); setChecking(false); track?.('level_check_done', { level: value }); }} onCancel={() => setChecking(false)} />}
+
+      {stage === 1 && !checking && (
         <section className="onboard-card">
           <h1>{t('Where are you in chess?')}</h1>
+          <p className="muted">{t('Not sure?')} <button className="link" onClick={() => setChecking(true)}>{t('Take a 2-minute level check (5 puzzles)')}</button></p>
           <div className="level-picks" role="radiogroup">
             {LEVELS.map(([value, title, text]) => (
               <button key={value} role="radio" aria-checked={level === value} className={`level-pick ${level === value ? 'is-on' : ''}`} onClick={() => setLevel(value)}>

@@ -236,3 +236,5 @@ html[lang='ar'] .hero[style*='--hero-font-ar:'] .hero-copy h1 { font-family: var
 .review-meta { display: inline-flex; align-items: center; gap: 6px; }
 .review-text { margin: 0; white-space: pre-line; }
 .instructor-body { display: grid; gap: 6px; max-width: 720px; }
+.level-check-stage { display: grid; grid-template-columns: minmax(0, 380px) 1fr; gap: 24px; align-items: start; margin: 8px 0 16px; }
+@media (max-width: 720px) { .level-check-stage { grid-template-columns: 1fr; } }

@@ -4,6 +4,11 @@
  */
 export const AR_EXTRA = {
   // ---- general / navigation
+  'Suggested level: {level}': 'المستوى المقترح: {level}', 'You solved {n} of {total} puzzles on the first try.': 'حللت {n} من {total} ألغاز من المحاولة الأولى.', 'Use this level': 'استخدم هذا المستوى', 'Choose myself': 'سأختار بنفسي',
+  'Puzzle {n} of {total}': 'اللغز {n} من {total}', 'Next puzzle': 'اللغز التالي', 'Skip this one': 'تخطَّ هذا اللغز', 'Stop the check': 'أوقف الاختبار', 'Not sure?': 'لست متأكدًا؟', 'Take a 2-minute level check (5 puzzles)': 'خذ اختبار مستوى من دقيقتين (5 ألغاز)',
+  'Checkmate in one': 'كش مات في نقلة', 'Checkmate in two': 'كش مات في نقلتين', 'Win material': 'اكسب قطعة', 'Not this one. Look for something forcing.': 'ليست هذه. ابحث عن نقلة مُجبرة.',
+  'The black king is boxed in by its own pawns.': 'الملك الأسود محاصر ببيادقه.', 'f7 is defended only by the king.': 'المربع f7 لا يحميه إلا الملك.', 'One knight move can attack two pieces at once.': 'نقلة حصان واحدة يمكنها مهاجمة قطعتين معًا.',
+  'The king has no squares. Which piece can still reach it?': 'لا مربعات للملك. أي قطعة ما زالت تستطيع الوصول إليه؟', 'Give up the queen to make the black rook block its own king.': 'ضحِّ بالوزير لتجبر الرخ الأسود على سد طريق ملكه.',
   '{n} out of 5 stars': '{n} من 5 نجوم', 'Your rating': 'تقييمك', '{n} star': 'نجمة واحدة', '{n} stars': '{n} نجوم', 'Choose a rating from 1 to 5 stars.': 'اختر تقييمًا من نجمة إلى 5 نجوم.',
   'Thank you for your review.': 'شكرًا على مراجعتك.', 'Delete your review?': 'حذف مراجعتك؟', 'Learner reviews': 'مراجعات المتعلّمين', '{n} rating': 'تقييم واحد', '{n} ratings': '{n} تقييمات', 'Ratings by stars': 'التقييمات حسب النجوم',
   'Edit your review': 'عدّل مراجعتك', 'How was this course?': 'كيف كانت هذه الدورة؟', 'What helped you most? Who would you recommend it to? (optional)': 'ما الذي أفادك أكثر؟ لمن تنصح بها؟ (اختياري)', 'Publish review': 'انشر المراجعة', 'Cancel': 'إلغاء', 'Edit': 'تعديل', 'Your review': 'مراجعتك', 'About the instructor': 'عن المدرّب',

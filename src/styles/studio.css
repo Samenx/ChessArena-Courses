@@ -348,3 +348,5 @@ button.answer-move:hover { text-decoration: underline; text-underline-offset: 3p
 .frame[data-drop-target='after'] { box-shadow: inset -3px 0 0 var(--brass); }
 [dir='rtl'] .frame[data-drop-target='before'] { box-shadow: inset -3px 0 0 var(--brass); }
 [dir='rtl'] .frame[data-drop-target='after'] { box-shadow: inset 3px 0 0 var(--brass); }
+.pgn-import { margin-bottom: 24px; display: grid; gap: 12px; }
+.pgn-lessons { margin: 6px 0; padding-inline-start: 20px; columns: 2; font-size: 14px; }

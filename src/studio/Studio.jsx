@@ -10,6 +10,7 @@ import { editionsOf, studioBooks } from '../courses/editions.js';
 import LessonEditor from './LessonEditor.jsx';
 import SiteSettings from './SiteSettings.jsx';
 import { ImportGuide, Importer } from './BookImport.jsx';
+import PgnImport from './PgnImport.jsx';
 import { AnalyticsPanel, PromoPanel, SupportInbox } from './AdminPanels.jsx';
 import BotAdmin from './BotAdmin.jsx';
 
@@ -306,6 +307,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
           {isAdmin && tab('site', 'Site settings')}
         </div>
         {area === 'books' && <Shelf books={studioBooks(books)} allBooks={books} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onNew={() => setDialog('new')} onImport={() => setArea('importer')} />}
+        {area === 'import' && <PgnImport notify={notify} onCreated={async id => { await refreshBooks(); setArea('books'); setBookId(id); setSel({ type: 'book' }); }} />}
         {area === 'import' && <ImportGuide onStart={() => setArea('importer')} />}
         {area === 'analytics' && isAdmin && <AnalyticsPanel />}
         {area === 'promos' && isAdmin && <PromoPanel notify={notify} books={books} />}

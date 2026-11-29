@@ -9,6 +9,7 @@ import { positionContext, uciOf } from './chessFeatures.js';
 import { evaluateCandidates } from './candidates.js';
 import { HistoryIndex } from './history.js';
 import { choiceProbs, features, sample, weightsFromNames } from './model.js';
+import { obviousIndex, strengthFor } from './strength.js';
 
 const histories = new Map();
 const HISTORY_CACHE = 20;
@@ -39,7 +40,12 @@ export async function chooseMove({ db, engines, version, moves, timeClass, rando
   const ctx = positionContext(new Chess(fen), ply);
   const weights = weightsFromNames(model.weights);
   const temperature = model.temperatures?.[timeClass] || model.temperatures?.all || 1;
-  const probs = choiceProbs(weights, candidates.map(c => features(c, ctx)), candidates, temperature, model.guard?.[ctx.phase] ?? 40);
+  // Never below the player's rating: `version.ratings` comes from the bot profile; newer builds also
+  // carry the player's own obvious-move miss rate per time class.
+  const ratings = version.ratings || model.strength?.ratings || {};
+  const personal = model.strength?.obviousMiss?.[timeClass] ?? model.strength?.obviousMiss?.all ?? null;
+  const strength = strengthFor(ratings, timeClass, personal);
+  const probs = choiceProbs(weights, candidates.map(c => features(c, ctx)), candidates, temperature, model.guard?.[ctx.phase] ?? 40, strength);
   const index = sample(probs, random);
   const pick = candidates[index];
   const allowed = candidates.filter((_, i) => probs[i] > 0);
@@ -55,6 +61,8 @@ export async function chooseMove({ db, engines, version, moves, timeClass, rando
       motifs: pick.facts.motifs,
       probability: Math.round(probs[index] * 100),
       candidates: allowed.length,
+      obvious: obviousIndex(candidates) === index,
+      rating: strength.rating,
     },
   };
 }

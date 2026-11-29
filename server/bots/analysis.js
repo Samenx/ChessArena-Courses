@@ -16,6 +16,7 @@ import { evaluateCandidates } from './candidates.js';
 import { HistoryIndex } from './history.js';
 import { calibrateTemperature, choiceProbs, features, guardLimits, train, weightsByName } from './model.js';
 import { buildProfile } from './profile.js';
+import { obviousIndex, personalObviousMiss, ratingsFromGames, strengthFor } from './strength.js';
 
 export const settings = () => ({
   maxGames: Math.min(200, Number(process.env.BOT_MAX_GAMES || 200)),
@@ -111,10 +112,13 @@ export function designRows(decisions, index, { leaveOut }) {
 }
 
 /** Pass 7: how well the model predicts the player's moves in games it never saw. */
-export function validate(weights, temperatureFor, rows, guard = null) {
+export function validate(weights, temperatureFor, rows, guard = null, strengthOf = null) {
+  const obvious = { positions: 0, playerMissed: 0, botMiss: 0 };
   const out = { decisions: rows.length, top1: 0, top3: 0, engineTop1: 0, logLikelihood: 0, unusual: { count: 0, top1: 0, top3: 0 }, traps: { count: 0, top1: 0 }, byPhase: {}, actualLoss: 0, expectedLoss: 0, actualBlunders: 0, expectedBlunders: 0 };
   for (const r of rows) {
-    const p = choiceProbs(weights, r.xs, r.cands, temperatureFor(r.d), guard?.[r.d.phase] ?? 40);
+    const p = choiceProbs(weights, r.xs, r.cands, temperatureFor(r.d), guard?.[r.d.phase] ?? 40, strengthOf ? strengthOf(r.d) : null);
+    const oi = obviousIndex(r.cands);
+    if (oi >= 0) { obvious.positions++; obvious.playerMissed += oi !== r.y; obvious.botMiss += 1 - p[oi]; }
     const order = p.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
     const pos = order.indexOf(r.y);
     const hit1 = pos === 0, hit3 = pos < 3;
@@ -142,6 +146,7 @@ export function validate(weights, temperatureFor, rows, guard = null) {
     byPhase: Object.fromEntries(Object.entries(out.byPhase).map(([k, v]) => [k, { decisions: v.decisions, agreement: Math.round((v.top1 / v.decisions) * 1000) / 10, engineAgreement: Math.round((v.engineTop1 / v.decisions) * 1000) / 10 }])),
     averageLoss: { player: Math.round(out.actualLoss / n), bot: Math.round(out.expectedLoss / n) },
     blunderRate: { player: pct(out.actualBlunders), bot: pct(out.expectedBlunders) },
+    obvious: { positions: obvious.positions, playerMissRate: obvious.positions ? Math.round((obvious.playerMissed / obvious.positions) * 1000) / 10 : null, botMissRate: obvious.positions ? Math.round((obvious.botMiss / obvious.positions) * 1000) / 10 : null },
   };
   // The model must predict this player better than plain Stockfish does, on unseen games.
   result.passed = rows.length < 30 ? true : result.agreement >= result.engineAgreement;
@@ -222,21 +227,26 @@ export async function buildVersion(db, engines, versionId, { log = () => {}, hea
   const trainRows = designRows(trainDecisions, index, { leaveOut: true });
   const fit = train(trainRows, { iterations: Number(process.env.BOT_TRAIN_ITERATIONS || 250) });
   const guard = guardLimits(trainRows);
-  const temperatures = { all: calibrateTemperature(fit.weights, trainRows, guard) };
   const byClass = {};
   for (const r of trainRows) (byClass[r.d.timeClass] ||= []).push(r);
-  for (const [cls, rows] of Object.entries(byClass)) if (rows.length >= 150) temperatures[cls] = calibrateTemperature(fit.weights, rows, guard);
+  // Strength: never below the player's rating; their own obvious-move miss rate when it is lower.
+  const ratings = ratingsFromGames(stored);
+  const obviousMiss = { all: personalObviousMiss(trainRows) };
+  for (const [cls, rows] of Object.entries(byClass)) { const rate = personalObviousMiss(rows); if (rate !== null) obviousMiss[cls] = rate; }
+  const strengthOf = d => strengthFor(ratings, d.timeClass, obviousMiss[d.timeClass] ?? obviousMiss.all);
+  const temperatures = { all: calibrateTemperature(fit.weights, trainRows, guard, strengthOf) };
+  for (const [cls, rows] of Object.entries(byClass)) if (rows.length >= 150) temperatures[cls] = calibrateTemperature(fit.weights, rows, guard, strengthOf);
   const temperatureFor = d => temperatures[d.timeClass] || temperatures.all;
 
   // Pass 7
   await setStage(db, versionId, 'validating', 93);
   const testRows = designRows(testDecisions, index, { leaveOut: false });
-  const validation = validate(fit.weights, temperatureFor, testRows, guard);
+  const validation = validate(fit.weights, temperatureFor, testRows, guard, strengthOf);
   validation.trainDecisions = trainRows.length;
   validation.skipped = skipped;
 
   const profile = buildProfile({ games: stored, decisions: analysed, gameById });
-  const model = { weights: weightsByName(fit.weights), temperatures, guard, depth: cfg.depth, multipv: cfg.multipv, trainLogLoss: fit.logLoss, timeClasses: Object.keys(byClass).sort((a, b) => byClass[b].length - byClass[a].length), version: 2 };
+  const model = { weights: weightsByName(fit.weights), temperatures, guard, strength: { ratings, obviousMiss }, depth: cfg.depth, multipv: cfg.multipv, trainLogLoss: fit.logLoss, timeClasses: Object.keys(byClass).sort((a, b) => byClass[b].length - byClass[a].length), version: 3 };
 
   // Store decisions for live play (exact and similar position lookup)
   await setStage(db, versionId, 'saving', 97);

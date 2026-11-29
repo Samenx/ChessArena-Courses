@@ -151,7 +151,7 @@ function ending(chess, userColor) {
 }
 
 async function botReply(db, bot, row) {
-  const { rows: [version] } = await db.query('SELECT id,model FROM bot_versions WHERE id=$1', [row.version_id]);
+  const { rows: [version] } = await db.query("SELECT id,model,profile->'summary'->'ratings' AS ratings FROM bot_versions WHERE id=$1", [row.version_id]);
   if (!version?.model) throw new Error('This bot is not ready yet.');
   const engines = enginesForPlay();
   if (engines.waiting.length > 20) throw Object.assign(new Error('The bots are very busy right now. Try your move again in a moment.'), { status: 503 });

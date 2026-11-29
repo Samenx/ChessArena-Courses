@@ -100,7 +100,15 @@ async function main() {
   for (let i = 0; i < TRIES; i++) { const m = await chooseMove({ db, engines, version: active, moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'], timeClass: 'blitz' }); if (m.uci === 'c6d4') nd4++; }
   passed &= ok(nd4 >= TRIES * 0.6, 'bot plays 3...Nd4 like the player', `${nd4}/${TRIES}`);
 
-  console.log('\nValidation:', JSON.stringify({ agreement: v.agreement, engine: v.engineAgreement, top3: v.agreementTop3, unusual: v.unusualMoves, traps: v.traps, loss: v.averageLoss, blunders: v.blunderRate, temperatures: result.model.temperatures }));
+  // Obvious moves: a player of this level would never miss them, so neither may the bot.
+  const OBVIOUS_TRIES = 40;
+  const count = async (moves, uci) => { let n = 0; for (let i = 0; i < OBVIOUS_TRIES; i++) { const m = await chooseMove({ db, engines, version: active, moves, timeClass: 'blitz' }); if (m.uci === uci) n++; } return n; };
+  const queen = await count(['e2e4', 'e7e5', 'g1f3', 'd8h4'], 'f3h4');
+  passed &= ok(queen >= OBVIOUS_TRIES * 0.95, 'bot takes a hanging queen (1.e4 e5 2.Nf3 Qh4?? Nxh4)', `${queen}/${OBVIOUS_TRIES}`);
+  const mate = await count(['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6'], 'h5f7');
+  passed &= ok(mate >= OBVIOUS_TRIES * 0.95, 'bot plays mate in one (Qxf7#)', `${mate}/${OBVIOUS_TRIES}`);
+
+  console.log('\nValidation:', JSON.stringify({ agreement: v.agreement, engine: v.engineAgreement, top3: v.agreementTop3, unusual: v.unusualMoves, traps: v.traps, loss: v.averageLoss, blunders: v.blunderRate, obvious: v.obvious, temperatures: result.model.temperatures, strength: result.model.strength }));
   engines.close();
   await db.end();
   process.exit(passed ? 0 : 1);

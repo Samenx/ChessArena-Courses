@@ -576,3 +576,11 @@ main:has(.bot-home.is-play) { background: #1a1916; }
   .review-panel.is-playing .play-panel-foot { border-top: 1px solid var(--border); }
   .review-panel .review-why { grid-area: why; margin: 14px 16px 4px; }
 }
+/* ---- game clock */
+.play-clock { margin-inline-start: auto; padding: 4px 10px; border-radius: 4px; font: 600 18px/1 var(--font-ui); font-variant-numeric: tabular-nums; background: rgba(255, 255, 255, 0.06); color: #cfc8ba; min-width: 64px; text-align: center; }
+.play-clock.is-running { background: #e9e4d8; color: #1a1916; }
+.play-clock.is-low.is-running { background: #c4553f; color: #fff; }
+.play-clocks { display: flex; flex-wrap: wrap; gap: 6px; }
+.play-clocks button { flex: 1; min-height: 40px; padding: 0 10px; border-radius: 6px; background: var(--surface-2); border: 1px solid transparent; font-size: 13px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.play-clocks button:hover { background: #312e28; color: var(--ink); }
+.play-clocks button.is-on { border-color: var(--brass); background: #2f2b24; color: var(--ink); }

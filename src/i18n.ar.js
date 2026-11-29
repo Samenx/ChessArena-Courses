@@ -4,6 +4,7 @@
  */
 export const AR_EXTRA = {
   // ---- general / navigation
+  'on time': 'بانتهاء الوقت', 'Time left': 'الوقت المتبقي', 'Clock': 'الساعة', 'No clock': 'بلا ساعة', 'Take-backs are off in games with a clock.': 'التراجع غير متاح في المباريات ذات الساعة.', 'Your time ran out.': 'انتهى وقتك.',
   'Puzzle of the day': 'لغز اليوم', 'From {course}': 'من {course}',
   'About {n} minute left.': 'بقيت دقيقة تقريبًا.', 'About {n} minutes left.': 'بقيت {n} دقائق تقريبًا.', 'Notify me when it is ready': 'نبّهني عندما يجهز', 'We will notify you when it is ready, if this tab is still open.': 'سننبّهك عندما يجهز، إن بقيت هذه الصفحة مفتوحة.', '{name} is ready to play.': '{name} جاهز للعب.',
   'Loading': 'جارٍ التحميل', 'You are offline. Your progress and edits will be saved when the connection returns.': 'أنت غير متصل. سيُحفظ تقدّمك وتعديلاتك عند عودة الاتصال.',

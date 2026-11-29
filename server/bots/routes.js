@@ -5,6 +5,7 @@
  * Subscriptions are paid manually and confirmed by an admin. Admins are never locked out.
  */
 import { randomBytes } from 'node:crypto';
+import { chargeMove, clockFor, liveClock } from '../../src/bots/clock.js';
 import { Chess } from 'chess.js';
 import { EnginePool } from './engine.js';
 import { chooseMove, applyUci } from './select.js';
@@ -119,7 +120,24 @@ function gameState(row) {
   return {
     id: row.id, botId: row.bot_id, userColor: row.user_color, timeClass: row.time_class, moves: row.moves, sans, fen: chess.fen(),
     status: row.status, result: row.result, ending: row.ending, reasons: row.reasons, free: row.free, createdAt: row.created_at,
+    clock: row.white_ms == null ? null : { white: row.white_ms, black: row.black_ms, increment: row.increment_ms, turnStartedAt: row.turn_started_at, serverNow: new Date().toISOString() },
   };
+}
+
+const sideToMove = row => (row.moves.length % 2 === 0 ? 'w' : 'b');
+
+/** Ends a timed game whose side to move has run out of time. Returns the (possibly updated) row. */
+async function flagIfExpired(client, row) {
+  if (row.white_ms == null || row.status !== 'active' || !row.turn_started_at) return row;
+  const side = sideToMove(row);
+  const live = liveClock({ white: row.white_ms, black: row.black_ms, turnStartedAt: row.turn_started_at }, side);
+  if ((side === 'w' ? live.white : live.black) > 0) return row;
+  const result = side === row.user_color ? 'loss' : 'win';
+  const { rows: [done] } = await client.query(
+    "UPDATE bot_games SET status='finished',result=$2,ending='timeout',white_ms=$3,black_ms=$4,updated_at=NOW() WHERE id=$1 RETURNING *",
+    [row.id, result, live.white, live.black],
+  );
+  return done;
 }
 
 /** How the game ended, from the user's side, or null if it goes on. */
@@ -294,6 +312,7 @@ export async function handleBotRoute(req, res, url, ctx) {
       const classes = version.model?.timeClasses || [];
       const timeClass = classes.includes(data.timeClass) ? data.timeClass : classes[0] || 'blitz';
       const free = !access.isAdmin && !access.subscription;
+      const clock = clockFor(data.clock);
       const client = await db.connect();
       let row;
       try {
@@ -302,12 +321,14 @@ export async function handleBotRoute(req, res, url, ctx) {
           const used = await client.query('INSERT INTO bot_free_games(user_id,scope) VALUES($1,$2) ON CONFLICT DO NOTHING', [user.id, access.scope]);
           if (!used.rowCount) { await client.query('ROLLBACK'); send(res, 402, { error: 'Your free game with this bot is used. Subscribe to keep playing.', locked: true }); return true; }
         }
-        ({ rows: [row] } = await client.query('INSERT INTO bot_games(bot_id,version_id,user_id,user_color,time_class,free) VALUES($1,$2,$3,$4,$5,$6) RETURNING *', [bot.id, bot.active_version_id, user.id, color, timeClass, free]));
+        ({ rows: [row] } = await client.query('INSERT INTO bot_games(bot_id,version_id,user_id,user_color,time_class,free,white_ms,black_ms,increment_ms,turn_started_at) VALUES($1,$2,$3,$4,$5,$6,$7,$7,$8,$9) RETURNING *',
+          [bot.id, bot.active_version_id, user.id, color, timeClass, free, clock?.initial ?? null, clock?.increment ?? 0, clock ? new Date() : null]));
         await client.query('COMMIT');
       } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
       if (color === 'b') {
         const move = await botReply(db, bot, row);
-        ({ rows: [row] } = await db.query('UPDATE bot_games SET moves=array_append(moves,$2),reasons=reasons || $3::jsonb,updated_at=NOW() WHERE id=$1 RETURNING *', [row.id, move.uci, JSON.stringify([{ ply: 0, ...move.reason }])]));
+        // The clock starts for the learner once the bot's first move is on the board.
+        ({ rows: [row] } = await db.query('UPDATE bot_games SET moves=array_append(moves,$2),reasons=reasons || $3::jsonb,turn_started_at=CASE WHEN white_ms IS NULL THEN NULL ELSE clock_timestamp() END,updated_at=NOW() WHERE id=$1 RETURNING *', [row.id, move.uci, JSON.stringify([{ ply: 0, ...move.reason }])]));
       }
       send(res, 201, gameState(row)); return true;
     }
@@ -319,11 +340,14 @@ export async function handleBotRoute(req, res, url, ctx) {
     const client = await db.connect();
     try {
       await client.query('BEGIN');
-      const { rows: [row] } = await client.query('SELECT * FROM bot_games WHERE id=$1 AND user_id=$2 FOR UPDATE', [m[1], user.id]);
-      if (!row) { await client.query('ROLLBACK'); send(res, 404, { error: 'Game not found.' }); return true; }
-      if (method === 'GET' && !action) { await client.query('ROLLBACK'); send(res, 200, gameState(row)); return true; }
+      const { rows: [locked] } = await client.query('SELECT * FROM bot_games WHERE id=$1 AND user_id=$2 FOR UPDATE', [m[1], user.id]);
+      if (!locked) { await client.query('ROLLBACK'); send(res, 404, { error: 'Game not found.' }); return true; }
+      const row = await flagIfExpired(client, locked);
+      if (method === 'GET' && !action) { await client.query('COMMIT'); send(res, 200, gameState(row)); return true; }
+      if (row !== locked) { await client.query('COMMIT'); send(res, 409, { error: 'Your time ran out.', game: gameState(row) }); return true; }
       if (method !== 'POST' || !action) { await client.query('ROLLBACK'); return false; }
       if (row.status !== 'active') { await client.query('ROLLBACK'); send(res, 409, { error: 'This game is over.' }); return true; }
+      if (action === 'undo' && row.white_ms != null) { await client.query('ROLLBACK'); send(res, 409, { error: 'Take-backs are off in games with a clock.' }); return true; }
       if (action === 'undo') {
         // take back the user's last move and the bot's reply to it
         const userTurn = (row.moves.length % 2 === 0) === (row.user_color === 'w');
@@ -354,16 +378,24 @@ export async function handleBotRoute(req, res, url, ctx) {
       if (!played) { await client.query('ROLLBACK'); send(res, 400, { error: 'That move is not legal.' }); return true; }
       const moves = [...row.moves, played.from + played.to + (played.promotion || '')];
       let over = ending(chess, row.user_color), reasons = row.reasons;
+      // Timed game: charge the learner for their thinking time, then the bot for its own.
+      let times = row.white_ms == null ? null : chargeMove({ white: row.white_ms, black: row.black_ms, increment: row.increment_ms }, row.user_color, Date.now() - new Date(row.turn_started_at).getTime());
+      if (times?.flagged) { moves.pop(); over = { result: 'loss', ending: 'timeout' }; }
       if (!over) {
         const bot = await loadBot(client, row.bot_id);
+        const thinking = Date.now();
         const reply = await botReply(db, bot, { ...row, moves });
         moves.push(reply.uci);
         applyUci(chess, reply.uci);
         reasons = [...reasons, { ply: moves.length - 1, ...reply.reason }];
         over = ending(chess, row.user_color);
+        if (times) {
+          times = chargeMove({ ...times, increment: row.increment_ms }, row.user_color === 'w' ? 'b' : 'w', Date.now() - thinking);
+          if (times.flagged && !over) over = { result: 'win', ending: 'timeout' };
+        }
       }
-      const { rows: [next] } = await client.query('UPDATE bot_games SET moves=$2,reasons=$3::jsonb,status=$4,result=$5,ending=$6,updated_at=NOW() WHERE id=$1 RETURNING *',
-        [row.id, moves, JSON.stringify(reasons), over ? 'finished' : 'active', over?.result || null, over?.ending || null]);
+      const { rows: [next] } = await client.query('UPDATE bot_games SET moves=$2,reasons=$3::jsonb,status=$4,result=$5,ending=$6,white_ms=COALESCE($7,white_ms),black_ms=COALESCE($8,black_ms),turn_started_at=CASE WHEN white_ms IS NULL THEN NULL ELSE clock_timestamp() END,updated_at=NOW() WHERE id=$1 RETURNING *',
+        [row.id, moves, JSON.stringify(reasons), over ? 'finished' : 'active', over?.result || null, over?.ending || null, times?.white ?? null, times?.black ?? null]);
       await client.query('COMMIT');
       send(res, 200, gameState(next)); return true;
     } catch (error) { await client.query('ROLLBACK').catch(() => {}); if (error.status) { send(res, error.status, { error: error.message }); return true; } throw error; } finally { client.release(); }

@@ -54,7 +54,7 @@ How a bot decides: candidates come from Stockfish (MultiPV), the player's moves 
 
 `npm run bots:selftest` builds a bot from a synthetic player with known habits (the unsound 4.Bxf7+, the dubious 3...Nd4, a liking for checks) and checks that the bot reproduces them. It needs `BOT_SELFTEST_DATABASE_URL` pointing at a throwaway database.
 
-Not implemented yet: rating calibration by simulated games against reference engines (strength is matched by mistake rate instead), detection of decoys and deflections (in-between moves are approximate), and a game clock (the user picks which time control's behaviour to imitate).
+Not implemented yet: rating calibration by simulated games against reference engines (strength is matched by mistake rate instead), detection of decoys and deflections (in-between moves are approximate). Games can be played with an optional clock (3+2, 5+0, 10+0, 15+10); the server keeps the time, take-backs are off in timed games, and the time control whose behaviour the bot imitates is chosen separately.
 
 ## Tests
 

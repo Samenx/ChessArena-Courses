@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, Check, Copy, FileUp, Link2, Lock, PenLine, RefreshCw, Share2, Trash2, Users } from 'lucide-react';
+import { Bell, Check, Copy, Crown, FileUp, Link2, Lock, PenLine, RefreshCw, Share2, Trash2, Users } from 'lucide-react';
 import { minutesLeft } from './eta.js';
 import { playCompleteSound } from '../ui/sound.js';
 import { api, enc } from '../app/api.js';
@@ -346,7 +346,7 @@ export default function BotPage({ user, go, notify, shareToken, clearShareToken,
           </nav>
         )}
         <span className="bot-topbar-end">
-          <button className="btn btn-sm btn-quiet" onClick={() => go('pricing')}>{t('Pricing')}</button>
+          <button className="pricing-pill is-button" onClick={() => go('pricing')}><Crown size={14} aria-hidden="true" />{t('Pricing')}</button>
           <SubscribeButton me={me} user={user} onSubscribe={() => setSubscribe(true)} />
         </span>
       </div>

@@ -288,3 +288,47 @@ button.mv:hover { background: var(--sunken); }
 @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
 .offline-banner { position: sticky; top: 0; z-index: 60; padding: 8px 16px; text-align: center; font-size: 14px; background: var(--warn-soft); color: var(--ink); border-bottom: 1px solid var(--border); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---- attention: the gold Pricing pill and the robot sticker on Chess bots */
+.pricing-pill {
+  position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 13px; border-radius: 999px; font-weight: 700; font-size: 13.5px; line-height: 1.2; white-space: nowrap;
+  color: #3d2c05; background: linear-gradient(135deg, #f7d77a 0%, var(--gold, #d4a537) 55%, #c08a1e 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.55) inset, 0 2px 8px rgba(196, 140, 30, 0.35);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.pricing-pill svg { flex: none; }
+.pricing-pill::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-120%);
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.65) 50%, transparent 65%);
+  animation: pill-shine 5s ease-in-out 1.2s infinite;
+}
+.pricing-pill.is-button { border: 0; cursor: pointer; font-family: inherit; }
+.pricing-pill.is-button:hover, .topnav-link.is-pricing:hover .pricing-pill { transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.55) inset, 0 4px 14px rgba(196, 140, 30, 0.45); }
+.pricing-pill:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.topnav-link.is-pricing { color: inherit; }
+.topnav-link.is-pricing.is-on .pricing-pill { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--gold, #d4a537); }
+.topnav-link.is-pricing.is-on { border-bottom-color: transparent; }
+@keyframes pill-shine { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+
+.topnav-link.is-bots { position: relative; }
+.bot-sticker {
+  display: inline-grid; place-items: center; width: 21px; height: 21px; border-radius: 7px; margin-inline-start: 1px;
+  color: #fff; background: linear-gradient(140deg, #4fb3a9, #2f7a6f);
+  border: 2px solid var(--surface); box-shadow: 0 2px 6px rgba(20, 70, 60, 0.35);
+  transform: rotate(-12deg); animation: sticker-wobble 6s ease-in-out 2s infinite;
+}
+.topnav-link.is-bots:hover .bot-sticker { animation: sticker-wobble 0.7s ease-in-out; }
+@keyframes sticker-wobble {
+  0%, 86%, 100% { transform: rotate(-12deg) scale(1); }
+  89% { transform: rotate(8deg) scale(1.12); }
+  92% { transform: rotate(-18deg) scale(1.08); }
+  95% { transform: rotate(4deg) scale(1.04); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pricing-pill::after, .bot-sticker, .topnav-link.is-bots:hover .bot-sticker { animation: none; }
+  .pricing-pill.is-button:hover, .topnav-link.is-pricing:hover .pricing-pill { transform: none; }
+}
+@media (max-width: 900px) {
+  .topnav-link.is-pricing.is-on { border-inline-start-color: transparent; }
+}

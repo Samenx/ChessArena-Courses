@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LifeBuoy, LogOut, Menu, Moon, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react';
+import { Bot, Crown, LifeBuoy, LogOut, Menu, Moon, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react';
 import { t } from '../i18n.js';
 import Avatar from '../ui/Avatar.jsx';
 import { pathFor } from './routes.js';
@@ -35,8 +35,10 @@ export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, da
   const nav = (target, label, count = 0) => {
     const on = view === target || (target === 'store' && view === 'product');
     return (
-      <a href={pathFor({ view: target })} className={`topnav-link ${on ? 'is-on' : ''}`} aria-current={on ? 'page' : undefined} onClick={event => inAppClick(event, () => { go(target); setOpen(false); })}>
-        {label}{count > 0 && <span className="nav-count" aria-label={t('{n} due', { n: count })}>{count}</span>}
+      <a href={pathFor({ view: target })} className={`topnav-link is-${target} ${on ? 'is-on' : ''}`} aria-current={on ? 'page' : undefined} onClick={event => inAppClick(event, () => { go(target); setOpen(false); })}>
+        {target === 'pricing' ? <span className="pricing-pill"><Crown size={14} aria-hidden="true" />{label}</span> : label}
+        {target === 'bots' && <span className="bot-sticker" aria-hidden="true"><Bot size={13} strokeWidth={2.4} /></span>}
+        {count > 0 && <span className="nav-count" aria-label={t('{n} due', { n: count })}>{count}</span>}
       </a>
     );
   };

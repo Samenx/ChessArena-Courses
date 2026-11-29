@@ -11,6 +11,37 @@ import { handleFeatureRoute } from './features.js';
 import { handleBotRoute } from './bots/routes.js';
 import { mime, send, body, NOT_HANDLED } from './lib/http.js';
 import { guardRequest, SECURITY_HEADERS } from './lib/security.js';
+import { injectMeta, metaFor, robotsTxt, sitemapXml } from './lib/seo.js';
+
+const seoLookup = {
+  async book(id) {
+    const { rows } = await pool.query("SELECT id,title,author,description,cover_image,cover_media_type FROM books WHERE id=$1 AND status='published'", [id]);
+    return rows[0] || null;
+  },
+  async bot(token) {
+    if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return null;
+    const { rows } = await pool.query('SELECT name,username FROM bots WHERE share_token=$1', [token]);
+    return rows[0] || null;
+  },
+  async brandName() {
+    const { rows } = await pool.query("SELECT value FROM app_settings WHERE key='brand'");
+    return rows[0]?.value?.name || '';
+  },
+};
+const siteOrigin = req => (process.env.APP_URL || `http://${req.headers.host || 'localhost'}`).replace(/\/+$/, '');
+
+/** index.html with this address's title, description and preview tags. */
+async function sendPage(req, res, url) {
+  const html = await fs.readFile(path.join(root, 'dist/index.html'), 'utf8');
+  let page = html;
+  try {
+    page = injectMeta(html, await metaFor(url.pathname, url.search, seoLookup, siteOrigin(req)));
+  } catch (error) {
+    console.error('Page metadata failed:', error.message);
+  }
+  res.writeHead(200, { 'content-type': mime['.html'], 'cache-control': 'no-cache' });
+  res.end(page);
+}
 import { scrypt, currentUser, requireUser, requireAdmin, requireCourseManager, issueSession } from './lib/auth.js';
 import { userCartKey } from './lib/cart.js';
 import { handleSettingsRoute } from './routes/settings.js';
@@ -74,7 +105,7 @@ async function api(req, res, url) {
   }
 }
 
-const server = http.createServer(async (req, res) => {
+async function handleRequest(req, res) {
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   if (req.method === 'POST' && url.pathname === '/api/media') {
@@ -130,7 +161,30 @@ const server = http.createServer(async (req, res) => {
       return res.end('Media not found');
     }
   }
-  let requested = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
+  if (req.method === 'GET' && url.pathname === '/robots.txt') {
+    res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
+    return res.end(robotsTxt(siteOrigin(req)));
+  }
+  if (req.method === 'GET' && url.pathname === '/sitemap.xml') {
+    const { rows } = await pool.query("SELECT id,updated_at FROM books WHERE status='published' ORDER BY updated_at DESC");
+    res.writeHead(200, { 'content-type': 'application/xml; charset=utf-8' });
+    return res.end(sitemapXml(rows, siteOrigin(req)));
+  }
+  if (url.pathname === '/' || url.pathname === '/index.html') {
+    try {
+      return await sendPage(req, res, url);
+    } catch {
+      res.writeHead(503);
+      return res.end('Build the frontend first with npm run build.');
+    }
+  }
+  let requested;
+  try {
+    requested = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
+  } catch {
+    res.writeHead(400);
+    return res.end('Bad request');
+  }
   let file = path.resolve(root, 'dist', `.${requested}`);
   if (!file.startsWith(path.resolve(root, 'dist') + path.sep)) {
     res.writeHead(403);
@@ -138,17 +192,27 @@ const server = http.createServer(async (req, res) => {
   }
   try {
     const data = await fs.readFile(file);
-    res.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream' });
+    // Built assets have content hashes in their names, so browsers may keep them for good.
+    const cache = requested.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600';
+    res.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream', 'cache-control': cache });
     res.end(data);
   } catch {
     try {
-      const html = await fs.readFile(path.join(root, 'dist/index.html'));
-      res.writeHead(200, { 'content-type': mime['.html'] });
-      res.end(html);
+      await sendPage(req, res, url);
     } catch {
       res.writeHead(503);
       res.end('Build the frontend first with npm run build.');
     }
+  }
+}
+// One failing request must never take the server down.
+const server = http.createServer(async (req, res) => {
+  try {
+    await handleRequest(req, res);
+  } catch (error) {
+    console.error('Request failed:', req.method, req.url, error);
+    if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end('Something went wrong.');
   }
 });
 // Expired sessions are useless; clear them once an hour.

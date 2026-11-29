@@ -194,12 +194,18 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
       </>
     );
   }
+  // Phones: the one main action stays at the bottom of the screen while the learner reads the page.
+  let mobileAction = null;
+  if (book.owned) mobileAction = <button className="btn btn-primary btn-block" onClick={() => startBook(book)}>{resumeLesson ? t('Continue') : t('Start learning')} <ArrowRight size={16} className="flip-rtl" /></button>;
+  else if (!book.canManage && lessons.length && !price) mobileAction = <button className="btn btn-primary btn-block" onClick={() => addToLibrary(book)}>{t('Add to my library — free')}</button>;
+  else if (!book.canManage && lessons.length) mobileAction = <><Price book={book} /><button className="btn btn-primary" onClick={() => (inCart ? go('cart') : addToLibrary(book))}><ShoppingBag size={16} /> {inCart ? t('In your cart') : t('Add to cart')}</button></>;
   const sampleAction = !book.owned && !book.canManage && samples.length > 0 && (
     <button className="btn btn-block" onClick={() => startBook(book, lessons.indexOf(samples[0]), true)}><PlayCircle size={16} /> {t('Try a free lesson')}</button>
   );
 
   return (
-    <div className="page product">
+    <div className={`page product ${mobileAction ? 'has-mobile-bar' : ''}`}>
+      {mobileAction && <div className="mobile-buy-bar">{mobileAction}</div>}
       {book.canManage && book.status === 'draft' && (
         <div className="banner"><span><b>{t('Draft.')}</b> {t('Only you can see this page.')}</span><button className="btn btn-sm" onClick={openStudio}>{t('Back to Studio')}</button></div>
       )}

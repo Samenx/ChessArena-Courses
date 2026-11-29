@@ -92,6 +92,23 @@ export default function Practice({ notify, onDueChange }) {
   return (
     <div className="page practice">
       <header className="page-head"><div><h1>{t('Practice')}</h1><p className="lede">{t('Play a line once to save it. Then drill it from memory until it sticks.')}</p></div></header>
+      {due.length > 0 && (
+        <section className="section due-section">
+          <header className="section-head">
+            <h2>{t('Due for review')} <span className="count-pill">{due.length}</span></h2>
+            {!drill && <button className="btn btn-primary btn-sm" onClick={() => startDrill(due[0])}><Play size={14} /> {t('Start review')}</button>}
+          </header>
+          <div className="due-list">
+            {due.slice(0, 8).map(line => (
+              <button key={line.id} className={`due-item ${drill?.line.id === line.id ? 'is-on' : ''}`} onClick={() => startDrill(line)}>
+                <SideDot color={line.userColor} /><b>{line.title}</b><small className="muted">{line.folderName} · {line.reviewCount ? t('reviewed {n}×', { n: line.reviewCount }) : t('new')}</small>
+              </button>
+            ))}
+            {due.length > 8 && <span className="muted small">{t('and {n} more', { n: due.length - 8 })}</span>}
+          </div>
+        </section>
+      )}
+
       <div className="stage stage-board">
         <div className="stage-left">
           {drill
@@ -141,23 +158,6 @@ export default function Practice({ notify, onDueChange }) {
           )}
         </div>
       </div>
-
-      {due.length > 0 && (
-        <section className="section due-section">
-          <header className="section-head">
-            <h2>{t('Due for review')} <span className="count-pill">{due.length}</span></h2>
-            {!drill && <button className="btn btn-primary btn-sm" onClick={() => startDrill(due[0])}><Play size={14} /> {t('Start review')}</button>}
-          </header>
-          <div className="due-list">
-            {due.slice(0, 8).map(line => (
-              <button key={line.id} className={`due-item ${drill?.line.id === line.id ? 'is-on' : ''}`} onClick={() => startDrill(line)}>
-                <SideDot color={line.userColor} /><b>{line.title}</b><small className="muted">{line.folderName} · {line.reviewCount ? t('reviewed {n}×', { n: line.reviewCount }) : t('new')}</small>
-              </button>
-            ))}
-            {due.length > 8 && <span className="muted small">{t('and {n} more', { n: due.length - 8 })}</span>}
-          </div>
-        </section>
-      )}
 
       <section className="section">
         <header className="section-head"><h2>{t('Saved lines')}</h2></header>

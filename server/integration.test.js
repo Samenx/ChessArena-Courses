@@ -104,6 +104,14 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     await call('POST', `/api/books/${freeId}/lessons`, { cookie: admin, body: { title: 'Lesson', body: 'Free words', content: [{ type: 'text', text: 'Free words' }] } });
     await call('PATCH', `/api/books/${freeId}`, { cookie: admin, body: { status: 'published' } });
     assert.equal((await call('POST', `/api/books/${freeId}/enroll`, { cookie: student })).status < 300, true);
+    // Studying a step marks today as a study day.
+    assert.equal((await call('PUT', `/api/progress/${freeId}`, { cookie: student, body: { lessonIndex: 0, pageIndex: 0, completed: false } })).status, 200);
+    const stats = await call('GET', '/api/stats', { cookie: student });
+    assert.equal(stats.status, 200);
+    assert.deepEqual(stats.data.days, [stats.data.today]);
+    assert.equal(stats.data.weeklyGoal, 3);
+    assert.equal((await call('PUT', '/api/stats/goal', { cookie: student, body: { weeklyGoal: 9 } })).status, 400);
+    assert.equal((await call('PUT', '/api/stats/goal', { cookie: student, body: { weeklyGoal: 5 } })).data.weeklyGoal, 5);
     assert.equal((await call('PUT', `/api/books/${freeId}/reviews`, { cookie: student, body: { rating: 9 } })).status, 400);
     assert.equal((await call('PUT', `/api/books/${freeId}/reviews`, { cookie: student, body: { rating: 4, body: 'Clear and useful.' } })).status, 200);
     const listed = await call('GET', `/api/books/${freeId}/reviews`, { cookie: student });

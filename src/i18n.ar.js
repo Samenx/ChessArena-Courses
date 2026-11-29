@@ -4,6 +4,10 @@
  */
 export const AR_EXTRA = {
   // ---- general / navigation
+  'Mon': 'الإثنين', 'Tue': 'الثلاثاء', 'Wed': 'الأربعاء', 'Thu': 'الخميس', 'Fri': 'الجمعة', 'Sat': 'السبت', 'Sun': 'الأحد',
+  'Your learning': 'تعلّمك', '{n}-day streak': 'سلسلة {n} أيام', 'No streak yet': 'لا سلسلة بعد', 'Study today to keep it going.': 'تعلّم اليوم لتستمر السلسلة.', 'You studied today.': 'تعلّمت اليوم.', 'Solve one exercise or step to start a streak.': 'حل تمرينًا أو خطوة لتبدأ سلسلة.',
+  'Best: {n} days': 'الأفضل: {n} أيام', 'This week': 'هذا الأسبوع', 'studied': 'تعلّمت', 'not studied': 'لم تتعلّم', 'Weekly goal reached. Well done!': 'حققت هدف الأسبوع. أحسنت!', '{n} of {goal} days this week': '{n} من {goal} أيام هذا الأسبوع', 'Goal': 'الهدف',
+  '{n} day a week': 'يوم واحد في الأسبوع', '{n} days a week': '{n} أيام في الأسبوع', 'Lessons completed': 'الدروس المكتملة', 'Line reviews': 'مراجعات الخطوط', 'Courses finished': 'الدورات المنجزة',
   'Suggested level: {level}': 'المستوى المقترح: {level}', 'You solved {n} of {total} puzzles on the first try.': 'حللت {n} من {total} ألغاز من المحاولة الأولى.', 'Use this level': 'استخدم هذا المستوى', 'Choose myself': 'سأختار بنفسي',
   'Puzzle {n} of {total}': 'اللغز {n} من {total}', 'Next puzzle': 'اللغز التالي', 'Skip this one': 'تخطَّ هذا اللغز', 'Stop the check': 'أوقف الاختبار', 'Not sure?': 'لست متأكدًا؟', 'Take a 2-minute level check (5 puzzles)': 'خذ اختبار مستوى من دقيقتين (5 ألغاز)',
   'Checkmate in one': 'كش مات في نقلة', 'Checkmate in two': 'كش مات في نقلتين', 'Win material': 'اكسب قطعة', 'Not this one. Look for something forcing.': 'ليست هذه. ابحث عن نقلة مُجبرة.',

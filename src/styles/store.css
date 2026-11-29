@@ -238,3 +238,28 @@ html[lang='ar'] .hero[style*='--hero-font-ar:'] .hero-copy h1 { font-family: var
 .instructor-body { display: grid; gap: 6px; max-width: 720px; }
 .level-check-stage { display: grid; grid-template-columns: minmax(0, 380px) 1fr; gap: 24px; align-items: start; margin: 8px 0 16px; }
 @media (max-width: 720px) { .level-check-stage { grid-template-columns: 1fr; } }
+
+/* ---- streak, weekly goal and totals */
+.learning-stats { display: grid; grid-template-columns: auto 1fr; gap: 16px 32px; align-items: center; padding: 18px 20px; margin-bottom: 24px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.learning-stats.is-compact { padding: 12px 16px; margin-bottom: 20px; }
+.streak { display: flex; gap: 12px; align-items: center; }
+.streak > div { display: grid; gap: 2px; }
+.streak svg { color: var(--border-strong); }
+.streak svg.is-lit { color: var(--brass); fill: var(--brass-soft); }
+.week { display: grid; gap: 6px; justify-items: end; }
+.week-dots { list-style: none; margin: 0; padding: 0; display: flex; gap: 10px; }
+.week-dots li { display: grid; justify-items: center; gap: 3px; font-size: 11px; color: var(--muted); }
+.week-dots li > span:first-child { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--border-strong); }
+.week-dots li.is-done > span:first-child { background: var(--accent); border-color: var(--accent); }
+.week-dots li.is-today > span:first-child { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--brass); }
+.week-dots li.is-future { opacity: 0.55; }
+.goal-pick { display: inline-flex; align-items: center; gap: 6px; }
+.totals { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding-top: 14px; border-top: 1px solid var(--border); }
+.totals div { display: grid; gap: 2px; }
+.totals dt { font-size: 13px; color: var(--muted); }
+.totals dd { margin: 0; font: 400 26px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) {
+  .learning-stats { grid-template-columns: 1fr; }
+  .week { justify-items: start; }
+  .totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

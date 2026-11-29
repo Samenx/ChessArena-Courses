@@ -5,6 +5,7 @@ import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { currentUser, requireUser } from '../lib/auth.js';
 import { userCartKey } from '../lib/cart.js';
 import { booksList } from '../lib/catalog.js';
+import { recordActivity } from '../lib/activity.js';
 
 /** Catalogue, enrollment and course progress. Returns NOT_HANDLED when the request is for another route. */
 export async function handleLearningRoute(req, res, url) {
@@ -154,6 +155,7 @@ export async function handleLearningRoute(req, res, url) {
       if (progress === 100 && (before?.progress ?? 0) < 100)
         await track(pool, 'course_complete', { userId: user.id, bookId: progressMatch[1] });
       if (badge) await track(pool, 'badge_earned', { userId: user.id, bookId: progressMatch[1] });
+      await recordActivity(pool, user.id, req);
       return send(res, 200, {
         ...saved,
         badge,

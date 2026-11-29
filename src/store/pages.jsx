@@ -17,6 +17,7 @@ import { formatMoney } from '../commerce/money.js';
 import Avatar from '../ui/Avatar.jsx';
 import AvatarEditor from '../ui/AvatarEditor.jsx';
 import Reviews, { Stars } from './Reviews.jsx';
+import LearningStats from './LearningStats.jsx';
 
 export function lessonCount(book) { return book.lessons?.length || 0; }
 
@@ -304,6 +305,7 @@ export function Library({ owned, progressFor, orders, startBook, go, openBook, b
         <div><h1>{t('My library')}</h1><p className="lede">{t('Pick up where you left off, or review a line you have learned.')}</p></div>
         <button className="btn" onClick={() => go('review')}>{t('Practice saved lines')}</button>
       </header>
+      <LearningStats compact />
       {owned.length ? (
         <div className="library">
           {owned.map(book => {
@@ -477,6 +479,7 @@ export function Account({ user, go, signOut, notify, badges = [], onUser, mailOn
           <button className="btn btn-sm" onClick={resend} disabled={resent}>{resent ? t('Email sent') : t('Send the email again')}</button>
         </p>
       )}
+      <LearningStats notify={notify} />
       <div className="account-grid">
         <ChangePassword notify={notify} />
         <nav className="panel account-section account-links" aria-label={t('Your account')}>

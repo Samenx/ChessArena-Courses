@@ -2,6 +2,7 @@ import { pool } from '../../db/pool.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { requireUser } from '../lib/auth.js';
 import { nextReview } from '../../src/progress/review.js';
+import { recordActivity } from '../lib/activity.js';
 
 /** Saved study lines and their folders. Returns NOT_HANDLED when the request is for another route. */
 export async function handleLineRoute(req, res, url) {
@@ -89,6 +90,7 @@ export async function handleLineRoute(req, res, url) {
       `UPDATE study_lines SET review_count=review_count+1,review_streak=$3,last_reviewed_at=NOW(),next_review_at=NOW()+make_interval(days => $4) WHERE id=$1 AND user_id=$2 RETURNING id,review_count AS "reviewCount",review_streak AS "reviewStreak",last_reviewed_at AS "lastReviewedAt",next_review_at AS "nextReviewAt"`,
       [lineReviewMatch[1], user.id, next.streak, next.days],
     );
+    await recordActivity(pool, user.id, req);
     return rows.length ? send(res, 200, rows[0]) : send(res, 404, { error: 'Line not found.' });
   }
   return NOT_HANDLED;

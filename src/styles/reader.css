@@ -106,3 +106,9 @@
 .quiz-option.is-correct .quiz-letter { background: var(--good); color: #fff; }
 .quiz-option.is-wrong .quiz-letter { background: var(--bad); color: #fff; }
 .quiz-check { justify-self: start; }
+.due-section .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.count-pill { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--sunken); font: 600 13px/1 var(--font-ui); vertical-align: middle; }
+.due-list { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.due-item { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); text-align: start; }
+.due-item:hover { border-color: var(--accent); }
+.due-item.is-on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }

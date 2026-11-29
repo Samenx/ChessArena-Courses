@@ -5,7 +5,8 @@ import { api, enc } from '../app/api.js';
 import { moveLabel, START_FEN } from '../lib/chess.js';
 import Board from '../ui/Board.jsx';
 import { EmptyState, SideDot } from '../ui/common.jsx';
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
+import { dueLines, nextReview } from '../progress/review.js';
 
 function sequenceOf(pgn) {
   const game = new Chess();
@@ -14,18 +15,19 @@ function sequenceOf(pgn) {
 }
 
 /** Saved opening lines: record a line by playing it, then drill it from memory. */
-export default function Practice({ notify }) {
+export default function Practice({ notify, onDueChange }) {
   const [folders, setFolders] = useState([]);
   const [folderId, setFolderId] = useState('');
   const [newFolder, setNewFolder] = useState('');
   const [moves, setMoves] = useState([]);
   const [title, setTitle] = useState('');
   const [side, setSide] = useState('w');
-  const [drill, setDrill] = useState(null); // { line, sequence, index, feedback, done }
+  const [drill, setDrill] = useState(null); // { line, sequence, index, feedback, done, mistakes, nextDays }
 
-  const load = () => api('/api/line-folders').then(rows => { setFolders(rows); setFolderId(id => id || rows[0]?.id || ''); }).catch(e => notify(e.message));
+  const load = () => api('/api/line-folders').then(rows => { setFolders(rows); setFolderId(id => id || rows[0]?.id || ''); onDueChange?.(dueLines(rows).length); }).catch(e => notify(e.message));
   useEffect(() => { load(); }, []);
   const folder = folders.find(f => f.id === folderId) || folders[0];
+  const due = useMemo(() => dueLines(folders), [folders]);
 
   const composeFen = useMemo(() => { const g = new Chess(); moves.forEach(m => g.move(m)); return g.fen(); }, [moves]);
   const drillFen = useMemo(() => {
@@ -43,7 +45,7 @@ export default function Practice({ notify }) {
       const sequence = sequenceOf(line.pgn);
       let index = 0;
       if (sequence[0] && sequence[0].color !== line.userColor) index = 1;
-      setDrill({ line, sequence, index, feedback: '', done: false });
+      setDrill({ line, sequence, index, feedback: '', done: false, mistakes: 0, nextDays: 0 });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) { notify(t('This line could not be read: {reason}', { reason: e.message })); }
   };
@@ -52,12 +54,13 @@ export default function Practice({ notify }) {
     let played;
     try { played = new Chess(drillFen).move({ from, to, promotion }); } catch { return false; }
     if (!played) return false;
-    if (played.san !== expected?.san) { setDrill({ ...drill, feedback: t('{move} is not the move in your line. Try again.', { move: played.san }) }); return false; }
+    if (played.san !== expected?.san) { setDrill({ ...drill, mistakes: drill.mistakes + 1, feedback: t('{move} is not the move in your line. Try again.', { move: played.san }) }); return false; }
     let index = drill.index + 1;
     if (drill.sequence[index] && drill.sequence[index].color !== drill.line.userColor) index += 1;
     const done = index >= drill.sequence.length;
-    setDrill({ ...drill, index, feedback: '', done });
-    if (done) api(`/api/study-lines/${enc(drill.line.id)}/review`, { method: 'POST' }).then(load).catch(() => {});
+    const nextDays = done ? nextReview(drill.line.reviewStreak || 0, drill.mistakes).days : 0;
+    setDrill({ ...drill, index, feedback: '', done, nextDays });
+    if (done) api(`/api/study-lines/${enc(drill.line.id)}/review`, { method: 'POST', body: { mistakes: drill.mistakes } }).then(load).catch(() => {});
     return true;
   };
 
@@ -108,14 +111,15 @@ export default function Practice({ notify }) {
               <h2 className="step-title">{drill.line.title}</h2>
               <div aria-live="polite">
                 {drill.done
-                  ? <div className="callout callout-good"><Check size={18} /><div><b>{t('Line complete')}</b><p>{t('Your review has been recorded.')}</p></div></div>
+                  ? <div className="callout callout-good"><Check size={18} /><div><b>{t('Line complete')}</b><p>{drill.mistakes ? t('You will see this line again tomorrow.') : tn(drill.nextDays, 'Clean recall. Next review in {n} day.', 'Clean recall. Next review in {n} days.')}</p></div></div>
                   : drill.feedback
                     ? <div className="callout callout-bad"><X size={18} /><p>{drill.feedback}</p></div>
                     : <p className="muted">{t('Play move {n} from memory.', { n: Math.floor(drill.index / 2) + 1 })}</p>}
               </div>
               <div className="inline-form">
+                {drill.done && due.some(line => line.id !== drill.line.id) && <button className="btn btn-primary" onClick={() => startDrill(due.find(line => line.id !== drill.line.id))}>{t('Next due line')}</button>}
                 <button className="btn" onClick={() => startDrill(drill.line)}><RotateCcw size={15} /> {t('Again')}</button>
-                {!drill.done && <button className="btn btn-quiet" onClick={() => setDrill({ ...drill, feedback: t('The move is {move}.', { move: drill.sequence[drill.index].san }) })}>{t('Show the move')}</button>}
+                {!drill.done && <button className="btn btn-quiet" onClick={() => setDrill({ ...drill, mistakes: drill.mistakes + 1, feedback: t('The move is {move}.', { move: drill.sequence[drill.index].san }) })}>{t('Show the move')}</button>}
                 <button className="btn btn-quiet" onClick={() => setDrill(null)}>{t('Stop')}</button>
               </div>
             </div>
@@ -138,6 +142,23 @@ export default function Practice({ notify }) {
         </div>
       </div>
 
+      {due.length > 0 && (
+        <section className="section due-section">
+          <header className="section-head">
+            <h2>{t('Due for review')} <span className="count-pill">{due.length}</span></h2>
+            {!drill && <button className="btn btn-primary btn-sm" onClick={() => startDrill(due[0])}><Play size={14} /> {t('Start review')}</button>}
+          </header>
+          <div className="due-list">
+            {due.slice(0, 8).map(line => (
+              <button key={line.id} className={`due-item ${drill?.line.id === line.id ? 'is-on' : ''}`} onClick={() => startDrill(line)}>
+                <SideDot color={line.userColor} /><b>{line.title}</b><small className="muted">{line.folderName} · {line.reviewCount ? t('reviewed {n}×', { n: line.reviewCount }) : t('new')}</small>
+              </button>
+            ))}
+            {due.length > 8 && <span className="muted small">{t('and {n} more', { n: due.length - 8 })}</span>}
+          </div>
+        </section>
+      )}
+
       <section className="section">
         <header className="section-head"><h2>{t('Saved lines')}</h2></header>
         <div className="practice-lib">
@@ -156,7 +177,7 @@ export default function Practice({ notify }) {
           <div className="line-list">
             {folder?.lines?.length ? folder.lines.map(line => (
               <article key={line.id} className="line-row">
-                <div><b>{line.title}</b><small className="muted"><SideDot color={line.userColor} /> {line.userColor === 'b' ? t('Black') : t('White')} · {t('reviewed {n}×', { n: line.reviewCount || 0 })}</small><span className="line-pgn" dir="ltr">{line.pgn}</span></div>
+                <div><b>{line.title}</b><small className="muted"><SideDot color={line.userColor} /> {line.userColor === 'b' ? t('Black') : t('White')} · {t('reviewed {n}×', { n: line.reviewCount || 0 })}{line.nextReviewAt && new Date(line.nextReviewAt) > new Date() ? ` · ${t('next {date}', { date: new Date(line.nextReviewAt).toLocaleDateString() })}` : ''}</small><span className="line-pgn" dir="ltr">{line.pgn}</span></div>
                 <button className="btn btn-sm btn-primary" onClick={() => startDrill(line)}><Play size={14} /> {t('Drill')}</button>
                 <button className="icon-btn icon-btn-sm" onClick={() => removeLine(line)} aria-label={t('Delete “{name}”?', { name: line.title }).replace(/[?؟]$/, '')}><Trash2 size={14} /></button>
               </article>

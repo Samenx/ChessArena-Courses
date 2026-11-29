@@ -71,6 +71,7 @@ export default function App() {
   const [mailOn, setMailOn] = useState(false);
   const [adminUsers, setAdminUsers] = useState([]);
   const [badges, setBadges] = useState([]);
+  const [dueCount, setDueCount] = useState(0);
   const [notes, setNotes] = useState({});
   const [earnedBadge, setEarnedBadge] = useState(null);
   const [report, setReport] = useState(null);
@@ -163,8 +164,9 @@ export default function App() {
       api('/api/progress').then(p => { if (live) setCourseProgress(p); }).catch(() => {});
       api('/api/orders').then(o => { if (live) setOrders(o); }).catch(() => {});
       api('/api/badges').then(b => { if (live) setBadges(b); }).catch(() => {});
+      api('/api/review/due').then(d => { if (live) setDueCount(d.due || 0); }).catch(() => {});
       if (user.role === 'admin') api('/api/admin/users').then(u => { if (live) setAdminUsers(u); }).catch(() => {});
-    } else { setCourseProgress({}); setOrders([]); setAdminUsers([]); setBadges([]); setNotes({}); }
+    } else { setCourseProgress({}); setOrders([]); setAdminUsers([]); setBadges([]); setNotes({}); setDueCount(0); }
     return () => { live = false; };
   }, [clientId, user?.id]);
 
@@ -482,7 +484,7 @@ export default function App() {
   else if (view === 'recover') page = <RecoverPage go={go} support={support} language={language} />;
   else if (view === 'reset') page = <ResetPage token={launch.reset} onDone={async next => { setUser(next); await refreshBooks(); navigate('library', {}, true); notify(t('Your new password is saved. Welcome back.')); }} />;
   else if (view === 'help') page = <HelpPage support={support} user={user} clientId={clientId} go={go} />;
-  else if (view === 'review' && user) page = <Practice notify={notify} />;
+  else if (view === 'review' && user) page = <Practice notify={notify} onDueChange={setDueCount} />;
   else if (view === 'bots') page = <BotPage copy={pageCopy} user={user} go={go} notify={notify} shareToken={botShare} clearShareToken={() => setBotShare('')} />;
   else if (view === 'editor' && canAuthor) {
     page = (
@@ -521,7 +523,7 @@ export default function App() {
     <div className={`app ${immersive ? 'is-immersive' : ''} ${shownAppearance.page.backgroundImage ? 'has-app-image' : ''} ${shownAppearance.page.fixed ? 'is-bg-fixed' : ''}`} style={{ '--brand': brand.primary, '--brand-strong': darkenHex(brand.primary), ...appearanceVars(shownAppearance, dark) }}>
       <a className="skip" href="#main">{t('Skip to content')}</a>
       <Nav
-        brand={brand} view={view} go={go} user={user} cartCount={cart.length} canAuthor={canAuthor}
+        brand={brand} view={view} go={go} user={user} cartCount={cart.length} dueCount={dueCount} canAuthor={canAuthor}
         dark={dark} toggleTheme={() => { const next = !dark; writeStore('chessarena-theme', next ? 'dark' : 'light'); setDark(next); }}
         language={language} setLanguage={setLanguage} query={query} setQuery={setQuery} signOut={signOut}
       />

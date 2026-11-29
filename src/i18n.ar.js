@@ -4,6 +4,8 @@
  */
 export const AR_EXTRA = {
   // ---- general / navigation
+  '{n} due': '{n} مستحقة', 'Due for review': 'مستحق للمراجعة', 'Start review': 'ابدأ المراجعة', 'Next due line': 'الخط المستحق التالي', 'new': 'جديد', 'and {n} more': 'و{n} أخرى', 'next {date}': 'التالية {date}',
+  'You will see this line again tomorrow.': 'سترى هذا الخط مجددًا غدًا.', 'Clean recall. Next review in {n} day.': 'تذكّر بلا أخطاء. المراجعة التالية بعد يوم واحد.', 'Clean recall. Next review in {n} days.': 'تذكّر بلا أخطاء. المراجعة التالية بعد {n} أيام.',
   'Move your pawn.': 'حرّك بيدقك.', 'Move your knight.': 'حرّك حصانك.', 'Move your bishop.': 'حرّك فيلك.', 'Move your rook.': 'حرّك رخّك.', 'Move your queen.': 'حرّك وزيرك.', 'Move your king.': 'حرّك ملكك.', 'Move your piece.': 'حرّك قطعتك.',
   'Take it to': 'انقلها إلى', 'The move is': 'النقلة هي', 'Show the move': 'أظهر النقلة', 'More help': 'مساعدة إضافية',
   'Your email address is confirmed.': 'تم تأكيد بريدك الإلكتروني.', 'We sent you a new confirmation email.': 'أرسلنا إليك رسالة تأكيد جديدة.', 'Email sent': 'أُرسلت الرسالة', 'Send the email again': 'أعد إرسال الرسالة',

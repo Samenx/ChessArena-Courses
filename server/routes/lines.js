@@ -1,6 +1,7 @@
 import { pool } from '../../db/pool.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { requireUser } from '../lib/auth.js';
+import { nextReview } from '../../src/progress/review.js';
 
 /** Saved study lines and their folders. Returns NOT_HANDLED when the request is for another route. */
 export async function handleLineRoute(req, res, url) {
@@ -8,7 +9,7 @@ export async function handleLineRoute(req, res, url) {
     const user = await requireUser(req, res);
     if (!user) return;
     const { rows } = await pool.query(
-      `SELECT f.id,f.name,f.created_at AS "createdAt",COALESCE(json_agg(json_build_object('id',l.id,'title',l.title,'pgn',l.pgn,'userColor',l.user_color,'reviewCount',l.review_count,'lastReviewedAt',l.last_reviewed_at,'nextReviewAt',l.next_review_at) ORDER BY l.created_at) FILTER(WHERE l.id IS NOT NULL),'[]') AS lines FROM line_folders f LEFT JOIN study_lines l ON l.folder_id=f.id WHERE f.user_id=$1 GROUP BY f.id ORDER BY f.created_at DESC`,
+      `SELECT f.id,f.name,f.created_at AS "createdAt",COALESCE(json_agg(json_build_object('id',l.id,'title',l.title,'pgn',l.pgn,'userColor',l.user_color,'reviewCount',l.review_count,'lastReviewedAt',l.last_reviewed_at,'reviewStreak',l.review_streak,'nextReviewAt',l.next_review_at) ORDER BY l.created_at) FILTER(WHERE l.id IS NOT NULL),'[]') AS lines FROM line_folders f LEFT JOIN study_lines l ON l.folder_id=f.id WHERE f.user_id=$1 GROUP BY f.id ORDER BY f.created_at DESC`,
       [user.id],
     );
     return send(res, 200, rows);
@@ -63,13 +64,30 @@ export async function handleLineRoute(req, res, url) {
     const result = await pool.query('DELETE FROM study_lines WHERE id=$1 AND user_id=$2', [studyLineMatch[1], user.id]);
     return result.rowCount ? send(res, 200, { ok: true }) : send(res, 404, { error: 'Line not found.' });
   }
+  if (req.method === 'GET' && url.pathname === '/api/review/due') {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    const { rows } = await pool.query(
+      'SELECT COUNT(*)::int AS due FROM study_lines WHERE user_id=$1 AND (next_review_at IS NULL OR next_review_at<=NOW())',
+      [user.id],
+    );
+    return send(res, 200, rows[0]);
+  }
   const lineReviewMatch = url.pathname.match(/^\/api\/study-lines\/([^/]+)\/review$/);
   if (req.method === 'POST' && lineReviewMatch) {
     const user = await requireUser(req, res);
     if (!user) return;
+    const data = await body(req);
+    const mistakes = Number.isInteger(data.mistakes) && data.mistakes >= 0 ? data.mistakes : 0;
+    const { rows: current } = await pool.query('SELECT review_streak FROM study_lines WHERE id=$1 AND user_id=$2', [
+      lineReviewMatch[1],
+      user.id,
+    ]);
+    if (!current.length) return send(res, 404, { error: 'Line not found.' });
+    const next = nextReview(current[0].review_streak, mistakes);
     const { rows } = await pool.query(
-      `UPDATE study_lines SET review_count=review_count+1,last_reviewed_at=NOW(),next_review_at=NOW()+INTERVAL '1 day' WHERE id=$1 AND user_id=$2 RETURNING id,review_count AS "reviewCount",last_reviewed_at AS "lastReviewedAt",next_review_at AS "nextReviewAt"`,
-      [lineReviewMatch[1], user.id],
+      `UPDATE study_lines SET review_count=review_count+1,review_streak=$3,last_reviewed_at=NOW(),next_review_at=NOW()+make_interval(days => $4) WHERE id=$1 AND user_id=$2 RETURNING id,review_count AS "reviewCount",review_streak AS "reviewStreak",last_reviewed_at AS "lastReviewedAt",next_review_at AS "nextReviewAt"`,
+      [lineReviewMatch[1], user.id, next.streak, next.days],
     );
     return rows.length ? send(res, 200, rows[0]) : send(res, 404, { error: 'Line not found.' });
   }

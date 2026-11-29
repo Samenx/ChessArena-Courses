@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, Plus, X } from 'lucide-react';
 import { api, enc } from '../app/api.js';
 import { formatMoney } from '../commerce/money.js';
+import { MAX_PLANS, planLabel, savings } from '../bots/plans.js';
 
 const date = v => (v ? new Date(v).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 const STATUS = { queued: 'Queued', analysing: 'Building', ready: 'Ready', failed: 'Failed', archived: 'Archived' };
@@ -32,6 +33,10 @@ export default function BotAdmin({ notify }) {
   if (!settings) return null;
   const pending = subs.filter(s => s.status === 'pending');
   const set = patch => setSettings({ ...settings, ...patch });
+  const plans = settings.plans || [];
+  const setPlans = next => set({ plans: next });
+  const setPlan = (i, patch) => setPlans(plans.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+  const sorted = [...plans].map(p => ({ ...p, days: Number(p.days), price: Number(p.price) })).sort((a, b) => a.days - b.days);
 
   return (
     <div className="studio-panel bot-admin">
@@ -41,7 +46,7 @@ export default function BotAdmin({ notify }) {
           <div className="table-wrap"><table className="table">
             <thead><tr><th>Person</th><th>Amount</th><th>Reference</th><th>Sent</th><th /></tr></thead>
             <tbody>{pending.map(s => (
-              <tr key={s.id}><td><b>{s.userName}</b><br /><small className="muted">{s.userEmail}</small></td><td>{formatMoney(s.amount, settings.currency)} · {s.days} days</td><td dir="auto">{s.reference || <span className="muted">—</span>}</td><td>{date(s.createdAt)}</td>
+              <tr key={s.id}><td><b>{s.userName}</b><br /><small className="muted">{s.userEmail}</small></td><td>{formatMoney(s.amount, settings.currency)} · {planLabel(s.days)}</td><td dir="auto">{s.reference || <span className="muted">—</span>}</td><td>{date(s.createdAt)}</td>
                 <td><div className="row-actions"><button className="btn btn-sm btn-primary" onClick={() => review(s, 'confirm')}><Check size={14} /> Confirm</button><button className="btn btn-sm btn-quiet" onClick={() => review(s, 'reject')}><X size={14} /> Reject</button></div></td></tr>
             ))}</tbody>
           </table></div>
@@ -51,11 +56,20 @@ export default function BotAdmin({ notify }) {
       <section className="panel">
         <div className="panel-head"><div><h3>Subscription</h3><p className="muted small">Everyone gets one free game with their own bot and one with each bot shared with them. After that, playing and updating need a subscription.</p></div></div>
         <label className="check"><input type="checkbox" checked={settings.enabled} onChange={e => set({ enabled: e.target.checked })} /> People can create new bots</label>
-        <div className="field-row">
-          <label className="field"><span className="field-label">Price ({settings.currency?.code})</span><input className="input" type="number" min="0" step="0.5" value={settings.price} onChange={e => set({ price: e.target.value })} /></label>
-          <label className="field"><span className="field-label">Length (days)</span><input className="input" type="number" min="1" max="366" value={settings.days} onChange={e => set({ days: Number(e.target.value) })} /></label>
+        <div className="plan-editor">
+          <div className="plan-editor-head"><b>Plans</b><span className="muted small">Up to {MAX_PLANS}. The name comes from the length: 30 days is “Monthly”, 90 is “3 months”, 365 is “Yearly”. Savings are worked out from the shortest plan.</span></div>
+          {plans.map((plan, i) => (
+            <div key={i} className="plan-editor-row">
+              <label className="field"><span className="field-label">Length (days)</span><input className="input" type="number" min="1" max="366" value={plan.days} onChange={e => setPlan(i, { days: Number(e.target.value) })} /></label>
+              <label className="field"><span className="field-label">Price ({settings.currency?.code})</span><input className="input" type="number" min="0" step="0.5" value={plan.price} onChange={e => setPlan(i, { price: e.target.value })} /></label>
+              <span className="plan-editor-name"><b>{planLabel(Number(plan.days) || 1)}</b>{savings({ ...plan, price: Number(plan.price) }, sorted) > 0 && <small className="muted"> · saves {savings({ ...plan, price: Number(plan.price) }, sorted)}%</small>}</span>
+              <label className="check"><input type="radio" name="featured-plan" checked={Boolean(plan.featured)} onChange={() => setPlans(plans.map((p, j) => ({ ...p, featured: j === i })))} /> Most popular</label>
+              <button className="btn btn-sm btn-quiet" disabled={plans.length < 2} onClick={() => setPlans(plans.filter((_, j) => j !== i))} aria-label="Remove plan"><X size={14} /></button>
+            </div>
+          ))}
+          {plans.length < MAX_PLANS && <button className="btn btn-sm" onClick={() => setPlans([...plans, { days: 180, price: 25, featured: false }])}><Plus size={14} /> Add a plan</button>}
         </div>
-        <label className="field"><span className="field-label">How to pay</span><textarea className="textarea" rows={3} dir="auto" maxLength={1000} value={settings.instructions} onChange={e => set({ instructions: e.target.value })} placeholder="e.g. Send 5 JD by CliQ to alias CHESSARENA, then tap “I have paid” with the transfer number." /><span className="field-hint">Shown to learners when they subscribe.</span></label>
+        <label className="field"><span className="field-label">How to pay</span><textarea className="textarea" rows={3} dir="auto" maxLength={1000} value={settings.instructions} onChange={e => set({ instructions: e.target.value })} placeholder="e.g. Send 5 JD by CliQ to alias CHESSARENA, then tap “I have paid” with the transfer number." /><span className="field-hint">Shown only when no WhatsApp number is set in Studio → Payments. With a number, people pay on WhatsApp instead.</span></label>
         <button className="btn btn-primary" disabled={saving} onClick={save}>Save</button>
       </section>
 

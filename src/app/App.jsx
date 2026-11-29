@@ -11,6 +11,7 @@ import { pageToStep, stepToPage } from '../courses/steps.js';
 import { courseCompletionPercent, completedLessonIds, recordExerciseCompletion, recordLessonCompletion } from '../progress/completion.js';
 import { Account, Auth, BookCard, Cart, Catalog, Home, Library, Product } from '../store/pages.jsx';
 import GetStarted from '../store/GetStarted.jsx';
+import Pricing from '../store/Pricing.jsx';
 import { HelpPage, RecoverPage, ReportDialog, ResetPage } from '../store/support.jsx';
 // Large areas load on first visit, so the store and home page stay light.
 const LessonReader = lazy(() => import('../reader/LessonReader.jsx'));
@@ -264,7 +265,7 @@ export default function App() {
   const go = next => {
     if (next === 'editor' && !canAuthor) { notify('Admin access required.'); return; }
     if ((next === 'review' || next === 'library') && !user) { setReturnAfterAuth(next); navigate('signin'); return; }
-    if (next === 'signin' || next === 'signup') { setAuthError(''); if (!['signin', 'signup', 'recover'].includes(view)) setReturnAfterAuth(view === 'product' ? 'product' : view === 'start' ? 'start' : view === 'bots' ? 'bots' : 'home'); }
+    if (next === 'signin' || next === 'signup') { setAuthError(''); if (!['signin', 'signup', 'recover'].includes(view)) setReturnAfterAuth(view === 'product' ? 'product' : view === 'start' ? 'start' : view === 'bots' ? 'bots' : view === 'pricing' ? 'pricing' : 'home'); }
     if (next === 'signup') track('signup_view');
     if (next === 'cart') track('cart_view');
     if (next === 'help') track('help_open');
@@ -522,6 +523,7 @@ export default function App() {
   else if (view === 'reset') page = <ResetPage token={launch.reset} onDone={async next => { setUser(next); await refreshBooks(); navigate('library', {}, true); notify(t('Your new password is saved. Welcome back.')); }} />;
   else if (view === 'help') page = <HelpPage support={support} user={user} clientId={clientId} go={go} />;
   else if (view === 'review' && user) page = <Practice notify={notify} onDueChange={setDueCount} onOpenBook={id => { const found = books.find(item => item.id === id); if (found) openBook(found); }} />;
+  else if (view === 'pricing') page = <Pricing user={user} go={go} notify={notify} />;
   else if (view === 'bots') page = <BotPage copy={pageCopy} user={user} go={go} notify={notify} shareToken={botShare} clearShareToken={() => setBotShare('')} />;
   else if (view === 'editor' && canAuthor) {
     page = (

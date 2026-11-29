@@ -111,6 +111,7 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     const [first, second, third] = [await course('Pay A'), await course('Pay B'), await course('Pay C')];
 
     // no WhatsApp number: paid checkout stays off
+    await call('PUT', '/api/admin/payments/settings', { cookie: admin, body: { whatsapp: '' } });
     await addToCart(first);
     assert.equal((await call('POST', '/api/orders', { cookie: student, body: { clientId } })).status, 503);
     assert.equal(await owns(first), false);
@@ -166,11 +167,29 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     assert.equal(await usedCount(), 1);
     assert.equal(await owns(third), true);
 
-    // bot subscriptions get a reference and a WhatsApp link too
-    const sub = await call('POST', '/api/bot-subscription', { cookie: student, body: { whatsapp: true } });
+    // bot plans: the admin sets them, a person picks one and pays on WhatsApp, the admin confirms
+    const plansSaved = await call('PUT', '/api/admin/bot-settings', { cookie: admin, body: { enabled: true, plans: [{ days: 30, price: 5 }, { days: 90, price: 12, featured: true }, { days: 365, price: 40 }] } });
+    assert.equal(plansSaved.status, 200);
+    assert.deepEqual(plansSaved.data.plans.map(p => p.id), ['d30', 'd90', 'd365']);
+    assert.equal((await call('PUT', '/api/admin/bot-settings', { cookie: admin, body: { plans: [] } })).status, 400);
+    const publicPlans = (await call('GET', '/api/bot-settings')).data;
+    assert.equal(publicPlans.plans.length, 3);
+    assert.equal(publicPlans.whatsapp, '962791234567');
+    assert.equal((await call('POST', '/api/bot-subscription', { cookie: student, body: { whatsapp: true, planId: 'd7' } })).status, 400);
+    const sub = await call('POST', '/api/bot-subscription', { cookie: student, body: { whatsapp: true, planId: 'd90', language: 'en' } });
     assert.equal(sub.status, 201);
     assert.match(sub.data.pending.reference, /^CA-/);
+    assert.equal(sub.data.pending.amount, 12);
+    assert.equal(sub.data.pending.days, 90);
     assert.ok(sub.data.whatsappUrl.startsWith('https://wa.me/962791234567'));
+    assert.ok(decodeURIComponent(sub.data.whatsappUrl).includes('Bot subscription · 3 months (90 days)'));
+    const me = (await call('GET', '/api/bots/me', { cookie: student })).data;
+    assert.equal(me.pending.reference, sub.data.pending.reference);
+    assert.equal(me.pending.plan, 'd90');
+    assert.equal((await call('PATCH', `/api/admin/bot-subscriptions/${sub.data.pending.id}`, { cookie: admin, body: { action: 'confirm' } })).status, 200);
+    const active = (await call('GET', '/api/bots/me', { cookie: student })).data.subscription;
+    const days = Math.round((new Date(active.endsAt) - new Date(active.startsAt)) / 86400000);
+    assert.equal(days, 90);
     await call('PUT', '/api/admin/payments/settings', { cookie: admin, body: { whatsapp: '' } });
   });
 

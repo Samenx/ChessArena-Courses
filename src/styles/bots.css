@@ -639,3 +639,36 @@ main:has(.bot-home.is-play) { background: #1a1916; }
   .play-panel.is-setup { padding-bottom: 4px; }
   body:has(.play-panel.is-setup) { padding-bottom: 130px; }
 }
+
+/* ---- subscription: top bar, plan picker, plan editor */
+.bot-topbar { display: flex; align-items: center; gap: 10px 16px; margin-bottom: 18px; }
+.bot-topbar .bot-switch { margin-bottom: 0; min-width: 0; }
+.bot-topbar-end { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; flex: none; }
+.sub-btn { white-space: nowrap; text-decoration: none; }
+.sub-btn.is-active { color: var(--good, var(--ink)); }
+.sub-btn.is-pending { border-style: dashed; }
+.plan-options { display: grid; gap: 8px; }
+.plan-option { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'radio name save' 'radio price save'; align-items: center; gap: 2px 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r); cursor: pointer; background: var(--surface); }
+.plan-option.is-on { border-color: var(--accent, var(--ink)); box-shadow: 0 0 0 1px var(--accent, var(--ink)); }
+.plan-option input { grid-area: radio; margin: 0; }
+.plan-option-name { grid-area: name; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.plan-option-price { grid-area: price; }
+.plan-option-price b { font-variant-numeric: tabular-nums; }
+.plan-save, .plan-tag, .price-card-save { font-size: 12px; font-weight: 700; color: var(--good, #2f7a4f); }
+.plan-save { grid-area: save; padding: 3px 8px; border-radius: 999px; background: color-mix(in srgb, var(--good, #2f7a4f) 12%, transparent); white-space: nowrap; }
+.plan-tag { font-style: normal; color: var(--accent, var(--ink)); }
+.plan-editor { display: grid; gap: 10px; margin: 12px 0; }
+.plan-editor-head { display: grid; gap: 2px; }
+.plan-editor-row { display: grid; grid-template-columns: 120px 140px minmax(0, 1fr) auto auto; gap: 10px; align-items: end; }
+.plan-editor-row .field { margin: 0; }
+.plan-editor-name { padding-bottom: 9px; }
+.plan-editor-row .check { padding-bottom: 9px; white-space: nowrap; }
+@media (max-width: 600px) {
+  .bot-topbar { flex-wrap: wrap; margin-bottom: 12px; }
+  .bot-topbar .bot-switch { flex: 1 1 100%; order: 2; }
+  .bot-topbar-end { margin-inline-start: 0; width: 100%; justify-content: space-between; }
+  .bot-topbar-end .sub-btn { overflow: hidden; text-overflow: ellipsis; max-width: 70vw; }
+  .plan-editor-row { grid-template-columns: 1fr 1fr; }
+  .plan-editor-name, .plan-editor-row .check { padding-bottom: 0; }
+}
+.plan-editor > .btn { justify-self: start; }

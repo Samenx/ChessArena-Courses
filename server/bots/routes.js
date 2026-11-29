@@ -15,22 +15,26 @@ import { playerNames } from './pgn.js';
 import { settings as analysisSettings } from './analysis.js';
 import { normalizeCurrency } from '../../src/commerce/money.js';
 import { newReference, whatsappLink } from '../../src/commerce/whatsapp.js';
+import { DEFAULT_PLANS, normalizePlans, planLabel } from '../../src/bots/plans.js';
+import { translate } from '../../src/i18n.js';
 import { paymentSettings } from '../lib/orders.js';
 import { normalizeAvatar } from '../../src/ui/avatar.js';
 
 let playEngines = null;
 const enginesForPlay = () => (playEngines ||= new EnginePool(Number(process.env.BOT_PLAY_ENGINES || 1), 'play'));
 
-const DEFAULT_SETTINGS = { enabled: true, price: 5, days: 30, instructions: '' };
+const DEFAULT_SETTINGS = { enabled: true, plans: DEFAULT_PLANS.map(p => ({ ...p })), price: DEFAULT_PLANS[0].price, days: DEFAULT_PLANS[0].days, instructions: '' };
 const MAX_PGN = 5_000_000;
 const REFRESH_COOLDOWN_HOURS = 24;
 
+/**
+ * Bot settings. `plans` are the subscription lengths on sale; `price` and `days` mirror the
+ * shortest plan for the places that say "from X".
+ */
 export function normalizeBotSettings(input = {}) {
-  const price = Number(input.price ?? DEFAULT_SETTINGS.price), days = Number(input.days ?? DEFAULT_SETTINGS.days);
-  if (!Number.isFinite(price) || price < 0 || price > 10000) throw new Error('The subscription price must be between 0 and 10000.');
-  if (!Number.isInteger(days) || days < 1 || days > 366) throw new Error('The subscription length must be 1 to 366 days.');
+  const plans = normalizePlans(input);
   const instructions = String(input.instructions ?? '').slice(0, 1000);
-  return { enabled: input.enabled !== false, price: Math.round(price * 100) / 100, days, instructions };
+  return { enabled: input.enabled !== false, plans, price: plans[0].price, days: plans[0].days, instructions };
 }
 
 async function botSettings(db) {
@@ -56,7 +60,7 @@ export async function accessFor(db, user, bot) {
   const scope = isOwner ? 'own' : bot.id;
   const subscription = await activeSubscription(db, user.id);
   const freeUsed = (await db.query('SELECT 1 FROM bot_free_games WHERE user_id=$1 AND scope=$2', [user.id, scope])).rowCount > 0;
-  const { rows: [pending] } = await db.query("SELECT id,reference,created_at AS \"createdAt\" FROM bot_subscriptions WHERE user_id=$1 AND status='pending'", [user.id]);
+  const { rows: [pending] } = await db.query("SELECT id,reference,amount::float AS amount,days,plan,created_at AS \"createdAt\" FROM bot_subscriptions WHERE user_id=$1 AND status='pending'", [user.id]);
   return {
     isOwner, isAdmin, canView, scope,
     subscription, pending: pending || null,
@@ -188,7 +192,7 @@ export async function handleBotRoute(req, res, url, ctx) {
     const shared = [];
     for (const b of sharedRows) shared.push({ ...(await botView(db, b)), access: await accessFor(db, user, b) });
     const subscription = await activeSubscription(db, user.id);
-    const { rows: [pending] } = await db.query("SELECT id,reference,created_at AS \"createdAt\" FROM bot_subscriptions WHERE user_id=$1 AND status='pending'", [user.id]);
+    const { rows: [pending] } = await db.query("SELECT id,reference,amount::float AS amount,days,plan,created_at AS \"createdAt\" FROM bot_subscriptions WHERE user_id=$1 AND status='pending'", [user.id]);
     send(res, 200, { bot, shared, subscription, pending: pending || null, settings: await botSettings(db), minGames: analysisSettings().minGames });
     return true;
   }
@@ -427,11 +431,15 @@ export async function handleBotRoute(req, res, url, ctx) {
     const data = await body(req);
     // paying on WhatsApp: the request gets a short order reference the customer quotes in the chat
     const viaWhatsapp = Boolean(data.whatsapp && s.whatsapp);
+    const plan = data.planId ? s.plans.find(p => p.id === data.planId) : s.plans[0];
+    if (!plan) { send(res, 400, { error: 'Choose one of the plans.' }); return true; }
     const reference = viaWhatsapp ? newReference() : String(data.reference || '').trim().slice(0, 200);
+    const language = data.language === 'ar' ? 'ar' : 'en';
     try {
-      const { rows: [row] } = await db.query("INSERT INTO bot_subscriptions(user_id,amount,currency,days,reference) VALUES($1,$2,$3,$4,$5) RETURNING id,reference,created_at AS \"createdAt\"", [user.id, s.price, s.currency.code, s.days, reference]);
+      const { rows: [row] } = await db.query("INSERT INTO bot_subscriptions(user_id,amount,currency,days,reference,plan) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,reference,amount::float AS amount,days,plan,created_at AS \"createdAt\"", [user.id, plan.price, s.currency.code, plan.days, reference, plan.id]);
+      const label = planLabel(plan.days, (text, params) => translate(text, language, params));
       const whatsappUrl = viaWhatsapp
-        ? whatsappLink(s.whatsapp, { reference, days: s.days, total: s.price, name: user.name, email: user.email }, s.currency, data.language === 'ar' ? 'ar' : 'en')
+        ? whatsappLink(s.whatsapp, { reference, days: plan.days, plan: label, total: plan.price, name: user.name, email: user.email }, s.currency, language)
         : '';
       send(res, 201, { pending: row, whatsappUrl });
     } catch (error) {
@@ -443,7 +451,7 @@ export async function handleBotRoute(req, res, url, ctx) {
 
   if (method === 'GET' && pathname === '/api/admin/bot-subscriptions') {
     if (!await requireAdmin(req, res)) return true;
-    const { rows } = await db.query(`SELECT s.id,s.status,s.amount,s.currency,s.days,s.reference,s.starts_at AS "startsAt",s.ends_at AS "endsAt",s.created_at AS "createdAt",s.reviewed_at AS "reviewedAt",
+    const { rows } = await db.query(`SELECT s.id,s.status,s.amount,s.currency,s.days,s.plan,s.reference,s.starts_at AS "startsAt",s.ends_at AS "endsAt",s.created_at AS "createdAt",s.reviewed_at AS "reviewedAt",
       u.display_name AS "userName",u.email AS "userEmail" FROM bot_subscriptions s JOIN users u ON u.id=s.user_id ORDER BY (s.status='pending') DESC,s.created_at DESC LIMIT 200`);
     send(res, 200, rows); return true;
   }

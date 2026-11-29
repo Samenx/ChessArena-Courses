@@ -51,6 +51,7 @@ export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, da
         <nav className={`topnav ${open ? 'is-open' : ''}`} aria-label={t('Main')}>
           {nav('bots', t('Chess bots'))}
           {nav('store', t('Courses'))}
+          {nav('pricing', t('Pricing'))}
           {nav('library', t('My Library'))}
           {user && nav('review', t('Practice'), dueCount)}
           {canAuthor && nav('editor', t('Studio'))}

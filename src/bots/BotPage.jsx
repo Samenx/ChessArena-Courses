@@ -3,7 +3,7 @@ import { Bell, Check, Copy, FileUp, Link2, Lock, PenLine, RefreshCw, Share2, Tra
 import { minutesLeft } from './eta.js';
 import { playCompleteSound } from '../ui/sound.js';
 import { api, enc } from '../app/api.js';
-import { Dialog, EmptyState, Progress } from '../ui/common.jsx';
+import { EmptyState, Progress } from '../ui/common.jsx';
 import { formatMoney } from '../commerce/money.js';
 import { t, tn } from '../i18n.js';
 import BotGame from './BotGame.jsx';
@@ -11,6 +11,7 @@ import BotProfile from './BotProfile.jsx';
 import BotGames from './GameReview.jsx';
 import { dateLabel } from './format.js';
 import BotLanding from './BotLanding.jsx';
+import SubscribeDialog, { SubscribeButton } from './SubscribeDialog.jsx';
 import Avatar from '../ui/Avatar.jsx';
 import AvatarEditor from '../ui/AvatarEditor.jsx';
 
@@ -143,51 +144,13 @@ function BuildProgress({ bot, onDelete, samples = [] }) {
   );
 }
 
-function SubscribeDialog({ me, onClose, onSent, notify }) {
-  const [reference, setReference] = useState('');
-  const [busy, setBusy] = useState(false);
-  const price = formatMoney(me.settings.price, me.settings.currency);
-  const viaWhatsapp = Boolean(me.settings.whatsapp);
-  const send = async () => {
-    setBusy(true);
-    // open the tab before the request so the browser does not block it as a pop-up
-    const win = viaWhatsapp ? window.open('', '_blank') : null;
-    try {
-      const language = document.documentElement.lang === 'ar' ? 'ar' : 'en';
-      const data = await api('/api/bot-subscription', { method: 'POST', body: viaWhatsapp ? { whatsapp: true, language } : { reference } });
-      if (win && data.whatsappUrl) { win.opener = null; win.location.href = data.whatsappUrl; } else win?.close();
-      onSent(data);
-    }
-    catch (error) { win?.close(); notify(error.message); } finally { setBusy(false); }
-  };
-  return (
-    <Dialog title={t('Bot subscription')} onClose={onClose} footer={<>
-      <button className="btn btn-quiet" onClick={onClose}>{t('Cancel')}</button>
-      <button className="btn btn-primary" disabled={busy} onClick={send}>{viaWhatsapp ? t('Pay on WhatsApp') : t('I have paid, send for confirmation')}</button>
-    </>}>
-      <div className="bot-sub">
-        <p className="bot-sub-price"><b>{price}</b> <span className="muted">{t('for {days} days', { days: me.settings.days })}</span></p>
-        <p>{t('Unlimited games with your bot and with bots people share with you, plus bot updates.')}</p>
-        {viaWhatsapp ? (
-          <div className="callout"><div><b>{t('How to pay')}</b><p className="bot-sub-how">{t('WhatsApp opens with your order ready to send. We reply with the CliQ alias, you transfer from your bank app and send us the confirmation. We unlock the bots as soon as it is confirmed.')}</p></div></div>
-        ) : (
-          <>
-            <div className="callout"><div><b>{t('How to pay')}</b><p className="bot-sub-how" dir="auto">{me.settings.instructions || t('Contact us through Help and support to pay. We confirm your payment by hand, usually within a day.')}</p></div></div>
-            <label className="field"><span className="field-label">{t('Payment reference')} <i>{t('optional')}</i></span><input className="input" dir="auto" maxLength={200} value={reference} onChange={e => setReference(e.target.value)} placeholder={t('e.g. the transfer number or your phone number')} /></label>
-          </>
-        )}
-      </div>
-    </Dialog>
-  );
-}
-
 function AccessLine({ access, me, onSubscribe }) {
   if (access.isAdmin) return <p className="bot-access is-ok"><Check size={15} /> {t('Admin: unlimited games')}</p>;
   if (access.subscription) return <p className="bot-access is-ok"><Check size={15} /> {t('Subscribed until {date}', { date: dateLabel(access.subscription.endsAt) })}</p>;
   if (access.freeAvailable) return <p className="bot-access is-ok">{t('Your first game with this bot is free.')}</p>;
   if (me.pending) return <p className="bot-access">{/^CA-/.test(me.pending.reference || '') ? t('Order {ref} is waiting for payment. We will unlock the bot as soon as it is confirmed.', { ref: me.pending.reference }) : t('Payment sent. We will unlock the bot as soon as it is confirmed.')}</p>;
   return (
-    <p className="bot-access is-locked"><Lock size={15} /> {t('Your free game is used.')} <button className="btn btn-primary btn-sm" onClick={onSubscribe}>{t('Subscribe · {price}', { price: formatMoney(me.settings.price, me.settings.currency) })}</button></p>
+    <p className="bot-access is-locked"><Lock size={15} /> {t('Your free game is used.')} <button className="btn btn-primary btn-sm" onClick={onSubscribe}>{t('Subscribe · from {price}', { price: formatMoney(me.settings.price, me.settings.currency) })}</button></p>
   );
 }
 
@@ -375,14 +338,20 @@ export default function BotPage({ user, go, notify, shareToken, clearShareToken,
   return (
     <div className={`page bot-page ${opened?.active ? 'is-playing' : ''} ${landing ? 'is-landing' : ''}`}>
       {!opened?.active && !landing && head}
-      {(me.shared.length > 0) && (
-        <nav className="bot-switch" aria-label={t('Your bots')}>
-          <button className={!openId || openId === own?.id ? 'is-on' : ''} onClick={() => setOpenId(own?.id || null)}>{own ? own.name : t('My bot')}</button>
-          {me.shared.map(b => <button key={b.id} className={openId === b.id ? 'is-on' : ''} onClick={() => setOpenId(b.id)}><Users size={13} /> {b.name}</button>)}
-        </nav>
-      )}
+      <div className="bot-topbar">
+        {(me.shared.length > 0) && (
+          <nav className="bot-switch" aria-label={t('Your bots')}>
+            <button className={!openId || openId === own?.id ? 'is-on' : ''} onClick={() => setOpenId(own?.id || null)}>{own ? own.name : t('My bot')}</button>
+            {me.shared.map(b => <button key={b.id} className={openId === b.id ? 'is-on' : ''} onClick={() => setOpenId(b.id)}><Users size={13} /> {b.name}</button>)}
+          </nav>
+        )}
+        <span className="bot-topbar-end">
+          <button className="btn btn-sm btn-quiet" onClick={() => go('pricing')}>{t('Pricing')}</button>
+          <SubscribeButton me={me} user={user} onSubscribe={() => setSubscribe(true)} />
+        </span>
+      </div>
       {body}
-      {subscribe && <SubscribeDialog me={me} notify={notify} onClose={() => setSubscribe(false)} onSent={() => { setSubscribe(false); notify(t('Thanks. We will unlock your bots as soon as the payment is confirmed.')); load(); }} />}
+      {subscribe && <SubscribeDialog settings={me.settings} notify={notify} onClose={() => setSubscribe(false)} onSent={() => { setSubscribe(false); notify(t('Thanks. We will unlock your bots as soon as the payment is confirmed.')); load(); }} />}
     </div>
   );
 }

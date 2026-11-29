@@ -23,26 +23,26 @@ const TEXT = {
   en: {
     hello: 'Hello, I would like to pay for my order.',
     order: 'Order', items: 'Items', total: 'Total', account: 'Account',
-    subscription: (days) => `Bot subscription (${days} days)`,
+    subscription: (days, plan) => `Bot subscription${plan ? ` · ${plan}` : ''} (${days} days)`,
     discount: 'Discount',
   },
   ar: {
     hello: 'مرحباً، أريد الدفع مقابل طلبي.',
     order: 'رقم الطلب', items: 'المحتوى', total: 'المجموع', account: 'الحساب',
-    subscription: (days) => `اشتراك البوتات (${days} يوماً)`,
+    subscription: (days, plan) => `اشتراك البوتات${plan ? ` · ${plan}` : ''} (${days} يوماً)`,
     discount: 'الخصم',
   },
 };
 
 /**
  * The message the customer sends. `order`: { reference, items: [{ title, price }], total,
- * discount?, days? (bot subscription), name, email }.
+ * discount?, days? and plan? (bot subscription), name, email }.
  */
 export function orderMessage(order, currency, language = 'en') {
   const t = TEXT[language] || TEXT.en;
   const money = value => formatMoney(value, currency);
   const lines = [t.hello, '', `${t.order}: ${order.reference}`];
-  if (order.days) lines.push(`${t.items}: ${t.subscription(order.days)}`);
+  if (order.days) lines.push(`${t.items}: ${t.subscription(order.days, order.plan)}`);
   else {
     lines.push(`${t.items}:`);
     for (const item of order.items || []) lines.push(`- ${item.title} (${money(item.price)})`);

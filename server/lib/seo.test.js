@@ -46,4 +46,5 @@ test('robots and sitemap', () => {
   assert.match(robotsTxt(origin), /Sitemap: https:\/\/arena.test\/sitemap.xml/);
   const xml = sitemapXml([{ id: 'vienna', updated_at: '2026-01-02T00:00:00Z' }], origin);
   assert.match(xml, /<loc>https:\/\/arena.test\/courses\/vienna<\/loc><lastmod>2026-01-02<\/lastmod>/);
+  assert.match(xml, /<loc>https:\/\/arena.test\/pricing<\/loc>/);
 });

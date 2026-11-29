@@ -165,7 +165,7 @@ function AccessLine({ access, me, onSubscribe }) {
 }
 
 function ShareBox({ bot, notify, onChange }) {
-  const link = bot.shareToken ? `${window.location.origin}${window.location.pathname}?bot=${bot.shareToken}` : '';
+  const link = bot.shareToken ? `${window.location.origin}/bots?bot=${bot.shareToken}` : '';
   const share = async () => { try { await api(`/api/bots/${enc(bot.id)}/share`, { method: 'POST' }); onChange(); } catch (e) { notify(e.message); } };
   const stop = async () => {
     if (!window.confirm(t('Stop sharing? The link stops working and everyone you shared it with loses access.'))) return;

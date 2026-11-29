@@ -4,6 +4,8 @@
  */
 export const AR_EXTRA = {
   // ---- general / navigation
+  'Cart': 'السلة', 'Account': 'الحساب', 'Page not found': 'الصفحة غير موجودة', 'Browse courses': 'تصفّح الدورات', 'Go to the home page': 'اذهب إلى الصفحة الرئيسية',
+  'This address does not match any page. The course may have been moved or unpublished.': 'هذا العنوان لا يطابق أي صفحة. ربما نُقلت الدورة أو أُلغي نشرها.',
   'Close': 'إغلاق', 'Dismiss': 'إخفاء', 'Menu': 'القائمة', 'Main': 'الرئيسية', 'Get started': 'ابدأ هنا', 'Cart, {n} items': 'السلة، {n} عناصر',
   'Light theme': 'الوضع الفاتح', 'Dark theme': 'الوضع الداكن', 'Toggle theme': 'تبديل المظهر', 'Language': 'اللغة', 'Cart and orders': 'السلة والطلبات',
   'Help and support': 'المساعدة والدعم', 'Footer': 'تذييل الصفحة', 'Skip to content': 'انتقل إلى المحتوى', 'Getting started': 'البداية',

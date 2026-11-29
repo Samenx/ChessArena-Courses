@@ -23,6 +23,7 @@ import { editionFor, localizeBooks } from '../courses/editions.js';
 import { DEFAULT_CURRENCY, formatMoney, setCurrency } from '../commerce/money.js';
 import { pageKeyFor, pageSections } from '../branding/pages.js';
 import HomeSections from '../store/HomeSections.jsx';
+import { parsePath, pathFor, titleFor } from './routes.js';
 
 function readStore(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function writeStore(key, value) { try { localStorage.setItem(key, value); } catch { /* private mode */ } }
@@ -39,6 +40,7 @@ function readLaunchParams() {
   const params = new URLSearchParams(window.location.search);
   const launch = { reset: params.get('reset') || '', google: params.get('signed_in') === 'google', isNew: params.get('new') === '1', authError: params.get('auth_error') || '', bot: /^[A-Za-z0-9_-]{16,64}$/.test(params.get('bot') || '') ? params.get('bot') : '' };
   if (launch.reset || launch.google || launch.authError || launch.bot) window.history.replaceState(null, '', window.location.pathname);
+  launch.route = parsePath(window.location.pathname);
   return launch;
 }
 
@@ -71,11 +73,11 @@ export default function App() {
   const [earnedBadge, setEarnedBadge] = useState(null);
   const [report, setReport] = useState(null);
 
-  const [view, setView] = useState(() => (launch.reset ? 'reset' : launch.authError ? 'signin' : launch.bot ? 'bots' : 'home'));
+  const [view, setView] = useState(() => (launch.reset ? 'reset' : launch.authError ? 'signin' : launch.bot ? 'bots' : launch.route?.view === 'reset' ? 'home' : launch.route?.view || 'home'));
   const [botShare, setBotShare] = useState(launch.bot);
-  const [activeId, setActiveId] = useState(null);
-  const [lessonNo, setLessonNo] = useState(0);
-  const [stepNo, setStepNo] = useState(0);
+  const [activeId, setActiveId] = useState(() => launch.route?.activeId || null);
+  const [lessonNo, setLessonNo] = useState(() => launch.route?.lessonNo || 0);
+  const [stepNo, setStepNo] = useState(() => launch.route?.stepNo || 0);
   const [studioBook, setStudioBook] = useState(null);
   const [returnAfterAuth, setReturnAfterAuth] = useState('home');
 
@@ -185,23 +187,47 @@ export default function App() {
 
   // ---- navigation (with browser history) ----
   const navigate = (next, extra = {}, replace = false) => {
-    const state = { view: next, activeId: extra.activeId ?? activeId, lessonNo: extra.lessonNo ?? lessonNo };
-    if (replace) window.history.replaceState(state, ''); else window.history.pushState(state, '');
+    const state = { view: next, activeId: extra.activeId ?? activeId, lessonNo: extra.lessonNo ?? lessonNo, stepNo: extra.stepNo ?? 0 };
+    const url = next === 'notfound' ? window.location.pathname : pathFor(state);
+    if (replace) window.history.replaceState(state, '', url); else window.history.pushState(state, '', url);
     setView(next);
     window.scrollTo({ top: 0 });
   };
   useEffect(() => {
-    window.history.replaceState({ view, activeId: null, lessonNo: 0 }, '');
+    window.history.replaceState({ view, activeId, lessonNo, stepNo }, '', view === 'reset' || view === 'notfound' ? window.location.pathname : pathFor({ view, activeId, lessonNo, stepNo }));
     const onPop = event => {
-      const s = event.state;
-      if (!s?.view) return;
-      setActiveId(s.activeId);
+      const s = event.state?.view ? event.state : parsePath(window.location.pathname);
+      setActiveId(s.activeId ?? null);
       setLessonNo(s.lessonNo || 0);
+      setStepNo(s.stepNo || 0);
       setView(s.view);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+  // Keep the address in step with what is on screen (step changes, edition swaps) without adding history entries.
+  useEffect(() => {
+    if (view === 'reset' || view === 'notfound') return;
+    const url = pathFor({ view, activeId, lessonNo, stepNo });
+    if (window.location.pathname !== url) window.history.replaceState({ view, activeId, lessonNo, stepNo }, '', url);
+  }, [view, activeId, lessonNo, stepNo]);
+  // An address opened directly may point at something this visitor cannot see yet.
+  useEffect(() => {
+    if (loadState !== 'ready') return;
+    if (['library', 'review', 'account'].includes(view) && !user) { setReturnAfterAuth(view); navigate('signin', {}, true); return; }
+    if (view === 'editor' && user?.role !== 'admin') { navigate(user ? 'notfound' : 'signin', {}, true); if (!user) setReturnAfterAuth('editor'); return; }
+    if ((view === 'product' || view === 'learn') && !books.some(b => b.id === activeId)) { navigate('notfound', {}, true); return; }
+    if (view === 'learn') {
+      const target = books.find(b => b.id === activeId);
+      const lesson = target?.lessons?.[lessonNo];
+      if (!lesson) { navigate('product', {}, true); return; }
+      if (!(target.owned || target.canManage || lesson.isPreview === true)) navigate('product', {}, true);
+    }
+  }, [loadState, view, activeId, lessonNo, user?.id, books]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const current = books.find(b => b.id === activeId);
+    document.title = titleFor(view, { brandName: brand.name || 'Chess Arena', bookTitle: current?.title || '', lessonTitle: current?.lessons?.[lessonNo]?.title || '', t });
+  }, [view, activeId, lessonNo, books, brand.name, language]);
   const go = next => {
     if (next === 'editor' && !canAuthor) { notify('Admin access required.'); return; }
     if ((next === 'review' || next === 'library') && !user) { setReturnAfterAuth(next); navigate('signin'); return; }
@@ -255,7 +281,7 @@ export default function App() {
     const step = requestedIndex === null && p.lessonId === lesson.id ? pageToStep(lesson, p.lessonPages?.[lesson.id] ?? p.pageIndex, p.lessonPageIds?.[lesson.id]) : 0;
     setActiveId(b.id); setLessonNo(index); setStepNo(step);
     if (b.owned && !preview) saveProgress(b, index, { stepIndex: step });
-    navigate('learn', { activeId: b.id, lessonNo: index });
+    navigate('learn', { activeId: b.id, lessonNo: index, stepNo: step });
   };
   const openLessonAt = (index, stepIndex = null, target = book) => {
     if (!target || index < 0 || index >= target.lessons.length) return;
@@ -265,7 +291,7 @@ export default function App() {
     const step = stepIndex ?? pageToStep(lesson, p.lessonPages?.[lesson.id] ?? 0, p.lessonPageIds?.[lesson.id]);
     setActiveId(target.id); setLessonNo(index); setStepNo(step);
     if (target.owned) saveProgress(target, index, { stepIndex: step });
-    navigate('learn', { activeId: target.id, lessonNo: index }, view === 'learn');
+    navigate('learn', { activeId: target.id, lessonNo: index, stepNo: step }, view === 'learn');
   };
   const openLesson = index => openLessonAt(index);
 
@@ -465,6 +491,10 @@ export default function App() {
         site={{ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, appearance, setAppearanceDraft, saveAppearance, footer, saveFooter, currency, saveCurrency, pages, savePages, books, user, progressFor }}
       />
     );
+  } else if (view === 'notfound') {
+    page = <div className="page"><EmptyState glyph="♞" title={t('Page not found')} action={<><button className="btn btn-primary" onClick={() => go('store')}>{t('Browse courses')}</button> <button className="btn btn-quiet" onClick={() => go('home')}>{t('Go to the home page')}</button></>}>{t('This address does not match any page. The course may have been moved or unpublished.')}</EmptyState></div>;
+  } else if (['library', 'review', 'account', 'editor', 'product', 'learn'].includes(view)) {
+    page = <div className="page loading" aria-busy="true"><span className="spinner" /></div>;
   } else page = <Home {...homeProps} />;
 
   if (editedSections && editedSections.length > 1) {

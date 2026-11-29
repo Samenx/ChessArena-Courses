@@ -10,6 +10,7 @@ import { runMigrations } from '../db/migrate.js';
 import { handleFeatureRoute } from './features.js';
 import { handleBotRoute } from './bots/routes.js';
 import { mime, send, body, NOT_HANDLED } from './lib/http.js';
+import { guardRequest, SECURITY_HEADERS } from './lib/security.js';
 import { scrypt, currentUser, requireUser, requireAdmin, requireCourseManager, issueSession } from './lib/auth.js';
 import { userCartKey } from './lib/cart.js';
 import { handleSettingsRoute } from './routes/settings.js';
@@ -34,6 +35,7 @@ const mediaUpload = multer({
 
 async function api(req, res, url) {
   try {
+    if (guardRequest(req, res, url, send)) return;
     if (
       await handleFeatureRoute(req, res, url, {
         pool,
@@ -69,7 +71,7 @@ async function api(req, res, url) {
 }
 
 const server = http.createServer(async (req, res) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   if (req.method === 'POST' && url.pathname === '/api/media') {
     const user = await requireCourseManager(req, res);
@@ -145,6 +147,15 @@ const server = http.createServer(async (req, res) => {
     }
   }
 });
+// Expired sessions are useless; clear them once an hour.
+async function clearExpiredSessions() {
+  try {
+    await pool.query('DELETE FROM user_sessions WHERE expires_at < NOW()');
+  } catch (error) {
+    console.error('Could not clear expired sessions:', error.message);
+  }
+}
+setInterval(clearExpiredSessions, 60 * 60 * 1000).unref();
 try {
   await runMigrations();
 } catch (error) {

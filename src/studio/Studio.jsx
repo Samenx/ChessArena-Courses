@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { moveItem, useDragReorder } from './dragReorder.js';
 import { AlertCircle, ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Eye, FileUp, Loader2, Medal, Plus, Trash2 } from 'lucide-react';
 import BadgeEditor from './BadgeEditor.jsx';
 import { api, enc } from '../app/api.js';
@@ -116,8 +117,35 @@ function ChapterPanel({ book, chapter, index, onRename, onAddLesson, onOpenLesso
   );
 }
 
+/** One chapter's lessons, reorderable by dragging within the chapter. */
+function OutlineLessons({ chapter, sel, onSelect, onMoveLesson, onDeleteLesson, onAddLesson, busy }) {
+  const dragProps = useDragReorder(`lessons-${chapter.id}`, (from, to) => onMoveLesson(chapter, from, to), { disabled: busy });
+  return (
+    <ol className="outline-lessons">
+      {(chapter.lessons || []).map((lesson, l) => {
+        const s = lessonStatus(lesson).state;
+        const on = sel.type === 'lesson' && sel.id === lesson.id;
+        return (
+          <li key={lesson.id} className={`outline-row ${on ? 'is-selected' : ''}`} {...dragProps(l)} title="Drag to reorder">
+            <button className="outline-label" onClick={() => onSelect({ type: 'lesson', id: lesson.id })} aria-current={on ? 'page' : undefined}>
+              <span className={`state-dot state-${s}`} title={STATE_LABEL[s]} /><span className="outline-text">{lesson.title}</span>
+            </button>
+            <span className="outline-tools">
+              <button className="icon-btn icon-btn-sm" disabled={busy || l === 0} onClick={() => onMoveLesson(chapter, l, l - 1)} aria-label={`Move ${lesson.title} up`}><ChevronUp size={14} /></button>
+              <button className="icon-btn icon-btn-sm" disabled={busy || l === chapter.lessons.length - 1} onClick={() => onMoveLesson(chapter, l, l + 1)} aria-label={`Move ${lesson.title} down`}><ChevronDown size={14} /></button>
+              <button className="icon-btn icon-btn-sm" disabled={busy} onClick={() => onDeleteLesson(lesson)} aria-label={`Delete ${lesson.title}`}><Trash2 size={13} /></button>
+            </span>
+          </li>
+        );
+      })}
+      <li><button className="outline-add" disabled={busy} onClick={() => onAddLesson(chapter)}><Plus size={13} /> Add lesson</button></li>
+    </ol>
+  );
+}
+
 function Outline({ book, sel, onSelect, onAddChapter, onAddLesson, onMoveChapter, onMoveLesson, onDeleteLesson, busy }) {
   const r = bookReadiness(book);
+  const chapterDrag = useDragReorder('chapters', onMoveChapter, { disabled: busy });
   return (
     <aside className="outline" aria-label="Book outline">
       <button className={`outline-book ${sel.type === 'book' ? 'is-selected' : ''}`} onClick={() => onSelect({ type: 'book' })}>
@@ -127,34 +155,16 @@ function Outline({ book, sel, onSelect, onAddChapter, onAddLesson, onMoveChapter
       <ol className="outline-chapters">
         {(book.chapterList || []).map((chapter, c) => (
           <li key={chapter.id} className="outline-chapter">
-            <div className={`outline-row outline-chapter-row ${sel.type === 'chapter' && sel.id === chapter.id ? 'is-selected' : ''}`}>
+            <div {...chapterDrag(c)} title="Drag to reorder" className={`outline-row outline-chapter-row ${sel.type === 'chapter' && sel.id === chapter.id ? 'is-selected' : ''}`}>
               <button className="outline-label" onClick={() => onSelect({ type: 'chapter', id: chapter.id })}>
                 <span className="outline-num">{c + 1}</span><span className="outline-text">{chapter.title}</span>
               </button>
               <span className="outline-tools">
-                <button className="icon-btn icon-btn-sm" disabled={busy || c === 0} onClick={() => onMoveChapter(c, -1)} aria-label={`Move ${chapter.title} up`}><ChevronUp size={14} /></button>
-                <button className="icon-btn icon-btn-sm" disabled={busy || c === book.chapterList.length - 1} onClick={() => onMoveChapter(c, 1)} aria-label={`Move ${chapter.title} down`}><ChevronDown size={14} /></button>
+                <button className="icon-btn icon-btn-sm" disabled={busy || c === 0} onClick={() => onMoveChapter(c, c - 1)} aria-label={`Move ${chapter.title} up`}><ChevronUp size={14} /></button>
+                <button className="icon-btn icon-btn-sm" disabled={busy || c === book.chapterList.length - 1} onClick={() => onMoveChapter(c, c + 1)} aria-label={`Move ${chapter.title} down`}><ChevronDown size={14} /></button>
               </span>
             </div>
-            <ol className="outline-lessons">
-              {(chapter.lessons || []).map((lesson, l) => {
-                const s = lessonStatus(lesson).state;
-                const on = sel.type === 'lesson' && sel.id === lesson.id;
-                return (
-                  <li key={lesson.id} className={`outline-row ${on ? 'is-selected' : ''}`}>
-                    <button className="outline-label" onClick={() => onSelect({ type: 'lesson', id: lesson.id })} aria-current={on ? 'page' : undefined}>
-                      <span className={`state-dot state-${s}`} title={STATE_LABEL[s]} /><span className="outline-text">{lesson.title}</span>
-                    </button>
-                    <span className="outline-tools">
-                      <button className="icon-btn icon-btn-sm" disabled={busy || l === 0} onClick={() => onMoveLesson(chapter, l, -1)} aria-label={`Move ${lesson.title} up`}><ChevronUp size={14} /></button>
-                      <button className="icon-btn icon-btn-sm" disabled={busy || l === chapter.lessons.length - 1} onClick={() => onMoveLesson(chapter, l, 1)} aria-label={`Move ${lesson.title} down`}><ChevronDown size={14} /></button>
-                      <button className="icon-btn icon-btn-sm" disabled={busy} onClick={() => onDeleteLesson(lesson)} aria-label={`Delete ${lesson.title}`}><Trash2 size={13} /></button>
-                    </span>
-                  </li>
-                );
-              })}
-              <li><button className="outline-add" disabled={busy} onClick={() => onAddLesson(chapter)}><Plus size={13} /> Add lesson</button></li>
-            </ol>
+            <OutlineLessons chapter={chapter} sel={sel} onSelect={onSelect} onMoveLesson={onMoveLesson} onDeleteLesson={onDeleteLesson} onAddLesson={onAddLesson} busy={busy} />
           </li>
         ))}
       </ol>
@@ -217,15 +227,14 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
     setSaveState(null);
     setSel({ type: 'lesson', id: row.id });
   });
-  const reorder = (url, items, index, dir) => {
-    const target = index + dir;
-    if (target < 0 || target >= items.length) return;
-    const ids = items.map(item => item.id);
-    [ids[index], ids[target]] = [ids[target], ids[index]];
+  const reorder = (url, items, from, to) => {
+    if (to < 0 || to >= items.length || from === to) return;
+    const ids = moveItem(items.map(item => item.id), from, to);
     return run(async () => { await flushPending(); await api(url, { method: 'PATCH', body: { ids } }); await refreshBooks(); });
   };
-  const moveChapter = (index, dir) => reorder(`/api/books/${enc(book.id)}/chapters/order`, book.chapterList, index, dir);
-  const moveLesson = (ch, index, dir) => reorder(`/api/books/${enc(book.id)}/chapters/${enc(ch.id)}/lessons/order`, ch.lessons, index, dir);
+  // `to` is a target index; the up/down buttons pass index ± 1.
+  const moveChapter = (from, to) => reorder(`/api/books/${enc(book.id)}/chapters/order`, book.chapterList, from, to);
+  const moveLesson = (ch, from, to) => reorder(`/api/books/${enc(book.id)}/chapters/${enc(ch.id)}/lessons/order`, ch.lessons, from, to);
   const deleteLesson = item => {
     if (!window.confirm(`Delete the lesson “${item.title}”? Its content and student progress for it will be removed.`)) return;
     run(async () => {

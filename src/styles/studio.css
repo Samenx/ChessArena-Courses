@@ -337,3 +337,14 @@ button.answer-move:hover { text-decoration: underline; text-underline-offset: 3p
   .import-confirm { grid-column: 1 / -1; justify-items: stretch; text-align: start; max-width: none; }
   .syntax-group dl > div { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* ---- drag to reorder (outline and filmstrip) */
+[draggable='true'] { cursor: grab; }
+[draggable='true']:active { cursor: grabbing; }
+[data-dragging='true'] { opacity: 0.45; }
+.outline-row[data-drop-target='before'], .outline-chapter-row[data-drop-target='before'] { box-shadow: inset 0 2px 0 var(--brass); }
+.outline-row[data-drop-target='after'], .outline-chapter-row[data-drop-target='after'] { box-shadow: inset 0 -2px 0 var(--brass); }
+.frame[data-drop-target='before'] { box-shadow: inset 3px 0 0 var(--brass); }
+.frame[data-drop-target='after'] { box-shadow: inset -3px 0 0 var(--brass); }
+[dir='rtl'] .frame[data-drop-target='before'] { box-shadow: inset -3px 0 0 var(--brass); }
+[dir='rtl'] .frame[data-drop-target='after'] { box-shadow: inset 3px 0 0 var(--brass); }

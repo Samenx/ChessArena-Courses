@@ -14,7 +14,8 @@
     "db:setup": "node db/setup.js",
     "bots:worker": "node server/bots/worker.js",
     "bots:selftest": "node server/bots/selftest.js",
-    "test:integration": "node --test server/integration.test.js"
+    "test:integration": "node --test server/integration.test.js",
+    "db:backup": "node scripts/backup.js"
   },
   "dependencies": {
     "chess.js": "^1.4.0",
@@ -32,5 +33,8 @@
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^10.0.7",
     "vite": "^6.0.5"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

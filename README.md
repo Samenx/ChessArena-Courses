@@ -66,3 +66,13 @@ TEST_DATABASE_URL=postgresql://postgres:PASSWORD@localhost:5432/chessarena_test 
 ```
 
 Without `TEST_DATABASE_URL` they are skipped.
+
+## Backups
+
+`npm run db:backup [label]` saves `backups/<label>-<time>.dump` with `pg_dump` and keeps the newest 20 (`BACKUP_KEEP`). Take one before running new migrations on a database you care about. Restore with `pg_restore --clean --if-exists -d "$DATABASE_URL" backups/<file>.dump`.
+
+## Deploying with Docker
+
+`docker compose up -d --build` starts PostgreSQL, the API (which also serves the built site on port 3001) and the bot worker with a native Stockfish. On first start, run `docker compose run --rm api node db/setup.js` to create the schema, sample courses and the admin from `ADMIN_EMAIL`/`ADMIN_PASSWORD`. Set `APP_URL` to the public address (used for email links, canonical links and the sitemap), `COOKIE_SECURE=true` behind HTTPS, and `TRUST_PROXY=true` behind a reverse proxy. Uploaded media live in the `uploads` volume.
+
+CI (`.github/workflows/ci.yml`) runs the unit tests, the route-level access tests against a PostgreSQL service, and the production build on every push and pull request.

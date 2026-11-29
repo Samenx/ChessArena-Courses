@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronLeft, Lightbulb, RotateCcw, X } from 'lucide-react';
-import { createExerciseState, playExerciseMove, resetExercise, stepBackExercise, validateExercise } from '../chess/exercise.js';
+import { createExerciseState, hintLevels, moveHint, playExerciseMove, resetExercise, stepBackExercise, validateExercise } from '../chess/exercise.js';
 import { legacyPositionToExercise } from '../courses/steps.js';
 import { moveLabel, safeGame } from '../lib/chess.js';
 import { t } from '../i18n.js';
@@ -29,7 +29,7 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
   const [state, setState] = useState(() => (exercise ? createExerciseState(exercise) : null));
   const [orientation, setOrientation] = useState(exercise?.userColor === 'b' ? 'black' : 'white');
   const [attempt, setAttempt] = useState(null); // last wrong attempt { san, message, squares }
-  const [showHint, setShowHint] = useState(false);
+  const [hintLevel, setHintLevel] = useState(0); // how many hint levels the learner has opened at this decision
   const [pending, setPending] = useState(null); // learner's move shown before the scripted reply lands
   useEffect(() => {
     if (!pending) return undefined;
@@ -41,9 +41,11 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
     setState(exercise ? createExerciseState(exercise) : null);
     setOrientation(exercise?.userColor === 'b' ? 'black' : 'white');
     setAttempt(null);
-    setShowHint(false);
+    setHintLevel(0);
     setPending(null);
   }, [exercise]);
+  // Each new decision starts without hints.
+  useEffect(() => { setHintLevel(0); }, [state?.nodeId]);
 
   if (!exercise || !state) {
     return renderLayout({
@@ -77,8 +79,14 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
     return false;
   };
 
+  const levels = hintLevels(exercise);
+  const shown = levels.slice(0, hintLevel);
+  const hint = shown.length && !state.complete && !pending ? moveHint(exercise, state) : null;
   const marks = {};
   if (attempt?.squares) { marks[attempt.squares[0]] = 'bad'; marks[attempt.squares[1]] = 'bad'; }
+  if (hint && shown.includes('piece')) marks[hint.from] = 'hint';
+  if (hint && shown.includes('square')) marks[hint.to] = 'hint';
+  const arrows = hint && shown.includes('move') ? [[hint.from, hint.to, 'rgba(210, 166, 83, 0.85)']] : [];
 
   const board = (
     <>
@@ -89,11 +97,12 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
         onMove={play}
         lastMove={attempt ? null : lastSquares}
         marks={marks}
+        arrows={arrows}
         label={t('Exercise board')}
       />
       <div className="board-bar">
         <button className="icon-btn" disabled={!state.history.length || state.complete} onClick={() => { setState(stepBackExercise(state, exercise)); setAttempt(null); }} title={t('Take back')} aria-label={t('Take back')}><ChevronLeft size={18} /></button>
-        <button className="icon-btn" disabled={!state.history.length && !attempt} onClick={() => { setState(resetExercise(exercise)); setAttempt(null); setShowHint(false); }} title={t('Start again')} aria-label={t('Start again')}><RotateCcw size={16} /></button>
+        <button className="icon-btn" disabled={!state.history.length && !attempt} onClick={() => { setState(resetExercise(exercise)); setAttempt(null); setHintLevel(0); }} title={t('Start again')} aria-label={t('Start again')}><RotateCcw size={16} /></button>
         <span className="board-bar-spacer" />
         <button className="btn btn-quiet btn-sm" onClick={() => setOrientation(o => (o === 'white' ? 'black' : 'white'))}>{t('Flip board')}</button>
       </div>
@@ -153,10 +162,18 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
         )}
       </div>
 
-      {exercise.hint && !state.complete && (
-        showHint
-          ? <div className="callout callout-hint"><Lightbulb size={16} /><Prose text={exercise.hint} /></div>
-          : <button className="btn btn-quiet btn-sm hint-btn" onClick={() => { setShowHint(true); onHint?.(step.id); }}><Lightbulb size={15} /> {t('Show a hint')}</button>
+      {!state.complete && !pending && (
+        <div className="hint-ladder">
+          {shown.includes('text') && <div className="callout callout-hint"><Lightbulb size={16} /><Prose text={exercise.hint} /></div>}
+          {hint && shown.includes('piece') && (
+            <p className="hint-line"><Lightbulb size={15} /> {t(`Move your ${hint.piece}.`)}{shown.includes('square') && <> {t('Take it to')} <strong dir="ltr">{hint.to}</strong>.</>}{shown.includes('move') && <> {t('The move is')} <strong dir="ltr">{hint.san}</strong>.</>}</p>
+          )}
+          {hintLevel < levels.length && (
+            <button className="btn btn-quiet btn-sm hint-btn" onClick={() => { setHintLevel(level => level + 1); onHint?.(step.id); }}>
+              <Lightbulb size={15} /> {hintLevel === 0 ? t('Show a hint') : levels[hintLevel] === 'move' ? t('Show the move') : t('More help')}
+            </button>
+          )}
+        </div>
       )}
     </>
   );

@@ -4,6 +4,8 @@
  */
 export const AR_EXTRA = {
   // ---- general / navigation
+  'Move your pawn.': 'حرّك بيدقك.', 'Move your knight.': 'حرّك حصانك.', 'Move your bishop.': 'حرّك فيلك.', 'Move your rook.': 'حرّك رخّك.', 'Move your queen.': 'حرّك وزيرك.', 'Move your king.': 'حرّك ملكك.', 'Move your piece.': 'حرّك قطعتك.',
+  'Take it to': 'انقلها إلى', 'The move is': 'النقلة هي', 'Show the move': 'أظهر النقلة', 'More help': 'مساعدة إضافية',
   'Your email address is confirmed.': 'تم تأكيد بريدك الإلكتروني.', 'We sent you a new confirmation email.': 'أرسلنا إليك رسالة تأكيد جديدة.', 'Email sent': 'أُرسلت الرسالة', 'Send the email again': 'أعد إرسال الرسالة',
   'Confirm your email address so you can always recover your account. Open the link we emailed to {email}.': 'أكّد بريدك الإلكتروني لتتمكن دائمًا من استعادة حسابك. افتح الرابط الذي أرسلناه إلى {email}.',
   'If an account uses this address, we have emailed it a link to choose a new password. The link works for one hour. Check your spam folder too.': 'إن كان هناك حساب بهذا العنوان فقد أرسلنا إليه رابطًا لاختيار كلمة مرور جديدة. يعمل الرابط لمدة ساعة. تحقّق من مجلد الرسائل غير المرغوب فيها أيضًا.',

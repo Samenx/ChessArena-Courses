@@ -173,3 +173,21 @@ test('summarizes authored moves and missing pieces for the editor', () => {
   assert.equal(full.correct, 2);
   assert.deepEqual(full.issues, []);
 });
+
+test('moveHint names the piece, squares and move of the next correct decision', async () => {
+  const { moveHint, hintLevels, createExerciseState } = await import('./exercise.js');
+  const exercise = {
+    version: 1,
+    startingFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    userColor: 'w',
+    root: { id: 'root', children: [
+      { id: 'bad', san: 'a3', accepted: false, children: [] },
+      { id: 'n1', san: 'Nf3', accepted: true, children: [] },
+    ] },
+  };
+  const state = createExerciseState(exercise);
+  assert.deepEqual(moveHint(exercise, state), { san: 'Nf3', from: 'g1', to: 'f3', piece: 'knight' });
+  assert.equal(moveHint(exercise, { ...state, complete: true }), null);
+  assert.deepEqual(hintLevels(exercise), ['piece', 'square', 'move']);
+  assert.deepEqual(hintLevels({ ...exercise, hint: 'Develop.' }), ['text', 'piece', 'square', 'move']);
+});

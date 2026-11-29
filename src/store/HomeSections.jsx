@@ -98,7 +98,13 @@ function CourseShelf({ content, books, prefs, follow, renderCard }) {
 export default function HomeSections({ home, books, user, owned = [], progressFor = () => null, heroImage, follow, continueBook, renderCard, prefs = {}, preview = false, selectedId, onSelect, renderPage, pageInfo }) {
   const sections = homeSections(home).map(section => ({ ...section, content: tDeep(section.content) }));
   const puzzle = useMemo(() => ({ id: 'home-puzzle', type: 'exercise', ...tDeep(home.puzzle) }), [home.puzzle]);
-  const recent = useMemo(() => owned.slice().sort((a, b) => new Date(progressFor(b.id)?.lastOpenedAt || 0) - new Date(progressFor(a.id)?.lastOpenedAt || 0))[0], [owned]);
+  // The course to resume: the most recently opened one that is not finished yet.
+  const recent = useMemo(() => {
+    const opened = owned.filter(b => progressFor(b.id)?.lastOpenedAt).sort((a, b) => new Date(progressFor(b.id).lastOpenedAt) - new Date(progressFor(a.id).lastOpenedAt));
+    return opened.find(b => (progressFor(b.id)?.progress || 0) < 100) || opened[0] || owned[0];
+  }, [owned]);
+  const resumeIndex = recent ? Math.max(0, recent.lessons?.findIndex(l => l.id === progressFor(recent.id)?.lessonId) ?? 0) : 0;
+  const resumeLesson = recent?.lessons?.[resumeIndex];
   let firstHero = true;
   return (
     <div className="home">
@@ -158,7 +164,7 @@ export default function HomeSections({ home, books, user, owned = [], progressFo
           inner = recent ? (
             <div className="continue-strip">
               <BookCover book={recent} size="sm" />
-              <div><span className="eyebrow">{t('Continue studying')}</span><b>{recent.title}</b><Progress value={progressFor(recent.id)?.progress || 0} small /></div>
+              <div><span className="eyebrow">{t('Continue studying')}</span><b>{recent.title}</b>{resumeLesson && <span className="muted small">{t('Lesson')} {resumeIndex + 1}: {resumeLesson.title}</span>}<Progress value={progressFor(recent.id)?.progress || 0} small /></div>
               <button className="btn btn-primary" onClick={() => continueBook(recent)}>{t('Continue')}</button>
             </div>
           ) : <p className="muted small">{t('“Continue studying” appears here for signed-in learners with a course in progress.')}</p>;

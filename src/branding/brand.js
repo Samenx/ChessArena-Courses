@@ -1,4 +1,4 @@
-export const DEFAULT_BRAND = Object.freeze({ name: 'Chess Arena', primary: '#1769aa', logoUrl: '', theme: 'light' });
+export const DEFAULT_BRAND = Object.freeze({ name: 'Chess Arena', primary: '#1e4636', logoUrl: '', theme: 'light' });
 
 export function normalizeBrand(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Brand settings must be an object.');

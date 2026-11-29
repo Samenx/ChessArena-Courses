@@ -37,3 +37,21 @@ Only admins can open Admin Studio or use the server routes that create, edit, pu
 Set `PAYMENTS_MODE=beta` only for local testing. Beta checkout creates `test_paid` orders and grants test access; it does not collect card details or take payment. Checkout is disabled when the setting is absent or set to another value. Real orders must be confirmed by a payment provider before they are marked `paid`. A book must have at least one lesson before checkout. Free courses use a separate enrollment flow. Orders, enrollments, library access, cart items, course progress, categories, and course content are stored in PostgreSQL. Guest cart items are also stored in PostgreSQL and move to the account when the user signs in.
 
 `npm run db:migrate` applies ordered, transactional SQL migrations recorded in `schema_migrations`. `db:setup` also applies pending migrations after the existing idempotent schema script.
+
+## Personalized chess bots
+
+Learners can build a bot that imitates one real player from their latest 200 standard games (Lichess, Chess.com or a PGN file). Each account can create one bot. Everyone gets one free game with their own bot and one with each bot shared with them. After that, playing needs a subscription. Learners pay manually and an admin confirms the payment in **Studio → Chess bots**, where the price, length and payment instructions are set.
+
+Bots are built by a separate worker so long analysis never slows the site:
+
+```sh
+npm run bots:worker      # `npm run dev` starts it too
+```
+
+On the server, install a native Stockfish and set `STOCKFISH_PATH` (see `.env.example`). Without it the slower WebAssembly build from the `stockfish` npm package is used. Running Stockfish on your own server is fine under its GPL licence. Shipping it to browsers would require offering its source.
+
+How a bot decides: candidates come from Stockfish (MultiPV), the player's moves in the same and similar positions, and forcing tactical ideas. Any move Stockfish did not list is evaluated separately (`searchmoves`), so a player's favourite dubious line is scored, never discarded. A per-player model trained on the player's own decisions then picks the move. Its temperature is calibrated so the bot's mistake rate matches the player's. Each version is tested on the player's most recent games, which are held out from training, and only replaces the active version if it predicts the player better than plain Stockfish.
+
+`npm run bots:selftest` builds a bot from a synthetic player with known habits (the unsound 4.Bxf7+, the dubious 3...Nd4, a liking for checks) and checks that the bot reproduces them. It needs `BOT_SELFTEST_DATABASE_URL` pointing at a throwaway database.
+
+Not implemented yet: rating calibration by simulated games against reference engines (strength is matched by mistake rate instead), detection of decoys and deflections (in-between moves are approximate), and a game clock (the user picks which time control's behaviour to imitate).

@@ -171,7 +171,7 @@ p.instruction { background: var(--surface-2); border-color: var(--border); }
 
 /* Exercise script */
 .script { display: grid; gap: 10px; }
-.script h4 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.script h4 { font-size: 13px; color: var(--muted); }
 .decision { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-2); }
 .decision.is-cursor { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .decision > header { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -262,7 +262,7 @@ button.answer-move:hover { text-decoration: underline; text-underline-offset: 3p
 .designer-layer.is-selected { outline: 2px solid #6fb3ff; }
 .designer-handle { position: absolute; right: -7px; bottom: -7px; width: 12px; height: 12px; border-radius: 2px; background: #fff; border: 2px solid #2f7fd8; cursor: nwse-resize; }
 .designer-panel { display: grid; gap: 12px; align-content: start; }
-.designer-panel h4 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.designer-panel h4 { font-size: 13px; color: var(--muted); }
 .designer-panel-head { display: flex; justify-content: space-between; align-items: center; }
 .designer-panel input[type='range'] { width: 100%; accent-color: var(--accent); }
 .layer-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
@@ -292,7 +292,7 @@ button.answer-move:hover { text-decoration: underline; text-underline-offset: 3p
 .import-steps li::before { content: counter(s); font-weight: 700; color: var(--accent); }
 .import-steps b { color: var(--ink); }
 .syntax { display: grid; gap: 18px; }
-.syntax-group h4 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 6px; }
+.syntax-group h4 { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
 .syntax-group dl { margin: 0; border-top: 1px solid var(--border); }
 .syntax-group dl > div { display: grid; grid-template-columns: minmax(180px, 280px) minmax(0, 1fr); gap: 16px; padding: 8px 4px; border-bottom: 1px solid var(--border); }
 .syntax-group dd { margin: 0; color: var(--ink-2); font-size: 14.5px; }

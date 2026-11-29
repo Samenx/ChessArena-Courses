@@ -1,8 +1,10 @@
-/* Design tokens — "paper & walnut".
+/* Design tokens: "the club room" (see docs/DESIGN.md).
    Warm, low-glare neutrals for long reading; the classic brown board; one restrained accent. */
 :root {
-  --font-ui: 'Source Sans 3', 'Noto Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-read: 'Source Serif 4', 'Noto Naskh Arabic', Georgia, 'Times New Roman', serif;
+  --font-ui: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-read: 'Libre Caslon Text', 'Amiri', Georgia, 'Times New Roman', serif;
+  --font-display: 'Libre Caslon Display', 'Amiri', 'Libre Caslon Text', Georgia, serif;
+  --font-hero: 'Libre Baskerville', 'Amiri', 'Libre Caslon Display', Georgia, serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
   --bg: #f4f1ea;
@@ -15,10 +17,14 @@
   --ink-2: #4b463d;
   --muted: #736c60;
   --faint: #a39b8c;
+  --baize: #1e4636;
+  --baize-deep: #163528;
+  --brass: #a7772a;
+  --brass-soft: color-mix(in srgb, var(--brass) 18%, transparent);
 
-  --brand: #2f6690;
+  --brand: #1e4636;
   --accent: var(--brand);
-  --accent-strong: var(--brand-strong, #255274);
+  --accent-strong: var(--brand-strong, #163528);
   --accent-ink: #ffffff;
   --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--surface));
   --link: var(--accent);
@@ -33,21 +39,21 @@
   --warn-soft: #fbf1dc;
   --hint: #7b5b14;
 
-  --sq-light: #f0d9b5;
-  --sq-dark: #b58863;
-  --sq-last: rgba(155, 199, 0, 0.41);
+  --sq-light: #e8e6cf;
+  --sq-dark: #5f8366;
+  --sq-last: rgba(214, 170, 74, 0.55);
   --sq-selected: rgba(20, 85, 30, 0.5);
   --sq-good: rgba(98, 153, 36, 0.55);
   --sq-bad: rgba(204, 51, 51, 0.55);
   --sq-hint: rgba(255, 170, 0, 0.8);
   --sq-dot: rgba(20, 85, 30, 0.42);
-  --board-shadow: 0 1px 2px rgba(60, 40, 20, 0.18), 0 6px 18px -8px rgba(60, 40, 20, 0.35);
+  --board-shadow: 0 1px 2px rgba(60, 40, 20, 0.18), 0 8px 22px -10px rgba(60, 40, 20, 0.4);
 
   --r-sm: 3px;
-  --r: 5px;
+  --r: 4px;
   --r-lg: 8px;
   --shadow-pop: 0 10px 30px -10px rgba(40, 30, 15, 0.35), 0 2px 6px rgba(40, 30, 15, 0.08);
-  --focus: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+  --focus: 0 0 0 3px color-mix(in srgb, var(--brass) 55%, transparent);
 
   --topbar-h: 52px;
   --page-w: 1180px;
@@ -60,7 +66,7 @@
   :root:not([data-theme='light']) { color-scheme: dark; }
 }
 
-/* Dark — modelled on a dim study room: warm charcoal, never pure black. */
+/* Dark: a dim study room, warm charcoal with baize and brass. */
 :root[data-theme='dark'] {
   --bg: #161512;
   --surface: #21201c;
@@ -72,8 +78,13 @@
   --ink-2: #c7c0b3;
   --muted: #9a9284;
   --faint: #6d665b;
-  --accent: color-mix(in srgb, var(--brand) 72%, #ffffff);
-  --accent-strong: color-mix(in srgb, var(--brand) 85%, #ffffff);
+  --baize: #1b3d2f;
+  --baize-deep: #132c22;
+  --brass: #d2a653;
+  --sq-light: #cfcdb4;
+  --sq-dark: #4c6b55;
+  --accent: color-mix(in srgb, var(--brand) 62%, #9fd4b8);
+  --accent-strong: color-mix(in srgb, var(--brand) 50%, #b9e2cb);
   --accent-ink: #0f1418;
   --accent-soft: color-mix(in srgb, var(--brand) 22%, var(--surface));
   --link: color-mix(in srgb, var(--brand) 55%, #ffffff);

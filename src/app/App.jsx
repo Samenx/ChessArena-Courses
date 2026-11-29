@@ -9,17 +9,20 @@ import SiteFooter from './SiteFooter.jsx';
 import { directionFor, t } from '../i18n.js';
 import { pageToStep, stepToPage } from '../courses/steps.js';
 import { courseCompletionPercent, completedLessonIds, recordExerciseCompletion, recordLessonCompletion } from '../progress/completion.js';
-import { Account, Auth, Cart, Catalog, Home, Library, Product } from '../store/pages.jsx';
+import { Account, Auth, BookCard, Cart, Catalog, Home, Library, Product } from '../store/pages.jsx';
 import GetStarted from '../store/GetStarted.jsx';
 import { HelpPage, RecoverPage, ReportDialog, ResetPage } from '../store/support.jsx';
 import LessonReader from '../reader/LessonReader.jsx';
 import Studio from '../studio/Studio.jsx';
 import Practice from '../practice/Practice.jsx';
+import BotPage from '../bots/BotPage.jsx';
 import { BadgeCard } from '../ui/Badge.jsx';
 import { celebrate } from '../ui/celebrate.js';
 import { Dialog, EmptyState } from '../ui/common.jsx';
 import { editionFor, localizeBooks } from '../courses/editions.js';
 import { DEFAULT_CURRENCY, formatMoney, setCurrency } from '../commerce/money.js';
+import { pageKeyFor, pageSections } from '../branding/pages.js';
+import HomeSections from '../store/HomeSections.jsx';
 
 function readStore(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function writeStore(key, value) { try { localStorage.setItem(key, value); } catch { /* private mode */ } }
@@ -34,8 +37,8 @@ const withObjectives = rows => rows.map(b => ({ ...b, objectives: b.objectives |
 function readLaunchParams() {
   if (typeof window === 'undefined') return {};
   const params = new URLSearchParams(window.location.search);
-  const launch = { reset: params.get('reset') || '', google: params.get('signed_in') === 'google', isNew: params.get('new') === '1', authError: params.get('auth_error') || '' };
-  if (launch.reset || launch.google || launch.authError) window.history.replaceState(null, '', window.location.pathname);
+  const launch = { reset: params.get('reset') || '', google: params.get('signed_in') === 'google', isNew: params.get('new') === '1', authError: params.get('auth_error') || '', bot: /^[A-Za-z0-9_-]{16,64}$/.test(params.get('bot') || '') ? params.get('bot') : '' };
+  if (launch.reset || launch.google || launch.authError || launch.bot) window.history.replaceState(null, '', window.location.pathname);
   return launch;
 }
 
@@ -59,6 +62,7 @@ export default function App() {
   const [appearanceDraft, setAppearanceDraft] = useState(null); // live preview while the admin edits
   const [footer, setFooter] = useState(DEFAULT_FOOTER);
   const [currency, setCurrencyState] = useState(DEFAULT_CURRENCY);
+  const [pages, setPages] = useState({});
   setCurrency(currency); // prices below render in the site currency
   const [googleAuth, setGoogleAuth] = useState(false);
   const [adminUsers, setAdminUsers] = useState([]);
@@ -67,7 +71,8 @@ export default function App() {
   const [earnedBadge, setEarnedBadge] = useState(null);
   const [report, setReport] = useState(null);
 
-  const [view, setView] = useState(() => (launch.reset ? 'reset' : launch.authError ? 'signin' : 'home'));
+  const [view, setView] = useState(() => (launch.reset ? 'reset' : launch.authError ? 'signin' : launch.bot ? 'bots' : 'home'));
+  const [botShare, setBotShare] = useState(launch.bot);
   const [activeId, setActiveId] = useState(null);
   const [lessonNo, setLessonNo] = useState(0);
   const [stepNo, setStepNo] = useState(0);
@@ -125,6 +130,7 @@ export default function App() {
         if (settings.appearance) setAppearance(settings.appearance);
         if (settings.footer) setFooter(settings.footer);
         if (settings.currency) setCurrencyState(settings.currency);
+        if (settings.pages) setPages(settings.pages);
         setGoogleAuth(Boolean(settings.googleAuth));
         if (!readStore('chessarena-theme')) setDark(nextBrand.theme === 'dark');
         setLoadState('ready');
@@ -199,7 +205,7 @@ export default function App() {
   const go = next => {
     if (next === 'editor' && !canAuthor) { notify('Admin access required.'); return; }
     if ((next === 'review' || next === 'library') && !user) { setReturnAfterAuth(next); navigate('signin'); return; }
-    if (next === 'signin' || next === 'signup') { setAuthError(''); if (!['signin', 'signup', 'recover'].includes(view)) setReturnAfterAuth(view === 'product' ? 'product' : view === 'start' ? 'start' : 'home'); }
+    if (next === 'signin' || next === 'signup') { setAuthError(''); if (!['signin', 'signup', 'recover'].includes(view)) setReturnAfterAuth(view === 'product' ? 'product' : view === 'start' ? 'start' : view === 'bots' ? 'bots' : 'home'); }
     if (next === 'signup') track('signup_view');
     if (next === 'cart') track('cart_view');
     if (next === 'help') track('help_open');
@@ -364,6 +370,9 @@ export default function App() {
   const saveFooter = async next => {
     try { const data = await api('/api/settings', { method: 'PUT', body: { footer: next } }); setFooter(data.footer || next); notify('Footer saved.'); return true; } catch (e) { notify(e.message); return false; }
   };
+  const savePages = async next => {
+    try { const data = await api('/api/settings', { method: 'PUT', body: { pages: next } }); setPages(data.pages || next); notify('Page published.'); return true; } catch (e) { notify(e.message); return false; }
+  };
   const saveCurrency = async next => {
     try { const data = await api('/api/settings', { method: 'PUT', body: { currency: next } }); setCurrencyState(data.currency || next); notify('Currency saved.'); return true; } catch (e) { notify(e.message); return false; }
   };
@@ -379,6 +388,18 @@ export default function App() {
   const badgeFor = id => badges.find(item => item.bookId === id) || null;
   const homeProps = { books: shelfBooks, user, owned, progressFor, heroImage, home, go, openBook, prefs, continueBook: b => startBook(b) };
 
+  // Pages edited in Site settings → Pages: sections the admin added around the page's own content.
+  const pageKey = loadState === 'ready' && (user || !['library', 'review', 'account'].includes(view)) ? pageKeyFor(view) : '';
+  const editedSections = pageKey ? pageSections(pages, pageKey) : null;
+  const pageCopy = editedSections?.find(section => section.type === 'page')?.content || {};
+  const follow = target => {
+    if (typeof target === 'string' && target.startsWith('book:')) {
+      const found = books.find(item => item.id === target.slice(5));
+      if (found) openBook(found); else go('store');
+      return;
+    }
+    go(target);
+  };
   let page;
   if (loadState === 'loading') page = <div className="page loading" aria-busy="true"><span className="spinner" /></div>;
   else if (loadState === 'error') page = <div className="page"><EmptyState glyph="♚" title={t('The server could not be reached')} action={<button className="btn" onClick={() => window.location.reload()}>{t('Try again')}</button>}>{t('Check your internet connection, then reload the page.')}</EmptyState></div>;
@@ -422,12 +443,13 @@ export default function App() {
     );
   } else if (view === 'library' && user) page = <Library owned={owned} progressFor={progressFor} orders={orders} startBook={startBook} go={go} openBook={openBook} badges={badges} brand={brand} />;
   else if (view === 'cart') page = <Cart items={cartBooks} removeItem={removeCart} go={go} openBook={openBook} clientId={clientId} user={user} onPromoCheckout={promoCheckout} />;
-  else if (view === 'account' && user) page = <Account user={user} go={go} signOut={signOut} notify={notify} badges={badges} />;
+  else if (view === 'account' && user) page = <Account user={user} go={go} signOut={signOut} notify={notify} badges={badges} onUser={setUser} />;
   else if (view === 'signin' || view === 'signup') page = <Auth mode={view} form={authForm} setForm={setAuthForm} error={authError} busy={authBusy} onSubmit={submitAuth} go={go} googleAuth={googleAuth} />;
   else if (view === 'recover') page = <RecoverPage go={go} support={support} />;
   else if (view === 'reset') page = <ResetPage token={launch.reset} onDone={async next => { setUser(next); await refreshBooks(); navigate('library', {}, true); notify(t('Your new password is saved. Welcome back.')); }} />;
   else if (view === 'help') page = <HelpPage support={support} user={user} clientId={clientId} go={go} />;
   else if (view === 'review' && user) page = <Practice notify={notify} />;
+  else if (view === 'bots') page = <BotPage copy={pageCopy} user={user} go={go} notify={notify} shareToken={botShare} clearShareToken={() => setBotShare('')} />;
   else if (view === 'editor' && canAuthor) {
     page = (
       <Studio
@@ -440,11 +462,21 @@ export default function App() {
         removeBook={removeBook}
         openBookPage={id => { setActiveId(id); navigate('product', { activeId: id }); }}
         notify={notify}
-        site={{ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, appearance, setAppearanceDraft, saveAppearance, footer, saveFooter, currency, saveCurrency, books, user, progressFor }}
+        site={{ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, appearance, setAppearanceDraft, saveAppearance, footer, saveFooter, currency, saveCurrency, pages, savePages, books, user, progressFor }}
       />
     );
   } else page = <Home {...homeProps} />;
 
+  if (editedSections && editedSections.length > 1) {
+    const own = page;
+    page = (
+      <HomeSections
+        home={{ ...home, sections: editedSections }} books={shelfBooks} user={user} owned={owned} progressFor={progressFor} heroImage={heroImage} prefs={prefs}
+        follow={follow} continueBook={b => startBook(b)} renderPage={() => own}
+        renderCard={book => <BookCard key={book.id} book={book} progress={progressFor(book.id)} onOpen={openBook} />}
+      />
+    );
+  }
   const immersive = view === 'learn' || view === 'editor';
   const shownAppearance = appearanceDraft || appearance;
   return (

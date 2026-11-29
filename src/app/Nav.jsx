@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { LifeBuoy, LogOut, Menu, Moon, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react';
 import { t } from '../i18n.js';
+import Avatar from '../ui/Avatar.jsx';
 
 export default function Nav({ brand, view, go, user, cartCount, dark, toggleTheme, language, setLanguage, query, setQuery, signOut, canAuthor }) {
   const [open, setOpen] = useState(false);
@@ -35,6 +36,7 @@ export default function Nav({ brand, view, go, user, cartCount, dark, toggleThem
           <span>{brand.name}</span>
         </button>
         <nav className={`topnav ${open ? 'is-open' : ''}`} aria-label={t('Main')}>
+          {nav('bots', t('Chess bots'))}
           {nav('store', t('Courses'))}
           {nav('library', t('My Library'))}
           {user && nav('review', t('Practice'))}
@@ -58,7 +60,7 @@ export default function Nav({ brand, view, go, user, cartCount, dark, toggleThem
         </select>
         {user ? (
           <div className="account-menu" ref={menuRef}>
-            <button className="avatar" onClick={() => setMenu(!menu)} aria-haspopup="menu" aria-expanded={menu} title={user.name}>{user.name.slice(0, 1).toUpperCase()}</button>
+            <button className="avatar" onClick={() => setMenu(!menu)} aria-haspopup="menu" aria-expanded={menu} title={user.name}><Avatar avatar={user.avatar} seed={user.id} size={34} /></button>
             {menu && (
               <div className="menu" role="menu">
                 <div className="menu-head"><b>{user.name}</b><small>{user.email}</small></div>

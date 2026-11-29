@@ -132,21 +132,30 @@ export function ResetPage({ token, onDone }) {
 }
 
 export function ChangePassword({ notify }) {
-  const [form, setForm] = useState({ current: '', next: '' });
+  const [form, setForm] = useState({ current: '', next: '', confirm: '' });
+  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
+  const mismatch = form.confirm.length > 0 && form.confirm !== form.next;
+  const ready = form.current && form.next.length >= 8 && form.confirm === form.next;
   const submit = async event => {
     event.preventDefault();
+    if (!ready) return;
     setBusy(true);
-    try { await api('/api/auth/password', { method: 'POST', body: form }); setForm({ current: '', next: '' }); notify(t('Your password was changed.')); } catch (e) { notify(e.message); } finally { setBusy(false); }
+    try { await api('/api/auth/password', { method: 'POST', body: { current: form.current, next: form.next } }); setForm({ current: '', next: '', confirm: '' }); notify(t('Your password was changed.')); } catch (e) { notify(e.message); } finally { setBusy(false); }
   };
+  const type = show ? 'text' : 'password';
   return (
-    <form className="panel stack" onSubmit={submit}>
-      <h3>{t('Change password')}</h3>
-      <div className="field-row">
-        <label className="field"><span className="field-label">{t('Current password')}</span><input className="input" type="password" autoComplete="current-password" dir="ltr" value={form.current} onChange={e => setForm({ ...form, current: e.target.value })} /></label>
-        <label className="field"><span className="field-label">{t('New password')}</span><input className="input" type="password" required minLength={8} autoComplete="new-password" dir="ltr" value={form.next} onChange={e => setForm({ ...form, next: e.target.value })} /></label>
+    <form className="panel account-section" onSubmit={submit}>
+      <header><h2>{t('Password')}</h2><p className="muted small">{t('Use at least 8 characters. You stay signed in on this device after changing it.')}</p></header>
+      <label className="field"><span className="field-label">{t('Current password')}</span><input className="input" type={type} autoComplete="current-password" dir="ltr" value={form.current} onChange={e => setForm({ ...form, current: e.target.value })} /></label>
+      <label className="field"><span className="field-label">{t('New password')}</span><input className="input" type={type} minLength={8} autoComplete="new-password" dir="ltr" value={form.next} onChange={e => setForm({ ...form, next: e.target.value })} />
+        {form.next && form.next.length < 8 && <span className="field-hint">{t('{n} more characters needed.', { n: 8 - form.next.length })}</span>}</label>
+      <label className="field"><span className="field-label">{t('Repeat the new password')}</span><input className="input" type={type} autoComplete="new-password" dir="ltr" value={form.confirm} aria-invalid={mismatch} onChange={e => setForm({ ...form, confirm: e.target.value })} />
+        {mismatch && <span className="field-error">{t('The two new passwords are different.')}</span>}</label>
+      <div className="account-actions">
+        <label className="check"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} /> {t('Show passwords')}</label>
+        <button className="btn btn-primary" disabled={busy || !ready}>{busy ? t('Saving…') : t('Change password')}</button>
       </div>
-      <div><button className="btn" disabled={busy || form.next.length < 8}>{t('Change password')}</button></div>
     </form>
   );
 }

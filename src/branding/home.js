@@ -1,4 +1,5 @@
 import { validateExercise } from '../chess/exercise.js';
+import { HERO_FONTS, HERO_FONTS_AR, HERO_SIZE } from './heroFonts.js';
 
 export const HOME_TARGETS = {
   store: 'Course catalogue',
@@ -8,16 +9,17 @@ export const HOME_TARGETS = {
   review: 'Practice',
   start: 'Getting started (course finder)',
   help: 'Help and support',
+  bots: 'Chess bots',
 };
 
 export const DEFAULT_HOME = Object.freeze({
-  title: 'Chess books you can *play*.',
-  subtitle: 'Read the explanation, then make the move yourself. Every lesson answers your moves, right and wrong, the way a good coach would.',
-  primaryLabel: 'Browse the courses',
-  primaryTarget: 'store',
-  secondaryLabel: 'Create a free account',
-  secondaryTarget: 'signup',
-  showPuzzle: true,
+  title: 'Play the player, not the engine.',
+  subtitle: 'Give us any Lichess or Chess.com username. We study their games and build a bot that opens, attacks and slips up the way they do.',
+  primaryLabel: 'Make an Action',
+  primaryTarget: 'bots',
+  secondaryLabel: 'Browse the courses',
+  secondaryTarget: 'store',
+  showPuzzle: false,
   puzzle: {
     title: 'Try it: White to play',
     explanation: 'Every book here is interactive. Find the strongest move for White.',
@@ -115,6 +117,10 @@ function sectionContent(type, d) {
       title: text(d.title, 'Hero headline', 160), subtitle: text(d.subtitle, 'Hero introduction', 600),
       primary: button(d.primary, 'Hero main button'), secondary: button(d.secondary, 'Hero second button'),
       showPuzzle: d.showPuzzle !== false,
+      imageMotion: d.imageMotion !== false,
+      headlineFont: Object.hasOwn(HERO_FONTS, d.headlineFont) ? d.headlineFont : 'default',
+      headlineFontAr: Object.hasOwn(HERO_FONTS_AR, d.headlineFontAr) ? d.headlineFontAr : 'default',
+      headlineSize: clamp(d.headlineSize, HERO_SIZE.min, HERO_SIZE.max, HERO_SIZE.default),
     };
     case 'slider': {
       const slides = Array.isArray(d.slides) ? d.slides.slice(0, 12) : [];
@@ -165,6 +171,8 @@ export function defaultSections(home = DEFAULT_HOME) {
       primary: { label: home.primaryLabel, target: home.primaryTarget },
       secondary: { label: home.secondaryLabel, target: home.secondaryTarget },
       showPuzzle: home.showPuzzle !== false,
+      imageMotion: true,
+      headlineFont: 'default', headlineFontAr: 'default', headlineSize: HERO_SIZE.default,
     } },
     { id: 'shelf', type: 'courses', hidden: false, style: normalizeStyle({ paddingY: 32 }), content: { title: 'Choose your next study', subtitle: '', source: 'latest', category: '', bookIds: [], limit: 8, showAllLink: true } },
     { id: 'how', type: 'features', hidden: false, style: normalizeStyle({ paddingY: 32 }), content: { title: '', columns: 3, items: [
@@ -192,17 +200,33 @@ export function newSection(type, index = 0) {
   return { id, type, hidden: false, style: normalizeStyle(type === 'cta' ? { align: 'center' } : {}), content };
 }
 
-export function normalizeSections(input) {
-  if (!Array.isArray(input)) throw new Error('Home page sections must be a list.');
-  if (input.length > MAX_SECTIONS) throw new Error(`The home page can have at most ${MAX_SECTIONS} sections.`);
+/**
+ * Validate a list of sections. Other pages (see pages.js) also allow one `page` section: the page's own
+ * content (the catalogue, the bot builder, ...), which can be moved and restyled but not removed or hidden.
+ */
+export function normalizeSections(input, { pageName = 'The home page', allowPage = false } = {}) {
+  if (!Array.isArray(input)) throw new Error(`${pageName} sections must be a list.`);
+  if (input.length > MAX_SECTIONS) throw new Error(`${pageName} can have at most ${MAX_SECTIONS} sections.`);
   const ids = new Set();
-  return input.map((section, index) => {
-    if (!section || typeof section !== 'object' || !Object.hasOwn(SECTION_TYPES, section.type)) throw new Error(`Home page section ${index + 1} is invalid.`);
+  let pages = 0;
+  const out = input.map((section, index) => {
+    const isPage = allowPage && section?.type === 'page';
+    if (!section || typeof section !== 'object' || (!isPage && !Object.hasOwn(SECTION_TYPES, section.type))) throw new Error(`${pageName}: section ${index + 1} is invalid.`);
+    if (isPage) {
+      pages += 1;
+      return { id: 'page', type: 'page', hidden: false, style: normalizeStyle(section.style), content: pageContent(section.content || {}) };
+    }
     let id = sectionId(section.id, index);
-    while (ids.has(id)) id = `${id}-${index}`;
+    while (ids.has(id) || id === 'page') id = `${id}-${index}`;
     ids.add(id);
     return { id, type: section.type, hidden: section.hidden === true, style: normalizeStyle(section.style), content: sectionContent(section.type, section.content || {}) };
   });
+  if (allowPage && pages !== 1) throw new Error(`${pageName} must keep its page content exactly once.`);
+  return out;
+}
+
+function pageContent(d) {
+  return { title: text(d.title, 'Page headline', 160), subtitle: text(d.subtitle, 'Page introduction', 600) };
 }
 
 /** Sections to render: the stored layout, or the default layout for older settings. */

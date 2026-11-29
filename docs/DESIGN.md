@@ -1,0 +1,47 @@
+# Chess Arena design system: "The club room"
+
+Chess Arena is a chess club you can carry: interactive books and personal bots that play like real people. The look comes from the room where serious chess is played: tournament-green baize on the tables, the brass of a mechanical clock, ivory and ebony pieces, and scoresheets written in algebraic notation. It should feel classic and calm, never like a generic SaaS template or a cream-and-serif blog.
+
+## Colour
+
+| Role | Light | Dark | Use |
+|---|---|---|---|
+| Baize | `#1e4636` | `#3f7d61` (actions) | Brand, primary buttons, the hero table, active navigation |
+| Brass | `#a7772a` | `#d2a653` | Only for "live" marks: the side to move, the current move, the bot's chosen move, focus rings. Never large fills |
+| Paper | `#f4f1ea` | `#161512` | Page background: the original warm paper, kept because it reads as classic |
+| Card | `#fffdf8` | `#21201c` | Panels and dialogs |
+| Ink | `#26231e` | `#e3ded4` | Text |
+| Muted | `#736c60` | `#9a9284` | Secondary text |
+| Board | `#e8e6cf` / `#5f8366` | `#cfcdb4` / `#4c6b55` | Light / dark squares: a tournament vinyl board |
+
+Status colours (good, bad, warning) stay as they were, and charts keep their own validated palette.
+
+## Type
+
+- **Display:** Libre Caslon Display (Latin) and Amiri (Arabic). The typefaces of old chess books. Used only for large headlines (28px and up).
+- **Hero headline:** Libre Baskerville Regular (Amiri Regular in Arabic): the classic book face of old chess books, elegant without weight. Home hero headline only. Admins can pick another headline font (English and Arabic separately) and a size from 60% to 150% in Site settings → Home page → Hero.
+- **Reading:** Libre Caslon Text and Amiri for lesson prose and section headings.
+- **Interface:** IBM Plex Sans and IBM Plex Sans Arabic, one family designed for both scripts, so English and Arabic screens feel the same.
+- Sentence case everywhere. No all-caps labels, no letter-spaced eyebrows.
+- Moves are written in algebraic notation with tabular figures, like a scoresheet.
+
+## The game room
+
+The bot Play tab is always a warm charcoal room (`#1a1916`, panels `#23211d`), in both site themes, so the green and cream board is the brightest thing on screen. Brass marks whose turn it is and the selected option. There is one strong button per state (Play, New game). The board sits at the start of the row and is resized from its corner; the panel next to it is as tall as the board.
+
+## Shape and depth
+
+- Radii: 4px for controls, 8px for panels. The board frame is square-cornered.
+- One shadow for raised panels; the board gets its own deeper shadow, as an object on a table.
+- Hairline borders separate content. No gradient washes or glow blobs.
+
+## Motion
+
+- One orchestrated moment per page. Home: a still hero image with a slow drift and a passing light (editable in Site settings). Bots page: a classic game replays itself on the hero board. Before each move, faint arrows show the moves considered, then the chosen move turns brass and the piece glides. That is the product (a bot choosing like a person), shown, not described.
+- Nothing else animates on load. Motion elsewhere only answers an action.
+- With reduced motion, the board shows a still position from the game.
+
+## Writing
+
+- Plain, specific, user-facing words. Buttons say what happens.
+- No chips like "New · X", no arrows appended to button text, no single italic word in a headline.

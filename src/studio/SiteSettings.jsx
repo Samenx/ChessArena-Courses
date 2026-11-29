@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle, ArrowDown, ArrowUp, Coins, Copy, Eye, EyeOff, Image as ImageIcon, KeyRound, LayoutTemplate, LifeBuoy, Paintbrush, PanelBottom, Plus, Shapes, Trash2, Users } from 'lucide-react';
+import { HERO_FONTS, HERO_FONTS_AR, HERO_SIZE } from '../branding/heroFonts.js';
+import { defaultPageSections, EDITABLE_PAGES, PAGE_FIELD_LABELS, pageSections } from '../branding/pages.js';
+import { AlertCircle, ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Coins, Copy, Eye, EyeOff, Files, Image as ImageIcon, KeyRound, LayoutTemplate, LifeBuoy, Paintbrush, PanelBottom, Plus, Shapes, Trash2, Users } from 'lucide-react';
 import { api, enc, uploadFile } from '../app/api.js';
 import { COURSE_SOURCES, DEFAULT_HOME, HOME_TARGETS, homeSections, newSection, SECTION_TYPES, VISIBILITY } from '../branding/home.js';
 import { DEFAULT_FAQ } from '../branding/support.js';
@@ -64,8 +66,22 @@ function ColorField({ label, value, onChange, fallback = '#ffffff' }) {
   );
 }
 
-function StyleEditor({ style, onChange, setError }) {
+function StyleEditor({ style, onChange, setError, pageBlock = false }) {
   const set = patch => onChange({ ...style, ...patch });
+  if (pageBlock) {
+    // The page's own content keeps its layout; only what sits behind it and the space around it change.
+    return (
+      <div className="builder-style">
+        <div className="field-row">
+          <ColorField label="Background colour" value={style.background} onChange={background => set({ background })} />
+          <ColorField label="Text colour" value={style.color} onChange={color => set({ color })} fallback="#26231e" />
+        </div>
+        <ImageField label="Background image" value={style.backgroundImage} onChange={backgroundImage => set({ backgroundImage })} setError={setError} />
+        {style.backgroundImage && <Range label="Darken the image" value={style.overlay} min={0} max={90} unit="%" onChange={overlay => set({ overlay })} />}
+        <Range label="Extra space above and below" value={style.paddingY} min={0} max={200} onChange={paddingY => set({ paddingY })} />
+      </div>
+    );
+  }
   return (
     <div className="builder-style">
       <div className="field-row">
@@ -96,21 +112,50 @@ function StyleEditor({ style, onChange, setError }) {
   );
 }
 
-function ContentEditor({ section, onChange, books, setError, homeDraft, setHome, puzzleKey }) {
+function ContentEditor({ section, onChange, books, setError, homeDraft, setHome, puzzleKey, pageInfo }) {
   const c = section.content;
   const set = patch => onChange({ ...section, content: { ...c, ...patch } });
   const published = books.filter(book => book.status === 'published');
   switch (section.type) {
+    case 'page': {
+      const fields = pageInfo?.fields || [];
+      return (
+        <>
+          <p className="field-hint"><b>{pageInfo?.name}</b>: {pageInfo?.block}. It always stays on the page; move it with the arrows to put your sections above or below it.</p>
+          {fields.map(name => (
+            <label key={name} className="field"><span className="field-label">{PAGE_FIELD_LABELS[name]} <i>leave empty for the original</i></span>
+              {name === 'subtitle'
+                ? <AutoTextarea value={c[name] || ''} onChange={value => set({ [name]: value })} rows={3} />
+                : <input className="input" maxLength={160} value={c[name] || ''} onChange={e => set({ [name]: e.target.value })} dir="auto" />}
+            </label>
+          ))}
+          {!fields.length && <p className="field-hint">This page’s own wording isn’t editable here. Add a Hero banner or Text block above it for your own words.</p>}
+        </>
+      );
+    }
     case 'hero': {
       const puzzleStep = { id: 'home-puzzle', type: 'exercise', ...homeDraft.puzzle };
       return (
         <>
-          <label className="field"><span className="field-label">Headline</span><input className="input input-lg" maxLength={160} value={c.title} onChange={e => set({ title: e.target.value })} dir="auto" /><span className="field-hint">Wrap a word in *asterisks* to set it in the accent colour.</span></label>
+          <label className="field"><span className="field-label">Headline</span><input className="input input-lg" maxLength={160} value={c.title} onChange={e => set({ title: e.target.value })} dir="auto" /></label>
           <label className="field"><span className="field-label">Introduction</span><AutoTextarea value={c.subtitle} onChange={subtitle => set({ subtitle })} rows={2} /></label>
           <ButtonFields label="Main button" value={c.primary} onChange={primary => set({ primary })} books={published} />
           <ButtonFields label="Second button" value={c.secondary} onChange={secondary => set({ secondary })} books={published} />
           <label className="check"><input type="checkbox" checked={c.showPuzzle} onChange={e => set({ showPuzzle: e.target.checked })} /> Show the interactive puzzle next to the text</label>
-          {c.showPuzzle && (
+          <div className="field-row">
+            <label className="field"><span className="field-label">Headline font</span>
+              <select className="select" value={c.headlineFont || 'default'} onChange={e => set({ headlineFont: e.target.value })}>{Object.entries(HERO_FONTS).map(([key, font]) => <option key={key} value={key}>{font.name}</option>)}</select>
+            </label>
+            <label className="field"><span className="field-label">Arabic headline font</span>
+              <select className="select" value={c.headlineFontAr || 'default'} onChange={e => set({ headlineFontAr: e.target.value })}>{Object.entries(HERO_FONTS_AR).map(([key, font]) => <option key={key} value={key}>{font.name}</option>)}</select>
+            </label>
+          </div>
+          <Range label="Headline size" value={c.headlineSize || HERO_SIZE.default} min={HERO_SIZE.min} max={HERO_SIZE.max} step={5} unit="%" onChange={headlineSize => set({ headlineSize })} />
+          <p className="field-hint">The size scales with the screen, so 100% is the standard size on every device. It changes the headline only.</p>
+          {!c.showPuzzle && <label className="check"><input type="checkbox" checked={c.imageMotion !== false} onChange={e => set({ imageMotion: e.target.checked })} /> Animate the hero (floating 3D pieces, or a slow drift on your own image)</label>}
+          {!c.showPuzzle && <p className="field-hint">Without a <b>Hero image</b>, the first hero shows floating 3D chess pieces. Upload an image there to show it instead.</p>}
+          {c.showPuzzle && !setHome && <p className="field-hint">The puzzle is shared with the home page; edit it in <b>Home page</b>.</p>}
+          {c.showPuzzle && setHome && (
             <details className="puzzle-settings">
               <summary>Edit the puzzle <span className="muted small">(shared by every hero that shows it)</span></summary>
               <button className="btn btn-quiet btn-sm" onClick={() => { if (window.confirm('Replace the puzzle with the original back-rank mate?')) setHome({ puzzle: DEFAULT_HOME.puzzle }, true); }}>Restore the original puzzle</button>
@@ -231,19 +276,15 @@ function ContentEditor({ section, onChange, books, setError, homeDraft, setHome,
   }
 }
 
-/** WordPress-style home page builder: sections you add, reorder, hide, restyle and preview live. */
-function HomeBuilder({ home, homeDraft, setHomeDraft, saveHome, heroImage, books, user }) {
+/** WordPress-style page builder: sections you add, reorder, hide, restyle and preview live. Shared by the home page and Pages. */
+function SectionBuilder({ heading, intro, publishLabel, sections, setSections, changed, onPublish, onDiscard, editorProps, previewHome, pageInfo, heroImage, books, user, head }) {
   const [selectedId, setSelectedId] = useState(null);
   const [tab, setTab] = useState('content');
   const [adding, setAdding] = useState('');
   const [error, setError] = useState('');
-  const [puzzleKey, setPuzzleKey] = useState(0);
   const [device, setDevice] = useState('desktop');
-  const sections = homeSections(homeDraft);
   const selected = sections.find(section => section.id === selectedId) || null;
-  const changed = JSON.stringify(home) !== JSON.stringify(homeDraft);
-  const setSections = next => setHomeDraft({ ...homeDraft, sections: next });
-  const setHome = (patch, resetPuzzle = false) => { setHomeDraft({ ...homeDraft, sections, ...patch }); if (resetPuzzle) setPuzzleKey(k => k + 1); };
+  const labelOf = section => (section.type === 'page' ? 'Page content' : SECTION_TYPES[section.type]);
   const update = next => setSections(sections.map(section => (section.id === next.id ? next : section)));
   const move = (index, dir) => { const next = sections.slice(); const target = index + dir; if (target < 0 || target >= next.length) return; [next[index], next[target]] = [next[target], next[index]]; setSections(next); };
   const add = type => {
@@ -259,7 +300,7 @@ function HomeBuilder({ home, homeDraft, setHomeDraft, saveHome, heroImage, books
     setSelectedId(copy.id);
   };
   const remove = section => {
-    if (!window.confirm(`Delete the “${SECTION_TYPES[section.type]}” section?`)) return;
+    if (!window.confirm(`Delete the “${labelOf(section)}” section?`)) return;
     setSections(sections.filter(item => item.id !== section.id));
     setSelectedId(null);
   };
@@ -267,32 +308,36 @@ function HomeBuilder({ home, homeDraft, setHomeDraft, saveHome, heroImage, books
 
   return (
     <section className="panel builder">
+      {head}
       <header className="panel-head">
-        <div><h3>Home page builder</h3><p className="muted small">Add sections, drag them in order with the arrows, change their colours and sizes, and see the result live. Click a section in the preview to edit it.</p></div>
+        <div><h3>{heading}</h3><p className="muted small">{intro}</p></div>
         <span className="inline-form">
-          {changed && <button className="btn btn-quiet btn-sm" onClick={() => { setHomeDraft(home); setPuzzleKey(k => k + 1); }}>Discard changes</button>}
-          <button className="btn btn-primary" disabled={!changed} onClick={saveHome}>Publish home page</button>
+          {changed && <button className="btn btn-quiet btn-sm" onClick={onDiscard}>Discard changes</button>}
+          <button className="btn btn-primary" disabled={!changed} onClick={onPublish}>{publishLabel}</button>
         </span>
       </header>
       {error && <p className="field-error">{error}</p>}
       <div className="builder-grid">
         <aside className="builder-outline">
           <ol>
-            {sections.map((section, index) => (
-              <li key={section.id} className={`${selectedId === section.id ? 'is-selected' : ''} ${section.hidden ? 'is-hidden' : ''}`}>
-                <button className="builder-outline-label" onClick={() => setSelectedId(section.id)}>
-                  <span className="outline-num">{index + 1}</span>
-                  <span><b>{SECTION_TYPES[section.type]}</b><small className="muted">{section.content.title || section.content.slides?.[0]?.title || (section.style.visibility !== 'all' ? VISIBILITY[section.style.visibility] : '')}</small></span>
-                </button>
-                <span className="outline-tools">
-                  <button className="icon-btn icon-btn-sm" onClick={() => move(index, -1)} disabled={!index} aria-label="Move up"><ArrowUp size={13} /></button>
-                  <button className="icon-btn icon-btn-sm" onClick={() => move(index, 1)} disabled={index === sections.length - 1} aria-label="Move down"><ArrowDown size={13} /></button>
-                  <button className="icon-btn icon-btn-sm" onClick={() => update({ ...section, hidden: !section.hidden })} aria-label={section.hidden ? 'Show section' : 'Hide section'} title={section.hidden ? 'Hidden — click to show' : 'Hide'}>{section.hidden ? <EyeOff size={13} /> : <Eye size={13} />}</button>
-                  <button className="icon-btn icon-btn-sm" onClick={() => duplicate(section)} aria-label="Duplicate"><Copy size={13} /></button>
-                  <button className="icon-btn icon-btn-sm danger-text" onClick={() => remove(section)} aria-label="Delete"><Trash2 size={13} /></button>
-                </span>
-              </li>
-            ))}
+            {sections.map((section, index) => {
+              const own = section.type === 'page';
+              return (
+                <li key={section.id} className={`${selectedId === section.id ? 'is-selected' : ''} ${section.hidden ? 'is-hidden' : ''} ${own ? 'is-page' : ''}`}>
+                  <button className="builder-outline-label" onClick={() => setSelectedId(section.id)}>
+                    <span className="outline-num">{index + 1}</span>
+                    <span><b>{labelOf(section)}</b><small className="muted">{own ? pageInfo?.name : section.content.title || section.content.slides?.[0]?.title || (section.style.visibility !== 'all' ? VISIBILITY[section.style.visibility] : '')}</small></span>
+                  </button>
+                  <span className="outline-tools">
+                    <button className="icon-btn icon-btn-sm" onClick={() => move(index, -1)} disabled={!index} aria-label="Move up"><ArrowUp size={13} /></button>
+                    <button className="icon-btn icon-btn-sm" onClick={() => move(index, 1)} disabled={index === sections.length - 1} aria-label="Move down"><ArrowDown size={13} /></button>
+                    {!own && <button className="icon-btn icon-btn-sm" onClick={() => update({ ...section, hidden: !section.hidden })} aria-label={section.hidden ? 'Show section' : 'Hide section'} title={section.hidden ? 'Hidden — click to show' : 'Hide'}>{section.hidden ? <EyeOff size={13} /> : <Eye size={13} />}</button>}
+                    {!own && <button className="icon-btn icon-btn-sm" onClick={() => duplicate(section)} aria-label="Duplicate"><Copy size={13} /></button>}
+                    {!own && <button className="icon-btn icon-btn-sm danger-text" onClick={() => remove(section)} aria-label="Delete"><Trash2 size={13} /></button>}
+                  </span>
+                </li>
+              );
+            })}
           </ol>
           <div className="builder-add">
             <select className="select" value={adding} onChange={e => { if (e.target.value) add(e.target.value); }} aria-label="Add a section">
@@ -307,8 +352,8 @@ function HomeBuilder({ home, homeDraft, setHomeDraft, saveHome, heroImage, books
                 <button role="tab" aria-selected={tab === 'style'} className={tab === 'style' ? 'is-on' : ''} onClick={() => setTab('style')}>Style</button>
               </div>
               {tab === 'content'
-                ? <ContentEditor section={selected} onChange={update} books={books} setError={setError} homeDraft={homeDraft} setHome={setHome} puzzleKey={puzzleKey} />
-                : <StyleEditor style={selected.style} onChange={style => update({ ...selected, style })} setError={setError} />}
+                ? <ContentEditor section={selected} onChange={update} books={books} setError={setError} pageInfo={pageInfo} {...editorProps} />
+                : <StyleEditor style={selected.style} onChange={style => update({ ...selected, style })} setError={setError} pageBlock={selected.type === 'page'} />}
             </div>
           )}
         </aside>
@@ -319,7 +364,7 @@ function HomeBuilder({ home, homeDraft, setHomeDraft, saveHome, heroImage, books
           </div>
           <div className={`builder-preview is-${device}`}>
             <HomeSections
-              home={{ ...homeDraft, sections }}
+              home={{ ...previewHome, sections }}
               books={books}
               user={user}
               owned={ownedPreview}
@@ -328,6 +373,7 @@ function HomeBuilder({ home, homeDraft, setHomeDraft, saveHome, heroImage, books
               continueBook={() => {}}
               renderCard={book => <div key={book.id} className="book-card is-static"><BookCover book={book} /><span className="book-card-body"><b className="book-card-title">{book.title}</b><span className="book-card-author">{book.author}</span></span></div>}
               preview
+              pageInfo={pageInfo}
               selectedId={selectedId}
               onSelect={id => { setSelectedId(id); }}
             />
@@ -335,6 +381,80 @@ function HomeBuilder({ home, homeDraft, setHomeDraft, saveHome, heroImage, books
         </div>
       </div>
     </section>
+  );
+}
+
+function HomeBuilder({ home, homeDraft, setHomeDraft, saveHome, heroImage, books, user }) {
+  const [puzzleKey, setPuzzleKey] = useState(0);
+  const sections = homeSections(homeDraft);
+  const setHome = (patch, resetPuzzle = false) => { setHomeDraft({ ...homeDraft, sections, ...patch }); if (resetPuzzle) setPuzzleKey(k => k + 1); };
+  return (
+    <SectionBuilder
+      heading="Home page builder" publishLabel="Publish home page"
+      intro="Add sections, drag them in order with the arrows, change their colours and sizes, and see the result live. Click a section in the preview to edit it."
+      sections={sections} setSections={next => setHomeDraft({ ...homeDraft, sections: next })}
+      changed={JSON.stringify(home) !== JSON.stringify(homeDraft)}
+      onPublish={saveHome} onDiscard={() => { setHomeDraft(home); setPuzzleKey(k => k + 1); }}
+      editorProps={{ homeDraft, setHome, puzzleKey }} previewHome={homeDraft}
+      heroImage={heroImage} books={books} user={user}
+    />
+  );
+}
+
+/** Site settings → Pages: a menu of the application's pages; each opens the same builder as the home page. */
+function PagesSettings({ pages, savePages, home, heroImage, books, user }) {
+  const [open, setOpen] = useState('');
+  const [drafts, setDrafts] = useState({});
+  const sectionsOf = key => drafts[key] || pageSections(pages, key);
+  const changedKey = key => Boolean(drafts[key]) && JSON.stringify(drafts[key]) !== JSON.stringify(pageSections(pages, key));
+  const publish = async key => {
+    const next = { ...pages, [key]: { sections: drafts[key] } };
+    if (await savePages(next)) setDrafts(old => { const copy = { ...old }; delete copy[key]; return copy; });
+  };
+  const reset = key => {
+    if (!window.confirm(`Remove every section you added to “${EDITABLE_PAGES[key].name}” and show only its own content?`)) return;
+    setDrafts(old => ({ ...old, [key]: defaultPageSections() }));
+  };
+
+  if (!open) {
+    return (
+      <section className="panel">
+        <header className="panel-head"><div><h3>Pages</h3><p className="muted small">Every page of the site. Open one to add banners, text, images, course shelves and more above or below its own content, just like the home page.</p></div></header>
+        <ul className="pages-menu">
+          {Object.entries(EDITABLE_PAGES).map(([key, page]) => {
+            const count = pageSections(pages, key).length - 1;
+            return (
+              <li key={key}>
+                <button type="button" onClick={() => setOpen(key)}>
+                  <span><b>{page.name}</b><small className="muted">{page.block}</small></span>
+                  <span className="pages-menu-meta">{changedKey(key) ? 'Unpublished changes' : count ? `${count} added section${count === 1 ? '' : 's'}` : 'Original'}</span>
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    );
+  }
+  const page = EDITABLE_PAGES[open];
+  return (
+    <SectionBuilder
+      key={open}
+      head={(
+        <div className="pages-back">
+          <button className="btn btn-quiet btn-sm" onClick={() => setOpen('')}><ChevronLeft size={15} /> All pages</button>
+          <button className="btn btn-quiet btn-sm" onClick={() => reset(open)}>Reset to original</button>
+        </div>
+      )}
+      heading={page.name} publishLabel="Publish page"
+      intro="The dashed block is the page’s own content: move it, add sections around it, and change its background and spacing. Click a section in the preview to edit it."
+      sections={sectionsOf(open)} setSections={next => setDrafts(old => ({ ...old, [open]: next }))}
+      changed={changedKey(open)}
+      onPublish={() => publish(open)} onDiscard={() => setDrafts(old => { const copy = { ...old }; delete copy[open]; return copy; })}
+      editorProps={{ homeDraft: home, setHome: null, puzzleKey: 0 }} previewHome={home}
+      pageInfo={page} heroImage={heroImage} books={books} user={user}
+    />
   );
 }
 
@@ -553,6 +673,7 @@ function CurrencySettings({ currency, saveCurrency }) {
 const SETTINGS_NAV = [
   { group: 'Site', items: [
     { key: 'home', label: 'Home page', icon: LayoutTemplate },
+    { key: 'pages', label: 'Pages', icon: Files },
     { key: 'brand', label: 'Logo and brand', icon: Shapes },
     { key: 'hero', label: 'Hero image', icon: ImageIcon },
     { key: 'backgrounds', label: 'Backgrounds', icon: Paintbrush },
@@ -566,7 +687,7 @@ const SETTINGS_KEYS = SETTINGS_NAV.flatMap(group => group.items.map(item => item
 const readSection = () => { try { const v = localStorage.getItem('chessarena-site-section'); return SETTINGS_KEYS.includes(v) ? v : 'home'; } catch { return 'home'; } };
 
 /** Admin-only site settings: a side menu of sections, one shown at a time. */
-export default function SiteSettings({ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, appearance, setAppearanceDraft, saveAppearance, footer, saveFooter, currency, saveCurrency, books = [], user, notify }) {
+export default function SiteSettings({ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, appearance, setAppearanceDraft, saveAppearance, footer, saveFooter, currency, saveCurrency, pages = {}, savePages, books = [], user, notify }) {
   const [error, setError] = useState('');
   const [links, setLinks] = useState({});
   const [section, setSection] = useState(readSection);
@@ -614,6 +735,8 @@ export default function SiteSettings({ heroDraft, setHeroDraft, saveHero, heroIm
       <div className="settings-body">
         {error && <p className="field-error">{error}</p>}
 
+        {pane('pages', <PagesSettings pages={pages} savePages={savePages} home={home} heroImage={heroImage} books={books} user={user} />)}
+
         {pane('home', <HomeBuilder home={home} homeDraft={homeDraft} setHomeDraft={setHomeDraft} saveHome={saveHome} heroImage={heroImage} books={books} user={user} />)}
 
         {pane('brand', (
@@ -637,11 +760,12 @@ export default function SiteSettings({ heroDraft, setHeroDraft, saveHero, heroIm
 
         {pane('hero', (
           <section className="panel">
-            <header className="panel-head"><div><h3>Hero image</h3><p className="muted small">Used behind the first hero banner on the home page when that section has no background image of its own.</p></div></header>
-            {(heroDraft || heroImage) && <img className="hero-wide" src={heroDraft || heroImage} alt="" />}
+            <header className="panel-head"><div><h3>Hero image</h3><p className="muted small">The picture beside the headline at the top of the home page. A tall or square image works best (for example 1200 × 1200). Leave it empty to show the floating 3D chess pieces.</p></div></header>
+            <img className="hero-preview" src={heroDraft || heroImage || '/hero-pieces.svg'} alt="Hero image preview" />
             <div className="inline-form">
               <input className="input" value={heroDraft} onChange={e => setHeroDraft(e.target.value)} placeholder="Image URL, or upload" />
               <label className="btn">Upload<input hidden type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={e => upload(e.target.files?.[0], setHeroDraft)} /></label>
+              {(heroDraft || heroImage) && <button className="btn btn-quiet" onClick={() => setHeroDraft('')}>Use the 3D pieces instead</button>}
               <button className="btn btn-primary" onClick={saveHero}>Save</button>
             </div>
           </section>

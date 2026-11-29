@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { heroHeadlineStyle } from '../branding/heroFonts.js';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { homeSections } from '../branding/home.js';
 import { categoriesOf } from '../courses/metadata.js';
 import { recommendBooks } from '../courses/recommend.js';
@@ -7,6 +8,7 @@ import { t, tDeep } from '../i18n.js';
 import ExerciseStep from '../reader/ExerciseStep.jsx';
 import Prose, { InlineText } from '../ui/Prose.jsx';
 import { BookCover, EmptyState, Progress } from '../ui/common.jsx';
+import HeroStage from './HeroStage.jsx';
 
 /** CSS variables and spacing for one section, from its style settings. */
 export function sectionStyle(style = {}, fallbackImage = '') {
@@ -33,7 +35,7 @@ export function sectionStyle(style = {}, fallbackImage = '') {
 
 function ActionButton({ button, follow, primary = false, large = true }) {
   if (!button?.label) return null;
-  return <button className={`btn ${primary ? 'btn-primary' : ''} ${large ? 'btn-lg' : ''}`} onClick={() => follow(button.target)}>{button.label}{primary && <ArrowRight size={17} className="flip-rtl" />}</button>;
+  return <button className={`btn ${primary ? 'btn-primary' : ''} ${large ? 'btn-lg' : ''}`} onClick={() => follow(button.target)}>{button.label}</button>;
 }
 
 function Slider({ content, follow }) {
@@ -84,7 +86,7 @@ function CourseShelf({ content, books, prefs, follow, renderCard }) {
       {(content.title || content.showAllLink) && (
         <header className="section-head">
           <div>{content.title && <h2 dir="auto">{content.title}</h2>}{content.subtitle && <p className="muted" dir="auto">{content.subtitle}</p>}</div>
-          {content.showAllLink && <button className="link" onClick={() => follow('store')}>{t('Browse all courses')} <ArrowRight size={14} className="flip-rtl" /></button>}
+          {content.showAllLink && <button className="link" onClick={() => follow('store')}>{t('Browse all courses')}</button>}
         </header>
       )}
       {list.length ? <div className="book-grid">{list.map(renderCard)}</div> : <EmptyState title={t('The shelves are being stocked')}>{t('New courses will appear here soon.')}</EmptyState>}
@@ -93,7 +95,7 @@ function CourseShelf({ content, books, prefs, follow, renderCard }) {
 }
 
 /** Renders the admin-built home page. Also used, unchanged, as the live preview in Site settings. */
-export default function HomeSections({ home, books, user, owned = [], progressFor = () => null, heroImage, follow, continueBook, renderCard, prefs = {}, preview = false, selectedId, onSelect }) {
+export default function HomeSections({ home, books, user, owned = [], progressFor = () => null, heroImage, follow, continueBook, renderCard, prefs = {}, preview = false, selectedId, onSelect, renderPage, pageInfo }) {
   const sections = homeSections(home).map(section => ({ ...section, content: tDeep(section.content) }));
   const puzzle = useMemo(() => ({ id: 'home-puzzle', type: 'exercise', ...tDeep(home.puzzle) }), [home.puzzle]);
   const recent = useMemo(() => owned.slice().sort((a, b) => new Date(progressFor(b.id)?.lastOpenedAt || 0) - new Date(progressFor(a.id)?.lastOpenedAt || 0))[0], [owned]);
@@ -105,14 +107,34 @@ export default function HomeSections({ home, books, user, owned = [], progressFo
         const vis = section.style?.visibility;
         if (!preview && ((vis === 'guests' && user) || (vis === 'members' && !user))) return null;
         const { content } = section;
+        if (section.type === 'page') {
+          // The page's own content (other pages only). Only a background and vertical spacing apply to it.
+          const st = section.style || {};
+          const css = { paddingBlock: st.paddingY ? `${st.paddingY}px` : undefined };
+          if (st.background) css.backgroundColor = st.background;
+          if (st.color) css.color = st.color;
+          if (st.backgroundImage) { const o = (st.overlay || 0) / 100; css.backgroundImage = `linear-gradient(rgba(0,0,0,${o}), rgba(0,0,0,${o})), url("${st.backgroundImage}")`; css.backgroundSize = 'cover'; css.backgroundPosition = 'center'; }
+          return (
+            <div key="page" className={`hs-page ${preview ? 'is-preview' : ''} ${preview && selectedId === 'page' ? 'is-selected' : ''}`} style={css} onClick={onSelect ? () => onSelect('page') : undefined}>
+              {preview
+                ? <div className="hs-page-placeholder"><b>{pageInfo?.name || 'Page content'}</b><span>{pageInfo?.block}</span>{content.title && <span className="hs-page-copy" dir="auto">“{content.title}”</span>}</div>
+                : renderPage?.(content)}
+            </div>
+          );
+        }
         let inner = null;
         let fallbackImage = '';
+        let hasScene = false;
         if (section.type === 'hero') {
-          if (firstHero) fallbackImage = heroImage || '';
+          const isFirst = firstHero;
           firstHero = false;
+          // The first hero without a puzzle shows the hero image beside the text (Site settings → Hero image).
+          const visual = isFirst && !content.showPuzzle;
+          hasScene = visual && !heroImage; // floating 3D pieces fill the whole section behind the text
+          if (isFirst && !visual) fallbackImage = heroImage || '';
           const showSecondary = content.secondary?.label && !(user && ['signup', 'signin'].includes(content.secondary.target));
           inner = (
-            <div className={`hero ${content.showPuzzle ? '' : 'hero-solo'}`}>
+            <div className={`hero ${content.showPuzzle ? '' : hasScene ? 'hero-scene' : visual ? 'hero-visual' : 'hero-solo'}`} style={heroHeadlineStyle(content)}>
               <div className="hero-copy">
                 {content.title && <h1 dir="auto"><InlineText text={content.title} /></h1>}
                 {content.subtitle && <p className="lede" dir="auto">{content.subtitle}</p>}
@@ -121,6 +143,9 @@ export default function HomeSections({ home, books, user, owned = [], progressFo
                   {showSecondary && <ActionButton button={content.secondary} follow={follow} />}
                 </div>
               </div>
+              {visual && (
+                <HeroStage image={heroImage} animate={content.imageMotion !== false} />
+              )}
               {content.showPuzzle && (
                 <div className="hero-demo">
                   <ExerciseStep step={puzzle} renderLayout={({ board, text }) => <div className="demo"><div className="demo-board">{board}</div><div className="demo-text">{text}</div></div>} />
@@ -134,7 +159,7 @@ export default function HomeSections({ home, books, user, owned = [], progressFo
             <div className="continue-strip">
               <BookCover book={recent} size="sm" />
               <div><span className="eyebrow">{t('Continue studying')}</span><b>{recent.title}</b><Progress value={progressFor(recent.id)?.progress || 0} small /></div>
-              <button className="btn btn-primary" onClick={() => continueBook(recent)}>{t('Continue')} <ArrowRight size={16} className="flip-rtl" /></button>
+              <button className="btn btn-primary" onClick={() => continueBook(recent)}>{t('Continue')}</button>
             </div>
           ) : <p className="muted small">{t('“Continue studying” appears here for signed-in learners with a course in progress.')}</p>;
         } else if (section.type === 'slider') inner = <><>{content.title && <h2 className="hs-title" dir="auto">{content.title}</h2>}</><Slider content={content} follow={follow} /></>;
@@ -164,7 +189,7 @@ export default function HomeSections({ home, books, user, owned = [], progressFo
         return (
           <section
             key={section.id}
-            className={`hs hs-${section.type} ${section.style?.background || section.style?.backgroundImage || fallbackImage ? 'has-bg' : ''} ${preview && section.hidden ? 'is-hidden-preview' : ''} ${preview && selectedId === section.id ? 'is-selected' : ''}`}
+            className={`hs hs-${section.type} ${hasScene ? 'hs-has-scene' : ''} ${section.style?.background || section.style?.backgroundImage || fallbackImage ? 'has-bg' : ''} ${preview && section.hidden ? 'is-hidden-preview' : ''} ${preview && selectedId === section.id ? 'is-selected' : ''}`}
             style={style}
             onClick={onSelect ? () => onSelect(section.id) : undefined}
           >

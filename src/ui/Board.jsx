@@ -36,7 +36,7 @@ const ring = { background: 'radial-gradient(circle, transparent 66%, var(--sq-do
  */
 export default function Board({
   fen, orientation = 'white', onMove, movable = false, lastMove = null, marks = {}, arrows = [],
-  free = false, onSquareClick, onDropOff, id, label, size = 'md', coordinates = true, sound = true,
+  free = false, onSquareClick, onDropOff, id, label, size = 'md', coordinates = true, sound = true, animation = 180,
 }) {
   const [selected, setSelected] = useState(null);
   const previousFen = useRef(fen);
@@ -108,7 +108,7 @@ export default function Board({
         customBoardStyle={{ borderRadius: '3px', boxShadow: 'var(--board-shadow)' }}
         customNotationStyle={{ fontSize: '11px', fontWeight: 600 }}
         showBoardNotation={coordinates}
-        animationDuration={180}
+        animationDuration={animation}
         areArrowsAllowed
       />
     </div>

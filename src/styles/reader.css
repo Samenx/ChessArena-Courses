@@ -26,7 +26,7 @@
 .stage-copy { display: grid; gap: 14px; align-content: start; }
 .stage-footer { margin-top: auto; padding-top: 8px; }
 .lesson-lead { font-style: italic; color: var(--ink-2); padding-bottom: 14px; border-bottom: 1px solid var(--border); }
-.step-kicker { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.step-kicker { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
 .step-title { font: 600 clamp(22px, 2.2vw, 27px)/1.2 var(--font-read); letter-spacing: -0.005em; }
 .note-card { display: grid; gap: 4px; padding: 12px 14px; border-inline-start: 3px solid var(--accent); background: var(--surface); border-radius: 0 var(--r) var(--r) 0; animation: rise 0.18s var(--ease); }
 [dir='rtl'] .note-card { border-radius: var(--r) 0 0 var(--r); }
@@ -60,7 +60,7 @@
 .finish-sub { font: italic 18px var(--font-read); color: var(--ink-2); }
 .finish-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 32px; margin: 16px 0 8px; padding: 16px 0; border-block: 1px solid var(--border); width: 100%; }
 .finish-stats div { display: grid; gap: 2px; }
-.finish-stats dt { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+.finish-stats dt { font-size: 12px; color: var(--muted); font-weight: 600; }
 .finish-stats dd { margin: 0; font: 600 22px var(--font-read); }
 .finish-actions { display: grid; gap: 10px; width: 100%; max-width: 420px; margin-top: 8px; }
 .finish-open { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }

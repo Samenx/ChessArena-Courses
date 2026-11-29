@@ -6,6 +6,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { badgeStatus } from '../src/courses/badge.js';
 import { applyPromo, describePromo, eligibleItems, normalizePromoCode, normalizePromoInput, promoProblem } from '../src/commerce/promo.js';
 import { formatMoney, normalizeCurrency } from '../src/commerce/money.js';
+import { normalizeAvatar } from '../src/ui/avatar.js';
 
 export const EVENT_NAMES = new Set([
   'visit', 'signup_view', 'signup_complete', 'signin_complete', 'onboarding_pick', 'search',
@@ -362,11 +363,19 @@ export async function handleFeatureRoute(req, res, url, ctx) {
       await client.query(`UPDATE support_requests SET status='resolved' WHERE kind='recovery' AND user_id=$1 AND status='open'`, [rows[0].user_id]);
       await client.query('COMMIT');
       await issueSession(rows[0].user_id, res);
-      const { rows: [user] } = await pool.query('SELECT id,display_name AS name,email,role FROM users WHERE id=$1', [rows[0].user_id]);
+      const { rows: [user] } = await pool.query('SELECT id,display_name AS name,email,role,avatar FROM users WHERE id=$1', [rows[0].user_id]);
       send(res, 200, { user });
     } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
     return true;
   }
+  if (method === 'PUT' && pathname === '/api/account/avatar') {
+    const user = await requireUser(req, res); if (!user) return true;
+    const avatar = normalizeAvatar((await body(req)).avatar);
+    if (!avatar) { send(res, 400, { error: 'Choose an avatar first.' }); return true; }
+    await pool.query('UPDATE users SET avatar=$2::jsonb WHERE id=$1', [user.id, JSON.stringify(avatar)]);
+    send(res, 200, { user: { ...user, avatar } }); return true;
+  }
+
   if (method === 'POST' && pathname === '/api/auth/password') {
     const user = await requireUser(req, res); if (!user) return true;
     const data = await body(req), next = String(data.next || ''), current = String(data.current || '');

@@ -4,6 +4,7 @@
  */
 export const AR_EXTRA = {
   // ---- general / navigation
+  'Loading': 'جارٍ التحميل', 'You are offline. Your progress and edits will be saved when the connection returns.': 'أنت غير متصل. سيُحفظ تقدّمك وتعديلاتك عند عودة الاتصال.',
   'continue': 'متابعة', 'steps': 'الخطوات', 'flip board': 'اقلب الرقعة',
   'Mon': 'الإثنين', 'Tue': 'الثلاثاء', 'Wed': 'الأربعاء', 'Thu': 'الخميس', 'Fri': 'الجمعة', 'Sat': 'السبت', 'Sun': 'الأحد',
   'Your learning': 'تعلّمك', '{n}-day streak': 'سلسلة {n} أيام', 'No streak yet': 'لا سلسلة بعد', 'Study today to keep it going.': 'تعلّم اليوم لتستمر السلسلة.', 'You studied today.': 'تعلّمت اليوم.', 'Solve one exercise or step to start a streak.': 'حل تمرينًا أو خطوة لتبدأ سلسلة.',

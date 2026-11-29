@@ -13,7 +13,11 @@ export async function api(url, { method = 'GET', body, signal } = {}) {
   });
   let data = null;
   try { data = await response.json(); } catch { data = null; }
-  if (!response.ok) throw new Error(t(data?.error || 'The request failed. Please try again.'));
+  if (!response.ok) {
+    const error = new Error(t(data?.error || 'The request failed. Please try again.'));
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 

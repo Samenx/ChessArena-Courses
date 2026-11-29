@@ -273,3 +273,17 @@ button.mv:hover { background: var(--sunken); }
 .prose ul, .prose ol { margin: 0; padding-inline-start: 1.4em; }
 .prose li + li { margin-top: 0.25em; }
 .prose li::marker { color: var(--muted); }
+
+/* ---- loading skeleton and offline banner */
+.sk { background: linear-gradient(90deg, var(--sunken) 0%, var(--surface-2) 50%, var(--sunken) 100%); background-size: 200% 100%; border-radius: 4px; animation: sk-sheen 1.4s ease-in-out infinite; }
+.sk-title { height: 34px; width: min(320px, 60%); margin-bottom: 12px; }
+.sk-line { height: 12px; width: 100%; max-width: 520px; margin: 8px 0; }
+.sk-short { width: 60%; }
+.sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 24px; margin-top: 28px; }
+.sk-card { display: grid; gap: 4px; }
+.sk-cover { aspect-ratio: 3 / 4; width: 100%; border-radius: 6px; }
+.sk-wide { aspect-ratio: auto; height: 320px; }
+.sk-block { display: grid; grid-template-columns: 260px 1fr; gap: 32px; margin-top: 28px; }
+@keyframes sk-sheen { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+.offline-banner { position: sticky; top: 0; z-index: 60; padding: 8px 16px; text-align: center; font-size: 14px; background: var(--warn-soft); color: var(--ink); border-bottom: 1px solid var(--border); }

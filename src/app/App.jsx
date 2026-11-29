@@ -45,6 +45,21 @@ function readLaunchParams() {
   return launch;
 }
 
+/** Placeholder shapes while the catalogue loads, so the page does not jump when it arrives. */
+function PageSkeleton({ view }) {
+  if (view === 'learn' || view === 'editor') return <div className="page loading" aria-busy="true"><span className="spinner" /></div>;
+  const cards = view === 'home' || view === 'store' || view === 'library' || view === 'start';
+  return (
+    <div className="page skeleton" aria-busy="true" aria-label={t('Loading')}>
+      <div className="sk sk-title" />
+      <div className="sk sk-line" />
+      {cards
+        ? <div className="sk-grid">{Array.from({ length: 6 }, (_, i) => <div key={i} className="sk-card"><div className="sk sk-cover" /><div className="sk sk-line" /><div className="sk sk-line sk-short" /></div>)}</div>
+        : <div className="sk-block"><div className="sk sk-cover sk-wide" /><div><div className="sk sk-line" /><div className="sk sk-line" /><div className="sk sk-line sk-short" /></div></div>}
+    </div>
+  );
+}
+
 export default function App() {
   const [clientId] = useState(getClientId);
   const [launch] = useState(readLaunchParams);
@@ -91,6 +106,7 @@ export default function App() {
   const [category, setCategory] = useState('All');
   const [level, setLevel] = useState('All');
   const [toast, setToast] = useState('');
+  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
   const [authForm, setAuthForm] = useState({ name: '', email: '', password: '' });
   const [authError, setAuthError] = useState(launch.authError);
   const [authBusy, setAuthBusy] = useState(false);
@@ -193,6 +209,11 @@ export default function App() {
       window.history.replaceState({ ...(window.history.state || {}), activeId: target.id }, '');
     }
   }, [language]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const up = () => setOnline(true), down = () => setOnline(false);
+    window.addEventListener('online', up); window.addEventListener('offline', down);
+    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
+  }, []);
   useEffect(() => { if (!toast) return undefined; const id = setTimeout(() => setToast(''), 3200); return () => clearTimeout(id); }, [toast]);
 
   // ---- navigation (with browser history) ----
@@ -437,7 +458,7 @@ export default function App() {
     go(target);
   };
   let page;
-  if (loadState === 'loading') page = <div className="page loading" aria-busy="true"><span className="spinner" /></div>;
+  if (loadState === 'loading') page = <PageSkeleton view={view} />;
   else if (loadState === 'error') page = <div className="page"><EmptyState glyph="♚" title={t('The server could not be reached')} action={<button className="btn" onClick={() => window.location.reload()}>{t('Try again')}</button>}>{t('Check your internet connection, then reload the page.')}</EmptyState></div>;
   else if (view === 'home') page = <Home {...homeProps} />;
   else if (view === 'store') page = <Catalog books={shelfBooks} query={query} setQuery={setQuery} category={category} setCategory={setCategory} level={level} setLevel={setLevel} progressFor={progressFor} openBook={openBook} go={go} />;
@@ -527,6 +548,7 @@ export default function App() {
         dark={dark} toggleTheme={() => { const next = !dark; writeStore('chessarena-theme', next ? 'dark' : 'light'); setDark(next); }}
         language={language} setLanguage={setLanguage} query={query} setQuery={setQuery} signOut={signOut}
       />
+      {!online && <div className="offline-banner" role="status">{t('You are offline. Your progress and edits will be saved when the connection returns.')}</div>}
       <main id="main" key={language}><Suspense fallback={<div className="page loading" aria-busy="true"><span className="spinner" /></div>}>{page}</Suspense></main>
       {!immersive && (
         <SiteFooter footer={footer} brand={brand} user={user} go={go} support={support} hasImage={Boolean(shownAppearance.footer.backgroundImage)} onReport={() => setReport({ bookId: null, context: view })} />

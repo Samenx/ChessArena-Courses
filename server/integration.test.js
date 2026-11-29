@@ -97,6 +97,83 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     assert.notEqual(owned, true);
   });
 
+  await t.test('CliQ checkout on WhatsApp: pending until an admin approves', async () => {
+    const clientId = `client-${Date.now()}`;
+    const course = async title => {
+      const made = await call('POST', '/api/books', { cookie: admin, body: { title, price: 10, status: 'draft' } });
+      const bookId = encodeURIComponent(made.data.id);
+      await call('POST', `/api/books/${bookId}/lessons`, { cookie: admin, body: { title: 'L', body: 'Paid', content: [{ type: 'text', text: 'Paid' }] } });
+      await call('PATCH', `/api/books/${bookId}`, { cookie: admin, body: { status: 'published' } });
+      return made.data.id;
+    };
+    const owns = async bookId => (await call('GET', '/api/books', { cookie: student })).data.find(item => item.id === bookId).owned === true;
+    const addToCart = async bookId => assert.equal((await call('POST', '/api/cart', { cookie: student, body: { clientId, bookId } })).status, 200);
+    const [first, second, third] = [await course('Pay A'), await course('Pay B'), await course('Pay C')];
+
+    // no WhatsApp number: paid checkout stays off
+    await addToCart(first);
+    assert.equal((await call('POST', '/api/orders', { cookie: student, body: { clientId } })).status, 503);
+    assert.equal(await owns(first), false);
+
+    // only admins manage payments
+    assert.equal((await call('PUT', '/api/admin/payments/settings', { cookie: student, body: { whatsapp: '+962791234567' } })).status, 403);
+    assert.equal((await call('GET', '/api/admin/payments', { cookie: student })).status, 403);
+    assert.equal((await call('PUT', '/api/admin/payments/settings', { cookie: admin, body: { whatsapp: '123' } })).status, 400);
+    assert.equal((await call('PUT', '/api/admin/payments/settings', { cookie: admin, body: { whatsapp: '+962 79 123 4567' } })).data.whatsapp, '962791234567');
+    assert.equal((await call('GET', '/api/settings')).data.payments.whatsapp, '962791234567');
+
+    // checkout creates a pending order with a WhatsApp link, and grants nothing yet
+    const placed = await call('POST', '/api/orders', { cookie: student, body: { clientId, language: 'ar' } });
+    assert.equal(placed.status, 201);
+    assert.equal(placed.data.pending, true);
+    assert.match(placed.data.reference, /^CA-[A-Z0-9]{5}$/);
+    assert.equal(placed.data.total, 10);
+    assert.ok(placed.data.whatsappUrl.startsWith('https://wa.me/962791234567?text='));
+    assert.ok(decodeURIComponent(placed.data.whatsappUrl).includes(placed.data.reference));
+    assert.equal(await owns(first), false);
+    assert.deepEqual((await call('GET', `/api/cart?clientId=${clientId}`, { cookie: student })).data, []);
+    const mine = (await call('GET', '/api/orders', { cookie: student })).data.find(o => o.reference === placed.data.reference);
+    assert.equal(mine.status, 'pending_payment');
+
+    // the admin finds it by reference, approves once, and the course unlocks
+    const listed = await call('GET', `/api/admin/payments?q=${placed.data.reference}`, { cookie: admin });
+    assert.equal(listed.data.length, 1);
+    const orderId = listed.data[0].id;
+    assert.equal((await call('POST', `/api/admin/payments/${orderId}/approve`, { cookie: student })).status, 403);
+    assert.equal((await call('POST', `/api/admin/payments/${orderId}/approve`, { cookie: admin })).status, 200);
+    assert.equal((await call('POST', `/api/admin/payments/${orderId}/approve`, { cookie: admin })).status, 409);
+    assert.equal((await call('POST', `/api/admin/payments/${orderId}/reject`, { cookie: admin })).status, 409);
+    assert.equal(await owns(first), true);
+
+    // a rejected order grants nothing
+    await addToCart(second);
+    const rejected = await call('POST', '/api/orders', { cookie: student, body: { clientId } });
+    const rejectedId = (await call('GET', `/api/admin/payments?q=${rejected.data.reference}`, { cookie: admin })).data[0].id;
+    assert.equal((await call('POST', `/api/admin/payments/${rejectedId}/reject`, { cookie: admin })).status, 200);
+    assert.equal(await owns(second), false);
+    assert.equal((await call('GET', `/api/admin/payments?status=cancelled&q=${rejected.data.reference}`, { cookie: admin })).data.length, 1);
+
+    // a promo lowers the total, and is only counted as used once the order is approved
+    const code = `HALF${Date.now() % 100000}`;
+    assert.equal((await call('POST', '/api/admin/promos', { cookie: admin, body: { code, type: 'percent', value: 50 } })).status, 201);
+    await addToCart(third);
+    const discounted = await call('POST', '/api/orders', { cookie: student, body: { clientId, promoCode: code } });
+    assert.equal(discounted.data.total, 5);
+    const usedCount = async () => (await call('GET', '/api/admin/promos', { cookie: admin })).data.find(p => p.code === code).usedCount;
+    assert.equal(await usedCount(), 0);
+    const discountedId = (await call('GET', `/api/admin/payments?q=${discounted.data.reference}`, { cookie: admin })).data[0].id;
+    await call('POST', `/api/admin/payments/${discountedId}/approve`, { cookie: admin });
+    assert.equal(await usedCount(), 1);
+    assert.equal(await owns(third), true);
+
+    // bot subscriptions get a reference and a WhatsApp link too
+    const sub = await call('POST', '/api/bot-subscription', { cookie: student, body: { whatsapp: true } });
+    assert.equal(sub.status, 201);
+    assert.match(sub.data.pending.reference, /^CA-/);
+    assert.ok(sub.data.whatsappUrl.startsWith('https://wa.me/962791234567'));
+    await call('PUT', '/api/admin/payments/settings', { cookie: admin, body: { whatsapp: '' } });
+  });
+
   await t.test('only learners who own a course can review it', async () => {
     assert.equal((await call('PUT', `/api/books/${encodeURIComponent(id)}/reviews`, { cookie: student, body: { rating: 5 } })).status, 403);
     const free = await call('POST', '/api/books', { cookie: admin, body: { title: 'Integration free course', price: 0, status: 'draft' } });

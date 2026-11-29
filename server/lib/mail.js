@@ -48,6 +48,20 @@ const COPY = {
       note: 'تنتهي صلاحية الرابط بعد ثلاثة أيام. إن لم تنشئ حسابًا فتجاهل هذه الرسالة.',
     },
   },
+  paid: {
+    en: {
+      subject: 'Your payment is confirmed',
+      lead: 'Thank you! We received your payment and your courses are now in your library.',
+      button: 'Open my library',
+      note: 'Questions about your order? Reply on WhatsApp or use the Help page.',
+    },
+    ar: {
+      subject: 'تم تأكيد دفعتك',
+      lead: 'شكرًا لك! وصلتنا دفعتك وأصبحت دوراتك الآن في مكتبتك.',
+      button: 'افتح مكتبتي',
+      note: 'لديك سؤال عن طلبك؟ راسلنا على واتساب أو استخدم صفحة المساعدة.',
+    },
+  },
 };
 
 /** Builds the subject, text and HTML of one email. Pure, so it can be tested. */

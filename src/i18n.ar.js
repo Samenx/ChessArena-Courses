@@ -190,6 +190,20 @@ export const AR_EXTRA = {
   'That promo code does not exist.': 'رمز الخصم هذا غير موجود.', 'That promo code is no longer active.': 'رمز الخصم هذا لم يعد فعّالًا.', 'That promo code has expired.': 'انتهت صلاحية رمز الخصم هذا.',
   'That promo code has been fully used.': 'استُخدم رمز الخصم هذا بالكامل.', 'A promo code is 3–40 letters, digits, - or _.': 'رمز الخصم من 3 إلى 40 حرفًا أو رقمًا أو - أو _.',
 
+  // ---- checkout on WhatsApp (CliQ)
+  'Pay by CliQ. We confirm your order on WhatsApp.': 'ادفع عبر كليك (CliQ). نؤكد طلبك على واتساب.',
+  'Checkout on WhatsApp': 'إتمام الشراء عبر واتساب', 'Sign in to check out': 'سجّل الدخول لإتمام الشراء',
+  'Pay by CliQ. WhatsApp opens with your order ready to send, and we reply with the payment details.': 'ادفع عبر كليك (CliQ). يُفتح واتساب ورسالة طلبك جاهزة للإرسال، ثم نرد عليك بتفاصيل الدفع.',
+  'Order {ref}': 'الطلب {ref}', 'Waiting for payment': 'بانتظار الدفع',
+  'Send the ready message on WhatsApp. It already holds your order number and total.': 'أرسل الرسالة الجاهزة على واتساب، فهي تتضمن رقم طلبك والمجموع.',
+  'We reply with the CliQ alias. Transfer the total from your bank app.': 'نرد عليك باسم كليك (CliQ) المستعار. حوّل المجموع من تطبيق البنك.',
+  'Send us the transfer confirmation in the same chat. Your courses unlock as soon as we confirm it.': 'أرسل لنا تأكيد التحويل في المحادثة نفسها. تُفتح دوراتك فور تأكيدنا له.',
+  'Open WhatsApp': 'افتح واتساب', 'Go to my library': 'اذهب إلى مكتبتي',
+  'You can find this order and reopen the chat from your library.': 'تجد هذا الطلب في مكتبتك ويمكنك فتح المحادثة من هناك.',
+  'Order {ref} is waiting for payment': 'الطلب {ref} بانتظار الدفع',
+  'Your courses unlock as soon as we confirm the CliQ transfer.': 'تُفتح دوراتك فور تأكيدنا لتحويل كليك (CliQ).',
+  'Sign in to check out.': 'سجّل الدخول لإتمام الشراء.', 'Paid checkout is not available yet. Your cart is saved.': 'الدفع غير متاح بعد. ستبقى سلتك محفوظة.',
+
   // ---- messages from the server
   'An account with this email already exists. Sign in instead.': 'يوجد حساب بهذا البريد الإلكتروني. سجّل الدخول بدلًا من ذلك.', 'Email or password is incorrect.': 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
   'Enter a valid email address.': 'أدخل بريدًا إلكترونيًا صحيحًا.', 'Name must be between 2 and 100 characters.': 'يجب أن يكون الاسم بين 2 و100 حرف.', 'Password must be at least 8 characters.': 'يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.',

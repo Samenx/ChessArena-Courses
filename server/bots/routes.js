@@ -14,6 +14,8 @@ import { USERNAME_RE, gamesFromPgn } from './importers.js';
 import { playerNames } from './pgn.js';
 import { settings as analysisSettings } from './analysis.js';
 import { normalizeCurrency } from '../../src/commerce/money.js';
+import { newReference, whatsappLink } from '../../src/commerce/whatsapp.js';
+import { paymentSettings } from '../lib/orders.js';
 import { normalizeAvatar } from '../../src/ui/avatar.js';
 
 let playEngines = null;
@@ -36,7 +38,7 @@ async function botSettings(db) {
   const map = Object.fromEntries(rows.map(r => [r.key, r.value]));
   let s = DEFAULT_SETTINGS; try { s = normalizeBotSettings(map.bots || {}); } catch { /* keep defaults */ }
   let currency; try { currency = normalizeCurrency(map.currency); } catch { currency = normalizeCurrency(undefined); }
-  return { ...s, currency };
+  return { ...s, currency, whatsapp: (await paymentSettings(db)).whatsapp };
 }
 
 async function activeSubscription(db, userId) {
@@ -54,7 +56,7 @@ export async function accessFor(db, user, bot) {
   const scope = isOwner ? 'own' : bot.id;
   const subscription = await activeSubscription(db, user.id);
   const freeUsed = (await db.query('SELECT 1 FROM bot_free_games WHERE user_id=$1 AND scope=$2', [user.id, scope])).rowCount > 0;
-  const { rows: [pending] } = await db.query("SELECT id,created_at AS \"createdAt\" FROM bot_subscriptions WHERE user_id=$1 AND status='pending'", [user.id]);
+  const { rows: [pending] } = await db.query("SELECT id,reference,created_at AS \"createdAt\" FROM bot_subscriptions WHERE user_id=$1 AND status='pending'", [user.id]);
   return {
     isOwner, isAdmin, canView, scope,
     subscription, pending: pending || null,
@@ -186,7 +188,7 @@ export async function handleBotRoute(req, res, url, ctx) {
     const shared = [];
     for (const b of sharedRows) shared.push({ ...(await botView(db, b)), access: await accessFor(db, user, b) });
     const subscription = await activeSubscription(db, user.id);
-    const { rows: [pending] } = await db.query("SELECT id,created_at AS \"createdAt\" FROM bot_subscriptions WHERE user_id=$1 AND status='pending'", [user.id]);
+    const { rows: [pending] } = await db.query("SELECT id,reference,created_at AS \"createdAt\" FROM bot_subscriptions WHERE user_id=$1 AND status='pending'", [user.id]);
     send(res, 200, { bot, shared, subscription, pending: pending || null, settings: await botSettings(db), minGames: analysisSettings().minGames });
     return true;
   }
@@ -423,10 +425,15 @@ export async function handleBotRoute(req, res, url, ctx) {
     const user = await requireUser(req, res); if (!user) return true;
     const s = await botSettings(db);
     const data = await body(req);
-    const reference = String(data.reference || '').trim().slice(0, 200);
+    // paying on WhatsApp: the request gets a short order reference the customer quotes in the chat
+    const viaWhatsapp = Boolean(data.whatsapp && s.whatsapp);
+    const reference = viaWhatsapp ? newReference() : String(data.reference || '').trim().slice(0, 200);
     try {
-      const { rows: [row] } = await db.query("INSERT INTO bot_subscriptions(user_id,amount,currency,days,reference) VALUES($1,$2,$3,$4,$5) RETURNING id,created_at AS \"createdAt\"", [user.id, s.price, s.currency.code, s.days, reference]);
-      send(res, 201, { pending: row });
+      const { rows: [row] } = await db.query("INSERT INTO bot_subscriptions(user_id,amount,currency,days,reference) VALUES($1,$2,$3,$4,$5) RETURNING id,reference,created_at AS \"createdAt\"", [user.id, s.price, s.currency.code, s.days, reference]);
+      const whatsappUrl = viaWhatsapp
+        ? whatsappLink(s.whatsapp, { reference, days: s.days, total: s.price, name: user.name, email: user.email }, s.currency, data.language === 'ar' ? 'ar' : 'en')
+        : '';
+      send(res, 201, { pending: row, whatsappUrl });
     } catch (error) {
       if (error.code === '23505') { send(res, 409, { error: 'Your payment is already waiting for confirmation.' }); return true; }
       throw error;

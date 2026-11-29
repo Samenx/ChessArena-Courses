@@ -84,6 +84,7 @@ export default function App() {
   setCurrency(currency); // prices below render in the site currency
   const [googleAuth, setGoogleAuth] = useState(false);
   const [mailOn, setMailOn] = useState(false);
+  const [payments, setPayments] = useState({ whatsapp: '' });
   const [adminUsers, setAdminUsers] = useState([]);
   const [badges, setBadges] = useState([]);
   const [dueCount, setDueCount] = useState(0);
@@ -154,6 +155,7 @@ export default function App() {
         if (settings.pages) setPages(settings.pages);
         setGoogleAuth(Boolean(settings.googleAuth));
         setMailOn(Boolean(settings.mail));
+        if (settings.payments) setPayments(settings.payments);
         if (!readStore('chessarena-theme')) setDark(nextBrand.theme === 'dark');
         setLoadState('ready');
         if (launch.verify) {
@@ -376,6 +378,20 @@ export default function App() {
     } catch (e) { notify(e.message); return false; }
   };
 
+  // Paid checkout: the server saves a pending order and returns a WhatsApp link holding it. The
+  // tab is opened before the request so the browser does not block it as a pop-up.
+  const checkout = async promoCode => {
+    track('checkout_start');
+    const win = window.open('', '_blank');
+    try {
+      const data = await api('/api/orders', { method: 'POST', body: { clientId, promoCode: promoCode || undefined, language } });
+      setCart([]);
+      api('/api/orders').then(setOrders).catch(() => {});
+      if (win && data.whatsappUrl) { win.opener = null; win.location.href = data.whatsappUrl; } else win?.close();
+      return data;
+    } catch (e) { win?.close(); notify(e.message); return null; }
+  };
+
   // ---- auth ----
   const submitAuth = async (event, mode) => {
     event.preventDefault();
@@ -468,7 +484,7 @@ export default function App() {
       <Product
         book={book} books={books} progress={progressFor(book.id)} inCart={cart.includes(book.id)} go={go} startBook={startBook} addToLibrary={addToLibrary}
         openStudio={() => { setStudioBook(book.id); go('editor'); }} openBook={openBook}
-        notes={notes[book.id] || []} openLessonAt={(index, step) => openLessonAt(index, step)} badge={badgeFor(book.id)} brand={brand} notify={notify} onReviewsChange={() => refreshBooks().catch(() => {})}
+        notes={notes[book.id] || []} openLessonAt={(index, step) => openLessonAt(index, step)} badge={badgeFor(book.id)} brand={brand} notify={notify} checkoutOn={Boolean(payments.whatsapp)} onReviewsChange={() => refreshBooks().catch(() => {})}
       />
     );
   } else if (view === 'learn' && book?.lessons?.length) {
@@ -498,8 +514,8 @@ export default function App() {
         enrollLabel={price ? `${t('Add the course to my cart')} — ${formatMoney(price)}` : t('Add the full course to my library — free')}
       />
     );
-  } else if (view === 'library' && user) page = <Library owned={owned} progressFor={progressFor} orders={orders} startBook={startBook} go={go} openBook={openBook} badges={badges} brand={brand} />;
-  else if (view === 'cart') page = <Cart items={cartBooks} removeItem={removeCart} go={go} openBook={openBook} clientId={clientId} user={user} onPromoCheckout={promoCheckout} />;
+  } else if (view === 'library' && user) page = <Library owned={owned} progressFor={progressFor} orders={orders} startBook={startBook} go={go} openBook={openBook} badges={badges} brand={brand} payments={payments} user={user} />;
+  else if (view === 'cart') page = <Cart items={cartBooks} removeItem={removeCart} go={go} openBook={openBook} clientId={clientId} user={user} onPromoCheckout={promoCheckout} payments={payments} onCheckout={checkout} />;
   else if (view === 'account' && user) page = <Account user={user} go={go} signOut={signOut} notify={notify} badges={badges} onUser={setUser} mailOn={mailOn} language={language} />;
   else if (view === 'signin' || view === 'signup') page = <Auth mode={view} form={authForm} setForm={setAuthForm} error={authError} busy={authBusy} onSubmit={submitAuth} go={go} googleAuth={googleAuth} />;
   else if (view === 'recover') page = <RecoverPage go={go} support={support} language={language} />;

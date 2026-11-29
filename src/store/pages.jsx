@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, BookmarkCheck, Check, ChevronRight, Clock, Globe, LifeBuoy, Lock, LogOut, Medal, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Swords, Tag } from 'lucide-react';
+import { ArrowRight, BookOpen, BookmarkCheck, Check, ChevronRight, Clock, Globe, LifeBuoy, Lock, LogOut, Medal, MessageCircle, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Swords, Tag } from 'lucide-react';
 import { api } from '../app/api.js';
 import { describePromo } from '../commerce/promo.js';
 import { categoriesOf, formatHours } from '../courses/metadata.js';
@@ -14,6 +14,7 @@ import { BookCover, EmptyState, Price, Progress } from '../ui/common.jsx';
 import HomeSections from './HomeSections.jsx';
 import { ChangePassword } from './support.jsx';
 import { formatMoney } from '../commerce/money.js';
+import { whatsappLink } from '../commerce/whatsapp.js';
 import Avatar from '../ui/Avatar.jsx';
 import AvatarEditor from '../ui/AvatarEditor.jsx';
 import Reviews, { Stars } from './Reviews.jsx';
@@ -153,7 +154,7 @@ export function LearningProgress({ book, progress, badge, brand }) {
   );
 }
 
-export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange }) {
+export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange, checkoutOn = false }) {
   const lessons = book.lessons || [];
   const done = completedLessonIds(progress);
   const canRead = book.owned || book.canManage;
@@ -190,7 +191,7 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
       <>
         <Price book={book} />
         <button className="btn btn-primary btn-lg btn-block" onClick={() => (inCart ? go('cart') : addToLibrary(book))}><ShoppingBag size={17} /> {inCart ? t('In your cart') : t('Add to cart')}</button>
-        <p className="muted small"><Shield size={13} /> {t('Paid checkout is currently unavailable.')} {t('Promo codes can be applied in the cart.')}</p>
+        <p className="muted small"><Shield size={13} /> {checkoutOn ? t('Pay by CliQ. We confirm your order on WhatsApp.') : t('Paid checkout is currently unavailable.')} {t('Promo codes can be applied in the cart.')}</p>
       </>
     );
   }
@@ -303,14 +304,27 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
   );
 }
 
-export function Library({ owned, progressFor, orders, startBook, go, openBook, badges = [], brand }) {
+export function Library({ owned, progressFor, orders, startBook, go, openBook, badges = [], brand, payments = {}, user }) {
   const skills = useMemo(() => skillSummary(owned, progressFor), [owned, progressFor]);
+  const language = typeof document !== 'undefined' && document.documentElement.lang === 'ar' ? 'ar' : 'en';
+  const pending = orders.filter(o => o.status === 'pending_payment' && o.reference);
+  const chatFor = o => whatsappLink(payments.whatsapp, { reference: o.reference, items: o.items, discount: Number(o.discount) || 0, total: o.amount, name: user?.name, email: user?.email }, undefined, language);
   return (
     <div className="page">
       <header className="page-head">
         <div><h1>{t('My library')}</h1><p className="lede">{t('Pick up where you left off, or review a line you have learned.')}</p></div>
         <button className="btn" onClick={() => go('review')}>{t('Practice saved lines')}</button>
       </header>
+      {pending.map(o => (
+        <div key={o.id} className="callout order-pending">
+          <div>
+            <b>{t('Order {ref} is waiting for payment', { ref: o.reference })} · {formatMoney(o.amount)}</b>
+            <p className="small">{o.items.map(i => i.title).join(' · ')}</p>
+            <p className="muted small">{t('Your courses unlock as soon as we confirm the CliQ transfer.')}</p>
+          </div>
+          {payments.whatsapp && <a className="btn btn-sm btn-primary" href={chatFor(o)} target="_blank" rel="noopener noreferrer"><MessageCircle size={14} /> {t('Open WhatsApp')}</a>}
+        </div>
+      ))}
       <LearningStats compact />
       {owned.length ? (
         <div className="library">
@@ -367,7 +381,7 @@ export function Library({ owned, progressFor, orders, startBook, go, openBook, b
         <details className="orders">
           <summary>{t('Order history')} ({orders.length})</summary>
           <table className="table">
-            <tbody>{orders.map(o => <tr key={o.id}><td>{o.orderNumber || o.id}</td><td>{new Date(o.created).toLocaleDateString()}</td><td>{t(o.status.replace('_', ' '))}</td><td className="num">{formatMoney(o.amount)}</td></tr>)}</tbody>
+            <tbody>{orders.map(o => <tr key={o.id}><td dir="ltr">{o.reference || o.orderNumber || o.id}</td><td>{new Date(o.created).toLocaleDateString()}</td><td>{t(o.status.replace('_', ' '))}</td><td className="num">{formatMoney(o.amount)}</td></tr>)}</tbody>
           </table>
         </details>
       )}
@@ -375,7 +389,7 @@ export function Library({ owned, progressFor, orders, startBook, go, openBook, b
   );
 }
 
-export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoCheckout }) {
+export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoCheckout, payments = {}, onCheckout }) {
   const total = items.reduce((n, b) => n + Number(b.price), 0);
   const [code, setCode] = useState('');
   const [promo, setPromo] = useState(null);
@@ -395,6 +409,30 @@ export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoC
     setBusy(false);
     if (ok) { setPromo(null); setCode(''); }
   };
+  const [placed, setPlaced] = useState(null);
+  const pay = async () => {
+    setBusy(true);
+    const order = await onCheckout(active?.code);
+    setBusy(false);
+    if (order?.pending) { setPlaced(order); setPromo(null); setCode(''); }
+  };
+  if (placed) return (
+    <div className="page page-narrow">
+      <header className="page-head"><div><h1>{t('Order {ref}', { ref: placed.reference })}</h1><p className="lede">{t('Waiting for payment')} · <b>{formatMoney(placed.total)}</b></p></div></header>
+      <section className="panel order-placed">
+        <ol className="order-steps">
+          <li>{t('Send the ready message on WhatsApp. It already holds your order number and total.')}</li>
+          <li>{t('We reply with the CliQ alias. Transfer the total from your bank app.')}</li>
+          <li>{t('Send us the transfer confirmation in the same chat. Your courses unlock as soon as we confirm it.')}</li>
+        </ol>
+        <div className="inline-form">
+          {placed.whatsappUrl && <a className="btn btn-primary" href={placed.whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} /> {t('Open WhatsApp')}</a>}
+          <button className="btn" onClick={() => go('library')}>{t('Go to my library')}</button>
+        </div>
+        <p className="muted small">{t('You can find this order and reopen the chat from your library.')}</p>
+      </section>
+    </div>
+  );
   return (
     <div className="page page-narrow">
       <header className="page-head"><div><h1>{t('Shopping cart')}</h1></div></header>
@@ -430,10 +468,19 @@ export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoC
                 ? <button className="btn btn-primary btn-block" disabled={busy} onClick={claim}>{t('Get these courses for free')}</button>
                 : <button className="btn btn-primary btn-block" onClick={() => go('signin')}>{t('Sign in to use the code')}</button>
             ) : (
-              <>
-                <button className="btn btn-primary btn-block" disabled>{t('Checkout unavailable')}</button>
-                <p className="muted small">{t('Paid checkout is unavailable until a payment provider is configured. Your cart is saved.')}</p>
-              </>
+              payments.whatsapp ? (
+                user ? (
+                  <>
+                    <button className="btn btn-primary btn-block" disabled={busy} onClick={pay}><MessageCircle size={16} /> {t('Checkout on WhatsApp')}</button>
+                    <p className="muted small">{t('Pay by CliQ. WhatsApp opens with your order ready to send, and we reply with the payment details.')}</p>
+                  </>
+                ) : <button className="btn btn-primary btn-block" onClick={() => go('signin')}>{t('Sign in to check out')}</button>
+              ) : (
+                <>
+                  <button className="btn btn-primary btn-block" disabled>{t('Checkout unavailable')}</button>
+                  <p className="muted small">{t('Paid checkout is unavailable until a payment provider is configured. Your cart is saved.')}</p>
+                </>
+              )
             )}
           </aside>
         </div>

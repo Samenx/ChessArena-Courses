@@ -5,9 +5,11 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { badgeStatus } from '../src/courses/badge.js';
 import { applyPromo, describePromo, eligibleItems, normalizePromoCode, normalizePromoInput, promoProblem } from '../src/commerce/promo.js';
-import { formatMoney, normalizeCurrency } from '../src/commerce/money.js';
+import { normalizeCurrency } from '../src/commerce/money.js';
 import { normalizeAvatar } from '../src/ui/avatar.js';
 import { appUrl, composeEmail, mailEnabled, sendMail } from './lib/mail.js';
+import { createOrder, fulfilOrder, paymentSettings } from './lib/orders.js';
+import { whatsappLink } from '../src/commerce/whatsapp.js';
 
 export const EVENT_NAMES = new Set([
   'visit', 'signup_view', 'signup_complete', 'signin_complete', 'onboarding_pick', 'search',
@@ -19,7 +21,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BADGE_COLUMNS = `id,book_id AS "bookId",learner_name AS "learnerName",book_title AS "bookTitle",quiz_score AS "quizScore",issued_at AS "issuedAt",badge_name AS "badgeName",badge_color AS "badgeColor"`;
 const hash = value => createHash('sha256').update(value).digest('hex');
 const sameHex = (a, b) => { const x = Buffer.from(a, 'hex'), y = Buffer.from(String(b), 'hex'); return x.length === y.length && timingSafeEqual(x, y); };
-async function brandName(database) {
+export async function brandName(database) {
   try {
     const { rows } = await database.query("SELECT value FROM app_settings WHERE key='brand'");
     return rows[0]?.value?.name || 'Chess Arena';
@@ -251,44 +253,52 @@ export async function handleFeatureRoute(req, res, url, ctx) {
   }
   if (method === 'POST' && pathname === '/api/orders') {
     const user = await currentUser(req), data = await body(req);
-    if (!data.promoCode) { send(res, 503, { error: 'Paid checkout is unavailable until a payment provider is configured. Your cart is saved.' }); return true; }
-    if (!user) { send(res, 401, { error: 'Sign in to use a promo code.' }); return true; }
+    if (!user) { send(res, 401, { error: 'Sign in to check out.' }); return true; }
     const clientId = String(data.clientId || ''), key = userCartKey(user, clientId);
-    let code; try { code = normalizePromoCode(data.promoCode); } catch (error) { send(res, 400, { error: error.message }); return true; }
+    const language = data.language === 'ar' ? 'ar' : 'en';
+    let code = null;
+    if (data.promoCode) { try { code = normalizePromoCode(data.promoCode); } catch (error) { send(res, 400, { error: error.message }); return true; } }
+    const payments = await paymentSettings(pool);
     const client = await pool.connect();
+    let result;
     try {
       await client.query('BEGIN');
-      const promo = await findPromo(client, code, true);
-      const problem = promoProblem(promo);
-      if (problem) { await client.query('ROLLBACK'); send(res, 409, { error: problem }); return true; }
-      const used = await client.query('SELECT 1 FROM promo_redemptions WHERE promo_id=$1 AND user_id=$2', [promo.id, user.id]);
-      if (used.rowCount) { await client.query('ROLLBACK'); send(res, 409, { error: 'You have already used this promo code.' }); return true; }
+      let promo = null;
+      if (code) {
+        promo = await findPromo(client, code, true);
+        const problem = promoProblem(promo);
+        if (problem) { await client.query('ROLLBACK'); send(res, 409, { error: problem }); return true; }
+        const used = await client.query('SELECT 1 FROM promo_redemptions WHERE promo_id=$1 AND user_id=$2', [promo.id, user.id]);
+        if (used.rowCount) { await client.query('ROLLBACK'); send(res, 409, { error: 'You have already used this promo code.' }); return true; }
+      }
       const { items, subtotal } = await cartSubtotal(client, key);
       if (!items.length) { await client.query('ROLLBACK'); send(res, 400, { error: 'Your cart is empty.' }); return true; }
-      const target = await promoTarget(client, promo, items);
-      if (target.error) { await client.query('ROLLBACK'); send(res, 409, { error: target.error }); return true; }
-      const price = applyPromo(subtotal, promo, target.eligible);
-      const currency = await siteCurrency(client);
-      if (price.total > 0) {
+      let price = { subtotal, discount: 0, total: subtotal };
+      if (promo) {
+        const target = await promoTarget(client, promo, items);
+        if (target.error) { await client.query('ROLLBACK'); send(res, 409, { error: target.error }); return true; }
+        price = applyPromo(subtotal, promo, target.eligible);
+      }
+      if (price.total > 0 && !payments.whatsapp) {
         await client.query('ROLLBACK');
-        send(res, 503, { error: `With ${promo.code} the total is ${formatMoney(price.total, currency)}. Paid checkout is unavailable until a payment provider is configured; the code will apply when it is.` });
+        send(res, 503, { error: 'Paid checkout is not available yet. Your cart is saved.' });
         return true;
       }
-      const number = `CA-${Date.now().toString(36).toUpperCase()}-${randomBytes(2).toString('hex').toUpperCase()}`;
-      const { rows: [order] } = await client.query(
-        `INSERT INTO orders(order_number,customer_email,client_key,user_id,status,currency,subtotal,promo_id,discount) VALUES($1,$2,$3,$4,'paid',$8,$5,$6,$7) RETURNING id`,
-        [number, user.email, key, user.id, price.subtotal, promo.id, price.discount, currency.code]);
-      for (const item of items) {
-        await client.query('INSERT INTO order_items(order_id,book_id,title_at_purchase,unit_price) VALUES($1,$2,$3,$4)', [order.id, item.id, item.title, item.price]);
-        await client.query('INSERT INTO purchases(client_key,user_id,book_id,order_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING', [key, user.id, item.id, order.id]);
-      }
-      await client.query('INSERT INTO promo_redemptions(promo_id,user_id,order_id) VALUES($1,$2,$3)', [promo.id, user.id, order.id]);
-      await client.query('UPDATE promo_codes SET used_count=used_count+1 WHERE id=$1', [promo.id]);
+      const currency = await siteCurrency(client);
+      const order = await createOrder(client, { user, clientKey: key, items, price, promoId: promo?.id || null, currency });
+      const done = price.total > 0 ? null : await fulfilOrder(client, order.id, null);
       await client.query('DELETE FROM cart_items WHERE client_key=$1', [key]);
       await client.query('COMMIT');
-      for (const item of items) await track(pool, 'purchase', { userId: user.id, clientId, bookId: item.id });
-      send(res, 201, { orderNumber: number, bookIds: items.map(item => item.id), ...price });
+      result = { order, items, price, currency, done };
     } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
+    const { order, items, price, currency, done } = result;
+    if (done) {
+      for (const bookId of done.bookIds) await track(pool, 'purchase', { userId: user.id, clientId, bookId });
+      send(res, 201, { orderNumber: order.orderNumber, bookIds: done.bookIds, ...price });
+      return true;
+    }
+    const message = { reference: order.reference, items: items.map(item => ({ title: item.title, price: Number(item.price) })), discount: price.discount, total: price.total, name: user.name, email: user.email };
+    send(res, 201, { pending: true, orderNumber: order.orderNumber, reference: order.reference, ...price, whatsappUrl: whatsappLink(payments.whatsapp, message, currency, language) });
     return true;
   }
 

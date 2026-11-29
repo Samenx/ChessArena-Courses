@@ -8,6 +8,7 @@ import { DEFAULT_HOME, normalizeHome } from '../../src/branding/home.js';
 import { normalizePages } from '../../src/branding/pages.js';
 import { normalizeCurrency } from '../../src/commerce/money.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
+import { paymentSettings } from '../lib/orders.js';
 import { requireAdmin, requireCourseManager } from '../lib/auth.js';
 
 /** Site settings, categories and user roles. Returns NOT_HANDLED when the request is for another route. */
@@ -52,6 +53,7 @@ export async function handleSettingsRoute(req, res, url) {
       pages,
       googleAuth: googleEnabled(),
       mail: mailEnabled(),
+      payments: await paymentSettings(pool),
     });
   }
   if (req.method === 'GET' && url.pathname === '/api/categories') {

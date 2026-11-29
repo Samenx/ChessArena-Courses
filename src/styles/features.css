@@ -325,3 +325,28 @@
 .pages-back { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 [dir='rtl'] .pages-back svg { transform: scaleX(-1); }
 .builder-outline li.is-page .builder-outline-label b { font-style: italic; }
+
+/* ---- manual payments (CliQ on WhatsApp) */
+.payments-admin { display: grid; gap: 16px; }
+.payments-admin .inline-form .field.grow { flex: 1; min-width: 220px; margin: 0; }
+.payments-admin .inline-form { align-items: flex-end; flex-wrap: wrap; }
+.payments-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.payments-tools .input { max-width: 280px; }
+.payment-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.payment-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border); }
+.payment-row:first-child { border-top: 0; }
+.payment-main { display: grid; gap: 2px; min-width: 0; }
+.payment-main > * { overflow-wrap: anywhere; }
+.payment-total { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.order-placed { display: grid; gap: 14px; }
+.order-steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 8px; }
+.order-pending { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 16px; }
+.order-pending > div { min-width: 0; flex: 1; }
+.order-pending p { margin: 2px 0 0; }
+@media (max-width: 600px) {
+  .payment-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .payment-row .row-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .payments-tools .input { max-width: none; flex: 1 1 100%; }
+  .payments-tools .segmented { overflow-x: auto; max-width: 100%; }
+}
+.order-placed a.btn, .order-pending a.btn { text-decoration: none; }

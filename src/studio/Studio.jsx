@@ -11,7 +11,7 @@ import LessonEditor from './LessonEditor.jsx';
 import SiteSettings from './SiteSettings.jsx';
 import { ImportGuide, Importer } from './BookImport.jsx';
 import PgnImport from './PgnImport.jsx';
-import { AnalyticsPanel, PromoPanel, SupportInbox } from './AdminPanels.jsx';
+import { AnalyticsPanel, PaymentsPanel, PromoPanel, SupportInbox } from './AdminPanels.jsx';
 import BotAdmin from './BotAdmin.jsx';
 
 const STATE_LABEL = { empty: 'Empty', incomplete: 'Needs attention', ready: 'Ready' };
@@ -301,6 +301,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
           {tab('books', 'Books')}
           {tab('import', 'Book import')}
           {isAdmin && tab('analytics', 'Analytics')}
+          {isAdmin && tab('payments', 'Payments')}
           {isAdmin && tab('promos', 'Promo codes')}
           {isAdmin && tab('support', 'Help requests')}
           {isAdmin && tab('bots', 'Chess bots')}
@@ -310,6 +311,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
         {area === 'import' && <PgnImport notify={notify} onCreated={async id => { await refreshBooks(); setArea('books'); setBookId(id); setSel({ type: 'book' }); }} />}
         {area === 'import' && <ImportGuide onStart={() => setArea('importer')} />}
         {area === 'analytics' && isAdmin && <AnalyticsPanel />}
+        {area === 'payments' && isAdmin && <PaymentsPanel notify={notify} />}
         {area === 'promos' && isAdmin && <PromoPanel notify={notify} books={books} />}
         {area === 'support' && isAdmin && <SupportInbox notify={notify} />}
         {area === 'bots' && isAdmin && <BotAdmin notify={notify} />}

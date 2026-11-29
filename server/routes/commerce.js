@@ -77,7 +77,7 @@ export async function handleCommerceRoute(req, res, url) {
     const user = await currentUser(req);
     if (!user) return send(res, 401, { error: 'Sign in required.' });
     const { rows } = await pool.query(
-      `SELECT o.id,o.order_number AS "orderNumber",o.status,o.currency,o.subtotal,o.created_at AS created,COALESCE(json_agg(json_build_object('id',b.id,'title',oi.title_at_purchase,'price',oi.unit_price)) FILTER (WHERE oi.id IS NOT NULL),'[]') AS items FROM orders o LEFT JOIN order_items oi ON oi.order_id=o.id LEFT JOIN books b ON b.id=oi.book_id WHERE o.user_id=$1 GROUP BY o.id ORDER BY o.created_at DESC`,
+      `SELECT o.id,o.order_number AS "orderNumber",o.reference,o.status,o.currency,o.subtotal,o.discount,o.created_at AS created,o.expires_at AS "expiresAt",COALESCE(json_agg(json_build_object('id',b.id,'title',oi.title_at_purchase,'price',oi.unit_price)) FILTER (WHERE oi.id IS NOT NULL),'[]') AS items FROM orders o LEFT JOIN order_items oi ON oi.order_id=o.id LEFT JOIN books b ON b.id=oi.book_id WHERE o.user_id=$1 AND NOT (o.status='cancelled' AND o.reviewed_at IS NULL AND o.reference IS NOT NULL) GROUP BY o.id ORDER BY o.created_at DESC`,
       [user.id],
     );
     return send(
@@ -85,7 +85,7 @@ export async function handleCommerceRoute(req, res, url) {
       200,
       rows.map(o => ({
         ...o,
-        amount: Number(o.subtotal),
+        amount: Number(o.subtotal) - Number(o.discount || 0),
         items: o.items.map(i => ({ ...i, price: Number(i.price) })),
       })),
     );

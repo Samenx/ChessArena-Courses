@@ -1,5 +1,8 @@
 /** Arabic for the personalized chess bots (learner screens and server messages). */
 export const AR_BOTS = {
+  'Pay on WhatsApp': 'ادفع عبر واتساب',
+  'WhatsApp opens with your order ready to send. We reply with the CliQ alias, you transfer from your bank app and send us the confirmation. We unlock the bots as soon as it is confirmed.': 'يُفتح واتساب ورسالة طلبك جاهزة للإرسال. نرد عليك باسم كليك (CliQ) المستعار، فتحوّل من تطبيق البنك وترسل لنا التأكيد. نفتح البوتات فور تأكيد الدفع.',
+  'Order {ref} is waiting for payment. We will unlock the bot as soon as it is confirmed.': 'الطلب {ref} بانتظار الدفع. سنفتح البوت فور تأكيد الدفع.',
   // ---- navigation and page
   'Chess bots': 'بوتات الشطرنج', 'My bot': 'بوتي', 'Your bots': 'بوتاتك',
   'Play against a bot that learned one real player: their openings, habits, traps and mistakes.': 'العب ضد بوت تعلّم من لاعب حقيقي: افتتاحياته وعاداته وفخاخه وأخطاءه.',

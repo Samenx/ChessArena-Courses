@@ -104,6 +104,23 @@ export function crossSiteBlocked(req, env = process.env) {
 }
 
 /**
+ * The site's one address. In production, a page requested on another of the app's names (www., the
+ * hosting platform's default name) is sent to the same path on APP_URL; otherwise its forms would be
+ * refused by the cross-site check. Only GET/HEAD are redirected; the health probes are left alone.
+ * Returns the address to redirect to, or null.
+ */
+export function canonicalRedirect(req, env = process.env) {
+  if (env.NODE_ENV !== 'production' || !env.APP_URL || (req.method !== 'GET' && req.method !== 'HEAD')) return null;
+  let site;
+  try { site = new URL(env.APP_URL); } catch { return null; }
+  const host = String(req.headers.host || '').toLowerCase();
+  if (!host || host === site.host.toLowerCase()) return null;
+  const path = req.url || '/';
+  if (path === '/api/live' || path === '/api/health') return null;
+  return `${site.origin}${path}`;
+}
+
+/**
  * Settings that must be right before real people use the site. Returns the problems as sentences;
  * the server refuses to start in production while any remain.
  */

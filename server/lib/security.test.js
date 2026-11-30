@@ -84,3 +84,16 @@ test('on Azure, uploads must live under /home', async () => {
   assert.equal(productionProblems({ ...safe, WEBSITE_SITE_NAME: 'chessarena', MEDIA_DIR: '/tmp/up' }).length, 1);
   assert.deepEqual(productionProblems({ ...safe, WEBSITE_SITE_NAME: 'chessarena', MEDIA_DIR: '/home/data/uploads' }), []);
 });
+
+test('other names of the site redirect to APP_URL; probes and form posts do not', async () => {
+  const { canonicalRedirect } = await import('./security.js');
+  const env = { NODE_ENV: 'production', APP_URL: 'https://chessarenas.games' };
+  const req = (host, url = '/courses?x=1', method = 'GET') => ({ method, url, headers: { host } });
+  assert.equal(canonicalRedirect(req('www.chessarenas.games'), env), 'https://chessarenas.games/courses?x=1');
+  assert.equal(canonicalRedirect(req('chessarena-courses.azurewebsites.net', '/'), env), 'https://chessarenas.games/');
+  assert.equal(canonicalRedirect(req('chessarenas.games'), env), null, 'already on the main address');
+  assert.equal(canonicalRedirect(req('CHESSARENAS.GAMES'), env), null, 'host names ignore case');
+  assert.equal(canonicalRedirect(req('chessarena-courses.azurewebsites.net', '/api/live'), env), null, 'health probe');
+  assert.equal(canonicalRedirect(req('www.chessarenas.games', '/api/auth/signin', 'POST'), env), null, 'posts are not redirected');
+  assert.equal(canonicalRedirect(req('localhost:3001'), { APP_URL: 'https://chessarenas.games' }), null, 'never outside production');
+});

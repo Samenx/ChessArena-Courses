@@ -11,7 +11,7 @@ import { ensureInitialAdmin, ADMIN_MESSAGES } from '../db/admin.js';
 import { handleFeatureRoute } from './features.js';
 import { handleBotRoute } from './bots/routes.js';
 import { mime, send, body, NOT_HANDLED, listenAddress } from './lib/http.js';
-import { guardRequest, productionProblems, securityHeaders } from './lib/security.js';
+import { canonicalRedirect, guardRequest, productionProblems, securityHeaders } from './lib/security.js';
 import { injectMeta, metaFor, robotsTxt, sitemapXml } from './lib/seo.js';
 import { cachedBrandName } from './lib/brandCache.js';
 
@@ -114,6 +114,11 @@ async function api(req, res, url) {
 
 async function handleRequest(req, res) {
   for (const [name, value] of Object.entries(securityHeaders())) res.setHeader(name, value);
+  const canonical = canonicalRedirect(req);
+  if (canonical) {
+    res.writeHead(301, { location: canonical, 'cache-control': 'public, max-age=3600' });
+    return res.end();
+  }
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   // Liveness for the hosting platform's health probe: answers without touching the database
   // (/api/health also checks the database).

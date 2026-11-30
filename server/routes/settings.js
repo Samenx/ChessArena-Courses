@@ -4,6 +4,7 @@ import { normalizeAppearance, normalizeFooter } from '../../src/branding/site.js
 import { googleEnabled } from '../features.js';
 import { mailEnabled } from '../lib/mail.js';
 import { DEFAULT_BRAND, normalizeBrand } from '../../src/branding/brand.js';
+import { forgetBrandName } from '../lib/brandCache.js';
 import { DEFAULT_HOME, normalizeHome } from '../../src/branding/home.js';
 import { normalizePages } from '../../src/branding/pages.js';
 import { normalizeCurrency } from '../../src/commerce/money.js';
@@ -132,6 +133,7 @@ export async function handleSettingsRoute(req, res, url) {
           "INSERT INTO app_settings(key,value) VALUES ('brand',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value",
           [JSON.stringify(brand)],
         );
+        forgetBrandName();
       if (home)
         await client.query(
           "INSERT INTO app_settings(key,value) VALUES ('home',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=NOW()",

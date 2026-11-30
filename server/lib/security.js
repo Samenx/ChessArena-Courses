@@ -55,9 +55,20 @@ export function createLimiter({ now = () => Date.now() } = {}) {
 export function clientIp(req, trustProxy = process.env.TRUST_PROXY === 'true') {
   if (trustProxy) {
     const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-    if (forwarded) return forwarded;
+    if (forwarded) return withoutPort(forwarded);
   }
   return req.socket?.remoteAddress || 'unknown';
+}
+
+/**
+ * Azure App Service writes the client as "address:port" (and "[v6]:port"). The port changes with
+ * every connection, so it must go, or each request would get its own rate-limit budget.
+ */
+export function withoutPort(address) {
+  const v6 = /^\[([^\]]+)\](?::\d+)?$/.exec(address);
+  if (v6) return v6[1];
+  const v4 = /^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/.exec(address);
+  return v4 ? v4[1] : address;
 }
 
 /** Headers sent with every response. The page itself embeds YouTube and Lichess frames, so only framing *of* the site is restricted. */
@@ -105,6 +116,9 @@ export function productionProblems(env = process.env) {
   if (/change-me/.test(String(env.DATABASE_URL || '')) || env.POSTGRES_PASSWORD === 'change-me')
     problems.push('The database password is still "change-me". Set POSTGRES_PASSWORD to a long random value.');
   if (env.ADMIN_PASSWORD && /use-a-private-password/.test(env.ADMIN_PASSWORD)) problems.push('ADMIN_PASSWORD is still the example value.');
+  // On Azure App Service only /home survives restarts and redeploys.
+  if (env.WEBSITE_SITE_NAME && !String(env.MEDIA_DIR || '').startsWith('/home/'))
+    problems.push('MEDIA_DIR must be under /home (for example /home/data/uploads) on Azure App Service, or uploads are lost on restart.');
   return problems;
 }
 

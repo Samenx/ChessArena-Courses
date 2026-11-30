@@ -11,6 +11,7 @@
     "api": "node server/index.js",
     "db:migrate": "node db/migrate.js",
     "start": "node server/index.js",
+    "start:prod": "node server/start.js",
     "db:setup": "node db/setup.js",
     "bots:worker": "node server/bots/worker.js",
     "bots:selftest": "node server/bots/selftest.js",

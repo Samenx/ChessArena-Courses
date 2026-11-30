@@ -1,8 +1,8 @@
 name: CI
+# Runs on pull requests, and before every deployment (deploy-azure.yml calls it for pushes to main).
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_call:
 
 jobs:
   test:

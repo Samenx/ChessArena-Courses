@@ -22,4 +22,8 @@ const config = process.env.DATABASE_URL
       password: process.env.PGPASSWORD,
     };
 
-export const pool = new pg.Pool({ ...config, max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000 });
+// connectionTimeoutMillis leaves room for a serverless database (Neon) to wake from sleep.
+export const pool = new pg.Pool({ ...config, max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 15_000 });
+// A hosted database may close idle connections (Neon does when it sleeps). Without a listener,
+// that 'error' event would crash the process; the pool simply opens a new connection next time.
+pool.on('error', error => console.error('Database connection closed:', error.message));

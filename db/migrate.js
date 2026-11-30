@@ -5,7 +5,19 @@ import { pool } from './pool.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
+/**
+ * A brand-new database has no tables yet: create the base schema (db/schema.sql) before the
+ * numbered migrations, which only add to it. Existing databases are left alone.
+ */
+export async function ensureBaseSchema(database = pool) {
+  const { rows } = await database.query("SELECT to_regclass('public.users') IS NOT NULL AS ready");
+  if (rows[0].ready) return false;
+  await database.query(await fs.readFile(path.join(here, 'schema.sql'), 'utf8'));
+  return true;
+}
+
 export async function runMigrations(database = pool) {
+  if (await ensureBaseSchema(database)) console.log('Created the base database schema.');
   await database.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
     name TEXT PRIMARY KEY,
     applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

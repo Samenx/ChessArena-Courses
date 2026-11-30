@@ -7,11 +7,13 @@ import multer from 'multer';
 import { pool } from '../db/pool.js';
 import { uploadTypeMatches } from '../src/security/media.js';
 import { runMigrations } from '../db/migrate.js';
+import { ensureInitialAdmin, ADMIN_MESSAGES } from '../db/admin.js';
 import { handleFeatureRoute } from './features.js';
 import { handleBotRoute } from './bots/routes.js';
-import { mime, send, body, NOT_HANDLED } from './lib/http.js';
+import { mime, send, body, NOT_HANDLED, listenAddress } from './lib/http.js';
 import { guardRequest, productionProblems, securityHeaders } from './lib/security.js';
 import { injectMeta, metaFor, robotsTxt, sitemapXml } from './lib/seo.js';
+import { cachedBrandName } from './lib/brandCache.js';
 
 const seoLookup = {
   async book(id) {
@@ -23,10 +25,10 @@ const seoLookup = {
     const { rows } = await pool.query('SELECT name,username FROM bots WHERE share_token=$1', [token]);
     return rows[0] || null;
   },
-  async brandName() {
+  brandName: () => cachedBrandName(async () => {
     const { rows } = await pool.query("SELECT value FROM app_settings WHERE key='brand'");
     return rows[0]?.value?.name || '';
-  },
+  }),
 };
 const siteOrigin = req => (process.env.APP_URL || `http://${req.headers.host || 'localhost'}`).replace(/\/+$/, '');
 
@@ -57,8 +59,7 @@ import { handlePuzzleRoute } from './routes/puzzle.js';
 import { handlePaymentRoute } from './routes/payments.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const port = Number(process.env.API_PORT || 3001);
-const host = process.env.API_HOST || '127.0.0.1';
+const { port, host } = listenAddress();
 const mediaDir = path.resolve(root, process.env.MEDIA_DIR || 'uploads');
 const mediaUpload = multer({
   storage: multer.memoryStorage(),
@@ -114,6 +115,13 @@ async function api(req, res, url) {
 async function handleRequest(req, res) {
   for (const [name, value] of Object.entries(securityHeaders())) res.setHeader(name, value);
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  // Liveness for the hosting platform's health probe: answers without touching the database
+  // (/api/health also checks the database).
+  if (req.method === 'GET' && url.pathname === '/api/live') {
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    return res.end('{"ok":true}');
+  }
+  if (url.pathname.startsWith('/api/')) clearExpiredSessionsSoon();
   if (req.method === 'POST' && url.pathname === '/api/media') {
     if (guardRequest(req, res, url, send)) return;
     const user = await requireCourseManager(req, res);
@@ -222,15 +230,14 @@ const server = http.createServer(async (req, res) => {
     res.end('Something went wrong.');
   }
 });
-// Expired sessions are useless; clear them once an hour.
-async function clearExpiredSessions() {
-  try {
-    await pool.query('DELETE FROM user_sessions WHERE expires_at < NOW()');
-  } catch (error) {
-    console.error('Could not clear expired sessions:', error.message);
-  }
+// Expired sessions are useless; clear them at most once an hour, and only while the site is in use,
+// so an idle site lets a serverless database sleep.
+let lastSessionCleanup = 0;
+function clearExpiredSessionsSoon() {
+  if (Date.now() - lastSessionCleanup < 60 * 60 * 1000) return;
+  lastSessionCleanup = Date.now();
+  pool.query('DELETE FROM user_sessions WHERE expires_at < NOW()').catch(error => console.error('Could not clear expired sessions:', error.message));
 }
-setInterval(clearExpiredSessions, 60 * 60 * 1000).unref();
 const problems = productionProblems();
 if (problems.length) {
   console.error('Chess Arena will not start in production until these settings are fixed:');
@@ -239,6 +246,8 @@ if (problems.length) {
 }
 try {
   await runMigrations();
+  const admin = await ensureInitialAdmin(pool);
+  if (ADMIN_MESSAGES[admin]) console.log(ADMIN_MESSAGES[admin]);
 } catch (error) {
   console.error(error.message);
   console.error('The database schema is out of date and could not be migrated. Fix the problem above, then restart.');

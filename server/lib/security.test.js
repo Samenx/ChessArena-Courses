@@ -67,3 +67,20 @@ test('production refuses unsafe settings and accepts safe ones', async () => {
 test('uploads have their own size budget', () => {
   assert.ok(ruleFor('POST', '/api/media').max >= 25 * 1024 * 1024);
 });
+
+test('the port Azure adds to forwarded addresses is removed', async () => {
+  const { clientIp, withoutPort } = await import('./security.js');
+  assert.equal(withoutPort('203.0.113.5:54321'), '203.0.113.5');
+  assert.equal(withoutPort('[2001:db8::1]:443'), '2001:db8::1');
+  assert.equal(withoutPort('2001:db8::1'), '2001:db8::1', 'bare IPv6 stays whole');
+  assert.equal(withoutPort('203.0.113.5'), '203.0.113.5');
+  const req = { headers: { 'x-forwarded-for': '198.51.100.7:61000, 10.0.0.1' }, socket: { remoteAddress: '10.0.0.1' } };
+  assert.equal(clientIp(req, true), '198.51.100.7');
+});
+
+test('on Azure, uploads must live under /home', async () => {
+  const { productionProblems } = await import('./security.js');
+  const safe = { NODE_ENV: 'production', APP_URL: 'https://chess.example.com', COOKIE_SECURE: 'true', DATABASE_URL: 'postgresql://u:Str0ng@db/x' };
+  assert.equal(productionProblems({ ...safe, WEBSITE_SITE_NAME: 'chessarena', MEDIA_DIR: '/tmp/up' }).length, 1);
+  assert.deepEqual(productionProblems({ ...safe, WEBSITE_SITE_NAME: 'chessarena', MEDIA_DIR: '/home/data/uploads' }), []);
+});

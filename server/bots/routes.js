@@ -11,6 +11,7 @@ import { Chess } from 'chess.js';
 import { EnginePool } from './engine.js';
 import { chooseMove, applyUci } from './select.js';
 import { reviewState } from './review.js';
+import { wakeWorker } from '../lib/workerWake.js';
 import { USERNAME_RE, gamesFromPgn } from './importers.js';
 import { playerNames } from './pgn.js';
 import { settings as analysisSettings } from './analysis.js';
@@ -104,6 +105,7 @@ async function queueVersion(db, botId, source, uploadPgn = null) {
     const { rows: [v] } = await client.query('INSERT INTO bot_versions(bot_id,version,source,upload_pgn) VALUES($1,$2,$3,$4) RETURNING id', [botId, next, source, uploadPgn]);
     await client.query('INSERT INTO bot_jobs(version_id) VALUES($1)', [v.id]);
     await client.query('COMMIT');
+    wakeWorker(); // after the commit, so the worker can see the job
     return v.id;
   } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
 }
@@ -356,6 +358,7 @@ export async function handleBotRoute(req, res, url, ctx) {
         ON CONFLICT (game_id) DO UPDATE SET status='queued',attempts=0,progress=0,error=NULL,created_at=NOW() WHERE bot_game_reviews.status='failed'`, [game.id]);
     }
     const { rows: [review] } = await db.query('SELECT status,progress,analysis FROM bot_game_reviews WHERE game_id=$1', [game.id]);
+    if (method === 'POST' && review?.status === 'queued') wakeWorker();
     send(res, 200, reviewState(review)); return true;
   }
 

@@ -24,3 +24,14 @@ export async function body(req) {
   }
   return s ? JSON.parse(s) : {};
 }
+
+/**
+ * Where the server listens. Hosting platforms (Azure App Service, containers) give the port in PORT
+ * and expect every interface; locally the API stays on 127.0.0.1:3001 unless API_HOST/API_PORT say otherwise.
+ */
+export function listenAddress(env = process.env) {
+  return {
+    port: Number(env.PORT || env.API_PORT || 3001),
+    host: env.API_HOST || (env.PORT ? '0.0.0.0' : '127.0.0.1'),
+  };
+}

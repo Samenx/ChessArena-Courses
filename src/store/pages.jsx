@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, BookmarkCheck, Check, ChevronRight, Clock, Globe, LifeBuoy, Lock, LogOut, Medal, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Swords, Tag } from 'lucide-react';
+import { ArrowRight, BookOpen, BookmarkCheck, Check, ChevronRight, Clock, Globe, LifeBuoy, Lock, LogOut, Medal, MessageCircle, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Swords, Tag } from 'lucide-react';
 import { api } from '../app/api.js';
+import Agreement from '../legal/Agreement.jsx';
 import { describePromo } from '../commerce/promo.js';
 import { categoriesOf, formatHours } from '../courses/metadata.js';
 import { lessonStatus, stepKind, stepsFromLesson } from '../courses/steps.js';
@@ -14,8 +15,11 @@ import { BookCover, EmptyState, Price, Progress } from '../ui/common.jsx';
 import HomeSections from './HomeSections.jsx';
 import { ChangePassword } from './support.jsx';
 import { formatMoney } from '../commerce/money.js';
+import { whatsappLink } from '../commerce/whatsapp.js';
 import Avatar from '../ui/Avatar.jsx';
 import AvatarEditor from '../ui/AvatarEditor.jsx';
+import Reviews, { Stars } from './Reviews.jsx';
+import LearningStats from './LearningStats.jsx';
 
 export function lessonCount(book) { return book.lessons?.length || 0; }
 
@@ -30,6 +34,7 @@ export function BookCard({ book, progress, onOpen }) {
       <span className="book-card-body">
         <b className="book-card-title">{book.title}</b>
         <span className="book-card-author">{book.author}</span>
+        {book.reviews > 0 && <span className="book-card-rating"><Stars value={book.rating} size={12} /> <b>{Number(book.rating).toFixed(1)}</b> <span>({book.reviews})</span></span>}
         <span className="book-card-meta">{t(book.level)} · {lessonCount(book) ? tn(lessonCount(book), '{n} lesson', '{n} lessons') : t('No lessons yet')}{hours ? ` · ${hours}` : ''}</span>
         {(hasSample || book.badge) && (
           <span className="card-tags">
@@ -150,7 +155,7 @@ export function LearningProgress({ book, progress, badge, brand }) {
   );
 }
 
-export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand }) {
+export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange, checkoutOn = false }) {
   const lessons = book.lessons || [];
   const done = completedLessonIds(progress);
   const canRead = book.owned || book.canManage;
@@ -187,16 +192,22 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
       <>
         <Price book={book} />
         <button className="btn btn-primary btn-lg btn-block" onClick={() => (inCart ? go('cart') : addToLibrary(book))}><ShoppingBag size={17} /> {inCart ? t('In your cart') : t('Add to cart')}</button>
-        <p className="muted small"><Shield size={13} /> {t('Paid checkout is currently unavailable.')} {t('Promo codes can be applied in the cart.')}</p>
+        <p className="muted small"><Shield size={13} /> {checkoutOn ? t('Pay by CliQ. We confirm your order on WhatsApp.') : t('Paid checkout is currently unavailable.')} {t('Promo codes can be applied in the cart.')}</p>
       </>
     );
   }
+  // Phones: the one main action stays at the bottom of the screen while the learner reads the page.
+  let mobileAction = null;
+  if (book.owned) mobileAction = <button className="btn btn-primary btn-block" onClick={() => startBook(book)}>{resumeLesson ? t('Continue') : t('Start learning')} <ArrowRight size={16} className="flip-rtl" /></button>;
+  else if (!book.canManage && lessons.length && !price) mobileAction = <button className="btn btn-primary btn-block" onClick={() => addToLibrary(book)}>{t('Add to my library — free')}</button>;
+  else if (!book.canManage && lessons.length) mobileAction = <><Price book={book} /><button className="btn btn-primary" onClick={() => (inCart ? go('cart') : addToLibrary(book))}><ShoppingBag size={16} /> {inCart ? t('In your cart') : t('Add to cart')}</button></>;
   const sampleAction = !book.owned && !book.canManage && samples.length > 0 && (
     <button className="btn btn-block" onClick={() => startBook(book, lessons.indexOf(samples[0]), true)}><PlayCircle size={16} /> {t('Try a free lesson')}</button>
   );
 
   return (
-    <div className="page product">
+    <div className={`page product ${mobileAction ? 'has-mobile-bar' : ''}`}>
+      {mobileAction && <div className="mobile-buy-bar">{mobileAction}</div>}
       {book.canManage && book.status === 'draft' && (
         <div className="banner"><span><b>{t('Draft.')}</b> {t('Only you can see this page.')}</span><button className="btn btn-sm" onClick={openStudio}>{t('Back to Studio')}</button></div>
       )}
@@ -207,6 +218,7 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
           <span className="eyebrow">{categoriesOf(book).map(c => t(c)).join(' · ')} · {t(book.level)} · {t(book.language === 'ar' ? 'Arabic' : 'English')}</span>
           <h1>{book.title}</h1>
           {book.author && <p className="byline">{t('by {author}', { author: book.author })}</p>}
+          {book.reviews > 0 && <a className="rating-line" href="#reviews"><Stars value={book.rating} /> <b>{Number(book.rating).toFixed(1)}</b> <span className="muted">({tn(book.reviews, '{n} rating', '{n} ratings')})</span></a>}
           <ul className="product-facts">
             <li><BookOpen size={15} /> {tn(lessons.length, '{n} lesson', '{n} lessons')} · {tn(book.chapterList?.length || 0, '{n} chapter', '{n} chapters')}</li>
             {hours && <li><Clock size={15} /> {t('About {hours} to finish', { hours })}</li>}
@@ -280,18 +292,41 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
         ))}
         {!book.chapterList?.length && <p className="muted">{t('The author is preparing the contents.')}</p>}
       </section>
+
+      {book.authorBio && (
+        <section className="contents instructor">
+          <header className="section-head"><h2>{t('About the instructor')}</h2></header>
+          <div className="instructor-body"><b>{book.author}</b><Prose text={book.authorBio} /></div>
+        </section>
+      )}
+
+      {book.status === 'published' && <Reviews book={book} notify={notify} onChange={onReviewsChange} />}
     </div>
   );
 }
 
-export function Library({ owned, progressFor, orders, startBook, go, openBook, badges = [], brand }) {
+export function Library({ owned, progressFor, orders, startBook, go, openBook, badges = [], brand, payments = {}, user }) {
   const skills = useMemo(() => skillSummary(owned, progressFor), [owned, progressFor]);
+  const language = typeof document !== 'undefined' && document.documentElement.lang === 'ar' ? 'ar' : 'en';
+  const pending = orders.filter(o => o.status === 'pending_payment' && o.reference);
+  const chatFor = o => whatsappLink(payments.whatsapp, { reference: o.reference, items: o.items, discount: Number(o.discount) || 0, total: o.amount, name: user?.name, email: user?.email }, undefined, language);
   return (
     <div className="page">
       <header className="page-head">
         <div><h1>{t('My library')}</h1><p className="lede">{t('Pick up where you left off, or review a line you have learned.')}</p></div>
         <button className="btn" onClick={() => go('review')}>{t('Practice saved lines')}</button>
       </header>
+      {pending.map(o => (
+        <div key={o.id} className="callout order-pending">
+          <div>
+            <b>{t('Order {ref} is waiting for payment', { ref: o.reference })} · {formatMoney(o.amount)}</b>
+            <p className="small">{o.items.map(i => i.title).join(' · ')}</p>
+            <p className="muted small">{t('Your courses unlock as soon as we confirm the CliQ transfer.')}</p>
+          </div>
+          {payments.whatsapp && <a className="btn btn-sm btn-primary" href={chatFor(o)} target="_blank" rel="noopener noreferrer"><MessageCircle size={14} /> {t('Open WhatsApp')}</a>}
+        </div>
+      ))}
+      <LearningStats compact />
       {owned.length ? (
         <div className="library">
           {owned.map(book => {
@@ -347,7 +382,7 @@ export function Library({ owned, progressFor, orders, startBook, go, openBook, b
         <details className="orders">
           <summary>{t('Order history')} ({orders.length})</summary>
           <table className="table">
-            <tbody>{orders.map(o => <tr key={o.id}><td>{o.orderNumber || o.id}</td><td>{new Date(o.created).toLocaleDateString()}</td><td>{t(o.status.replace('_', ' '))}</td><td className="num">{formatMoney(o.amount)}</td></tr>)}</tbody>
+            <tbody>{orders.map(o => <tr key={o.id}><td dir="ltr">{o.reference || o.orderNumber || o.id}</td><td>{new Date(o.created).toLocaleDateString()}</td><td>{t(o.status.replace('_', ' '))}</td><td className="num">{formatMoney(o.amount)}</td></tr>)}</tbody>
           </table>
         </details>
       )}
@@ -355,7 +390,7 @@ export function Library({ owned, progressFor, orders, startBook, go, openBook, b
   );
 }
 
-export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoCheckout }) {
+export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoCheckout, payments = {}, onCheckout }) {
   const total = items.reduce((n, b) => n + Number(b.price), 0);
   const [code, setCode] = useState('');
   const [promo, setPromo] = useState(null);
@@ -375,6 +410,30 @@ export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoC
     setBusy(false);
     if (ok) { setPromo(null); setCode(''); }
   };
+  const [placed, setPlaced] = useState(null);
+  const pay = async () => {
+    setBusy(true);
+    const order = await onCheckout(active?.code);
+    setBusy(false);
+    if (order?.pending) { setPlaced(order); setPromo(null); setCode(''); }
+  };
+  if (placed) return (
+    <div className="page page-narrow">
+      <header className="page-head"><div><h1>{t('Order {ref}', { ref: placed.reference })}</h1><p className="lede">{t('Waiting for payment')} · <b>{formatMoney(placed.total)}</b></p></div></header>
+      <section className="panel order-placed">
+        <ol className="order-steps">
+          <li>{t('Send the ready message on WhatsApp. It already holds your order number and total.')}</li>
+          <li>{t('We reply with the CliQ alias. Transfer the total from your bank app.')}</li>
+          <li>{t('Send us the transfer confirmation in the same chat. Your courses unlock as soon as we confirm it.')}</li>
+        </ol>
+        <div className="inline-form">
+          {placed.whatsappUrl && <a className="btn btn-primary" href={placed.whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} /> {t('Open WhatsApp')}</a>}
+          <button className="btn" onClick={() => go('library')}>{t('Go to my library')}</button>
+        </div>
+        <p className="muted small">{t('You can find this order and reopen the chat from your library.')}</p>
+      </section>
+    </div>
+  );
   return (
     <div className="page page-narrow">
       <header className="page-head"><div><h1>{t('Shopping cart')}</h1></div></header>
@@ -410,10 +469,20 @@ export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoC
                 ? <button className="btn btn-primary btn-block" disabled={busy} onClick={claim}>{t('Get these courses for free')}</button>
                 : <button className="btn btn-primary btn-block" onClick={() => go('signin')}>{t('Sign in to use the code')}</button>
             ) : (
-              <>
-                <button className="btn btn-primary btn-block" disabled>{t('Checkout unavailable')}</button>
-                <p className="muted small">{t('Paid checkout is unavailable until a payment provider is configured. Your cart is saved.')}</p>
-              </>
+              payments.whatsapp ? (
+                user ? (
+                  <>
+                    <button className="btn btn-primary btn-block" disabled={busy} onClick={pay}><MessageCircle size={16} /> {t('Checkout on WhatsApp')}</button>
+                    <p className="muted small">{t('Pay by CliQ. WhatsApp opens with your order ready to send, and we reply with the payment details.')}</p>
+                    <Agreement refunds />
+                  </>
+                ) : <button className="btn btn-primary btn-block" onClick={() => go('signin')}>{t('Sign in to check out')}</button>
+              ) : (
+                <>
+                  <button className="btn btn-primary btn-block" disabled>{t('Checkout unavailable')}</button>
+                  <p className="muted small">{t('Paid checkout is unavailable until a payment provider is configured. Your cart is saved.')}</p>
+                </>
+              )
             )}
           </aside>
         </div>
@@ -424,8 +493,12 @@ export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoC
   );
 }
 
-export function Account({ user, go, signOut, notify, badges = [], onUser }) {
+export function Account({ user, go, signOut, notify, badges = [], onUser, mailOn = false, language = 'en' }) {
   const [editing, setEditing] = useState(false);
+  const [resent, setResent] = useState(false);
+  const resend = async () => {
+    try { await api('/api/auth/verify/resend', { method: 'POST', body: { language } }); setResent(true); notify(t('We sent you a new confirmation email.')); } catch (e) { notify(e.message); }
+  };
   const [saving, setSaving] = useState(false);
   const saveAvatar = async avatar => {
     setSaving(true);
@@ -455,6 +528,13 @@ export function Account({ user, go, signOut, notify, badges = [], onUser }) {
           <button className="btn btn-quiet" onClick={signOut}><LogOut size={15} /> {t('Sign out')}</button>
         </div>
       </header>
+      {mailOn && user.emailVerified === false && (
+        <p className="callout account-verify" role="status">
+          <span>{t('Confirm your email address so you can always recover your account. Open the link we emailed to {email}.', { email: user.email })}</span>
+          <button className="btn btn-sm" onClick={resend} disabled={resent}>{resent ? t('Email sent') : t('Send the email again')}</button>
+        </p>
+      )}
+      <LearningStats notify={notify} />
       <div className="account-grid">
         <ChangePassword notify={notify} />
         <nav className="panel account-section account-links" aria-label={t('Your account')}>
@@ -504,6 +584,7 @@ export function Auth({ mode, form, setForm, error, busy, onSubmit, go, googleAut
         <label className="field"><span className="field-label">{t('Password')}</span><input className="input" type="password" autoComplete={signup ? 'new-password' : 'current-password'} required minLength={signup ? 8 : undefined} value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} dir="ltr" />{signup && <span className="field-hint">{t('At least 8 characters')}</span>}</label>
         {!signup && <button type="button" className="link auth-forgot" onClick={() => go('recover')}>{t('Forgot your password?')}</button>}
         <button className="btn btn-primary btn-lg btn-block" disabled={busy}>{busy ? '…' : signup ? t('Create an account') : t('Sign in')}</button>
+        {signup && <Agreement />}
         <p className="auth-switch">
           {signup ? t('Already have an account?') : t('New to Chess Arena?')}{' '}
           <button type="button" className="link" onClick={() => go(signup ? 'signin' : 'signup')}>{signup ? t('Sign in') : t('Create an account')}</button>

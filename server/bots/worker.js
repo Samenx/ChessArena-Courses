@@ -9,6 +9,8 @@ import path from 'node:path';
 import { pool } from '../../db/pool.js';
 import { EnginePool } from './engine.js';
 import { buildVersion } from './analysis.js';
+import { claimReview, runReview } from './review.js';
+import { createWakeListener } from '../lib/workerWake.js';
 
 const WORKER = `${os.hostname()}-${process.pid}`;
 const STALE = "INTERVAL '10 minutes'";
@@ -59,12 +61,35 @@ async function main() {
   let stopping = false;
   const stop = () => { stopping = true; engines.close(); setTimeout(() => process.exit(0), 200); };
   process.on('SIGINT', stop); process.on('SIGTERM', stop);
+  // How long to wait for work when there is none. Locally the worker checks every few seconds; in
+  // production (with WORKER_WAKE_PORT) the web server wakes it, so it can check rarely and let a
+  // serverless database sleep.
+  const idle = Number(process.env.BOT_WORKER_IDLE_MS) || (process.env.WORKER_WAKE_PORT ? 30 * 60 * 1000 : 3000);
+  const wake = createWakeListener();
+  process.on('exit', () => wake.close());
   console.log(`Bot worker ${WORKER} started`);
+  // On a brand-new database the web server creates the tables at startup; wait for them.
+  for (let tries = 0; !stopping; tries++) {
+    try { if ((await pool.query("SELECT to_regclass('public.bot_game_reviews') IS NOT NULL AS ready")).rows[0].ready) break; }
+    catch (error) { if (tries % 10 === 0) console.error('Waiting for the database:', error.message); }
+    await new Promise(r => setTimeout(r, 3000));
+  }
+  // Game reviews run in their own loop with their own engine, so a review never waits behind a bot build.
+  const reviewEngines = new EnginePool(Number(process.env.BOT_REVIEW_ENGINES || 1), 'review');
+  process.on('exit', () => reviewEngines.close());
+  (async () => {
+    while (!stopping) {
+      let review = null;
+      try { review = await claimReview(pool); } catch (error) { console.error('Could not read reviews:', error.message); }
+      if (review) await runReview(pool, reviewEngines, review);
+      else await wake.wait(Math.min(idle, idle === 3000 ? 1500 : idle));
+    }
+  })();
   while (!stopping) {
     let job = null;
     try { job = await claimJob(pool); } catch (error) { console.error('Could not read jobs:', error.message); }
     if (job) await runJob(pool, engines, job);
-    else await new Promise(r => setTimeout(r, 3000));
+    else await wake.wait(idle);
   }
 }
 

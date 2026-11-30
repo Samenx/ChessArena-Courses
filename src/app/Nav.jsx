@@ -1,9 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LifeBuoy, LogOut, Menu, Moon, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react';
+import { Bot, Crown, LifeBuoy, LogOut, Menu, Moon, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react';
 import { t } from '../i18n.js';
 import Avatar from '../ui/Avatar.jsx';
+import { pathFor } from './routes.js';
 
-export default function Nav({ brand, view, go, user, cartCount, dark, toggleTheme, language, setLanguage, query, setQuery, signOut, canAuthor }) {
+/** Plain clicks navigate inside the app; modified clicks (new tab, new window) keep the browser's behaviour. */
+export function inAppClick(event, action) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  action();
+}
+
+export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, dark, toggleTheme, language, setLanguage, query, setQuery, signOut, canAuthor }) {
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
   const menuRef = useRef(null);
@@ -24,22 +32,30 @@ export default function Nav({ brand, view, go, user, cartCount, dark, toggleThem
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const nav = (target, label) => (
-    <button className={`topnav-link ${view === target || (target === 'store' && view === 'product') ? 'is-on' : ''}`} onClick={() => { go(target); setOpen(false); }}>{label}</button>
-  );
+  const nav = (target, label, count = 0) => {
+    const on = view === target || (target === 'store' && view === 'product');
+    return (
+      <a href={pathFor({ view: target })} className={`topnav-link is-${target} ${on ? 'is-on' : ''}`} aria-current={on ? 'page' : undefined} onClick={event => inAppClick(event, () => { go(target); setOpen(false); })}>
+        {target === 'pricing' ? <span className="pricing-pill"><Crown size={14} aria-hidden="true" />{label}</span> : label}
+        {target === 'bots' && <span className="bot-sticker" aria-hidden="true"><Bot size={13} strokeWidth={2.4} /></span>}
+        {count > 0 && <span className="nav-count" aria-label={t('{n} due', { n: count })}>{count}</span>}
+      </a>
+    );
+  };
   return (
     <header className="topbar">
       <div className="topbar-inner">
         <button className="icon-btn topbar-menu" onClick={() => setOpen(!open)} aria-label={t('Menu')} aria-expanded={open}>{open ? <X size={20} /> : <Menu size={20} />}</button>
-        <button className="brand" onClick={() => go('home')}>
+        <a className="brand" href="/" onClick={event => inAppClick(event, () => go('home'))}>
           {brand.logoUrl ? <img src={brand.logoUrl} alt="" /> : <span className="brand-mark" aria-hidden="true">♞</span>}
           <span>{brand.name}</span>
-        </button>
+        </a>
         <nav className={`topnav ${open ? 'is-open' : ''}`} aria-label={t('Main')}>
           {nav('bots', t('Chess bots'))}
           {nav('store', t('Courses'))}
+          {nav('pricing', t('Pricing'))}
           {nav('library', t('My Library'))}
-          {user && nav('review', t('Practice'))}
+          {user && nav('review', t('Practice'), dueCount)}
           {canAuthor && nav('editor', t('Studio'))}
           {!user && nav('start', t('Get started'))}
           {!user && <button className="topnav-link show-sm" onClick={() => { go('signin'); setOpen(false); }}>{t('Sign in')}</button>}

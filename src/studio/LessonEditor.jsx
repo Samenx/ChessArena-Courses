@@ -1,3 +1,4 @@
+import { moveItem, useDragReorder } from './dragReorder.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, ArrowLeft, ArrowRight, Copy, Eye, FileText, Image as ImageIcon, ListChecks, Plus, Target, Trash2 } from 'lucide-react';
 import { createEmptyQuiz } from '../courses/quiz.js';
@@ -116,6 +117,11 @@ export default function LessonEditor({ book, chapter, lesson, onSaved, onSaveSta
     change(() => setSteps(list => { const next = list.slice(); [next[index], next[target]] = [next[target], next[index]]; return next; }));
     setSelected(target);
   };
+  const moveStepTo = (from, to) => {
+    change(() => setSteps(list => moveItem(list, from, to)));
+    setSelected(to);
+  };
+  const stepDrag = useDragReorder('steps', moveStepTo);
   const duplicateStep = index => {
     const copy = JSON.parse(JSON.stringify(steps[index]));
     copy.id = uuid();
@@ -165,11 +171,12 @@ export default function LessonEditor({ book, chapter, lesson, onSaved, onSaveSta
         <div className="filmstrip" ref={stripRef} role="tablist" aria-label="Lesson steps">
           {steps.map((item, index) => {
             const k = stepKind(item);
+            const drag = stepDrag(index);
             const Icon = KIND_ICON[k];
             const fen = thumbFen(item);
             const problems = stepIssues(item);
             return (
-              <button key={item.id} role="tab" aria-selected={index === selected} className={`frame frame-${k} ${index === selected ? 'is-selected' : ''}`} onClick={() => { setSelected(index); setAdding(false); }} title={problems.length ? problems.join(' ') : item.title || STEP_KINDS[k].label}>
+              <button key={item.id} {...drag} role="tab" aria-selected={index === selected} className={`frame frame-${k} ${index === selected ? 'is-selected' : ''}`} onClick={() => { setSelected(index); setAdding(false); }} title={problems.length ? problems.join(' ') : item.title || STEP_KINDS[k].label}>
                 <span className="frame-thumb">{fen ? <MiniBoard fen={fen} flipped={k === 'exercise' ? item.exercise?.userColor === 'b' : item.userColor === 'b'} /> : <Icon size={22} />}</span>
                 <span className="frame-meta">
                   <span className="frame-num">{index + 1}</span>

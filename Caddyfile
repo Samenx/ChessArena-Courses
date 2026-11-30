@@ -1,0 +1,15 @@
+# HTTPS in front of the API. Caddy obtains and renews the certificate for {$DOMAIN} automatically
+# and redirects http:// to https://.
+{$DOMAIN} {
+	encode zstd gzip
+	# Uploads are capped at 25 MB by the API; refuse anything far larger before it reaches Node.
+	request_body {
+		max_size 30MB
+	}
+	reverse_proxy api:3001
+}
+
+# Send www. to the bare domain.
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}

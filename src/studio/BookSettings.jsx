@@ -184,7 +184,7 @@ function PriceField({ form, set }) {
 
 export default function BookSettings({ brandLogo, book, allBooks = [], refreshBooks, onOpenBook, notify, onSaved, onSaveState, onDelete, onViewPage, onOpenLesson, onPublish, onUnpublish }) {
   const [form, setForm] = useState(() => ({
-    title: book.title || '', author: book.author || '', description: book.description || '',
+    title: book.title || '', author: book.author || '', authorBio: book.authorBio || '', description: book.description || '',
     objectives: (book.objectives || []).join('\n'),
     categories: categoriesOf(book).length ? categoriesOf(book) : ['Openings'],
     expectedHours: book.expectedHours ?? '',
@@ -273,6 +273,10 @@ export default function BookSettings({ brandLogo, book, allBooks = [], refreshBo
           <label className="field">
             <span className="field-label">Author</span>
             <input className="input" value={form.author} onChange={e => set('author', e.target.value)} placeholder="As it should appear on the cover" />
+          </label>
+          <label className="field">
+            <span className="field-label">About the instructor <i>optional</i></span>
+            <AutoTextarea value={form.authorBio} onChange={value => set('authorBio', value.slice(0, 3000))} rows={2} placeholder="Titles, experience, and why learners should trust this course. Shown on the course page." />
           </label>
           <label className="field">
             <span className="field-label">Description</span>

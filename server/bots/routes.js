@@ -5,28 +5,38 @@
  * Subscriptions are paid manually and confirmed by an admin. Admins are never locked out.
  */
 import { randomBytes } from 'node:crypto';
+import { chargeMove, clockFor, liveClock } from '../../src/bots/clock.js';
+import { sleep, thinkMs } from './think.js';
 import { Chess } from 'chess.js';
 import { EnginePool } from './engine.js';
 import { chooseMove, applyUci } from './select.js';
+import { reviewState } from './review.js';
+import { wakeWorker } from '../lib/workerWake.js';
 import { USERNAME_RE, gamesFromPgn } from './importers.js';
 import { playerNames } from './pgn.js';
 import { settings as analysisSettings } from './analysis.js';
 import { normalizeCurrency } from '../../src/commerce/money.js';
+import { newReference, whatsappLink } from '../../src/commerce/whatsapp.js';
+import { DEFAULT_PLANS, normalizePlans, planLabel } from '../../src/bots/plans.js';
+import { translate } from '../../src/i18n.js';
+import { paymentSettings } from '../lib/orders.js';
 import { normalizeAvatar } from '../../src/ui/avatar.js';
 
 let playEngines = null;
 const enginesForPlay = () => (playEngines ||= new EnginePool(Number(process.env.BOT_PLAY_ENGINES || 1), 'play'));
 
-const DEFAULT_SETTINGS = { enabled: true, price: 5, days: 30, instructions: '' };
+const DEFAULT_SETTINGS = { enabled: true, plans: DEFAULT_PLANS.map(p => ({ ...p })), price: DEFAULT_PLANS[0].price, days: DEFAULT_PLANS[0].days, instructions: '' };
 const MAX_PGN = 5_000_000;
 const REFRESH_COOLDOWN_HOURS = 24;
 
+/**
+ * Bot settings. `plans` are the subscription lengths on sale; `price` and `days` mirror the
+ * shortest plan for the places that say "from X".
+ */
 export function normalizeBotSettings(input = {}) {
-  const price = Number(input.price ?? DEFAULT_SETTINGS.price), days = Number(input.days ?? DEFAULT_SETTINGS.days);
-  if (!Number.isFinite(price) || price < 0 || price > 10000) throw new Error('The subscription price must be between 0 and 10000.');
-  if (!Number.isInteger(days) || days < 1 || days > 366) throw new Error('The subscription length must be 1 to 366 days.');
+  const plans = normalizePlans(input);
   const instructions = String(input.instructions ?? '').slice(0, 1000);
-  return { enabled: input.enabled !== false, price: Math.round(price * 100) / 100, days, instructions };
+  return { enabled: input.enabled !== false, plans, price: plans[0].price, days: plans[0].days, instructions };
 }
 
 async function botSettings(db) {
@@ -34,7 +44,7 @@ async function botSettings(db) {
   const map = Object.fromEntries(rows.map(r => [r.key, r.value]));
   let s = DEFAULT_SETTINGS; try { s = normalizeBotSettings(map.bots || {}); } catch { /* keep defaults */ }
   let currency; try { currency = normalizeCurrency(map.currency); } catch { currency = normalizeCurrency(undefined); }
-  return { ...s, currency };
+  return { ...s, currency, whatsapp: (await paymentSettings(db)).whatsapp };
 }
 
 async function activeSubscription(db, userId) {
@@ -52,7 +62,7 @@ export async function accessFor(db, user, bot) {
   const scope = isOwner ? 'own' : bot.id;
   const subscription = await activeSubscription(db, user.id);
   const freeUsed = (await db.query('SELECT 1 FROM bot_free_games WHERE user_id=$1 AND scope=$2', [user.id, scope])).rowCount > 0;
-  const { rows: [pending] } = await db.query("SELECT id,created_at AS \"createdAt\" FROM bot_subscriptions WHERE user_id=$1 AND status='pending'", [user.id]);
+  const { rows: [pending] } = await db.query("SELECT id,reference,amount::float AS amount,days,plan,created_at AS \"createdAt\" FROM bot_subscriptions WHERE user_id=$1 AND status='pending'", [user.id]);
   return {
     isOwner, isAdmin, canView, scope,
     subscription, pending: pending || null,
@@ -95,6 +105,7 @@ async function queueVersion(db, botId, source, uploadPgn = null) {
     const { rows: [v] } = await client.query('INSERT INTO bot_versions(bot_id,version,source,upload_pgn) VALUES($1,$2,$3,$4) RETURNING id', [botId, next, source, uploadPgn]);
     await client.query('INSERT INTO bot_jobs(version_id) VALUES($1)', [v.id]);
     await client.query('COMMIT');
+    wakeWorker(); // after the commit, so the worker can see the job
     return v.id;
   } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
 }
@@ -119,7 +130,24 @@ function gameState(row) {
   return {
     id: row.id, botId: row.bot_id, userColor: row.user_color, timeClass: row.time_class, moves: row.moves, sans, fen: chess.fen(),
     status: row.status, result: row.result, ending: row.ending, reasons: row.reasons, free: row.free, createdAt: row.created_at,
+    clock: row.white_ms == null ? null : { white: row.white_ms, black: row.black_ms, increment: row.increment_ms, turnStartedAt: row.turn_started_at, serverNow: new Date().toISOString() },
   };
+}
+
+const sideToMove = row => (row.moves.length % 2 === 0 ? 'w' : 'b');
+
+/** Ends a timed game whose side to move has run out of time. Returns the (possibly updated) row. */
+async function flagIfExpired(client, row) {
+  if (row.white_ms == null || row.status !== 'active' || !row.turn_started_at) return row;
+  const side = sideToMove(row);
+  const live = liveClock({ white: row.white_ms, black: row.black_ms, turnStartedAt: row.turn_started_at }, side);
+  if ((side === 'w' ? live.white : live.black) > 0) return row;
+  const result = side === row.user_color ? 'loss' : 'win';
+  const { rows: [done] } = await client.query(
+    "UPDATE bot_games SET status='finished',result=$2,ending='timeout',white_ms=$3,black_ms=$4,updated_at=NOW() WHERE id=$1 RETURNING *",
+    [row.id, result, live.white, live.black],
+  );
+  return done;
 }
 
 /** How the game ended, from the user's side, or null if it goes on. */
@@ -133,7 +161,7 @@ function ending(chess, userColor) {
 }
 
 async function botReply(db, bot, row) {
-  const { rows: [version] } = await db.query('SELECT id,model FROM bot_versions WHERE id=$1', [row.version_id]);
+  const { rows: [version] } = await db.query("SELECT id,model,profile->'summary'->'ratings' AS ratings FROM bot_versions WHERE id=$1", [row.version_id]);
   if (!version?.model) throw new Error('This bot is not ready yet.');
   const engines = enginesForPlay();
   if (engines.waiting.length > 20) throw Object.assign(new Error('The bots are very busy right now. Try your move again in a moment.'), { status: 503 });
@@ -167,7 +195,7 @@ export async function handleBotRoute(req, res, url, ctx) {
     const shared = [];
     for (const b of sharedRows) shared.push({ ...(await botView(db, b)), access: await accessFor(db, user, b) });
     const subscription = await activeSubscription(db, user.id);
-    const { rows: [pending] } = await db.query("SELECT id,created_at AS \"createdAt\" FROM bot_subscriptions WHERE user_id=$1 AND status='pending'", [user.id]);
+    const { rows: [pending] } = await db.query("SELECT id,reference,amount::float AS amount,days,plan,created_at AS \"createdAt\" FROM bot_subscriptions WHERE user_id=$1 AND status='pending'", [user.id]);
     send(res, 200, { bot, shared, subscription, pending: pending || null, settings: await botSettings(db), minGames: analysisSettings().minGames });
     return true;
   }
@@ -294,6 +322,7 @@ export async function handleBotRoute(req, res, url, ctx) {
       const classes = version.model?.timeClasses || [];
       const timeClass = classes.includes(data.timeClass) ? data.timeClass : classes[0] || 'blitz';
       const free = !access.isAdmin && !access.subscription;
+      const clock = clockFor(data.clock);
       const client = await db.connect();
       let row;
       try {
@@ -302,26 +331,49 @@ export async function handleBotRoute(req, res, url, ctx) {
           const used = await client.query('INSERT INTO bot_free_games(user_id,scope) VALUES($1,$2) ON CONFLICT DO NOTHING', [user.id, access.scope]);
           if (!used.rowCount) { await client.query('ROLLBACK'); send(res, 402, { error: 'Your free game with this bot is used. Subscribe to keep playing.', locked: true }); return true; }
         }
-        ({ rows: [row] } = await client.query('INSERT INTO bot_games(bot_id,version_id,user_id,user_color,time_class,free) VALUES($1,$2,$3,$4,$5,$6) RETURNING *', [bot.id, bot.active_version_id, user.id, color, timeClass, free]));
+        ({ rows: [row] } = await client.query('INSERT INTO bot_games(bot_id,version_id,user_id,user_color,time_class,free,white_ms,black_ms,increment_ms,turn_started_at) VALUES($1,$2,$3,$4,$5,$6,$7,$7,$8,$9) RETURNING *',
+          [bot.id, bot.active_version_id, user.id, color, timeClass, free, clock?.initial ?? null, clock?.increment ?? 0, clock ? new Date() : null]));
         await client.query('COMMIT');
       } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
       if (color === 'b') {
+        const started = Date.now();
         const move = await botReply(db, bot, row);
-        ({ rows: [row] } = await db.query('UPDATE bot_games SET moves=array_append(moves,$2),reasons=reasons || $3::jsonb,updated_at=NOW() WHERE id=$1 RETURNING *', [row.id, move.uci, JSON.stringify([{ ply: 0, ...move.reason }])]));
+        await sleep(Math.max(0, thinkMs({ timeClass, ply: 0, obvious: move.reason?.obvious }) - (Date.now() - started)));
+        // The clock starts for the learner once the bot's first move is on the board.
+        ({ rows: [row] } = await db.query('UPDATE bot_games SET moves=array_append(moves,$2),reasons=reasons || $3::jsonb,turn_started_at=CASE WHEN white_ms IS NULL THEN NULL ELSE clock_timestamp() END,updated_at=NOW() WHERE id=$1 RETURNING *', [row.id, move.uci, JSON.stringify([{ ply: 0, ...move.reason }])]));
       }
       send(res, 201, gameState(row)); return true;
     }
+  }
+
+  // Game review: engine analysis of a finished game, made once by the worker. POST asks for it.
+  if ((m = pathname.match(/^\/api\/bot-games\/([0-9a-f-]{36})\/analysis$/i)) && (method === 'GET' || method === 'POST')) {
+    const user = await requireUser(req, res); if (!user) return true;
+    const { rows: [game] } = await db.query('SELECT id,status FROM bot_games WHERE id=$1 AND user_id=$2', [m[1], user.id]);
+    if (!game) { send(res, 404, { error: 'Game not found.' }); return true; }
+    if (method === 'POST') {
+      if (game.status !== 'finished') { send(res, 409, { error: 'Finish the game to review it.' }); return true; }
+      // Queue it once; a failed review can be asked for again.
+      await db.query(`INSERT INTO bot_game_reviews(game_id) VALUES($1)
+        ON CONFLICT (game_id) DO UPDATE SET status='queued',attempts=0,progress=0,error=NULL,created_at=NOW() WHERE bot_game_reviews.status='failed'`, [game.id]);
+    }
+    const { rows: [review] } = await db.query('SELECT status,progress,analysis FROM bot_game_reviews WHERE game_id=$1', [game.id]);
+    if (method === 'POST' && review?.status === 'queued') wakeWorker();
+    send(res, 200, reviewState(review)); return true;
   }
 
   if ((m = pathname.match(/^\/api\/bot-games\/([0-9a-f-]{36})(?:\/(move|resign|undo|hint))?$/i))) {
     const user = await requireUser(req, res); if (!user) return true;
     const action = m[2] || '';
     const client = await db.connect();
+    let deferred = null; // a bot reply shown after its thinking pause, once the connection is back in the pool
     try {
       await client.query('BEGIN');
-      const { rows: [row] } = await client.query('SELECT * FROM bot_games WHERE id=$1 AND user_id=$2 FOR UPDATE', [m[1], user.id]);
-      if (!row) { await client.query('ROLLBACK'); send(res, 404, { error: 'Game not found.' }); return true; }
-      if (method === 'GET' && !action) { await client.query('ROLLBACK'); send(res, 200, gameState(row)); return true; }
+      const { rows: [locked] } = await client.query('SELECT * FROM bot_games WHERE id=$1 AND user_id=$2 FOR UPDATE', [m[1], user.id]);
+      if (!locked) { await client.query('ROLLBACK'); send(res, 404, { error: 'Game not found.' }); return true; }
+      const row = await flagIfExpired(client, locked);
+      if (method === 'GET' && !action) { await client.query('COMMIT'); send(res, 200, gameState(row)); return true; }
+      if (row !== locked) { await client.query('COMMIT'); send(res, 409, { error: 'Your time ran out.', game: gameState(row) }); return true; }
       if (method !== 'POST' || !action) { await client.query('ROLLBACK'); return false; }
       if (row.status !== 'active') { await client.query('ROLLBACK'); send(res, 409, { error: 'This game is over.' }); return true; }
       if (action === 'undo') {
@@ -330,7 +382,8 @@ export async function handleBotRoute(req, res, url, ctx) {
         const drop = userTurn ? 2 : 1;
         const keep = row.moves.length - drop;
         if (keep < (row.user_color === 'b' ? 1 : 0)) { await client.query('ROLLBACK'); send(res, 409, { error: 'There is no move to take back.' }); return true; }
-        const { rows: [next] } = await client.query('UPDATE bot_games SET moves=$2,reasons=$3::jsonb,updated_at=NOW() WHERE id=$1 RETURNING *', [row.id, row.moves.slice(0, keep), JSON.stringify(row.reasons.filter(r => r.ply < keep))]);
+        // In a timed game both clocks keep what they have left, and the learner's starts again from now.
+        const { rows: [next] } = await client.query('UPDATE bot_games SET moves=$2,reasons=$3::jsonb,turn_started_at=CASE WHEN white_ms IS NULL THEN NULL ELSE clock_timestamp() END,updated_at=NOW() WHERE id=$1 RETURNING *', [row.id, row.moves.slice(0, keep), JSON.stringify(row.reasons.filter(r => r.ply < keep))]);
         await client.query('COMMIT'); send(res, 200, gameState(next)); return true;
       }
       if (action === 'hint') {
@@ -354,29 +407,60 @@ export async function handleBotRoute(req, res, url, ctx) {
       if (!played) { await client.query('ROLLBACK'); send(res, 400, { error: 'That move is not legal.' }); return true; }
       const moves = [...row.moves, played.from + played.to + (played.promotion || '')];
       let over = ending(chess, row.user_color), reasons = row.reasons;
+      // Timed game: charge the learner for their thinking time, then the bot for its own.
+      let times = row.white_ms == null ? null : chargeMove({ white: row.white_ms, black: row.black_ms, increment: row.increment_ms }, row.user_color, Date.now() - new Date(row.turn_started_at).getTime());
+      if (times?.flagged) { moves.pop(); over = { result: 'loss', ending: 'timeout' }; }
+      // Human pace: the reply appears after a short think. The pause is charged to the bot's clock and
+      // the learner's clock starts when the move appears; the lock is released before waiting.
+      let pause = 0;
       if (!over) {
         const bot = await loadBot(client, row.bot_id);
+        const thinking = Date.now();
         const reply = await botReply(db, bot, { ...row, moves });
+        const computed = Date.now() - thinking;
+        const botSide = row.user_color === 'w' ? 'b' : 'w';
+        const remaining = times ? (botSide === 'w' ? times.white : times.black) : null;
+        pause = Math.max(0, thinkMs({ timeClass: row.time_class, ply: moves.length, obvious: reply.reason?.obvious, remainingMs: remaining }) - computed);
         moves.push(reply.uci);
         applyUci(chess, reply.uci);
         reasons = [...reasons, { ply: moves.length - 1, ...reply.reason }];
         over = ending(chess, row.user_color);
+        if (times) {
+          times = chargeMove({ ...times, increment: row.increment_ms }, botSide, computed + pause);
+          if (times.flagged && !over) over = { result: 'win', ending: 'timeout' };
+        }
       }
-      const { rows: [next] } = await client.query('UPDATE bot_games SET moves=$2,reasons=$3::jsonb,status=$4,result=$5,ending=$6,updated_at=NOW() WHERE id=$1 RETURNING *',
-        [row.id, moves, JSON.stringify(reasons), over ? 'finished' : 'active', over?.result || null, over?.ending || null]);
+      const { rows: [next] } = await client.query('UPDATE bot_games SET moves=$2,reasons=$3::jsonb,status=$4,result=$5,ending=$6,white_ms=COALESCE($7,white_ms),black_ms=COALESCE($8,black_ms),turn_started_at=CASE WHEN white_ms IS NULL THEN NULL ELSE clock_timestamp() + make_interval(secs => $9::float / 1000) END,updated_at=NOW() WHERE id=$1 RETURNING *',
+        [row.id, moves, JSON.stringify(reasons), over ? 'finished' : 'active', over?.result || null, over?.ending || null, times?.white ?? null, times?.black ?? null, pause]);
       await client.query('COMMIT');
-      send(res, 200, gameState(next)); return true;
+      deferred = { next, pause };
     } catch (error) { await client.query('ROLLBACK').catch(() => {}); if (error.status) { send(res, error.status, { error: error.message }); return true; } throw error; } finally { client.release(); }
+    if (deferred) {
+      if (deferred.pause) await sleep(deferred.pause);
+      const shown = gameState(deferred.next);
+      if (shown.clock) shown.clock.serverNow = new Date().toISOString();
+      send(res, 200, shown);
+    }
+    return true;
   }
 
   if (method === 'POST' && pathname === '/api/bot-subscription') {
     const user = await requireUser(req, res); if (!user) return true;
     const s = await botSettings(db);
     const data = await body(req);
-    const reference = String(data.reference || '').trim().slice(0, 200);
+    // paying on WhatsApp: the request gets a short order reference the customer quotes in the chat
+    const viaWhatsapp = Boolean(data.whatsapp && s.whatsapp);
+    const plan = data.planId ? s.plans.find(p => p.id === data.planId) : s.plans[0];
+    if (!plan) { send(res, 400, { error: 'Choose one of the plans.' }); return true; }
+    const reference = viaWhatsapp ? newReference() : String(data.reference || '').trim().slice(0, 200);
+    const language = data.language === 'ar' ? 'ar' : 'en';
     try {
-      const { rows: [row] } = await db.query("INSERT INTO bot_subscriptions(user_id,amount,currency,days,reference) VALUES($1,$2,$3,$4,$5) RETURNING id,created_at AS \"createdAt\"", [user.id, s.price, s.currency.code, s.days, reference]);
-      send(res, 201, { pending: row });
+      const { rows: [row] } = await db.query("INSERT INTO bot_subscriptions(user_id,amount,currency,days,reference,plan) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,reference,amount::float AS amount,days,plan,created_at AS \"createdAt\"", [user.id, plan.price, s.currency.code, plan.days, reference, plan.id]);
+      const label = planLabel(plan.days, (text, params) => translate(text, language, params));
+      const whatsappUrl = viaWhatsapp
+        ? whatsappLink(s.whatsapp, { reference, days: plan.days, plan: label, total: plan.price, name: user.name, email: user.email }, s.currency, language)
+        : '';
+      send(res, 201, { pending: row, whatsappUrl });
     } catch (error) {
       if (error.code === '23505') { send(res, 409, { error: 'Your payment is already waiting for confirmation.' }); return true; }
       throw error;
@@ -386,7 +470,7 @@ export async function handleBotRoute(req, res, url, ctx) {
 
   if (method === 'GET' && pathname === '/api/admin/bot-subscriptions') {
     if (!await requireAdmin(req, res)) return true;
-    const { rows } = await db.query(`SELECT s.id,s.status,s.amount,s.currency,s.days,s.reference,s.starts_at AS "startsAt",s.ends_at AS "endsAt",s.created_at AS "createdAt",s.reviewed_at AS "reviewedAt",
+    const { rows } = await db.query(`SELECT s.id,s.status,s.amount,s.currency,s.days,s.plan,s.reference,s.starts_at AS "startsAt",s.ends_at AS "endsAt",s.created_at AS "createdAt",s.reviewed_at AS "reviewedAt",
       u.display_name AS "userName",u.email AS "userEmail" FROM bot_subscriptions s JOIN users u ON u.id=s.user_id ORDER BY (s.status='pending') DESC,s.created_at DESC LIMIT 200`);
     send(res, 200, rows); return true;
   }

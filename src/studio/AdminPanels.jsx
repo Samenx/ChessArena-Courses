@@ -3,7 +3,7 @@ import { Check, Copy, RefreshCw, Trash2 } from 'lucide-react';
 import { api, enc } from '../app/api.js';
 import { describePromo, promoProblem } from '../commerce/promo.js';
 import { EmptyState } from '../ui/common.jsx';
-import { currentCurrency } from '../commerce/money.js';
+import { currentCurrency, formatMoney } from '../commerce/money.js';
 
 // ---------------------------------------------------------------- analytics
 
@@ -253,5 +253,99 @@ export function SupportInbox({ notify }) {
         </ul>
       ) : <EmptyState glyph="✉" title="No messages">Requests sent from the Help page and “Report a problem” appear here.</EmptyState>}
     </section>
+  );
+}
+
+// ---------------------------------------------------------------- payments (CliQ on WhatsApp)
+
+const ORDER_TABS = [['pending_payment', 'Waiting'], ['paid', 'Approved'], ['cancelled', 'Rejected or expired']];
+const when = value => (value ? new Date(value).toLocaleString() : '');
+
+/**
+ * Manual payments: buyers check out on WhatsApp with an order reference, pay by CliQ and send the
+ * confirmation in the chat. Approve here once the transfer shows in the bank app; that unlocks the
+ * courses (or the bot subscription) immediately.
+ */
+export function PaymentsPanel({ notify }) {
+  const [settings, setSettings] = useState(null);
+  const [number, setNumber] = useState('');
+  const [status, setStatus] = useState('pending_payment');
+  const [query, setQuery] = useState('');
+  const [orders, setOrders] = useState(null);
+  const [subs, setSubs] = useState([]);
+  const [busy, setBusy] = useState('');
+  const load = () => {
+    api(`/api/admin/payments?status=${status}&q=${enc(query.trim())}`).then(setOrders).catch(e => notify(e.message));
+    api('/api/admin/bot-subscriptions').then(rows => setSubs(rows.filter(s => s.status === 'pending'))).catch(() => {});
+  };
+  useEffect(() => { api('/api/admin/payments/settings').then(s => { setSettings(s); setNumber(s.whatsapp ? `+${s.whatsapp}` : ''); }).catch(e => notify(e.message)); }, []);
+  useEffect(() => { const id = setTimeout(load, query ? 250 : 0); return () => clearTimeout(id); }, [status, query]);
+  const saveNumber = async event => {
+    event.preventDefault();
+    try { const s = await api('/api/admin/payments/settings', { method: 'PUT', body: { whatsapp: number } }); setSettings(s); setNumber(s.whatsapp ? `+${s.whatsapp}` : ''); notify(s.whatsapp ? 'WhatsApp checkout is on.' : 'WhatsApp checkout is off.'); } catch (e) { notify(e.message); }
+  };
+  const review = async (order, action) => {
+    if (action === 'reject' && !window.confirm(`Reject order ${order.reference}? The buyer gets nothing and has to check out again.`)) return;
+    setBusy(order.id);
+    try { await api(`/api/admin/payments/${enc(order.id)}/${action}`, { method: 'POST' }); notify(action === 'approve' ? `${order.reference} approved. The courses are in the buyer's library.` : `${order.reference} rejected.`); load(); }
+    catch (e) { notify(e.message); load(); } finally { setBusy(''); }
+  };
+  const reviewSub = async (sub, action) => {
+    setBusy(sub.id);
+    try { await api(`/api/admin/bot-subscriptions/${enc(sub.id)}`, { method: 'PATCH', body: { action } }); notify(action === 'confirm' ? 'Subscription activated.' : 'Request rejected.'); load(); }
+    catch (e) { notify(e.message); } finally { setBusy(''); }
+  };
+  const money = (amount, code) => formatMoney(amount, code === currentCurrency().code ? currentCurrency() : { code, symbol: code, position: 'after' });
+  return (
+    <div className="studio-panel payments-admin">
+      <section className="panel">
+        <header className="panel-head"><div><h3>WhatsApp checkout</h3><p className="muted small">Buyers press Checkout and WhatsApp opens on this number with their order number, items and total ready to send. Reply with your CliQ alias, wait for the transfer confirmation, check it in your bank app, then approve the order below. Leave empty to turn paid checkout off.</p></div>
+          <span className={`badge ${settings?.whatsapp ? '' : 'badge-draft'}`}>{settings?.whatsapp ? 'On' : 'Off'}</span></header>
+        <form className="inline-form" onSubmit={saveNumber}>
+          <label className="field grow"><span className="field-label">WhatsApp number</span><input className="input" dir="ltr" inputMode="tel" value={number} onChange={e => setNumber(e.target.value)} placeholder="+962 79 123 4567" maxLength={24} /></label>
+          <button className="btn btn-primary" disabled={!settings || number.replace(/\D/g, '') === (settings.whatsapp || '')}>Save</button>
+        </form>
+      </section>
+
+      {subs.length > 0 && (
+        <section className="panel">
+          <header className="panel-head"><div><h3>Bot subscriptions waiting</h3><p className="muted small">Confirm when the transfer for the reference has arrived. A renewal starts when the current period ends.</p></div><span className="muted small">{subs.length}</span></header>
+          <ul className="payment-list">
+            {subs.map(s => (
+              <li key={s.id} className="payment-row">
+                <div className="payment-main"><b dir="ltr">{s.reference || '—'}</b><span>{s.userName} · <span dir="ltr">{s.userEmail}</span></span><small className="muted">Bot subscription, {s.days} days · {when(s.createdAt)}</small></div>
+                <b className="payment-total">{money(s.amount, s.currency)}</b>
+                <div className="row-actions"><button className="btn btn-sm btn-primary" disabled={busy === s.id} onClick={() => reviewSub(s, 'confirm')}><Check size={14} /> Approve</button><button className="btn btn-sm btn-quiet" disabled={busy === s.id} onClick={() => reviewSub(s, 'reject')}>Reject</button></div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="panel">
+        <header className="panel-head"><div><h3>Course orders</h3><p className="muted small">Find the order by the reference the buyer sent on WhatsApp. Unpaid orders expire after 7 days.</p></div>
+          <button className="btn btn-sm btn-quiet" onClick={load}><RefreshCw size={14} /> Refresh</button></header>
+        <div className="payments-tools">
+          <div className="segmented" role="tablist">{ORDER_TABS.map(([key, label]) => <button key={key} role="tab" aria-selected={status === key} className={status === key ? 'is-on' : ''} onClick={() => setStatus(key)}>{label}</button>)}</div>
+          <input className="input" type="search" dir="auto" value={query} onChange={e => setQuery(e.target.value)} placeholder="Reference, name or email" aria-label="Search orders" />
+        </div>
+        {!orders ? <div className="loading"><span className="spinner" /></div> : orders.length ? (
+          <ul className="payment-list">
+            {orders.map(o => (
+              <li key={o.id} className="payment-row">
+                <div className="payment-main">
+                  <b dir="ltr">{o.reference}</b>
+                  <span>{o.userName || '—'} · <span dir="ltr">{o.userEmail}</span></span>
+                  <small dir="auto">{o.items.map(i => i.title).join(' · ')}</small>
+                  <small className="muted">{when(o.createdAt)}{o.promoCode ? ` · code ${o.promoCode} −${money(o.discount, o.currency)}` : ''}{o.status === 'pending_payment' && o.expiresAt ? ` · expires ${new Date(o.expiresAt).toLocaleDateString()}` : ''}{o.reviewedAt ? ` · reviewed ${when(o.reviewedAt)}` : ''}</small>
+                </div>
+                <b className="payment-total">{money(o.total, o.currency)}</b>
+                {o.status === 'pending_payment' && <div className="row-actions"><button className="btn btn-sm btn-primary" disabled={busy === o.id} onClick={() => review(o, 'approve')}><Check size={14} /> Approve</button><button className="btn btn-sm btn-quiet" disabled={busy === o.id} onClick={() => review(o, 'reject')}>Reject</button></div>}
+              </li>
+            ))}
+          </ul>
+        ) : <EmptyState glyph="♔" title={status === 'pending_payment' ? 'No orders waiting' : 'No orders here'}>{status === 'pending_payment' ? 'Orders appear here when a buyer checks out on WhatsApp.' : 'Nothing matches.'}</EmptyState>}
+      </section>
+    </div>
   );
 }

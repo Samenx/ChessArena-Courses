@@ -1,0 +1,77 @@
+/**
+ * Maps app views to real addresses and back, so pages can be refreshed, bookmarked and shared.
+ * Pure: no window access, so it is testable and usable on the server.
+ */
+
+const SIMPLE = {
+  home: '/',
+  store: '/courses',
+  start: '/get-started',
+  library: '/library',
+  cart: '/cart',
+  account: '/account',
+  signin: '/signin',
+  signup: '/signup',
+  recover: '/recover',
+  reset: '/reset',
+  help: '/help',
+  review: '/review',
+  bots: '/bots',
+  pricing: '/pricing',
+  terms: '/terms',
+  privacy: '/privacy',
+  refunds: '/refunds',
+  editor: '/studio',
+  notfound: '/404',
+};
+const BY_PATH = Object.fromEntries(Object.entries(SIMPLE).map(([view, path]) => [path, view]));
+
+const seg = value => encodeURIComponent(String(value));
+
+/** Address for a view. Lesson and step numbers are shown 1-based. */
+export function pathFor({ view, activeId = null, lessonNo = 0, stepNo = 0 } = {}) {
+  if (view === 'product' && activeId) return `/courses/${seg(activeId)}`;
+  if (view === 'learn' && activeId) {
+    const lesson = Math.max(0, Number(lessonNo) || 0) + 1;
+    const step = Math.max(0, Number(stepNo) || 0) + 1;
+    return `/learn/${seg(activeId)}/${lesson}${step > 1 ? `/${step}` : ''}`;
+  }
+  return SIMPLE[view] || '/';
+}
+
+function positive(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 ? n - 1 : 0;
+}
+
+/** Reads an address into { view, activeId, lessonNo, stepNo }. Unknown addresses give the not-found view. */
+export function parsePath(pathname = '/') {
+  let path = String(pathname || '/').replace(/\/{2,}/g, '/');
+  if (path.length > 1) path = path.replace(/\/$/, '');
+  if (path === '/index.html') path = '/';
+  const empty = { activeId: null, lessonNo: 0, stepNo: 0 };
+  if (BY_PATH[path]) return { view: BY_PATH[path], ...empty };
+  const parts = path.split('/').filter(Boolean);
+  let id;
+  try { id = parts[1] ? decodeURIComponent(parts[1]) : ''; } catch { return { view: 'notfound', ...empty }; }
+  if (parts[0] === 'courses' && parts.length === 2 && id) return { view: 'product', ...empty, activeId: id };
+  if (parts[0] === 'learn' && parts.length >= 2 && parts.length <= 4 && id) {
+    return { view: 'learn', activeId: id, lessonNo: positive(parts[2] ?? 1), stepNo: positive(parts[3] ?? 1) };
+  }
+  return { view: 'notfound', ...empty };
+}
+
+const TITLES = {
+  home: '', store: 'Courses', start: 'Get started', library: 'My library', cart: 'Cart', account: 'Account',
+  signin: 'Sign in', signup: 'Sign up', recover: 'Recover your account', reset: 'New password', help: 'Help',
+  review: 'Review', bots: 'Chess bots', pricing: 'Pricing',
+  terms: 'Terms of Service', privacy: 'Privacy Policy', refunds: 'Refund Policy', editor: 'Studio', notfound: 'Page not found',
+};
+
+/** Browser tab title for a view. `t` translates the label. */
+export function titleFor(view, { brandName = 'Chess Arena', bookTitle = '', lessonTitle = '', t = s => s } = {}) {
+  let label = TITLES[view] ? t(TITLES[view]) : '';
+  if (view === 'product' && bookTitle) label = bookTitle;
+  if (view === 'learn' && bookTitle) label = lessonTitle ? `${lessonTitle} · ${bookTitle}` : bookTitle;
+  return label ? `${label} · ${brandName}` : brandName;
+}

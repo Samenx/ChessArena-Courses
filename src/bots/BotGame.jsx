@@ -1,15 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
-import { Download, Flag, FlipVertical2, Gauge, Hourglass, Lightbulb, Lock, Play, Rocket, RotateCcw, Sparkles, Timer, Undo2, Zap } from 'lucide-react';
+import { Download, Flag, SearchCheck, FlipVertical2, Gauge, Hourglass, Lightbulb, Lock, Play, Rocket, RotateCcw, Sparkles, Timer, Undo2, Zap } from 'lucide-react';
 import { api, enc } from '../app/api.js';
 import Board from '../ui/Board.jsx';
 import Avatar from '../ui/Avatar.jsx';
 import { formatMoney } from '../commerce/money.js';
 import { t, tn } from '../i18n.js';
+import { CLOCK_PRESETS, formatClock, liveClock } from './clock.js';
 
 export const TIME_LABEL = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapid', classical: 'Classical', daily: 'Daily' };
 export const TIME_ICON = { bullet: Rocket, blitz: Zap, rapid: Timer, classical: Hourglass, daily: Gauge };
-const ENDING = { checkmate: 'by checkmate', resigned: 'by resignation', stalemate: 'by stalemate', repetition: 'by repetition', insufficient: 'insufficient material', fifty: 'by the 50-move rule' };
+const ENDING = { timeout: 'on time', checkmate: 'by checkmate', resigned: 'by resignation', stalemate: 'by stalemate', repetition: 'by repetition', insufficient: 'insufficient material', fifty: 'by the 50-move rule' };
 const START = new Chess().fen();
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 const GLYPH = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛' };
@@ -77,7 +78,7 @@ function OpponentFacts({ summary, firstMove, name }) {
   );
 }
 
-export function PlayerBar({ avatar, seed, name, rating, captured, plus, active, status }) {
+export function PlayerBar({ avatar, seed, name, rating, captured, plus, active, status, clock = null }) {
   return (
     <div className={`play-player ${active ? 'is-turn' : ''}`}>
       <Avatar avatar={avatar} seed={seed} size={32} />
@@ -86,13 +87,15 @@ export function PlayerBar({ avatar, seed, name, rating, captured, plus, active, 
         <span className="play-captured" dir="ltr" aria-label={captured.length ? t('Captured pieces') : undefined}>{captured.map((p, i) => <i key={i}>{GLYPH[p]}</i>)}{plus > 0 && <em>+{plus}</em>}</span>
       </div>
       {status && <span className="play-status" aria-live="polite">{status}</span>}
+      {clock !== null && <span className={`play-clock ${active ? 'is-running' : ''} ${clock < 20_000 ? 'is-low' : ''}`} dir="ltr" role="timer" aria-label={t('Time left')}>{formatClock(clock)}</span>}
     </div>
   );
 }
 
 function MoveTable({ sans, current }) {
   const ref = useRef(null);
-  useEffect(() => { ref.current?.scrollTo({ top: ref.current.scrollHeight }); }, [sans.length]);
+  // Newest move in view: at the bottom of the table, or at the end of the strip on phones.
+  useEffect(() => { ref.current?.scrollTo({ top: ref.current.scrollHeight, left: ref.current.scrollWidth }); }, [sans.length]);
   const rows = [];
   for (let i = 0; i < sans.length; i += 2) rows.push(
     <li key={i}><span className="mv-n">{i / 2 + 1}</span><span className={`mv ${current === i ? 'is-last' : ''}`}>{sans[i]}</span><span className={`mv ${current === i + 1 ? 'is-last' : ''}`}>{sans[i + 1] || ''}</span></li>,
@@ -110,12 +113,17 @@ export function pgnOf(game, bot, userName) {
   return chess.pgn();
 }
 
-export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished }) {
+export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished, onReview }) {
   const [game, setGame] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [color, setColor] = useState('w');
   const classes = bot.active?.timeClasses?.length ? bot.active.timeClasses : ['blitz'];
   const [timeClass, setTimeClass] = useState(classes[0]);
+  const [clockId, setClockId] = useState(() => { try { return localStorage.getItem('chessarena-bot-clock') || 'none'; } catch { return 'none'; } });
+  const [skew, setSkew] = useState(0); // server time minus browser time, so both clocks agree
+  const [pendingAt, setPendingAt] = useState(0);
+  const [, tick] = useState(0);
+  const expiry = useRef({ expired: false, asked: null, refresh: null }); // ask the server to end the game when our time runs out
   const [pending, setPending] = useState(null);
   const [flipped, setFlipped] = useState(false);
   const [locked, setLocked] = useState(false);
@@ -128,6 +136,17 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
     api(`/api/bots/${enc(bot.id)}/games`).then(rows => { setGame(rows.find(g => g.status === 'active') || null); setLoaded(true); }).catch(() => setLoaded(true));
   }, [bot.id]);
 
+  useEffect(() => { if (game?.clock?.serverNow) setSkew(Date.parse(game.clock.serverNow) - Date.now()); }, [game?.clock?.serverNow]);
+  const timed = Boolean(game?.clock) && game.status === 'active';
+  useEffect(() => {
+    if (!timed) return undefined;
+    const id = setInterval(() => {
+      tick(n => n + 1);
+      const e = expiry.current;
+      if (e.expired && e.asked !== e.gameId) { e.asked = e.gameId; e.refresh?.(); }
+    }, 200);
+    return () => clearInterval(id);
+  }, [timed]);
   const playing = game && (game.status === 'active' || game.keep);
   const fen = pending || (playing ? game.fen : START);
   const userColor = playing ? game.userColor : (color === 'b' ? 'b' : 'w');
@@ -136,7 +155,12 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
   const opening = useMemo(() => (playing ? openingOf(game.moves, openings) : ''), [openings, game, playing]);
 
   const start = async () => {
-    try { setGame(await api(`/api/bots/${enc(bot.id)}/games`, { method: 'POST', body: { color, timeClass } })); setLocked(false); setHint(null); }
+    try { localStorage.setItem('chessarena-bot-clock', clockId); } catch { /* private mode */ }
+    try {
+      setGame(await api(`/api/bots/${enc(bot.id)}/games`, { method: 'POST', body: { color, timeClass, clock: clockId } })); setLocked(false); setHint(null);
+      // On a phone the setup sits under the board: bring the board and its action row into view.
+      if (window.matchMedia('(max-width: 600px)').matches) requestAnimationFrame(() => document.querySelector('.play-board-col')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    }
     catch (error) { if (error.message === t('Your free game with this bot is used. Subscribe to keep playing.')) setLocked(true); notify(error.message); }
   };
   const lastMove = useMemo(() => {
@@ -153,15 +177,19 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
     try { move = chess.move({ from, to, promotion: promotion || 'q' }); } catch { return false; }
     if (!move) return false;
     setPending(chess.fen());
+    setPendingAt(Date.now());
     setHint(null);
     api(`/api/bot-games/${enc(game.id)}/move`, { method: 'POST', body: { uci: move.from + move.to + (move.promotion || ''), ply: game.moves.length } })
       .then(next => { setGame(next.status === 'finished' ? { ...next, keep: true } : next); if (next.status === 'finished') onFinished?.(); })
-      .catch(error => notify(error.message))
+      .catch(error => { notify(error.message); if (error.status === 409) refreshGame(); })
       .finally(() => setPending(null));
     return true;
   };
+  const refreshGame = () => api(`/api/bot-games/${enc(game.id)}`).then(next => { setGame(next.status === 'finished' ? { ...next, keep: true } : next); if (next.status === 'finished') onFinished?.(); }).catch(() => {});
+  const [confirmResign, setConfirmResign] = useState(false);
+  useEffect(() => setConfirmResign(false), [game?.id, game?.status]);
   const resign = async () => {
-    if (!window.confirm(t('Resign this game?'))) return;
+    setConfirmResign(false);
     try { setGame({ ...(await api(`/api/bot-games/${enc(game.id)}/resign`, { method: 'POST' })), keep: true }); onFinished?.(); } catch (e) { notify(e.message); }
   };
   const undo = async () => { try { setGame(await api(`/api/bot-games/${enc(game.id)}/undo`, { method: 'POST' })); setHint(null); } catch (e) { notify(e.message); } };
@@ -182,11 +210,26 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
   const botColor = userColor === 'w' ? 'b' : 'w';
   const last = game?.reasons?.[game.reasons.length - 1];
 
+  // Clocks: count down the side to move (the learner's clock stops at their move while the bot answers).
+  let clocks = null;
+  if (playing && game.clock) {
+    const key = side => (side === 'w' ? 'white' : 'black');
+    if (game.status !== 'active') clocks = { white: game.clock.white, black: game.clock.black };
+    else if (pending) {
+      // The learner's clock stopped when they moved; the bot's runs from that moment.
+      const mine = liveClock(game.clock, userColor, pendingAt + skew)[key(userColor)];
+      clocks = { [key(userColor)]: mine, [key(botColor)]: Math.max(0, game.clock[key(botColor)] - (Date.now() - pendingAt)) };
+    }
+    else clocks = liveClock(game.clock, turn, Date.now() + skew);
+  }
+  const userClock = clocks ? clocks[userColor === 'w' ? 'white' : 'black'] : null;
+  expiry.current = { ...expiry.current, gameId: game?.id, expired: userClock !== null && userClock <= 0 && game.status === 'active' && !pending && turn === userColor, refresh: refreshGame };
+  const botClock = clocks ? clocks[botColor === 'w' ? 'white' : 'black'] : null;
   const marks = hint ? { [hint.from]: 'hint', [hint.to]: 'hint' } : {};
   const finished = playing && game.status === 'finished';
   const botThinking = playing && !finished && (turn === botColor || Boolean(pending));
-  const botBar = <PlayerBar avatar={bot.avatar} seed={bot.id} name={bot.name} rating={rating} captured={botColor === 'w' ? m.byWhite : m.byBlack} plus={botColor === 'w' ? m.balance : -m.balance} active={botThinking} status={botThinking ? <><span className="play-dots" aria-hidden="true"><i /><i /><i /></span>{t('Thinking')}</> : null} />;
-  const userBar = <PlayerBar avatar={user?.avatar} seed={user?.id} name={user?.name || t('You')} captured={userColor === 'w' ? m.byWhite : m.byBlack} plus={userColor === 'w' ? m.balance : -m.balance} active={userTurn} status={userTurn ? t('Your move') : null} />;
+  const botBar = <PlayerBar avatar={bot.avatar} seed={bot.id} name={bot.name} rating={rating} captured={botColor === 'w' ? m.byWhite : m.byBlack} plus={botColor === 'w' ? m.balance : -m.balance} active={botThinking} status={botThinking ? <><span className="play-dots" aria-hidden="true"><i /><i /><i /></span>{t('Thinking')}</> : null} clock={botClock} />;
+  const userBar = <PlayerBar avatar={user?.avatar} seed={user?.id} name={user?.name || t('You')} captured={userColor === 'w' ? m.byWhite : m.byBlack} plus={userColor === 'w' ? m.balance : -m.balance} active={userTurn} status={userTurn ? t('Your move') : null} clock={userClock} />;
   const flippedView = flipped !== (userColor === 'b');
 
   return (
@@ -217,18 +260,31 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
             )}
             <footer className="play-panel-foot">
               {finished ? (
-                <button className="play-cta" onClick={() => setGame(null)}><RotateCcw size={18} /><span>{t('New game')}</span></button>
+                <div className="play-end">
+                  <button className="play-cta" onClick={() => setGame(null)}><RotateCcw size={18} /><span>{t('New game')}</span></button>
+                  {onReview && game.moves.length > 0 && <button className="play-cta is-secondary" onClick={() => onReview(game.id)}><SearchCheck size={18} /><span>{t('Review the game')}</span></button>}
+                </div>
               ) : (
+                confirmResign ? (
+                  <div className="play-confirm" role="alertdialog" aria-label={t('Resign this game?')} onKeyDown={e => { if (e.key === 'Escape') setConfirmResign(false); }}>
+                    <p><Flag size={16} aria-hidden="true" /> {t('Resign this game?')}</p>
+                    <div>
+                      <button className="play-confirm-yes" onClick={resign} autoFocus>{t('Resign')}</button>
+                      <button className="play-confirm-no" onClick={() => setConfirmResign(false)}>{t('Keep playing')}</button>
+                    </div>
+                  </div>
+                ) : (
                 <div className="play-actions">
-                  <button className="play-action" onClick={resign}><Flag size={17} /><span>{t('Resign')}</span></button>
+                  <button className="play-action" onClick={() => setConfirmResign(true)}><Flag size={17} /><span>{t('Resign')}</span></button>
                   <button className="play-action" onClick={undo} disabled={!userTurn || game.moves.length < (game.userColor === 'w' ? 2 : 3)}><Undo2 size={17} /><span>{t('Take back')}</span></button>
                   <button className="play-action" onClick={askHint} disabled={!userTurn}><Lightbulb size={17} /><span>{t('Hint')}</span></button>
                 </div>
+                )
               )}
               <div className="play-tools">
                 <button onClick={() => setFlipped(!flipped)} title={t('Flip board')} aria-label={t('Flip board')}><FlipVertical2 size={16} /></button>
                 <button onClick={download} title={t('Download PGN')} aria-label={t('Download PGN')}><Download size={16} /></button>
-                <span className="play-tools-meta">{sans.length ? t('{n} moves', { n: Math.ceil(sans.length / 2) }) : ''}</span>
+                <span className="play-tools-meta">{sans.length ? tn(Math.ceil(sans.length / 2), '{n} move', '{n} moves') : ''}</span>
               </div>
             </footer>
           </>
@@ -264,6 +320,16 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
                   })}
                 </div>
               </fieldset>
+              <fieldset className="play-field">
+                <legend>{t('Clock')}</legend>
+                <div className="play-clocks" role="radiogroup" aria-label={t('Clock')}>
+                  {CLOCK_PRESETS.map(preset => (
+                    <button key={preset.id} type="button" role="radio" aria-checked={clockId === preset.id} className={clockId === preset.id ? 'is-on' : ''} onClick={() => setClockId(preset.id)}>
+                      {preset.minutes ? <span dir="ltr">{preset.id}</span> : t('No clock')}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
               <OpponentFacts summary={bot.active?.summary} firstMove={bot.active?.firstMove} name={bot.username} />
             </div>
             <footer className="play-panel-foot">
@@ -293,7 +359,8 @@ const PANEL = 340 + 28; // the side panel and the gap beside the board (see .pla
  * its bottom corner resizes it when dragged. The size is remembered; double-click the handle to fit the screen.
  * On narrow screens (panel below the board) the board simply fills the width.
  */
-export function useBoardSize() {
+/** `reserve`: extra height (px) the page shows above the board, such as the review's engine lines. */
+export function useBoardSize(reserve = 0) {
   // A callback ref: the game renders nothing until it has loaded, so measuring must start when the row appears.
   const [layoutEl, layout] = useState(null);
   const [saved, setSaved] = useState(() => { try { const v = Number(localStorage.getItem(SIZE_KEY)); return v >= MIN_BOARD ? v : null; } catch { return null; } });
@@ -309,7 +376,7 @@ export function useBoardSize() {
       const byWidth = el.clientWidth - (wide ? PANEL : 0);
       // Fit the screen height: from where the board row starts, leave room for both player bars and a little air.
       const top = Math.min(320, Math.max(0, el.getBoundingClientRect().top + window.scrollY));
-      const byHeight = window.innerHeight - top - 98;
+      const byHeight = window.innerHeight - top - 98 - reserve;
       setRoom({ max: Math.max(MIN_BOARD, Math.floor(wide ? Math.min(byWidth, byHeight) : byWidth)), wide });
     };
     measure();
@@ -317,7 +384,7 @@ export function useBoardSize() {
     ro.observe(el);
     window.addEventListener('resize', measure);
     return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
-  }, [layoutEl]);
+  }, [layoutEl, reserve]);
 
   const clampSize = v => Math.round(Math.min(room.max, Math.max(MIN_BOARD, v)));
   const current = clampSize(live ?? saved ?? room.max);

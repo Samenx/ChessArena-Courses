@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { api, enc } from './api.js';
 import Nav from './Nav.jsx';
@@ -6,16 +6,19 @@ import { DEFAULT_BRAND, darkenHex, normalizeBrand } from '../branding/brand.js';
 import { DEFAULT_HOME, normalizeHome } from '../branding/home.js';
 import { appearanceVars, DEFAULT_APPEARANCE, DEFAULT_FOOTER } from '../branding/site.js';
 import SiteFooter from './SiteFooter.jsx';
+import LegalPage from '../legal/LegalPage.jsx';
 import { directionFor, t } from '../i18n.js';
 import { pageToStep, stepToPage } from '../courses/steps.js';
 import { courseCompletionPercent, completedLessonIds, recordExerciseCompletion, recordLessonCompletion } from '../progress/completion.js';
 import { Account, Auth, BookCard, Cart, Catalog, Home, Library, Product } from '../store/pages.jsx';
 import GetStarted from '../store/GetStarted.jsx';
+import Pricing from '../store/Pricing.jsx';
 import { HelpPage, RecoverPage, ReportDialog, ResetPage } from '../store/support.jsx';
-import LessonReader from '../reader/LessonReader.jsx';
-import Studio from '../studio/Studio.jsx';
-import Practice from '../practice/Practice.jsx';
-import BotPage from '../bots/BotPage.jsx';
+// Large areas load on first visit, so the store and home page stay light.
+const LessonReader = lazy(() => import('../reader/LessonReader.jsx'));
+const Studio = lazy(() => import('../studio/Studio.jsx'));
+const Practice = lazy(() => import('../practice/Practice.jsx'));
+const BotPage = lazy(() => import('../bots/BotPage.jsx'));
 import { BadgeCard } from '../ui/Badge.jsx';
 import { celebrate } from '../ui/celebrate.js';
 import { Dialog, EmptyState } from '../ui/common.jsx';
@@ -23,6 +26,7 @@ import { editionFor, localizeBooks } from '../courses/editions.js';
 import { DEFAULT_CURRENCY, formatMoney, setCurrency } from '../commerce/money.js';
 import { pageKeyFor, pageSections } from '../branding/pages.js';
 import HomeSections from '../store/HomeSections.jsx';
+import { parsePath, pathFor, titleFor } from './routes.js';
 
 function readStore(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function writeStore(key, value) { try { localStorage.setItem(key, value); } catch { /* private mode */ } }
@@ -37,9 +41,25 @@ const withObjectives = rows => rows.map(b => ({ ...b, objectives: b.objectives |
 function readLaunchParams() {
   if (typeof window === 'undefined') return {};
   const params = new URLSearchParams(window.location.search);
-  const launch = { reset: params.get('reset') || '', google: params.get('signed_in') === 'google', isNew: params.get('new') === '1', authError: params.get('auth_error') || '', bot: /^[A-Za-z0-9_-]{16,64}$/.test(params.get('bot') || '') ? params.get('bot') : '' };
-  if (launch.reset || launch.google || launch.authError || launch.bot) window.history.replaceState(null, '', window.location.pathname);
+  const launch = { reset: params.get('reset') || '', google: params.get('signed_in') === 'google', isNew: params.get('new') === '1', authError: params.get('auth_error') || '', verify: params.get('verify') || '', bot: /^[A-Za-z0-9_-]{16,64}$/.test(params.get('bot') || '') ? params.get('bot') : '' };
+  if (launch.reset || launch.google || launch.authError || launch.bot || launch.verify) window.history.replaceState(null, '', window.location.pathname);
+  launch.route = parsePath(window.location.pathname);
   return launch;
+}
+
+/** Placeholder shapes while the catalogue loads, so the page does not jump when it arrives. */
+function PageSkeleton({ view }) {
+  if (view === 'learn' || view === 'editor') return <div className="page loading" aria-busy="true"><span className="spinner" /></div>;
+  const cards = view === 'home' || view === 'store' || view === 'library' || view === 'start';
+  return (
+    <div className="page skeleton" aria-busy="true" aria-label={t('Loading')}>
+      <div className="sk sk-title" />
+      <div className="sk sk-line" />
+      {cards
+        ? <div className="sk-grid">{Array.from({ length: 6 }, (_, i) => <div key={i} className="sk-card"><div className="sk sk-cover" /><div className="sk sk-line" /><div className="sk sk-line sk-short" /></div>)}</div>
+        : <div className="sk-block"><div className="sk sk-cover sk-wide" /><div><div className="sk sk-line" /><div className="sk sk-line" /><div className="sk sk-line sk-short" /></div></div>}
+    </div>
+  );
 }
 
 export default function App() {
@@ -65,17 +85,20 @@ export default function App() {
   const [pages, setPages] = useState({});
   setCurrency(currency); // prices below render in the site currency
   const [googleAuth, setGoogleAuth] = useState(false);
+  const [mailOn, setMailOn] = useState(false);
+  const [payments, setPayments] = useState({ whatsapp: '' });
   const [adminUsers, setAdminUsers] = useState([]);
   const [badges, setBadges] = useState([]);
+  const [dueCount, setDueCount] = useState(0);
   const [notes, setNotes] = useState({});
   const [earnedBadge, setEarnedBadge] = useState(null);
   const [report, setReport] = useState(null);
 
-  const [view, setView] = useState(() => (launch.reset ? 'reset' : launch.authError ? 'signin' : launch.bot ? 'bots' : 'home'));
+  const [view, setView] = useState(() => (launch.reset ? 'reset' : launch.authError ? 'signin' : launch.bot ? 'bots' : launch.route?.view === 'reset' ? 'home' : launch.route?.view || 'home'));
   const [botShare, setBotShare] = useState(launch.bot);
-  const [activeId, setActiveId] = useState(null);
-  const [lessonNo, setLessonNo] = useState(0);
-  const [stepNo, setStepNo] = useState(0);
+  const [activeId, setActiveId] = useState(() => launch.route?.activeId || null);
+  const [lessonNo, setLessonNo] = useState(() => launch.route?.lessonNo || 0);
+  const [stepNo, setStepNo] = useState(() => launch.route?.stepNo || 0);
   const [studioBook, setStudioBook] = useState(null);
   const [returnAfterAuth, setReturnAfterAuth] = useState('home');
 
@@ -86,6 +109,7 @@ export default function App() {
   const [category, setCategory] = useState('All');
   const [level, setLevel] = useState('All');
   const [toast, setToast] = useState('');
+  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
   const [authForm, setAuthForm] = useState({ name: '', email: '', password: '' });
   const [authError, setAuthError] = useState(launch.authError);
   const [authBusy, setAuthBusy] = useState(false);
@@ -132,8 +156,15 @@ export default function App() {
         if (settings.currency) setCurrencyState(settings.currency);
         if (settings.pages) setPages(settings.pages);
         setGoogleAuth(Boolean(settings.googleAuth));
+        setMailOn(Boolean(settings.mail));
+        if (settings.payments) setPayments(settings.payments);
         if (!readStore('chessarena-theme')) setDark(nextBrand.theme === 'dark');
         setLoadState('ready');
+        if (launch.verify) {
+          api('/api/auth/verify', { method: 'POST', body: { token: launch.verify } })
+            .then(() => { setToast(t('Your email address is confirmed.')); setUser(u => (u ? { ...u, emailVerified: true } : u)); })
+            .catch(e => setToast(e.message));
+        }
         if (launch.google && me?.user) {
           setToast(launch.isNew ? 'Your account is ready.' : 'Welcome back.');
           if (launch.isNew) setView('start');
@@ -153,8 +184,9 @@ export default function App() {
       api('/api/progress').then(p => { if (live) setCourseProgress(p); }).catch(() => {});
       api('/api/orders').then(o => { if (live) setOrders(o); }).catch(() => {});
       api('/api/badges').then(b => { if (live) setBadges(b); }).catch(() => {});
+      api('/api/review/due').then(d => { if (live) setDueCount(d.due || 0); }).catch(() => {});
       if (user.role === 'admin') api('/api/admin/users').then(u => { if (live) setAdminUsers(u); }).catch(() => {});
-    } else { setCourseProgress({}); setOrders([]); setAdminUsers([]); setBadges([]); setNotes({}); }
+    } else { setCourseProgress({}); setOrders([]); setAdminUsers([]); setBadges([]); setNotes({}); setDueCount(0); }
     return () => { live = false; };
   }, [clientId, user?.id]);
 
@@ -181,31 +213,60 @@ export default function App() {
       window.history.replaceState({ ...(window.history.state || {}), activeId: target.id }, '');
     }
   }, [language]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const up = () => setOnline(true), down = () => setOnline(false);
+    window.addEventListener('online', up); window.addEventListener('offline', down);
+    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
+  }, []);
   useEffect(() => { if (!toast) return undefined; const id = setTimeout(() => setToast(''), 3200); return () => clearTimeout(id); }, [toast]);
 
   // ---- navigation (with browser history) ----
   const navigate = (next, extra = {}, replace = false) => {
-    const state = { view: next, activeId: extra.activeId ?? activeId, lessonNo: extra.lessonNo ?? lessonNo };
-    if (replace) window.history.replaceState(state, ''); else window.history.pushState(state, '');
+    const state = { view: next, activeId: extra.activeId ?? activeId, lessonNo: extra.lessonNo ?? lessonNo, stepNo: extra.stepNo ?? 0 };
+    const url = next === 'notfound' ? window.location.pathname : pathFor(state);
+    if (replace) window.history.replaceState(state, '', url); else window.history.pushState(state, '', url);
     setView(next);
     window.scrollTo({ top: 0 });
   };
   useEffect(() => {
-    window.history.replaceState({ view, activeId: null, lessonNo: 0 }, '');
+    window.history.replaceState({ view, activeId, lessonNo, stepNo }, '', view === 'reset' || view === 'notfound' ? window.location.pathname : pathFor({ view, activeId, lessonNo, stepNo }));
     const onPop = event => {
-      const s = event.state;
-      if (!s?.view) return;
-      setActiveId(s.activeId);
+      const s = event.state?.view ? event.state : parsePath(window.location.pathname);
+      setActiveId(s.activeId ?? null);
       setLessonNo(s.lessonNo || 0);
+      setStepNo(s.stepNo || 0);
       setView(s.view);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+  // Keep the address in step with what is on screen (step changes, edition swaps) without adding history entries.
+  useEffect(() => {
+    if (view === 'reset' || view === 'notfound') return;
+    const url = pathFor({ view, activeId, lessonNo, stepNo });
+    if (window.location.pathname !== url) window.history.replaceState({ view, activeId, lessonNo, stepNo }, '', url);
+  }, [view, activeId, lessonNo, stepNo]);
+  // An address opened directly may point at something this visitor cannot see yet.
+  useEffect(() => {
+    if (loadState !== 'ready') return;
+    if (['library', 'review', 'account'].includes(view) && !user) { setReturnAfterAuth(view); navigate('signin', {}, true); return; }
+    if (view === 'editor' && user?.role !== 'admin') { navigate(user ? 'notfound' : 'signin', {}, true); if (!user) setReturnAfterAuth('editor'); return; }
+    if ((view === 'product' || view === 'learn') && !books.some(b => b.id === activeId)) { navigate('notfound', {}, true); return; }
+    if (view === 'learn') {
+      const target = books.find(b => b.id === activeId);
+      const lesson = target?.lessons?.[lessonNo];
+      if (!lesson) { navigate('product', {}, true); return; }
+      if (!(target.owned || target.canManage || lesson.isPreview === true)) navigate('product', {}, true);
+    }
+  }, [loadState, view, activeId, lessonNo, user?.id, books]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const current = books.find(b => b.id === activeId);
+    document.title = titleFor(view, { brandName: brand.name || 'Chess Arena', bookTitle: current?.title || '', lessonTitle: current?.lessons?.[lessonNo]?.title || '', t });
+  }, [view, activeId, lessonNo, books, brand.name, language]);
   const go = next => {
     if (next === 'editor' && !canAuthor) { notify('Admin access required.'); return; }
     if ((next === 'review' || next === 'library') && !user) { setReturnAfterAuth(next); navigate('signin'); return; }
-    if (next === 'signin' || next === 'signup') { setAuthError(''); if (!['signin', 'signup', 'recover'].includes(view)) setReturnAfterAuth(view === 'product' ? 'product' : view === 'start' ? 'start' : view === 'bots' ? 'bots' : 'home'); }
+    if (next === 'signin' || next === 'signup') { setAuthError(''); if (!['signin', 'signup', 'recover'].includes(view)) setReturnAfterAuth(view === 'product' ? 'product' : view === 'start' ? 'start' : view === 'bots' ? 'bots' : view === 'pricing' ? 'pricing' : 'home'); }
     if (next === 'signup') track('signup_view');
     if (next === 'cart') track('cart_view');
     if (next === 'help') track('help_open');
@@ -255,7 +316,7 @@ export default function App() {
     const step = requestedIndex === null && p.lessonId === lesson.id ? pageToStep(lesson, p.lessonPages?.[lesson.id] ?? p.pageIndex, p.lessonPageIds?.[lesson.id]) : 0;
     setActiveId(b.id); setLessonNo(index); setStepNo(step);
     if (b.owned && !preview) saveProgress(b, index, { stepIndex: step });
-    navigate('learn', { activeId: b.id, lessonNo: index });
+    navigate('learn', { activeId: b.id, lessonNo: index, stepNo: step });
   };
   const openLessonAt = (index, stepIndex = null, target = book) => {
     if (!target || index < 0 || index >= target.lessons.length) return;
@@ -265,7 +326,7 @@ export default function App() {
     const step = stepIndex ?? pageToStep(lesson, p.lessonPages?.[lesson.id] ?? 0, p.lessonPageIds?.[lesson.id]);
     setActiveId(target.id); setLessonNo(index); setStepNo(step);
     if (target.owned) saveProgress(target, index, { stepIndex: step });
-    navigate('learn', { activeId: target.id, lessonNo: index }, view === 'learn');
+    navigate('learn', { activeId: target.id, lessonNo: index, stepNo: step }, view === 'learn');
   };
   const openLesson = index => openLessonAt(index);
 
@@ -319,12 +380,26 @@ export default function App() {
     } catch (e) { notify(e.message); return false; }
   };
 
+  // Paid checkout: the server saves a pending order and returns a WhatsApp link holding it. The
+  // tab is opened before the request so the browser does not block it as a pop-up.
+  const checkout = async promoCode => {
+    track('checkout_start');
+    const win = window.open('', '_blank');
+    try {
+      const data = await api('/api/orders', { method: 'POST', body: { clientId, promoCode: promoCode || undefined, language } });
+      setCart([]);
+      api('/api/orders').then(setOrders).catch(() => {});
+      if (win && data.whatsappUrl) { win.opener = null; win.location.href = data.whatsappUrl; } else win?.close();
+      return data;
+    } catch (e) { win?.close(); notify(e.message); return null; }
+  };
+
   // ---- auth ----
   const submitAuth = async (event, mode) => {
     event.preventDefault();
     setAuthError(''); setAuthBusy(true);
     try {
-      const result = await api(`/api/auth/${mode}`, { method: 'POST', body: { ...authForm, clientId } });
+      const result = await api(`/api/auth/${mode}`, { method: 'POST', body: { ...authForm, clientId, language } });
       setUser(result.user);
       await refreshBooks();
       setAuthForm({ name: '', email: '', password: '' });
@@ -401,7 +476,7 @@ export default function App() {
     go(target);
   };
   let page;
-  if (loadState === 'loading') page = <div className="page loading" aria-busy="true"><span className="spinner" /></div>;
+  if (loadState === 'loading') page = <PageSkeleton view={view} />;
   else if (loadState === 'error') page = <div className="page"><EmptyState glyph="♚" title={t('The server could not be reached')} action={<button className="btn" onClick={() => window.location.reload()}>{t('Try again')}</button>}>{t('Check your internet connection, then reload the page.')}</EmptyState></div>;
   else if (view === 'home') page = <Home {...homeProps} />;
   else if (view === 'store') page = <Catalog books={shelfBooks} query={query} setQuery={setQuery} category={category} setCategory={setCategory} level={level} setLevel={setLevel} progressFor={progressFor} openBook={openBook} go={go} />;
@@ -411,7 +486,7 @@ export default function App() {
       <Product
         book={book} books={books} progress={progressFor(book.id)} inCart={cart.includes(book.id)} go={go} startBook={startBook} addToLibrary={addToLibrary}
         openStudio={() => { setStudioBook(book.id); go('editor'); }} openBook={openBook}
-        notes={notes[book.id] || []} openLessonAt={(index, step) => openLessonAt(index, step)} badge={badgeFor(book.id)} brand={brand}
+        notes={notes[book.id] || []} openLessonAt={(index, step) => openLessonAt(index, step)} badge={badgeFor(book.id)} brand={brand} notify={notify} checkoutOn={Boolean(payments.whatsapp)} onReviewsChange={() => refreshBooks().catch(() => {})}
       />
     );
   } else if (view === 'learn' && book?.lessons?.length) {
@@ -441,14 +516,16 @@ export default function App() {
         enrollLabel={price ? `${t('Add the course to my cart')} — ${formatMoney(price)}` : t('Add the full course to my library — free')}
       />
     );
-  } else if (view === 'library' && user) page = <Library owned={owned} progressFor={progressFor} orders={orders} startBook={startBook} go={go} openBook={openBook} badges={badges} brand={brand} />;
-  else if (view === 'cart') page = <Cart items={cartBooks} removeItem={removeCart} go={go} openBook={openBook} clientId={clientId} user={user} onPromoCheckout={promoCheckout} />;
-  else if (view === 'account' && user) page = <Account user={user} go={go} signOut={signOut} notify={notify} badges={badges} onUser={setUser} />;
+  } else if (view === 'library' && user) page = <Library owned={owned} progressFor={progressFor} orders={orders} startBook={startBook} go={go} openBook={openBook} badges={badges} brand={brand} payments={payments} user={user} />;
+  else if (view === 'cart') page = <Cart items={cartBooks} removeItem={removeCart} go={go} openBook={openBook} clientId={clientId} user={user} onPromoCheckout={promoCheckout} payments={payments} onCheckout={checkout} />;
+  else if (view === 'account' && user) page = <Account user={user} go={go} signOut={signOut} notify={notify} badges={badges} onUser={setUser} mailOn={mailOn} language={language} />;
   else if (view === 'signin' || view === 'signup') page = <Auth mode={view} form={authForm} setForm={setAuthForm} error={authError} busy={authBusy} onSubmit={submitAuth} go={go} googleAuth={googleAuth} />;
-  else if (view === 'recover') page = <RecoverPage go={go} support={support} />;
+  else if (view === 'recover') page = <RecoverPage go={go} support={support} language={language} />;
   else if (view === 'reset') page = <ResetPage token={launch.reset} onDone={async next => { setUser(next); await refreshBooks(); navigate('library', {}, true); notify(t('Your new password is saved. Welcome back.')); }} />;
   else if (view === 'help') page = <HelpPage support={support} user={user} clientId={clientId} go={go} />;
-  else if (view === 'review' && user) page = <Practice notify={notify} />;
+  else if (view === 'review' && user) page = <Practice notify={notify} onDueChange={setDueCount} onOpenBook={id => { const found = books.find(item => item.id === id); if (found) openBook(found); }} />;
+  else if (view === 'pricing') page = <Pricing user={user} go={go} notify={notify} />;
+  else if (view === 'terms' || view === 'privacy' || view === 'refunds') page = <LegalPage view={view} language={language} brand={brand} support={support} footer={footer} go={go} />;
   else if (view === 'bots') page = <BotPage copy={pageCopy} user={user} go={go} notify={notify} shareToken={botShare} clearShareToken={() => setBotShare('')} />;
   else if (view === 'editor' && canAuthor) {
     page = (
@@ -465,6 +542,10 @@ export default function App() {
         site={{ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, appearance, setAppearanceDraft, saveAppearance, footer, saveFooter, currency, saveCurrency, pages, savePages, books, user, progressFor }}
       />
     );
+  } else if (view === 'notfound') {
+    page = <div className="page"><EmptyState glyph="♞" title={t('Page not found')} action={<><button className="btn btn-primary" onClick={() => go('store')}>{t('Browse courses')}</button> <button className="btn btn-quiet" onClick={() => go('home')}>{t('Go to the home page')}</button></>}>{t('This address does not match any page. The course may have been moved or unpublished.')}</EmptyState></div>;
+  } else if (['library', 'review', 'account', 'editor', 'product', 'learn'].includes(view)) {
+    page = <div className="page loading" aria-busy="true"><span className="spinner" /></div>;
   } else page = <Home {...homeProps} />;
 
   if (editedSections && editedSections.length > 1) {
@@ -483,11 +564,12 @@ export default function App() {
     <div className={`app ${immersive ? 'is-immersive' : ''} ${shownAppearance.page.backgroundImage ? 'has-app-image' : ''} ${shownAppearance.page.fixed ? 'is-bg-fixed' : ''}`} style={{ '--brand': brand.primary, '--brand-strong': darkenHex(brand.primary), ...appearanceVars(shownAppearance, dark) }}>
       <a className="skip" href="#main">{t('Skip to content')}</a>
       <Nav
-        brand={brand} view={view} go={go} user={user} cartCount={cart.length} canAuthor={canAuthor}
+        brand={brand} view={view} go={go} user={user} cartCount={cart.length} dueCount={dueCount} canAuthor={canAuthor}
         dark={dark} toggleTheme={() => { const next = !dark; writeStore('chessarena-theme', next ? 'dark' : 'light'); setDark(next); }}
         language={language} setLanguage={setLanguage} query={query} setQuery={setQuery} signOut={signOut}
       />
-      <main id="main" key={language}>{page}</main>
+      {!online && <div className="offline-banner" role="status">{t('You are offline. Your progress and edits will be saved when the connection returns.')}</div>}
+      <main id="main" key={language}><Suspense fallback={<div className="page loading" aria-busy="true"><span className="spinner" /></div>}>{page}</Suspense></main>
       {!immersive && (
         <SiteFooter footer={footer} brand={brand} user={user} go={go} support={support} hasImage={Boolean(shownAppearance.footer.backgroundImage)} onReport={() => setReport({ bookId: null, context: view })} />
       )}

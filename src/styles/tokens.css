@@ -16,7 +16,7 @@
   --ink: #26231e;
   --ink-2: #4b463d;
   --muted: #736c60;
-  --faint: #a39b8c;
+  --faint: #787064; /* 4.3:1 on paper, 4.8:1 on panels */
   --baize: #1e4636;
   --baize-deep: #163528;
   --brass: #a7772a;
@@ -38,6 +38,11 @@
   --warn: #9a6512;
   --warn-soft: #fbf1dc;
   --hint: #7b5b14;
+  /* Badge gold: medals and completion badges only. */
+  --gold: #d4a537;
+  --gold-ink: #7a5a12;
+  --gold-icon: #b8891f;
+  --gold-soft: color-mix(in srgb, #f7dc85 40%, var(--surface));
 
   --sq-light: #e8e6cf;
   --sq-dark: #5f8366;
@@ -77,7 +82,7 @@
   --ink: #e3ded4;
   --ink-2: #c7c0b3;
   --muted: #9a9284;
-  --faint: #6d665b;
+  --faint: #908879; /* 5.2:1 on the dark page */
   --baize: #1b3d2f;
   --baize-deep: #132c22;
   --brass: #d2a653;
@@ -97,6 +102,10 @@
   --warn: #d9a54a;
   --warn-soft: #2e2617;
   --hint: #e0bd6a;
+  --gold: #d9b04a;
+  --gold-ink: #f0d590;
+  --gold-icon: #e0bd6a;
+  --gold-soft: color-mix(in srgb, #f7dc85 14%, var(--surface));
   --board-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 22px -10px rgba(0, 0, 0, 0.7);
   --shadow-pop: 0 14px 34px -12px rgba(0, 0, 0, 0.75), 0 2px 6px rgba(0, 0, 0, 0.4);
   color-scheme: dark;

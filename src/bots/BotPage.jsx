@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Copy, FileUp, Link2, Lock, PenLine, RefreshCw, Share2, Trash2, Users } from 'lucide-react';
+import { Bell, Check, Copy, Crown, FileUp, Link2, Lock, PenLine, RefreshCw, Share2, Trash2, Users } from 'lucide-react';
+import { minutesLeft } from './eta.js';
+import { playCompleteSound } from '../ui/sound.js';
 import { api, enc } from '../app/api.js';
-import { Dialog, EmptyState, Progress } from '../ui/common.jsx';
+import { EmptyState, Progress } from '../ui/common.jsx';
 import { formatMoney } from '../commerce/money.js';
 import { t, tn } from '../i18n.js';
 import BotGame from './BotGame.jsx';
@@ -9,8 +11,10 @@ import BotProfile from './BotProfile.jsx';
 import BotGames from './GameReview.jsx';
 import { dateLabel } from './format.js';
 import BotLanding from './BotLanding.jsx';
+import SubscribeDialog, { SubscribeButton } from './SubscribeDialog.jsx';
 import Avatar from '../ui/Avatar.jsx';
 import AvatarEditor from '../ui/AvatarEditor.jsx';
+import useConfirm from '../ui/useConfirm.jsx';
 
 const STAGES = [
   ['fetching', 'Fetching the games'],
@@ -95,21 +99,26 @@ function CreateBot({ me, notify, onCreated }) {
         <div className="bot-create-row">
           {platform === 'pgn'
             ? <PgnPicker value={file} onChange={setFile} notify={notify} />
-            : <label className="field"><span className="field-label">{t('{site} username', { site: PLATFORM[platform] })}</span><input className="input input-lg" dir="ltr" value={username} onChange={e => setUsername(e.target.value)} placeholder="e.g. magnus" autoComplete="off" spellCheck={false} /></label>}
+            : <label className="field"><span className="field-label">{t('{site} username', { site: PLATFORM[platform] })}</span><input className="input input-lg" dir="ltr" value={username} onChange={e => setUsername(e.target.value)} placeholder={t('e.g. your own username')} autoComplete="off" spellCheck={false} /></label>}
           <label className="field"><span className="field-label">{t('Bot name')} <i>{t('optional')}</i></span><input className="input input-lg" value={name} maxLength={60} onChange={e => setName(e.target.value)} placeholder={username || file.player || t('e.g. Sara’s bot')} /></label>
         </div>
         <div className="bot-create-submit">
           <button className="btn btn-primary btn-lg" disabled={!ready || busy}>{busy ? t('Starting…') : t('Build my bot')}</button>
           <p className="field-hint">{t('At least {n} standard games are needed. Building takes a while: usually 20 to 60 minutes. You can leave this page; the bot keeps building.', { n: me.minGames })}</p>
+          <p className="field-hint bot-disclaimer">{t('Bots imitate the style in public games. They are not the real player, and we are not affiliated with the player, Lichess or Chess.com. A player who wants their bot removed can ask us through Help and support.')} <a href="/terms" target="_blank" rel="noopener">{t('Terms of Service')}</a></p>
         </div>
       </div>
     </form>
   );
 }
 
-function BuildProgress({ bot, onDelete }) {
+const canNotify = () => typeof window !== 'undefined' && 'Notification' in window;
+
+function BuildProgress({ bot, onDelete, samples = [] }) {
   const v = bot.latest;
   const current = STAGES.findIndex(([key]) => key === v.stage);
+  const eta = v.status === 'queued' ? null : minutesLeft(samples);
+  const [permission, setPermission] = useState(() => (canNotify() ? Notification.permission : 'unsupported'));
   return (
     <section className="panel bot-build" aria-live="polite">
       <div className="bot-build-head">
@@ -124,33 +133,16 @@ function BuildProgress({ bot, onDelete }) {
           </li>
         ))}
       </ol>
-      <p className="muted small">{v.status === 'queued' ? t('Waiting for a free analysis slot.') : t('You can leave this page. The bot keeps building.')}</p>
+      <p className="muted small">
+        {v.status === 'queued' ? t('Waiting for a free analysis slot.') : t('You can leave this page. The bot keeps building.')}
+        {eta ? ` ${tn(eta, 'About {n} minute left.', 'About {n} minutes left.')}` : ''}
+      </p>
+      {permission === 'default' && (
+        <button className="btn btn-sm" onClick={() => Notification.requestPermission().then(setPermission).catch(() => {})}><Bell size={14} /> {t('Notify me when it is ready')}</button>
+      )}
+      {permission === 'granted' && <p className="muted small"><Bell size={13} /> {t('We will notify you when it is ready, if this tab is still open.')}</p>}
       {onDelete && <button className="btn btn-quiet btn-sm" onClick={onDelete}><Trash2 size={14} /> {t('Cancel and delete')}</button>}
     </section>
-  );
-}
-
-function SubscribeDialog({ me, onClose, onSent, notify }) {
-  const [reference, setReference] = useState('');
-  const [busy, setBusy] = useState(false);
-  const price = formatMoney(me.settings.price, me.settings.currency);
-  const send = async () => {
-    setBusy(true);
-    try { await api('/api/bot-subscription', { method: 'POST', body: { reference } }); onSent(); }
-    catch (error) { notify(error.message); } finally { setBusy(false); }
-  };
-  return (
-    <Dialog title={t('Bot subscription')} onClose={onClose} footer={<>
-      <button className="btn btn-quiet" onClick={onClose}>{t('Cancel')}</button>
-      <button className="btn btn-primary" disabled={busy} onClick={send}>{t('I have paid, send for confirmation')}</button>
-    </>}>
-      <div className="bot-sub">
-        <p className="bot-sub-price"><b>{price}</b> <span className="muted">{t('for {days} days', { days: me.settings.days })}</span></p>
-        <p>{t('Unlimited games with your bot and with bots people share with you, plus bot updates.')}</p>
-        <div className="callout"><div><b>{t('How to pay')}</b><p className="bot-sub-how" dir="auto">{me.settings.instructions || t('Contact us through Help and support to pay. We confirm your payment by hand, usually within a day.')}</p></div></div>
-        <label className="field"><span className="field-label">{t('Payment reference')} <i>{t('optional')}</i></span><input className="input" dir="auto" maxLength={200} value={reference} onChange={e => setReference(e.target.value)} placeholder={t('e.g. the transfer number or your phone number')} /></label>
-      </div>
-    </Dialog>
   );
 }
 
@@ -158,22 +150,24 @@ function AccessLine({ access, me, onSubscribe }) {
   if (access.isAdmin) return <p className="bot-access is-ok"><Check size={15} /> {t('Admin: unlimited games')}</p>;
   if (access.subscription) return <p className="bot-access is-ok"><Check size={15} /> {t('Subscribed until {date}', { date: dateLabel(access.subscription.endsAt) })}</p>;
   if (access.freeAvailable) return <p className="bot-access is-ok">{t('Your first game with this bot is free.')}</p>;
-  if (me.pending) return <p className="bot-access">{t('Payment sent. We will unlock the bot as soon as it is confirmed.')}</p>;
+  if (me.pending) return <p className="bot-access">{/^CA-/.test(me.pending.reference || '') ? t('Order {ref} is waiting for payment. We will unlock the bot as soon as it is confirmed.', { ref: me.pending.reference }) : t('Payment sent. We will unlock the bot as soon as it is confirmed.')}</p>;
   return (
-    <p className="bot-access is-locked"><Lock size={15} /> {t('Your free game is used.')} <button className="btn btn-primary btn-sm" onClick={onSubscribe}>{t('Subscribe · {price}', { price: formatMoney(me.settings.price, me.settings.currency) })}</button></p>
+    <p className="bot-access is-locked"><Lock size={15} /> {t('Your free game is used.')} <button className="btn btn-primary btn-sm" onClick={onSubscribe}>{t('Subscribe · from {price}', { price: formatMoney(me.settings.price, me.settings.currency) })}</button></p>
   );
 }
 
 function ShareBox({ bot, notify, onChange }) {
-  const link = bot.shareToken ? `${window.location.origin}${window.location.pathname}?bot=${bot.shareToken}` : '';
+  const [confirm, confirmDialog] = useConfirm();
+  const link = bot.shareToken ? `${window.location.origin}/bots?bot=${bot.shareToken}` : '';
   const share = async () => { try { await api(`/api/bots/${enc(bot.id)}/share`, { method: 'POST' }); onChange(); } catch (e) { notify(e.message); } };
   const stop = async () => {
-    if (!window.confirm(t('Stop sharing? The link stops working and everyone you shared it with loses access.'))) return;
+    if (!(await confirm({ title: t('Stop sharing?'), message: t('The link stops working and everyone you shared it with loses access.'), action: t('Stop sharing'), danger: true }))) return;
     try { await api(`/api/bots/${enc(bot.id)}/share`, { method: 'DELETE' }); onChange(); } catch (e) { notify(e.message); }
   };
   const copy = async () => { try { await navigator.clipboard.writeText(link); notify(t('Link copied.')); } catch { notify(link); } };
   return (
     <section className="panel bot-panel">
+      {confirmDialog}
       <header className="panel-head"><div><h3><Share2 size={16} /> {t('Share')}</h3><p className="muted small">{t('Anyone with the link can add the bot after signing in. They get one free game; after that they need their own subscription.')}</p></div></header>
       {link ? (
         <>
@@ -221,11 +215,13 @@ function UpdatePanel({ bot, access, notify, onChange, onSubscribe }) {
 
 /** A ready bot: who it imitates, access, and its tabs. */
 function BotHome({ bot, me, user, notify, reload, onSubscribe, onBack }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [tab, setTab] = useState('play');
+  const [reviewId, setReviewId] = useState(null); // a game to open straight away in the Games tab
   const [editing, setEditing] = useState(false);
   const manage = bot.access.isOwner || bot.access.isAdmin;
   const del = async () => {
-    if (!window.confirm(t('Delete {name}? All its analysis is removed. Your free game is not given back.', { name: bot.name }))) return;
+    if (!(await confirm({ title: t('Delete {name}?', { name: bot.name }), message: t('All its analysis is removed. Your free game is not given back.'), action: t('Delete'), danger: true }))) return;
     try { await api(`/api/bots/${enc(bot.id)}`, { method: 'DELETE' }); notify(t('Bot deleted.')); reload(); } catch (e) { notify(e.message); }
   };
   const leave = async () => { try { await api(`/api/bots/${enc(bot.id)}/leave`, { method: 'POST' }); reload(); onBack?.(); } catch (e) { notify(e.message); } };
@@ -235,6 +231,7 @@ function BotHome({ bot, me, user, notify, reload, onSubscribe, onBack }) {
   const a = bot.active;
   return (
     <div className={`bot-home ${tab === 'play' || tab === 'games' ? 'is-play' : ''}`}>
+      {confirmDialog}
       <section className="bot-head">
         <button className="bot-head-avatar" disabled={!manage} onClick={() => setEditing(true)} aria-label={manage ? t('Edit the bot’s face') : bot.name}>
           <Avatar avatar={bot.avatar} seed={bot.id} size={56} />{manage && <span><PenLine size={12} /></span>}
@@ -251,9 +248,9 @@ function BotHome({ bot, me, user, notify, reload, onSubscribe, onBack }) {
           <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'is-on' : ''} onClick={() => setTab(key)}>{label}</button>
         ))}
       </div>
-      {tab === 'play' && <BotGame bot={bot} me={me} user={user} notify={notify} onSubscribe={onSubscribe} onFinished={reload} />}
+      {tab === 'play' && <BotGame bot={bot} me={me} user={user} notify={notify} onSubscribe={onSubscribe} onFinished={reload} onReview={id => { setReviewId(id); setTab('games'); }} />}
       {tab === 'profile' && <BotProfile botId={bot.id} username={bot.username} />}
-      {tab === 'games' && <BotGames bot={bot} user={user} notify={notify} onContinue={() => setTab('play')} />}
+      {tab === 'games' && <BotGames bot={bot} user={user} notify={notify} initialOpenId={reviewId} onContinue={() => setTab('play')} />}
       {tab === 'settings' && manage && (
         <div className="bot-settings">
           <section className="panel bot-panel"><header className="panel-head"><div><h3><PenLine size={16} /> {t('The bot’s face')}</h3><p className="muted small">{t('Give the bot its own avatar. Everyone who plays it sees this face.')}</p></div><button className="btn" onClick={() => setEditing(true)}>{t('Edit avatar')}</button></header></section>
@@ -290,11 +287,32 @@ function SharedLanding({ token, user, go, notify, onJoined }) {
 }
 
 export default function BotPage({ user, go, notify, shareToken, clearShareToken, copy }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [me, setMe] = useState(null);
   const [openId, setOpenId] = useState(null);
   const [subscribe, setSubscribe] = useState(false);
   const timer = useRef(null);
-  const load = () => api('/api/bots/me').then(setMe).catch(e => notify(e.message));
+  const samples = useRef({}); // version id -> [{ at, progress }] for the time estimate
+  const wasBuilding = useRef(new Set());
+  const load = () => api('/api/bots/me').then(next => {
+    const bots = [next.bot, ...(next.shared || [])].filter(Boolean);
+    for (const bot of bots) {
+      if (building(bot)) {
+        const list = (samples.current[bot.latest.id] ||= []);
+        if (!list.length || list.at(-1).progress !== bot.latest.progress) list.push({ at: Date.now(), progress: bot.latest.progress });
+        wasBuilding.current.add(bot.id);
+      } else if (wasBuilding.current.has(bot.id)) {
+        wasBuilding.current.delete(bot.id);
+        if (bot.active && bot.latest?.status !== 'failed') {
+          const message = t('{name} is ready to play.', { name: bot.name });
+          notify(message);
+          playCompleteSound();
+          if (canNotify() && Notification.permission === 'granted' && document.hidden) { try { new Notification(message); } catch { /* some browsers only allow service-worker notifications */ } }
+        }
+      }
+    }
+    setMe(next);
+  }).catch(e => notify(e.message));
   const [guestSettings, setGuestSettings] = useState(null);
   useEffect(() => { if (user) load(); else api('/api/bot-settings').then(setGuestSettings).catch(() => {}); }, [user?.id]);
   useEffect(() => {
@@ -309,11 +327,11 @@ export default function BotPage({ user, go, notify, shareToken, clearShareToken,
   if (!me) return <div className="page bot-page">{head}</div>;
   const own = me.bot;
   const opened = openId ? (own?.id === openId ? own : me.shared.find(b => b.id === openId)) : own;
-  const del = async () => { if (!window.confirm(t('Cancel building and delete this bot?'))) return; try { await api(`/api/bots/${enc(own.id)}`, { method: 'DELETE' }); load(); } catch (e) { notify(e.message); } };
+  const del = async () => { if (!(await confirm({ title: t('Cancel building and delete this bot?'), action: t('Delete'), cancel: t('Keep building'), danger: true }))) return; try { await api(`/api/bots/${enc(own.id)}`, { method: 'DELETE' }); load(); } catch (e) { notify(e.message); } };
 
   let body;
   if (opened && opened.active) body = <BotHome key={opened.id} bot={opened} me={me} user={user} notify={notify} reload={load} onSubscribe={() => setSubscribe(true)} onBack={() => setOpenId(null)} />;
-  else if (opened && building(opened)) body = <BuildProgress bot={opened} onDelete={opened === own ? del : null} />;
+  else if (opened && building(opened)) body = <BuildProgress bot={opened} onDelete={opened === own ? del : null} samples={samples.current[opened.latest?.id] || []} />;
   else if (opened && opened === own) body = (
     <section className="panel bot-failed">
       <h2>{t('The bot could not be built')}</h2>
@@ -327,15 +345,22 @@ export default function BotPage({ user, go, notify, shareToken, clearShareToken,
 
   return (
     <div className={`page bot-page ${opened?.active ? 'is-playing' : ''} ${landing ? 'is-landing' : ''}`}>
+      {confirmDialog}
       {!opened?.active && !landing && head}
-      {(me.shared.length > 0) && (
-        <nav className="bot-switch" aria-label={t('Your bots')}>
-          <button className={!openId || openId === own?.id ? 'is-on' : ''} onClick={() => setOpenId(own?.id || null)}>{own ? own.name : t('My bot')}</button>
-          {me.shared.map(b => <button key={b.id} className={openId === b.id ? 'is-on' : ''} onClick={() => setOpenId(b.id)}><Users size={13} /> {b.name}</button>)}
-        </nav>
-      )}
+      <div className="bot-topbar">
+        {(me.shared.length > 0) && (
+          <nav className="bot-switch" aria-label={t('Your bots')}>
+            <button className={!openId || openId === own?.id ? 'is-on' : ''} onClick={() => setOpenId(own?.id || null)}>{own ? own.name : t('My bot')}</button>
+            {me.shared.map(b => <button key={b.id} className={openId === b.id ? 'is-on' : ''} onClick={() => setOpenId(b.id)}><Users size={13} /> {b.name}</button>)}
+          </nav>
+        )}
+        <span className="bot-topbar-end">
+          <button className="pricing-pill is-button" onClick={() => go('pricing')}><Crown size={14} aria-hidden="true" />{t('Pricing')}</button>
+          <SubscribeButton me={me} user={user} onSubscribe={() => setSubscribe(true)} />
+        </span>
+      </div>
       {body}
-      {subscribe && <SubscribeDialog me={me} notify={notify} onClose={() => setSubscribe(false)} onSent={() => { setSubscribe(false); notify(t('Thanks. We will unlock your bots as soon as the payment is confirmed.')); load(); }} />}
+      {subscribe && <SubscribeDialog settings={me.settings} notify={notify} onClose={() => setSubscribe(false)} onSent={() => { setSubscribe(false); notify(t('Thanks. We will unlock your bots as soon as the payment is confirmed.')); load(); }} />}
     </div>
   );
 }

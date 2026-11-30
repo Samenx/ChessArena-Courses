@@ -1,5 +1,26 @@
 /** Arabic for the personalized chess bots (learner screens and server messages). */
 export const AR_BOTS = {
+  // ---- plans and pricing
+  'Weekly': 'أسبوعي', 'Monthly': 'شهري', '3 months': '3 أشهر', '6 months': '6 أشهر', 'Yearly': 'سنوي', '{n} days': '{n} يومًا',
+  'Most popular': 'الأكثر طلبًا', 'Save {n}%': 'وفّر {n}%', 'Plan': 'الخطة', 'Nothing renews automatically.': 'لا شيء يتجدد تلقائيًا.',
+  'Waiting for payment · {ref}': 'بانتظار الدفع · {ref}', 'Payment waiting for confirmation': 'الدفعة بانتظار التأكيد',
+  'Pricing': 'الأسعار', 'Subscribe · from {price}': 'اشترك · ابتداءً من {price}',
+  'Simple pricing': 'أسعار واضحة', 'Pay by CliQ from your bank app. No card needed, and nothing renews automatically.': 'ادفع عبر كليك (CliQ) من تطبيق البنك. لا حاجة لبطاقة، ولا شيء يتجدد تلقائيًا.',
+  'Chess bot plans': 'خطط بوتات الشطرنج', 'Build a bot from any player': 'ابنِ بوتًا من أي لاعب', '1 free game with your bot': 'مباراة مجانية واحدة مع بوتك',
+  '1 free game with each bot shared with you': 'مباراة مجانية واحدة مع كل بوت يُشارك معك', 'Go to chess bots': 'اذهب إلى بوتات الشطرنج',
+  'Unlimited games with every bot you can open': 'مباريات بلا حدود مع كل بوت يمكنك فتحه', 'Update your bot with new games': 'حدّث بوتك بمباريات جديدة', 'Full game review and style report': 'مراجعة كاملة للمباريات وتقرير الأسلوب',
+  'Choose {plan}': 'اختر {plan}', 'Sign in to subscribe': 'سجّل الدخول للاشتراك', 'You already have a payment waiting for confirmation.': 'لديك دفعة بانتظار التأكيد بالفعل.',
+  'Courses: buy once, keep forever': 'الدورات: اشترِ مرة واحدة واحتفظ بها للأبد',
+  'Each interactive course has its own price. Pay once by CliQ and it stays in your library, with every update.': 'لكل دورة تفاعلية سعرها. ادفع مرة واحدة عبر كليك (CliQ) وتبقى في مكتبتك مع كل التحديثات.',
+  'How paying works': 'كيف يتم الدفع', 'Choose a plan or a course': 'اختر خطة أو دورة', 'WhatsApp opens with your order number and total ready to send.': 'يُفتح واتساب ورقم طلبك والمجموع جاهزان للإرسال.',
+  'Transfer by CliQ': 'حوّل عبر كليك (CliQ)', 'We reply with our CliQ alias. Send the total from your bank app.': 'نرد عليك باسم كليك (CliQ) المستعار. أرسل المجموع من تطبيق البنك.',
+  'We unlock it': 'نفتحها لك', 'Send the transfer confirmation in the chat. We unlock it as soon as we see the payment.': 'أرسل تأكيد التحويل في المحادثة، ونفتحها فور رؤيتنا للدفعة.',
+  'Does it renew automatically?': 'هل يتجدد الاشتراك تلقائيًا؟', 'No. You pay for one period at a time and nothing is ever charged automatically.': 'لا. تدفع لفترة واحدة في كل مرة ولا يُخصم أي مبلغ تلقائيًا أبدًا.',
+  'How long does confirmation take?': 'كم يستغرق التأكيد؟', 'Usually within a few hours, and always within a day.': 'عادةً خلال ساعات قليلة، ودائمًا خلال يوم.',
+  'What if I renew early?': 'ماذا لو جدّدت مبكرًا؟', 'You keep the days you have left: the new period starts when the current one ends.': 'تحتفظ بالأيام المتبقية: تبدأ الفترة الجديدة عند انتهاء الحالية.',
+  'Pay on WhatsApp': 'ادفع عبر واتساب',
+  'WhatsApp opens with your order ready to send. We reply with the CliQ alias, you transfer from your bank app and send us the confirmation. We unlock the bots as soon as it is confirmed.': 'يُفتح واتساب ورسالة طلبك جاهزة للإرسال. نرد عليك باسم كليك (CliQ) المستعار، فتحوّل من تطبيق البنك وترسل لنا التأكيد. نفتح البوتات فور تأكيد الدفع.',
+  'Order {ref} is waiting for payment. We will unlock the bot as soon as it is confirmed.': 'الطلب {ref} بانتظار الدفع. سنفتح البوت فور تأكيد الدفع.',
   // ---- navigation and page
   'Chess bots': 'بوتات الشطرنج', 'My bot': 'بوتي', 'Your bots': 'بوتاتك',
   'Play against a bot that learned one real player: their openings, habits, traps and mistakes.': 'العب ضد بوت تعلّم من لاعب حقيقي: افتتاحياته وعاداته وفخاخه وأخطاءه.',
@@ -25,7 +46,10 @@ export const AR_BOTS = {
   'Personal bots are not available right now.': 'البوتات الشخصية غير متاحة حاليًا.',
 
   // ---- access and subscription
-  'Cancel': 'إلغاء', 'Bot subscription': 'اشتراك البوتات', 'I have paid, send for confirmation': 'دفعت، أرسل للتأكيد', 'for {days} days': 'لمدة {days} يومًا',
+  'The analysis could not be made.': 'تعذّر إجراء التحليل.', 'Loading the analysis…': 'جارٍ تحميل التحليل…', 'Analysing the game… {n}%': 'جارٍ تحليل المباراة… {n}%', 'Try again': 'حاول مجددًا', 'Evaluation {score}': 'التقييم {score}', 'Best engine lines': 'أفضل خطوط المحرك', 'The game is over in this position.': 'انتهت المباراة في هذا الوضع.', 'Evaluation graph': 'رسم التقييم', 'Inaccuracies': 'عدم الدقة', 'Blunders': 'الأخطاء الفادحة', 'Accuracy': 'الدقة', 'Book': 'نظرية', 'Excellent': 'ممتاز',
+  'Brilliant': 'رائعة', 'Great move': 'نقلة عظيمة', 'is brilliant': 'نقلة رائعة', 'is a great move': 'نقلة عظيمة', 'is the best move': 'أفضل نقلة', 'is excellent': 'نقلة ممتازة', 'is good': 'نقلة جيدة', 'is a book move': 'نقلة نظرية', 'is an inaccuracy': 'عدم دقة', 'is a mistake': 'خطأ', 'is a blunder': 'خطأ فادح', 'Best was': 'الأفضل كان', 'Review the game': 'راجع المباراة',
+  'Analysis': 'التحليل', 'depth': 'العمق',
+  'Cancel': 'إلغاء', 'Stop sharing?': 'إيقاف المشاركة؟', 'The link stops working and everyone you shared it with loses access.': 'سيتوقف الرابط عن العمل ويفقد كل من شاركته معهم الوصول.', 'Delete {name}?': 'حذف {name}؟', 'All its analysis is removed. Your free game is not given back.': 'سيُحذف كل تحليله، ولن تُستعاد مباراتك المجانية.', 'Keep building': 'تابع البناء', 'OK': 'موافق', 'Bot subscription': 'اشتراك البوتات', 'I have paid, send for confirmation': 'دفعت، أرسل للتأكيد', 'for {days} days': 'لمدة {days} يومًا',
   'Unlimited games with your bot and with bots people share with you, plus bot updates.': 'مباريات غير محدودة مع بوتك ومع البوتات التي يشاركها الآخرون معك، إضافة إلى تحديث البوت.',
   'How to pay': 'طريقة الدفع', 'Contact us through Help and support to pay. We confirm your payment by hand, usually within a day.': 'تواصل معنا عبر المساعدة والدعم للدفع. نؤكد دفعتك يدويًا، عادةً خلال يوم.',
   'Payment reference': 'مرجع الدفع', 'e.g. the transfer number or your phone number': 'مثل: رقم التحويل أو رقم هاتفك',
@@ -64,7 +88,7 @@ export const AR_BOTS = {
   'This is your free game. After it, playing needs a subscription.': 'هذه مباراتك المجانية. بعدها يحتاج اللعب إلى اشتراك.', 'Your free game is used': 'استخدمت مباراتك المجانية',
   'Subscribe to keep playing: {price} for {days} days, unlimited games.': 'اشترك لمواصلة اللعب: {price} لمدة {days} يومًا، مباريات غير محدودة.',
   'Board against {name}': 'الرقعة ضد {name}', '{name} is thinking…': '{name} يفكّر…', 'Your move.': 'دورك.', 'Waiting for {name}…': 'في انتظار {name}…',
-  'Resign': 'استسلام', 'Resign this game?': 'الاستسلام في هذه المباراة؟', 'Done': 'تم', 'Flip board': 'اقلب الرقعة', 'See the board': 'اعرض الرقعة', 'That was your free game.': 'كانت هذه مباراتك المجانية.',
+  'Resign': 'استسلام', 'Resign this game?': 'الاستسلام في هذه المباراة؟', 'Keep playing': 'تابع اللعب', 'Done': 'تم', 'Flip board': 'اقلب الرقعة', 'See the board': 'اعرض الرقعة', 'That was your free game.': 'كانت هذه مباراتك المجانية.',
   'You won {how}.': 'فزت {how}.', 'You lost {how}.': 'خسرت {how}.', 'Draw {how}.': 'تعادل {how}.',
   'by checkmate': 'بكش مات', 'by resignation': 'بالاستسلام', 'by stalemate': 'بالطريق المسدود', 'by repetition': 'بالتكرار', 'insufficient material': 'لعدم كفاية القطع', 'by the 50-move rule': 'بقاعدة الخمسين نقلة',
   '{n} move against {name}.': 'نقلة واحدة ضد {name}.', '{n} moves against {name}.': '{n} نقلات ضد {name}.',

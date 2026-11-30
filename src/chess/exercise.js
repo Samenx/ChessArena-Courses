@@ -304,3 +304,25 @@ export function summarizeExercise(exercise) {
   }
   return summary;
 }
+
+const PIECE_NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+
+/**
+ * The next correct move at the current decision, broken into hint levels so a learner can ask for
+ * a little help before seeing the answer: which piece, then which square, then the move itself.
+ * Returns null when there is nothing to hint (exercise complete or no correct move authored).
+ */
+export function moveHint(exercise, state) {
+  if (!exercise || !state || state.complete) return null;
+  const node = childrenAt(exercise, state.nodeId).find(child => child.accepted !== false && !child.automatic);
+  if (!node) return null;
+  let move = null;
+  try { move = makeGame(state.fen).move(node.san, { strict: true }); } catch { move = null; }
+  if (!move) return null;
+  return { san: move.san, from: move.from, to: move.to, piece: PIECE_NAMES[move.piece] || 'piece' };
+}
+
+/** Hint levels shown in order. The author's text hint, when there is one, comes first. */
+export function hintLevels(exercise) {
+  return [...(exercise?.hint ? ['text'] : []), 'piece', 'square', 'move'];
+}

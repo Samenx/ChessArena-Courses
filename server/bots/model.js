@@ -9,6 +9,8 @@
  * bot's mistake rate matches the player's.
  */
 
+import { obviousIndex } from './strength.js';
+
 export const FEATURES = [
   'loss', 'loss_open', 'loss_end', 'loss_low_clock', 'win_drop', 'drop_small', 'drop_medium', 'blunder', 'engine_best', 'engine_top3', 'engine_best_open', 'engine_best_end',
   'hist_exact', 'hist_exact_share', 'hist_similar', 'hist_similar_share', 'hist_trap',
@@ -159,9 +161,14 @@ export function guardLimits(rows) {
  * What the bot would actually do: model probabilities, minus moves past the player's own mistake
  * limit (or into a forced mate) unless repeated here, minus choices under 3%. Used for play,
  * calibration and validation alike, so the measured behaviour is the played behaviour.
+ *
+ * `strength` ({ maxDrop, obviousMiss }, from strength.js) holds the bot to its rating: the mistake
+ * limit is never looser than the rating allows, and an obvious move (free material, mate in one,
+ * the only saving move) is played except for the rating's small miss chance.
  */
-export function choiceProbs(weights, xs, cands, temperature = 1, limit = 40) {
-  const allowed = cands.map(c => !((c.cp <= MATE_LOSS || c.winDrop > limit) && !((c.hist?.exact || 0) >= 2)));
+export function choiceProbs(weights, xs, cands, temperature = 1, limit = 40, strength = null) {
+  const cap = strength ? Math.min(limit, strength.maxDrop) : limit;
+  const allowed = cands.map(c => !((c.cp <= MATE_LOSS || c.winDrop > cap) && !((c.hist?.exact || 0) >= 2)));
   if (!allowed.some(Boolean)) allowed[cands.reduce((bi, c, i) => (c.cp > cands[bi].cp ? i : bi), 0)] = true;
   const raw = probabilities(weights, xs, temperature).map((p, i) => (allowed[i] ? p : 0));
   let z = raw.reduce((a, b) => a + b, 0);
@@ -169,26 +176,34 @@ export function choiceProbs(weights, xs, cands, temperature = 1, limit = 40) {
   const top = p.indexOf(Math.max(...p));
   p = p.map((x, i) => (x >= MIN_CHOICE || i === top ? x : 0));
   z = p.reduce((a, b) => a + b, 0);
-  return p.map(x => x / z);
+  p = p.map(x => x / z);
+  if (!strength) return p;
+  const obvious = obviousIndex(cands);
+  if (obvious < 0 || p[obvious] >= 1 - strength.obviousMiss) return p;
+  // The rest share the small miss chance in their own proportions (all within the mistake limit).
+  const rest = 1 - p[obvious];
+  const keep = 1 - strength.obviousMiss;
+  return p.map((x, i) => (i === obvious ? keep : rest > 0 ? (x / rest) * (1 - keep) : 0));
 }
 
 const limitFor = (guard, d) => guard?.[d.phase] ?? 40;
+const strengthOf = (strength, d) => (typeof strength === 'function' ? strength(d) : strength);
 
 /** Expected centipawn loss of the bot over decisions at a temperature. */
-export function expectedLoss(weights, decisions, temperature, guard = null) {
+export function expectedLoss(weights, decisions, temperature, guard = null, strength = null) {
   let total = 0;
   for (const d of decisions) {
-    const p = d.cands ? choiceProbs(weights, d.xs, d.cands, temperature, limitFor(guard, d.d)) : probabilities(weights, d.xs, temperature);
+    const p = d.cands ? choiceProbs(weights, d.xs, d.cands, temperature, limitFor(guard, d.d), strengthOf(strength, d.d)) : probabilities(weights, d.xs, temperature);
     total += p.reduce((s, pc, c) => s + pc * d.losses[c], 0);
   }
   return decisions.length ? total / decisions.length : 0;
 }
 
 /** Average log-likelihood of the played moves under the bot's actual choice rule. */
-export function choiceLikelihood(weights, decisions, temperature, guard = null) {
+export function choiceLikelihood(weights, decisions, temperature, guard = null, strength = null) {
   let total = 0;
   for (const d of decisions) {
-    const p = choiceProbs(weights, d.xs, d.cands, temperature, limitFor(guard, d.d));
+    const p = choiceProbs(weights, d.xs, d.cands, temperature, limitFor(guard, d.d), strengthOf(strength, d.d));
     total += Math.log(Math.max(p[d.y], 1e-4));
   }
   return decisions.length ? total / decisions.length : 0;
@@ -199,11 +214,11 @@ export function choiceLikelihood(weights, decisions, temperature, guard = null) 
  * the guard and the 3% floor applied. This keeps the bot's spread of choices close to the player's
  * instead of forcing an average loss, which would make it pick mediocre moves at random.
  */
-export function calibrateTemperature(weights, decisions, guard = null) {
+export function calibrateTemperature(weights, decisions, guard = null, strength = null) {
   if (decisions.length < 20) return 1;
   let best = 1, bestLl = -Infinity;
   for (let t = 0.5; t <= 2.0001; t += 0.1) {
-    const ll = choiceLikelihood(weights, decisions, t, guard);
+    const ll = choiceLikelihood(weights, decisions, t, guard, strength);
     if (ll > bestLl) { bestLl = ll; best = t; }
   }
   return Math.round(best * 100) / 100;

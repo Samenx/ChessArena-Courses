@@ -1,0 +1,77 @@
+# Deploys main to Azure App Service (Linux, Node) after the tests and the build pass.
+#
+# One-time setup (no secrets live in the repository):
+#   - Repository variable  AZURE_WEBAPP_NAME             the Web App's name
+#   - Repository secret    AZURE_WEBAPP_PUBLISH_PROFILE  the Web App's publish profile (Azure portal → Download publish profile)
+# Until both exist, the workflow tests and builds but skips the deploy step with a warning.
+name: Deploy to Azure
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: tests
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      STOCKFISH_URL: https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
+      STOCKFISH_SHA256: 9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build the site
+        run: npm run build
+      - name: Keep production dependencies only
+        run: npm prune --omit=dev
+
+      - name: Add native Stockfish (checksum verified)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/sf.tar.gz" "$STOCKFISH_URL"
+          echo "$STOCKFISH_SHA256  $RUNNER_TEMP/sf.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/sf" bin
+          tar xzf "$RUNNER_TEMP/sf.tar.gz" -C "$RUNNER_TEMP/sf"
+          cp "$RUNNER_TEMP/sf/stockfish/stockfish-linux-x86-64-universal" bin/stockfish
+          cp "$RUNNER_TEMP/sf/stockfish/Copying.txt" bin/STOCKFISH-COPYING.txt
+          chmod 755 bin/stockfish
+          printf 'uci\nquit\n' | ./bin/stockfish | grep -q uciok
+
+      - name: Package
+        run: zip -qry release.zip package.json package-lock.json server db src public dist node_modules bin
+
+      - name: Check the Azure settings
+        id: azure
+        env:
+          PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          APP: ${{ vars.AZURE_WEBAPP_NAME }}
+        run: |
+          if [ -z "$PROFILE" ] || [ -z "$APP" ]; then
+            echo "::warning::AZURE_WEBAPP_NAME (variable) or AZURE_WEBAPP_PUBLISH_PROFILE (secret) is not set; skipping the deploy."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy to Azure App Service
+        if: steps.azure.outputs.ready == 'true'
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: release.zip

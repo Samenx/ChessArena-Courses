@@ -69,16 +69,17 @@ export function HelpPage({ support, user, clientId, go }) {
   );
 }
 
-export function RecoverPage({ go, support }) {
+export function RecoverPage({ go, support, language = 'en' }) {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [emailed, setEmailed] = useState(false);
   const [error, setError] = useState('');
   const submit = async event => {
     event.preventDefault();
     setBusy(true); setError('');
-    try { await api('/api/auth/recover', { method: 'POST', body: { email, message } }); setDone(true); } catch (e) { setError(e.message); } finally { setBusy(false); }
+    try { const result = await api('/api/auth/recover', { method: 'POST', body: { email, message, language } }); setEmailed(Boolean(result?.emailed)); setDone(true); } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
   return (
     <div className="auth">
@@ -87,7 +88,7 @@ export function RecoverPage({ go, support }) {
         <h1>{t('Recover your account')}</h1>
         {done ? (
           <>
-            <p className="callout callout-good" role="status"><Check size={16} /> {t('If an account uses this address, our team has your request. We will send you a link to choose a new password.')}</p>
+            <p className="callout callout-good" role="status"><Check size={16} /> {emailed ? t('If an account uses this address, we have emailed it a link to choose a new password. The link works for one hour. Check your spam folder too.') : t('If an account uses this address, our team has your request. We will send you a link to choose a new password.')}</p>
             {(support?.email || support?.whatsapp) && <p className="muted small">{t('Urgent? Contact us')}: <span dir="ltr">{support.email || support.whatsapp}</span></p>}
             <button type="button" className="btn btn-block" onClick={() => go('signin')}>{t('Back to sign in')}</button>
           </>

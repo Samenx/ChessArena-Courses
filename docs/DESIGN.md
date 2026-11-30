@@ -13,8 +13,9 @@ Chess Arena is a chess club you can carry: interactive books and personal bots t
 | Ink | `#26231e` | `#e3ded4` | Text |
 | Muted | `#736c60` | `#9a9284` | Secondary text |
 | Board | `#e8e6cf` / `#5f8366` | `#cfcdb4` / `#4c6b55` | Light / dark squares: a tournament vinyl board |
+| Gold | `#d4a537` | `#d9b04a` | Completion badges and medals only (`--gold`, `--gold-soft`, `--gold-ink`) |
 
-Status colours (good, bad, warning) stay as they were, and charts keep their own validated palette.
+Status colours (good, bad, warning) stay as they were, and charts keep their own validated palette. All colours live in `src/styles/tokens.css`; other stylesheets use the variables. The exceptions are piece colours, white text on status fills, and the bot game room, which has its own fixed palette.
 
 ## Type
 

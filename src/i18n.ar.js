@@ -4,6 +4,32 @@
  */
 export const AR_EXTRA = {
   // ---- general / navigation
+  'on time': 'بانتهاء الوقت', 'Time left': 'الوقت المتبقي', 'Clock': 'الساعة', 'No clock': 'بلا ساعة', 'Take-backs are off in games with a clock.': 'التراجع غير متاح في المباريات ذات الساعة.', 'Your time ran out.': 'انتهى وقتك.',
+  'Puzzle of the day': 'لغز اليوم', 'From {course}': 'من {course}',
+  'About {n} minute left.': 'بقيت دقيقة تقريبًا.', 'About {n} minutes left.': 'بقيت {n} دقائق تقريبًا.', 'Notify me when it is ready': 'نبّهني عندما يجهز', 'We will notify you when it is ready, if this tab is still open.': 'سننبّهك عندما يجهز، إن بقيت هذه الصفحة مفتوحة.', '{name} is ready to play.': '{name} جاهز للعب.',
+  'Loading': 'جارٍ التحميل', 'You are offline. Your progress and edits will be saved when the connection returns.': 'أنت غير متصل. سيُحفظ تقدّمك وتعديلاتك عند عودة الاتصال.',
+  'continue': 'متابعة', 'steps': 'الخطوات', 'flip board': 'اقلب الرقعة',
+  'Mon': 'الإثنين', 'Tue': 'الثلاثاء', 'Wed': 'الأربعاء', 'Thu': 'الخميس', 'Fri': 'الجمعة', 'Sat': 'السبت', 'Sun': 'الأحد',
+  'Your learning': 'تعلّمك', '{n}-day streak': 'سلسلة {n} أيام', 'No streak yet': 'لا سلسلة بعد', 'Study today to keep it going.': 'تعلّم اليوم لتستمر السلسلة.', 'You studied today.': 'تعلّمت اليوم.', 'Solve one exercise or step to start a streak.': 'حل تمرينًا أو خطوة لتبدأ سلسلة.',
+  'Best: {n} days': 'الأفضل: {n} أيام', 'This week': 'هذا الأسبوع', 'studied': 'تعلّمت', 'not studied': 'لم تتعلّم', 'Weekly goal reached. Well done!': 'حققت هدف الأسبوع. أحسنت!', '{n} of {goal} days this week': '{n} من {goal} أيام هذا الأسبوع', 'Goal': 'الهدف',
+  '{n} day a week': 'يوم واحد في الأسبوع', '{n} days a week': '{n} أيام في الأسبوع', 'Lessons completed': 'الدروس المكتملة', 'Line reviews': 'مراجعات الخطوط', 'Courses finished': 'الدورات المنجزة',
+  'Suggested level: {level}': 'المستوى المقترح: {level}', 'You solved {n} of {total} puzzles on the first try.': 'حللت {n} من {total} ألغاز من المحاولة الأولى.', 'Use this level': 'استخدم هذا المستوى', 'Choose myself': 'سأختار بنفسي',
+  'Puzzle {n} of {total}': 'اللغز {n} من {total}', 'Next puzzle': 'اللغز التالي', 'Skip this one': 'تخطَّ هذا اللغز', 'Stop the check': 'أوقف الاختبار', 'Not sure?': 'لست متأكدًا؟', 'Take a 2-minute level check (5 puzzles)': 'خذ اختبار مستوى من دقيقتين (5 ألغاز)',
+  'Checkmate in one': 'كش مات في نقلة', 'Checkmate in two': 'كش مات في نقلتين', 'Win material': 'اكسب قطعة', 'Not this one. Look for something forcing.': 'ليست هذه. ابحث عن نقلة مُجبرة.',
+  'The black king is boxed in by its own pawns.': 'الملك الأسود محاصر ببيادقه.', 'f7 is defended only by the king.': 'المربع f7 لا يحميه إلا الملك.', 'One knight move can attack two pieces at once.': 'نقلة حصان واحدة يمكنها مهاجمة قطعتين معًا.',
+  'The king has no squares. Which piece can still reach it?': 'لا مربعات للملك. أي قطعة ما زالت تستطيع الوصول إليه؟', 'Give up the queen to make the black rook block its own king.': 'ضحِّ بالوزير لتجبر الرخ الأسود على سد طريق ملكه.',
+  '{n} out of 5 stars': '{n} من 5 نجوم', 'Your rating': 'تقييمك', '{n} star': 'نجمة واحدة', '{n} stars': '{n} نجوم', 'Choose a rating from 1 to 5 stars.': 'اختر تقييمًا من نجمة إلى 5 نجوم.',
+  'Thank you for your review.': 'شكرًا على مراجعتك.', 'Delete your review?': 'حذف مراجعتك؟', 'Learner reviews': 'مراجعات المتعلّمين', '{n} rating': 'تقييم واحد', '{n} ratings': '{n} تقييمات', 'Ratings by stars': 'التقييمات حسب النجوم',
+  'Edit your review': 'عدّل مراجعتك', 'How was this course?': 'كيف كانت هذه الدورة؟', 'What helped you most? Who would you recommend it to? (optional)': 'ما الذي أفادك أكثر؟ لمن تنصح بها؟ (اختياري)', 'Publish review': 'انشر المراجعة', 'Cancel': 'إلغاء', 'Edit': 'تعديل', 'Your review': 'مراجعتك', 'About the instructor': 'عن المدرّب',
+  '{n} due': '{n} مستحقة', 'Due for review': 'مستحق للمراجعة', 'Start review': 'ابدأ المراجعة', 'Next due line': 'الخط المستحق التالي', 'new': 'جديد', 'and {n} more': 'و{n} أخرى', 'next {date}': 'التالية {date}',
+  'You will see this line again tomorrow.': 'سترى هذا الخط مجددًا غدًا.', 'Clean recall. Next review in {n} day.': 'تذكّر بلا أخطاء. المراجعة التالية بعد يوم واحد.', 'Clean recall. Next review in {n} days.': 'تذكّر بلا أخطاء. المراجعة التالية بعد {n} أيام.',
+  'Move your pawn.': 'حرّك بيدقك.', 'Move your knight.': 'حرّك حصانك.', 'Move your bishop.': 'حرّك فيلك.', 'Move your rook.': 'حرّك رخّك.', 'Move your queen.': 'حرّك وزيرك.', 'Move your king.': 'حرّك ملكك.', 'Move your piece.': 'حرّك قطعتك.',
+  'Take it to': 'انقلها إلى', 'The move is': 'النقلة هي', 'Show the move': 'أظهر النقلة', 'More help': 'مساعدة إضافية',
+  'Your email address is confirmed.': 'تم تأكيد بريدك الإلكتروني.', 'We sent you a new confirmation email.': 'أرسلنا إليك رسالة تأكيد جديدة.', 'Email sent': 'أُرسلت الرسالة', 'Send the email again': 'أعد إرسال الرسالة',
+  'Confirm your email address so you can always recover your account. Open the link we emailed to {email}.': 'أكّد بريدك الإلكتروني لتتمكن دائمًا من استعادة حسابك. افتح الرابط الذي أرسلناه إلى {email}.',
+  'If an account uses this address, we have emailed it a link to choose a new password. The link works for one hour. Check your spam folder too.': 'إن كان هناك حساب بهذا العنوان فقد أرسلنا إليه رابطًا لاختيار كلمة مرور جديدة. يعمل الرابط لمدة ساعة. تحقّق من مجلد الرسائل غير المرغوب فيها أيضًا.',
+  'Cart': 'السلة', 'Account': 'الحساب', 'Page not found': 'الصفحة غير موجودة', 'Browse courses': 'تصفّح الدورات', 'Go to the home page': 'اذهب إلى الصفحة الرئيسية',
+  'This address does not match any page. The course may have been moved or unpublished.': 'هذا العنوان لا يطابق أي صفحة. ربما نُقلت الدورة أو أُلغي نشرها.',
   'Close': 'إغلاق', 'Dismiss': 'إخفاء', 'Menu': 'القائمة', 'Main': 'الرئيسية', 'Get started': 'ابدأ هنا', 'Cart, {n} items': 'السلة، {n} عناصر',
   'Light theme': 'الوضع الفاتح', 'Dark theme': 'الوضع الداكن', 'Toggle theme': 'تبديل المظهر', 'Language': 'اللغة', 'Cart and orders': 'السلة والطلبات',
   'Help and support': 'المساعدة والدعم', 'Footer': 'تذييل الصفحة', 'Skip to content': 'انتقل إلى المحتوى', 'Getting started': 'البداية',
@@ -163,6 +189,20 @@ export const AR_EXTRA = {
   // ---- promo codes
   'That promo code does not exist.': 'رمز الخصم هذا غير موجود.', 'That promo code is no longer active.': 'رمز الخصم هذا لم يعد فعّالًا.', 'That promo code has expired.': 'انتهت صلاحية رمز الخصم هذا.',
   'That promo code has been fully used.': 'استُخدم رمز الخصم هذا بالكامل.', 'A promo code is 3–40 letters, digits, - or _.': 'رمز الخصم من 3 إلى 40 حرفًا أو رقمًا أو - أو _.',
+
+  // ---- checkout on WhatsApp (CliQ)
+  'Pay by CliQ. We confirm your order on WhatsApp.': 'ادفع عبر كليك (CliQ). نؤكد طلبك على واتساب.',
+  'Checkout on WhatsApp': 'إتمام الشراء عبر واتساب', 'Sign in to check out': 'سجّل الدخول لإتمام الشراء',
+  'Pay by CliQ. WhatsApp opens with your order ready to send, and we reply with the payment details.': 'ادفع عبر كليك (CliQ). يُفتح واتساب ورسالة طلبك جاهزة للإرسال، ثم نرد عليك بتفاصيل الدفع.',
+  'Order {ref}': 'الطلب {ref}', 'Waiting for payment': 'بانتظار الدفع',
+  'Send the ready message on WhatsApp. It already holds your order number and total.': 'أرسل الرسالة الجاهزة على واتساب، فهي تتضمن رقم طلبك والمجموع.',
+  'We reply with the CliQ alias. Transfer the total from your bank app.': 'نرد عليك باسم كليك (CliQ) المستعار. حوّل المجموع من تطبيق البنك.',
+  'Send us the transfer confirmation in the same chat. Your courses unlock as soon as we confirm it.': 'أرسل لنا تأكيد التحويل في المحادثة نفسها. تُفتح دوراتك فور تأكيدنا له.',
+  'Open WhatsApp': 'افتح واتساب', 'Go to my library': 'اذهب إلى مكتبتي',
+  'You can find this order and reopen the chat from your library.': 'تجد هذا الطلب في مكتبتك ويمكنك فتح المحادثة من هناك.',
+  'Order {ref} is waiting for payment': 'الطلب {ref} بانتظار الدفع',
+  'Your courses unlock as soon as we confirm the CliQ transfer.': 'تُفتح دوراتك فور تأكيدنا لتحويل كليك (CliQ).',
+  'Sign in to check out.': 'سجّل الدخول لإتمام الشراء.', 'Paid checkout is not available yet. Your cart is saved.': 'الدفع غير متاح بعد. ستبقى سلتك محفوظة.',
 
   // ---- messages from the server
   'An account with this email already exists. Sign in instead.': 'يوجد حساب بهذا البريد الإلكتروني. سجّل الدخول بدلًا من ذلك.', 'Email or password is incorrect.': 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',

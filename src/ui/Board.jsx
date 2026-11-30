@@ -33,19 +33,24 @@ const ring = { background: 'radial-gradient(circle, transparent 66%, var(--sq-do
  * - `movable`: 'w' | 'b' | 'both' | false — which pieces the viewer may move.
  * - `marks`: { [square]: 'last' | 'good' | 'bad' | 'hint' | 'selected' }.
  * - `free`: editor mode — pieces move anywhere without chess rules (onMove still called).
+ * - `badges`: [{ square, text, className, label }] — small round marks on a square's corner (game review).
  */
 export default function Board({
   fen, orientation = 'white', onMove, movable = false, lastMove = null, marks = {}, arrows = [],
-  free = false, onSquareClick, onDropOff, id, label, size = 'md', coordinates = true, sound = true, animation = 180,
+  free = false, onSquareClick, onDropOff, id, label, size = 'md', coordinates = true, sound = true, animation = 180, badges = [],
 }) {
   const [selected, setSelected] = useState(null);
   const previousFen = useRef(fen);
+  const [announcement, setAnnouncement] = useState('');
   useEffect(() => {
     const before = previousFen.current;
     previousFen.current = fen;
-    if (free || !sound || before === fen) return;
+    if (free || before === fen) return;
     const move = singleMoveBetween(before, fen);
-    if (move) (move.captured ? playCaptureSound : playMoveSound)();
+    if (!move) return;
+    // Screen readers hear each move in algebraic notation, like a scoresheet.
+    setAnnouncement(`${move.color === 'w' ? t('White') : t('Black')} ${move.san}`);
+    if (sound) (move.captured ? playCaptureSound : playMoveSound)();
   }, [fen, free, sound]);
   const game = useMemo(() => (free ? null : safeGame(fen)), [fen, free]);
   useEffect(() => setSelected(null), [fen]);
@@ -81,10 +86,15 @@ export default function Board({
   }
 
   const draggable = Boolean(onMove) && (free || Boolean(movable));
+  // react-chessboard decides whether each piece can be dragged once, and only looks again when the
+  // position or the board id changes. A board that becomes movable without a move (a game starting, the
+  // learner's turn coming back) would stay click-only, so the id carries who may move.
+  const dndId = `${id ?? 'board'}-${free ? 'free' : draggable ? movable : 'locked'}`;
   return (
     <div className={`board board-${size}`} aria-label={label || t('Chessboard')} role="group" dir="ltr">
+      <span className="sr-only" aria-live="polite">{announcement}</span>
       <Chessboard
-        id={id}
+        id={dndId}
         position={fen}
         boardOrientation={orientation}
         arePiecesDraggable={draggable}
@@ -111,6 +121,14 @@ export default function Board({
         animationDuration={animation}
         areArrowsAllowed
       />
+      {badges.map(badge => {
+        const file = badge.square.charCodeAt(0) - 97, rank = Number(badge.square[1]) - 1;
+        const col = orientation === 'white' ? file : 7 - file, row = orientation === 'white' ? 7 - rank : rank;
+        return (
+          <span key={badge.square} className={`board-badge ${badge.className || ''}`} role="img" aria-label={badge.label}
+            style={{ left: `${((col + 1) / 8) * 100}%`, top: `${(row / 8) * 100}%` }}>{badge.text}</span>
+        );
+      })}
     </div>
   );
 }

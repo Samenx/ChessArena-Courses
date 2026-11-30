@@ -54,4 +54,25 @@ How a bot decides: candidates come from Stockfish (MultiPV), the player's moves 
 
 `npm run bots:selftest` builds a bot from a synthetic player with known habits (the unsound 4.Bxf7+, the dubious 3...Nd4, a liking for checks) and checks that the bot reproduces them. It needs `BOT_SELFTEST_DATABASE_URL` pointing at a throwaway database.
 
-Not implemented yet: rating calibration by simulated games against reference engines (strength is matched by mistake rate instead), detection of decoys and deflections (in-between moves are approximate), and a game clock (the user picks which time control's behaviour to imitate).
+Not implemented yet: rating calibration by simulated games against reference engines (strength is matched by mistake rate instead), detection of decoys and deflections (in-between moves are approximate). Games can be played with an optional clock (3+2, 5+0, 10+0, 15+10); the server keeps the time, take-backs are off in timed games, and the time control whose behaviour the bot imitates is chosen separately.
+
+## Tests
+
+`npm test` runs the unit tests. The route-level access tests start a real API server and need a **throwaway** database (they create accounts and courses in it):
+
+```sh
+createdb chessarena_test
+TEST_DATABASE_URL=postgresql://postgres:PASSWORD@localhost:5432/chessarena_test npm run test:integration
+```
+
+Without `TEST_DATABASE_URL` they are skipped.
+
+## Backups
+
+`npm run db:backup [label]` saves `backups/<label>-<time>.dump` with `pg_dump` and keeps the newest 20 (`BACKUP_KEEP`). Take one before running new migrations on a database you care about. Restore with `pg_restore --clean --if-exists -d "$DATABASE_URL" backups/<file>.dump`.
+
+## Deploying with Docker
+
+`docker compose up -d --build` starts PostgreSQL, the API (which also serves the built site on port 3001) and the bot worker with a native Stockfish. On first start, run `docker compose run --rm api node db/setup.js` to create the schema, sample courses and the admin from `ADMIN_EMAIL`/`ADMIN_PASSWORD`. Set `APP_URL` to the public address (used for email links, canonical links and the sitemap), `COOKIE_SECURE=true` behind HTTPS, and `TRUST_PROXY=true` behind a reverse proxy. Uploaded media live in the `uploads` volume.
+
+CI (`.github/workflows/ci.yml`) runs the unit tests, the route-level access tests against a PostgreSQL service, and the production build on every push and pull request.

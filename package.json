@@ -11,14 +11,18 @@
     "api": "node server/index.js",
     "db:migrate": "node db/migrate.js",
     "start": "node server/index.js",
+    "start:prod": "node server/start.js",
     "db:setup": "node db/setup.js",
     "bots:worker": "node server/bots/worker.js",
-    "bots:selftest": "node server/bots/selftest.js"
+    "bots:selftest": "node server/bots/selftest.js",
+    "test:integration": "node --test server/integration.test.js",
+    "db:backup": "node scripts/backup.js"
   },
   "dependencies": {
     "chess.js": "^1.4.0",
     "lucide-react": "^0.468.0",
     "multer": "^2.5.0",
+    "nodemailer": "^7.0.13",
     "pg": "^8.23.1",
     "react": "^18.3.1",
     "react-chessboard": "^4.7.3",
@@ -30,5 +34,8 @@
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^10.0.7",
     "vite": "^6.0.5"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

@@ -199,3 +199,86 @@ test('the bot never goes past the player’s own mistake limit unless the move i
 test('position keys ignore move counters', () => {
   assert.equal(posKey('8/8/8/8/8/8/8/K6k w - - 3 40'), posKey('8/8/8/8/8/8/8/K6k w - - 0 1'));
 });
+
+// ---- strength by rating
+import { obviousIndex, personalObviousMiss, ratingFor, ratingLimits, ratingsFromGames, strengthFor } from './strength.js';
+
+const cand = (san, cp, facts = {}, exact = 0) => ({ uci: san, san, cp, facts, hist: { exact } });
+const withDrops = cands => qualify(cands);
+
+test('obvious moves: mate in one, free material, the only saving move; not when the second move is close', () => {
+  assert.equal(obviousIndex(withDrops([cand('Nf3', 30), cand('Qh7#', 99990), cand('Qg6', 400)])), 1);
+  // taking a free queen: everything else is far behind
+  assert.equal(obviousIndex(withDrops([cand('Bxd8', 900, { capture: true }), cand('Nc3', 0), cand('e4', -10)])), 0);
+  assert.equal(obviousIndex(withDrops([cand('exd5', 0, { capture: true, recapture: true }), cand('Nf3', -320), cand('a3', -330)])), 0);
+  // saving an attacked queen is a quiet move, so it needs the larger gap
+  assert.equal(obviousIndex(withDrops([cand('Qd2', 20), cand('Nf3', -880), cand('a3', -900)])), 0);
+  assert.equal(obviousIndex(withDrops([cand('Qd2', 20), cand('Nf3', -250)])), -1);
+  // two good moves: nothing is obvious
+  assert.equal(obviousIndex(withDrops([cand('Bxd8', 900, { capture: true }), cand('Rxd8', 880, { capture: true }), cand('a3', 0)])), -1);
+});
+
+test('rating limits tighten as rating rises and fall back sensibly', () => {
+  const low = ratingLimits(800), mid = ratingLimits(1700), high = ratingLimits(2600);
+  assert.ok(low.maxDrop > mid.maxDrop && mid.maxDrop > high.maxDrop);
+  assert.ok(low.obviousMiss > mid.obviousMiss && mid.obviousMiss > high.obviousMiss);
+  assert.deepEqual([mid.maxDrop, mid.obviousMiss], [18, 0.035]);
+  assert.equal(ratingLimits(1600).maxDrop, 20);
+  assert.equal(ratingLimits(400).maxDrop, 35);
+  const ratings = { blitz: { latest: 1700, games: 50 }, rapid: { latest: 1850, games: 10 } };
+  assert.equal(ratingFor(ratings, 'rapid'), 1850);
+  assert.equal(ratingFor(ratings, 'bullet'), 1700);
+  assert.equal(ratingFor({}, 'blitz'), 1500);
+  assert.equal(strengthFor(ratings, 'blitz', 0.01).obviousMiss, 0.01, 'a careful player stays careful');
+  assert.equal(strengthFor(ratings, 'blitz', 0.2).obviousMiss, 0.035, 'never worse than the rating');
+});
+
+test('a rated bot plays the obvious move, stays within its rating’s mistake limit, and keeps repeated habits', () => {
+  const xs = [[0], [3], [3]]; // the model itself prefers the quiet moves
+  // 1700: a free piece (others ~29 points behind) — past the 1700 limit, so the capture is certain
+  const piece = withDrops([cand('Bxd8', 350, { capture: true }), cand('Nc3', 0), cand('e4', -10)]);
+  assert.ok(choiceProbs([1], xs, piece, 1, 40)[0] < 0.1, 'without strength the model would usually miss it');
+  assert.equal(choiceProbs([1], xs, piece, 1, 40, strengthFor({ blitz: { latest: 1700 } }, 'blitz'))[0], 1);
+  // 1200: the others (~21 points behind) are within a 1200 limit, but the obvious capture still gets 88%
+  const smaller = withDrops([cand('Bxd8', 250, { capture: true }), cand('Nc3', 0), cand('e4', -10)]);
+  const p1200 = choiceProbs([1], xs, smaller, 1, 40, strengthFor({ blitz: { latest: 1200 } }, 'blitz'));
+  assert.ok(Math.abs(p1200[0] - 0.88) < 1e-9);
+  assert.ok(Math.abs(p1200.reduce((a, b) => a + b, 0) - 1) < 1e-9);
+  // a 25-point drop is past the 1700 limit even though the player's own limit is 40
+  const strength = strengthFor({ blitz: { latest: 1700 } }, 'blitz');
+  const close = withDrops([cand('Nf3', 50), cand('d4', 40), cand('Qh5', -230)]);
+  assert.ok(choiceProbs([0], [[0], [0], [0]], close, 1, 40)[2] > 0);
+  assert.equal(choiceProbs([0], [[0], [0], [0]], close, 1, 40, strength)[2], 0);
+  // …unless the player repeats it in this exact position
+  close[2].hist = { exact: 3 };
+  assert.ok(choiceProbs([0], [[0], [0], [0]], close, 1, 40, strength)[2] > 0);
+});
+
+test('without strength, choices are unchanged', () => {
+  const cands = withDrops([cand('a', 30), cand('b', 10), cand('c', -200)]);
+  const xs = [[1], [0.5], [0]];
+  assert.deepEqual(choiceProbs([1], xs, cands, 1, 40), choiceProbs([1], xs, cands, 1, 40, null));
+});
+
+test('personal obvious-move miss rate and ratings from games', () => {
+  const free = withDrops([cand('Bxd8', 900, { capture: true }), cand('Nc3', 0)]);
+  const rows = [...Array(10)].map((_, i) => ({ cands: free, y: i < 9 ? 0 : 1 }));
+  assert.equal(personalObviousMiss(rows), 0.1);
+  assert.equal(personalObviousMiss(rows.slice(0, 5)), null);
+  const r = ratingsFromGames([{ timeClass: 'blitz', playerRating: 1600, playedAt: '2026-01-01' }, { timeClass: 'blitz', playerRating: 1700, playedAt: '2026-02-01' }, { timeClass: 'rapid' }]);
+  assert.deepEqual(r, { blitz: { latest: 1700, average: 1650, games: 2 } });
+});
+
+// ---- human pace
+import { MAX_THINK, thinkMs } from './think.js';
+
+test('the bot thinks at a human pace: quicker in the opening, for obvious moves and on a low clock', () => {
+  const mid = thinkMs({ timeClass: 'blitz', ply: 20, random: () => 0.5 });
+  assert.ok(mid >= 700 && mid <= 2200);
+  assert.ok(thinkMs({ timeClass: 'blitz', ply: 2, random: () => 0.5 }) < mid);
+  assert.ok(thinkMs({ timeClass: 'blitz', ply: 20, obvious: true, random: () => 0.5 }) < mid);
+  assert.ok(thinkMs({ timeClass: 'rapid', ply: 20, random: () => 0.5 }) > mid);
+  assert.equal(thinkMs({ timeClass: 'blitz', ply: 20, remainingMs: 9000, random: () => 0.99 }), 300);
+  assert.ok(thinkMs({ timeClass: 'classical', ply: 40, random: () => 0.999 }) <= MAX_THINK);
+  assert.ok(thinkMs({ ply: 0, obvious: true, random: () => 0 }) >= 150);
+});

@@ -94,17 +94,17 @@
 .outline-badge { display: flex; gap: 10px; align-items: center; width: calc(100% - 16px); margin: 10px 8px 4px; padding: 10px; text-align: start; border: 1px dashed var(--border-strong); border-radius: var(--r); color: var(--muted); }
 .outline-badge > span { display: grid; min-width: 0; }
 .outline-badge small { font-size: 12px; color: var(--muted); }
-.outline-badge.has-badge { border-style: solid; border-color: #d4a537; background: color-mix(in srgb, #f7dc85 18%, var(--surface)); color: var(--ink); }
-.outline-badge.has-badge > svg { color: #b8891f; }
+.outline-badge.has-badge { border-style: solid; border-color: var(--gold); background: var(--gold-soft); color: var(--ink); }
+.outline-badge.has-badge > svg { color: var(--gold-icon); }
 .outline-badge.is-selected { box-shadow: 0 0 0 2px var(--accent); }
 .badge-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 340px); gap: 32px; align-items: start; }
 .badge-editor-form { display: grid; gap: 14px; }
 .badge-editor-preview { position: sticky; top: calc(var(--topbar-h) + 60px); display: grid; gap: 8px; justify-items: center; }
 .badge-editor-preview .badge-art { max-width: 320px; }
 .badge-editor.is-empty { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 12px; padding: 48px 20px; max-width: 620px; margin: 0 auto; }
-.badge-editor.is-empty > svg { color: #b8891f; }
+.badge-editor.is-empty > svg { color: var(--gold-icon); }
 .card-tags { display: flex; gap: 4px; flex-wrap: wrap; }
-.tag-badge { background: color-mix(in srgb, #f7dc85 40%, var(--surface)); color: #7a5a12; }
+.tag-badge { background: var(--gold-soft); color: var(--gold-ink); }
 @media (max-width: 860px) { .badge-editor { grid-template-columns: 1fr; } .badge-editor-preview { position: static; } }
 
 /* ---------- Book settings ---------- */
@@ -325,3 +325,69 @@
 .pages-back { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 [dir='rtl'] .pages-back svg { transform: scaleX(-1); }
 .builder-outline li.is-page .builder-outline-label b { font-style: italic; }
+
+/* ---- manual payments (CliQ on WhatsApp) */
+.payments-admin { display: grid; gap: 16px; }
+.payments-admin .inline-form .field.grow { flex: 1; min-width: 220px; margin: 0; }
+.payments-admin .inline-form { align-items: flex-end; flex-wrap: wrap; }
+.payments-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.payments-tools .input { max-width: 280px; }
+.payment-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.payment-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border); }
+.payment-row:first-child { border-top: 0; }
+.payment-main { display: grid; gap: 2px; min-width: 0; }
+.payment-main > * { overflow-wrap: anywhere; }
+.payment-total { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.order-placed { display: grid; gap: 14px; }
+.order-steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 8px; }
+.order-pending { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 16px; }
+.order-pending > div { min-width: 0; flex: 1; }
+.order-pending p { margin: 2px 0 0; }
+@media (max-width: 600px) {
+  .payment-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .payment-row .row-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .payments-tools .input { max-width: none; flex: 1 1 100%; }
+  .payments-tools .segmented { overflow-x: auto; max-width: 100%; }
+}
+.order-placed a.btn, .order-pending a.btn { text-decoration: none; }
+
+/* ---- pricing page */
+.pricing { display: grid; gap: 28px; }
+.pricing-head { display: grid; gap: 10px; justify-items: center; text-align: center; padding-top: 12px; }
+.pricing-head h1 { margin: 0; }
+.pricing-head .lede { max-width: 56ch; margin: 0; }
+.pricing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; align-items: stretch; }
+.price-card { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 22px; }
+.price-card h2 { margin: 0; font-size: 18px; }
+.price-card.is-featured { border-color: var(--accent, var(--ink)); box-shadow: 0 0 0 1px var(--accent, var(--ink)), 0 10px 30px rgba(0, 0, 0, 0.06); }
+.price-card-flag { position: absolute; top: -11px; inset-inline-start: 22px; padding: 3px 10px; border-radius: 999px; background: var(--accent, var(--ink)); color: var(--bg, #fff); font-size: 12px; font-weight: 700; }
+.price-card-price { margin: 0; }
+.price-card-price b { font: 600 32px/1.1 var(--font-read); font-variant-numeric: tabular-nums; }
+.price-card-save { margin: -4px 0 0; }
+.price-card-list { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 8px; flex: 1; font-size: 14px; }
+.price-card-list li { display: flex; gap: 8px; align-items: flex-start; }
+.price-card-list svg { flex: none; margin-top: 3px; color: var(--good, #2f7a4f); }
+.pricing-note { text-align: center; margin: -16px 0 0; }
+.pricing-courses { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 20px 22px; }
+.pricing-courses > div { flex: 1; min-width: 220px; }
+.pricing-courses h2 { margin: 0 0 4px; font-size: 18px; }
+.pricing-courses p { margin: 0; }
+.pricing-how { display: grid; gap: 16px; }
+.pricing-how h2 { margin: 0; }
+.pricing-steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.pricing-steps li { counter-increment: step; display: grid; gap: 4px; padding-inline-start: 40px; position: relative; }
+.pricing-steps li::before { content: counter(step); position: absolute; inset-inline-start: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--sunken); font-weight: 700; }
+.pricing-steps span { color: var(--muted); font-size: 14px; }
+.pricing-faq { margin: 8px 0 0; display: grid; gap: 4px 0; }
+.pricing-faq dt { font-weight: 600; margin-top: 10px; }
+.pricing-faq dd { margin: 0; color: var(--muted); }
+@media (max-width: 600px) {
+  .pricing-grid { grid-template-columns: 1fr; }
+  .price-card-flag { inset-inline-start: 16px; }
+}
+
+/* ---------- Terms, privacy and refund pages ---------- */
+.legal-page .legal-section { margin-top: 28px; }
+.legal-page .legal-section h2 { font-size: 19px; margin-bottom: 8px; }
+.legal-page .legal-section p { line-height: 1.65; margin: 0 0 10px; max-width: 68ch; }
+.legal-links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--border); }

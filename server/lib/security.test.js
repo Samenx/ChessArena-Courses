@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { clientIp, createLimiter, ruleFor } from './security.js';
+
+test('limiter blocks after the limit and resets after the window', () => {
+  let time = 0;
+  const limiter = createLimiter({ now: () => time });
+  const rule = { limit: 2, windowMs: 1000 };
+  assert.equal(limiter.hit('a', rule).ok, true);
+  assert.equal(limiter.hit('a', rule).ok, true);
+  const blocked = limiter.hit('a', rule);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.retryAfter, 1);
+  assert.equal(limiter.hit('b', rule).ok, true, 'keys are independent');
+  time = 1000;
+  assert.equal(limiter.hit('a', rule).ok, true);
+});
+
+test('sweep drops finished windows', () => {
+  let time = 0;
+  const limiter = createLimiter({ now: () => time });
+  limiter.hit('a', { limit: 1, windowMs: 10 });
+  time = 20;
+  limiter.sweep();
+  assert.equal(limiter.size(), 0);
+});
+
+test('sign-in has its own rule; other routes use the default', () => {
+  assert.equal(ruleFor('POST', '/api/auth/signin').limit, 20);
+  assert.equal(ruleFor('GET', '/api/auth/signin'), null);
+  assert.equal(ruleFor('GET', '/api/books'), null);
+});
+
+test('forwarded addresses are used only behind a trusted proxy', () => {
+  const req = { headers: { 'x-forwarded-for': '1.2.3.4, 10.0.0.1' }, socket: { remoteAddress: '127.0.0.1' } };
+  assert.equal(clientIp(req, false), '127.0.0.1');
+  assert.equal(clientIp(req, true), '1.2.3.4');
+});
+
+test('cross-site writes are blocked only when APP_URL is set and the Origin differs', async () => {
+  const { crossSiteBlocked } = await import('./security.js');
+  const env = { APP_URL: 'https://chess.example.com/' };
+  const req = (method, origin) => ({ method, headers: origin ? { origin } : {} });
+  assert.equal(crossSiteBlocked(req('POST', 'https://evil.example'), env), true);
+  assert.equal(crossSiteBlocked(req('POST', 'https://chess.example.com'), env), false);
+  assert.equal(crossSiteBlocked(req('DELETE', 'http://chess.example.com'), env), true, 'http is a different origin');
+  assert.equal(crossSiteBlocked(req('GET', 'https://evil.example'), env), false, 'reads are not blocked');
+  assert.equal(crossSiteBlocked(req('POST'), env), false, 'no Origin header: not a browser cross-site request');
+  assert.equal(crossSiteBlocked(req('POST', 'https://evil.example'), {}), false, 'not enforced without APP_URL (local dev)');
+});
+
+test('HSTS is sent only for an https site', async () => {
+  const { securityHeaders } = await import('./security.js');
+  assert.ok(securityHeaders({ APP_URL: 'https://chess.example.com' })['Strict-Transport-Security']);
+  assert.equal(securityHeaders({ APP_URL: 'http://localhost:5173' })['Strict-Transport-Security'], undefined);
+});
+
+test('production refuses unsafe settings and accepts safe ones', async () => {
+  const { productionProblems } = await import('./security.js');
+  assert.deepEqual(productionProblems({ NODE_ENV: 'development', PAYMENTS_MODE: 'beta' }), []);
+  const unsafe = productionProblems({ NODE_ENV: 'production', PAYMENTS_MODE: 'beta', POSTGRES_PASSWORD: 'change-me', DATABASE_URL: 'postgresql://u:change-me@db/x' });
+  assert.equal(unsafe.length, 4);
+  const safe = { NODE_ENV: 'production', APP_URL: 'https://chess.example.com', COOKIE_SECURE: 'true', DATABASE_URL: 'postgresql://u:Str0ng@db/x', POSTGRES_PASSWORD: 'Str0ng' };
+  assert.deepEqual(productionProblems(safe), []);
+});
+
+test('uploads have their own size budget', () => {
+  assert.ok(ruleFor('POST', '/api/media').max >= 25 * 1024 * 1024);
+});
+
+test('the port Azure adds to forwarded addresses is removed', async () => {
+  const { clientIp, withoutPort } = await import('./security.js');
+  assert.equal(withoutPort('203.0.113.5:54321'), '203.0.113.5');
+  assert.equal(withoutPort('[2001:db8::1]:443'), '2001:db8::1');
+  assert.equal(withoutPort('2001:db8::1'), '2001:db8::1', 'bare IPv6 stays whole');
+  assert.equal(withoutPort('203.0.113.5'), '203.0.113.5');
+  const req = { headers: { 'x-forwarded-for': '198.51.100.7:61000, 10.0.0.1' }, socket: { remoteAddress: '10.0.0.1' } };
+  assert.equal(clientIp(req, true), '198.51.100.7');
+});
+
+test('on Azure, uploads must live under /home', async () => {
+  const { productionProblems } = await import('./security.js');
+  const safe = { NODE_ENV: 'production', APP_URL: 'https://chess.example.com', COOKIE_SECURE: 'true', DATABASE_URL: 'postgresql://u:Str0ng@db/x' };
+  assert.equal(productionProblems({ ...safe, WEBSITE_SITE_NAME: 'chessarena', MEDIA_DIR: '/tmp/up' }).length, 1);
+  assert.deepEqual(productionProblems({ ...safe, WEBSITE_SITE_NAME: 'chessarena', MEDIA_DIR: '/home/data/uploads' }), []);
+});

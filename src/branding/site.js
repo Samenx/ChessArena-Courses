@@ -83,7 +83,7 @@ export const SOCIAL_NETWORKS = {
 };
 
 export const FOOTER_LINKS = {
-  store: 'All courses', start: 'Getting started', library: 'My library', review: 'Practice',
+  store: 'All courses', pricing: 'Pricing', start: 'Getting started', library: 'My library', review: 'Practice',
   help: 'Help and support', report: 'Report a problem', signup: 'Create an account', signin: 'Sign in',
 };
 
@@ -98,7 +98,7 @@ export const DEFAULT_FOOTER = Object.freeze({
     youtube: '', tiktok: '', x: '', whatsapp: '',
   },
   columns: [
-    { title: 'Learn', links: ['store', 'start', 'library', 'review'] },
+    { title: 'Learn', links: ['store', 'pricing', 'start', 'library', 'review'] },
     { title: 'Help', links: ['help', 'report'] },
   ],
   copyright: '',

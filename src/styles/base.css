@@ -147,6 +147,9 @@ main { flex: 1; }
 .topnav-link { height: 100%; padding: 0 12px; font-weight: 600; font-size: 14.5px; color: var(--muted); border-bottom: 2px solid transparent; border-top: 2px solid transparent; }
 .topnav-link:hover { color: var(--ink); }
 .topnav-link.is-on { color: var(--ink); border-bottom-color: var(--accent); }
+a.topnav-link, a.brand { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+a.brand { color: var(--ink); }
+.nav-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; }
 .topbar-spacer { flex: 1; }
 .topbar-menu { display: none; }
 .search { display: flex; align-items: center; gap: 7px; height: 34px; width: min(260px, 26vw); padding: 0 10px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface-2); color: var(--faint); }
@@ -215,7 +218,15 @@ main { flex: 1; }
 .prose strong { font-weight: 700; }
 
 /* ---------- Board ---------- */
-.board { width: 100%; max-width: 100%; margin: 0 auto; touch-action: none; user-select: none; }
+.board { position: relative; width: 100%; max-width: 100%; margin: 0 auto; touch-action: none; user-select: none; }
+/* review marks on a square's top corner, like chess sites */
+.board-badge { position: absolute; z-index: 6; width: 4.6%; min-width: 18px; aspect-ratio: 1; transform: translate(-62%, -38%); border-radius: 50%; display: grid; place-items: center;
+  font: 800 clamp(9px, 1.7vw, 13px)/1 var(--font-ui); letter-spacing: -0.04em; color: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 0 1.5px rgba(255, 255, 255, 0.9); pointer-events: none; animation: badge-pop 0.18s ease-out both; }
+@keyframes badge-pop { from { transform: translate(-62%, -38%) scale(0.4); opacity: 0; } to { transform: translate(-62%, -38%) scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .board-badge { animation: none; } }
+/* the move-quality colours, shared by board badges and move lists */
+.bd-brilliant { background: #1aa998; } .bd-great { background: #4f86d1; } .bd-best { background: #5f9c6c; font-size: 1.15em; }
+.bd-inaccuracy { background: #dcb535; color: #2a2108; } .bd-mistake { background: #e2703a; } .bd-blunder { background: #d23f33; }
 .board-bar { direction: ltr; display: flex; align-items: center; gap: 4px; margin-top: 10px; min-height: 36px; }
 .board-bar-spacer { flex: 1; }
 .ply-count { font: 600 13px var(--font-ui); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 52px; text-align: center; }
@@ -270,3 +281,64 @@ button.mv:hover { background: var(--sunken); }
 .prose ul, .prose ol { margin: 0; padding-inline-start: 1.4em; }
 .prose li + li { margin-top: 0.25em; }
 .prose li::marker { color: var(--muted); }
+
+/* ---- loading skeleton and offline banner */
+.sk { background: linear-gradient(90deg, var(--sunken) 0%, var(--surface-2) 50%, var(--sunken) 100%); background-size: 200% 100%; border-radius: 4px; animation: sk-sheen 1.4s ease-in-out infinite; }
+.sk-title { height: 34px; width: min(320px, 60%); margin-bottom: 12px; }
+.sk-line { height: 12px; width: 100%; max-width: 520px; margin: 8px 0; }
+.sk-short { width: 60%; }
+.sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 24px; margin-top: 28px; }
+.sk-card { display: grid; gap: 4px; }
+.sk-cover { aspect-ratio: 3 / 4; width: 100%; border-radius: 6px; }
+.sk-wide { aspect-ratio: auto; height: 320px; }
+.sk-block { display: grid; grid-template-columns: 260px 1fr; gap: 32px; margin-top: 28px; }
+@keyframes sk-sheen { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+.offline-banner { position: sticky; top: 0; z-index: 60; padding: 8px 16px; text-align: center; font-size: 14px; background: var(--warn-soft); color: var(--ink); border-bottom: 1px solid var(--border); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---- attention: the gold Pricing pill and the robot sticker on Chess bots */
+.pricing-pill {
+  position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 13px; border-radius: 999px; font-weight: 700; font-size: 13.5px; line-height: 1.2; white-space: nowrap;
+  color: #3d2c05; background: linear-gradient(135deg, #f7d77a 0%, var(--gold, #d4a537) 55%, #c08a1e 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.55) inset, 0 2px 8px rgba(196, 140, 30, 0.35);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.pricing-pill svg { flex: none; }
+.pricing-pill::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-120%);
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.65) 50%, transparent 65%);
+  animation: pill-shine 5s ease-in-out 1.2s infinite;
+}
+.pricing-pill.is-button { border: 0; cursor: pointer; font-family: inherit; }
+.pricing-pill.is-button:hover, .topnav-link.is-pricing:hover .pricing-pill { transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.55) inset, 0 4px 14px rgba(196, 140, 30, 0.45); }
+.pricing-pill:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.topnav-link.is-pricing { color: inherit; }
+.topnav-link.is-pricing.is-on .pricing-pill { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--gold, #d4a537); }
+.topnav-link.is-pricing.is-on { border-bottom-color: transparent; }
+@keyframes pill-shine { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+
+.topnav-link.is-bots { position: relative; }
+.bot-sticker {
+  display: inline-grid; place-items: center; width: 21px; height: 21px; border-radius: 7px; margin-inline-start: 1px;
+  color: #fff; background: linear-gradient(140deg, #4fb3a9, #2f7a6f);
+  border: 2px solid var(--surface); box-shadow: 0 2px 6px rgba(20, 70, 60, 0.35);
+  transform: rotate(-12deg); animation: sticker-wobble 6s ease-in-out 2s infinite;
+}
+.topnav-link.is-bots:hover .bot-sticker { animation: sticker-wobble 0.7s ease-in-out; }
+@keyframes sticker-wobble {
+  0%, 86%, 100% { transform: rotate(-12deg) scale(1); }
+  89% { transform: rotate(8deg) scale(1.12); }
+  92% { transform: rotate(-18deg) scale(1.08); }
+  95% { transform: rotate(4deg) scale(1.04); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pricing-pill::after, .bot-sticker, .topnav-link.is-bots:hover .bot-sticker { animation: none; }
+  .pricing-pill.is-button:hover, .topnav-link.is-pricing:hover .pricing-pill { transform: none; }
+}
+@media (max-width: 900px) {
+  .topnav-link.is-pricing.is-on { border-inline-start-color: transparent; }
+}
+.btn-danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+.btn-danger:hover:not(:disabled) { filter: brightness(1.08); }

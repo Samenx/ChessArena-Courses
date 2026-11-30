@@ -156,16 +156,17 @@ function niceTicks(min, max, count = 4) {
 
 export function LineChart({ series, height = 220, monthLabel = d => d.toLocaleDateString(undefined, { month: 'short' }) }) {
   const box = useRef(null);
-  const [width, setWidth] = useState(600);
+  const [width, setWidth] = useState(0); // measured before drawing, so the chart never pushes its card wider
   const [hover, setHover] = useState(null);
   useEffect(() => {
     if (!box.current) return undefined;
-    const ro = new ResizeObserver(([entry]) => setWidth(Math.max(260, entry.contentRect.width)));
+    const ro = new ResizeObserver(([entry]) => setWidth(Math.max(240, Math.floor(entry.contentRect.width))));
     ro.observe(box.current);
     return () => ro.disconnect();
   }, []);
   const all = series.flatMap(s => s.points);
   if (all.length < 2) return null;
+  if (!width) return <div className="viz viz-line" ref={box} style={{ height }} />;
   const xs = all.map(p => p.x.getTime()), ys = all.map(p => p.y);
   const x0 = Math.min(...xs), x1 = Math.max(...xs);
   const ticks = niceTicks(Math.min(...ys), Math.max(...ys));

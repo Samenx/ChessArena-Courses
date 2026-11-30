@@ -61,7 +61,7 @@ The backend is a single Node HTTP server in `server/index.js`. It combines route
 2. **Page and block compatibility:** lesson pages now have a versioned additive store and a legacy backfill; Studio still needs to preserve and edit multiple blocks within one page.
 3. **Unvalidated JSONB:** content blocks and future move trees need versioned schemas and server-side validation before persistence.
 4. **Course access:** the API response itself must filter paid lesson content by enrollment/ownership, not rely on hidden frontend routes.
-5. **Paid checkout:** checkout is unavailable until a provider confirms payment server-side; frontend state cannot authorize access. The legacy `test_paid` schema value remains only so existing historical rows remain readable.
+5. **Paid checkout:** paid checkout is manual: CliQ, arranged on WhatsApp. When the admin sets a WhatsApp number (Studio → Payments), checkout creates a `pending_payment` order with a short reference such as `CA-7K3QX` and opens a `wa.me` chat that already holds the order. The buyer pays by CliQ and sends the confirmation in the chat. Nothing is granted until an admin approves the order (`fulfilOrder` in `server/lib/orders.js`, idempotent); a promo code counts as used only on approval, and unpaid orders expire after 7 days. Without a number, paid checkout returns 503. Frontend state cannot authorize access. The legacy `test_paid` schema value remains only so existing historical rows remain readable.
 6. **Progress meaning:** lesson, page, and exercise completion need separate events and a stated completion rule; URL/navigation alone cannot complete learning work.
 
 Migration `007_lesson_pages.sql` copied each existing JSONB content block into an ordered page row. The legacy content remains intact as a compatibility mirror; no existing rows or fields were deleted.
@@ -82,3 +82,15 @@ Migration `007_lesson_pages.sql` copied each existing JSONB content block into a
 - **Import:** `POST /api/books/import` re-parses the raw text on the server and creates the book, chapters, lessons and pages in one transaction (as a draft). Any error means nothing is created.
 - **New step type:** `quiz` (single or multiple correct answers, feedback per answer, hint, optional board). It is in `src/courses/quiz.js`, with a reader in `reader/QuizStep.jsx` and an editor in `studio/QuizEditor.jsx`. Quiz completion uses the existing per-lesson exercise-progress record.
 - **Exercise blocks** gain an optional `solution` text shown once solved.
+
+## Roadmap round — 2026-11-29
+
+- **Addresses:** every view has a path (`src/app/routes.js`); refresh, back/forward and shared links work. The server injects per-page title, description, canonical and Open Graph tags (`server/lib/seo.js`) and serves `robots.txt` and `sitemap.xml`.
+- **Server structure:** `server/index.js` is a dispatcher; helpers live in `server/lib/` and routes in `server/routes/`. Each route module returns `NOT_HANDLED` for requests it does not own. A catch-all wrapper keeps one failing request from stopping the process (a malformed URL used to).
+- **Security:** per-client rate limits and body caps (`server/lib/security.js`), security headers, hourly expired-session cleanup, constant-time password comparison, emailed reset links and address confirmation when `SMTP_URL` is set.
+- **Tests:** 183 unit and route-level tests. `server/integration.test.js` runs the API against a throwaway database (`TEST_DATABASE_URL`) and checks paid-content filtering, role checks, reviews and stats. CI runs both suites and the build.
+- **Learning:** hint ladder in exercises, spaced repetition with a due queue, streaks and weekly goal (`learning_days`), level check, reviews and ratings, puzzle of the day, keyboard shortcuts, optional clock in bot games.
+- **Authoring:** drag-to-reorder, autosave retries, PGN and Lichess study import.
+- **Migrations added:** 017 email verification, 018 review streak, 019 reviews and instructor bio, 020 learning days and weekly goal, 021 bot game clock.
+- **Payments:** manual CliQ checkout over WhatsApp, for both courses and bot subscriptions, with an approval queue in the Studio. Bot subscriptions come in several plans (`src/bots/plans.js`; default monthly, 3 months and yearly), shown on a public `/pricing` page. The bot pages always show a Subscribe button that follows the state: subscribe, subscribed until a date, or waiting for payment (reopens the chat). A gateway can later call the same `fulfilOrder`.
+- **Open:** automatic payment confirmation (a CliQ/card gateway through a Jordanian acquirer), instructor roles with revenue share and course approval, email digests, and `booksList` loading every lesson and page on each catalogue request (fine at today's size; split into summary and per-course queries before the catalogue grows).

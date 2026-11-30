@@ -1,11 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomBytes, scrypt as scryptCallback } from 'node:crypto';
-import { promisify } from 'node:util';
 import { pool } from './pool.js';
 import { runMigrations } from './migrate.js';
-const scrypt=promisify(scryptCallback);
+import { ensureInitialAdmin, ADMIN_MESSAGES } from './admin.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const schema = await fs.readFile(path.join(root, 'schema.sql'), 'utf8');
@@ -25,20 +23,13 @@ const seedBooks = [
 try {
   await pool.query(schema);
   await runMigrations(pool);
-  const { rows: admins } = await pool.query("SELECT id FROM users WHERE role='admin' LIMIT 1");
-  const adminEmail=String(process.env.ADMIN_EMAIL||'').trim().toLowerCase();
-  const adminPassword=process.env.ADMIN_PASSWORD||'';
-  if(!admins.length&&adminEmail&&adminPassword.length>=12){
-    const existing=await pool.query('SELECT id FROM users WHERE LOWER(email)=LOWER($1)',[adminEmail]);
-    if(!existing.rowCount){
-      const adminSalt=randomBytes(16).toString('hex');
-      const adminHash=(await scrypt(adminPassword,adminSalt,64)).toString('hex');
-      await pool.query(`INSERT INTO users(display_name,email,password_salt,password_hash,role)
-        VALUES ('Chess Arena Admin',$1,$2,$3,'admin')`,[adminEmail,adminSalt,adminHash]);
-    }else console.warn('No initial administrator was created: ADMIN_EMAIL is already in use by a non-admin account.');
-  }else if(!admins.length)console.warn('No initial administrator exists. Set ADMIN_EMAIL and an ADMIN_PASSWORD of at least 12 characters, then run db:setup again.');
+  const admin = await ensureInitialAdmin(pool);
+  if (ADMIN_MESSAGES[admin]) console.log(ADMIN_MESSAGES[admin]);
+  // Sample courses are for local development only: they are credited to real, well-known players.
+  const samples = process.env.NODE_ENV !== 'production' || process.env.SEED_SAMPLE_COURSES === 'true';
+  if (!samples) console.log('Production: no sample courses were added.');
   const { rows } = await pool.query('SELECT COUNT(*)::int AS count FROM books');
-  if (rows[0].count === 0) {
+  if (samples && rows[0].count === 0) {
     for (const book of seedBooks) {
       const client = await pool.connect();
       try {

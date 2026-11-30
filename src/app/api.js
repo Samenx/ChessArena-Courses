@@ -1,16 +1,23 @@
 import { t } from '../i18n.js';
 
 /** JSON request helper: throws an Error carrying the server's message on failure. */
+const timeZone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } })();
+
 export async function api(url, { method = 'GET', body, signal } = {}) {
+  const headers = { ...(timeZone ? { 'x-time-zone': timeZone } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }) };
   const response = await fetch(url, {
     method,
     signal,
-    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+    headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   let data = null;
   try { data = await response.json(); } catch { data = null; }
-  if (!response.ok) throw new Error(t(data?.error || 'The request failed. Please try again.'));
+  if (!response.ok) {
+    const error = new Error(t(data?.error || 'The request failed. Please try again.'));
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 

@@ -12,6 +12,9 @@ const DESCRIPTIONS = {
   bots: 'Play a chess bot that learned one real player: their openings, habits, traps and mistakes.',
   start: 'Find the chess course that fits your level, and try a free lesson.',
   pricing: 'Free to start. Chess bot plans and courses, paid by CliQ with no card needed.',
+  terms: 'The terms that apply when you use the site, buy a course or subscribe to the chess bots.',
+  privacy: 'What personal data we collect, why, who receives it, and your rights.',
+  refunds: 'When and how you can get a refund for a course or a chess bot subscription.',
 };
 const PRIVATE_VIEWS = new Set(['library', 'cart', 'account', 'review', 'editor', 'signin', 'signup', 'recover', 'reset']);
 
@@ -89,6 +92,6 @@ export function robotsTxt(origin = appUrl()) {
 /** `books`: [{ id, updated_at }] of published courses. */
 export function sitemapXml(books, origin = appUrl()) {
   const entry = (loc, lastmod) => `  <url><loc>${escapeHtml(loc)}</loc>${lastmod ? `<lastmod>${new Date(lastmod).toISOString().slice(0, 10)}</lastmod>` : ''}</url>`;
-  const urls = [entry(`${origin}/`), entry(`${origin}/courses`), entry(`${origin}/bots`), entry(`${origin}/pricing`), entry(`${origin}/get-started`), ...books.map(book => entry(`${origin}/courses/${encodeURIComponent(book.id)}`, book.updated_at))];
+  const urls = [entry(`${origin}/`), entry(`${origin}/courses`), entry(`${origin}/bots`), entry(`${origin}/pricing`), entry(`${origin}/get-started`), entry(`${origin}/terms`), entry(`${origin}/privacy`), entry(`${origin}/refunds`), ...books.map(book => entry(`${origin}/courses/${encodeURIComponent(book.id)}`, book.updated_at))];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
 }

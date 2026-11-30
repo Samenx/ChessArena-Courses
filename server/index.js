@@ -10,7 +10,7 @@ import { runMigrations } from '../db/migrate.js';
 import { handleFeatureRoute } from './features.js';
 import { handleBotRoute } from './bots/routes.js';
 import { mime, send, body, NOT_HANDLED } from './lib/http.js';
-import { guardRequest, SECURITY_HEADERS } from './lib/security.js';
+import { guardRequest, productionProblems, securityHeaders } from './lib/security.js';
 import { injectMeta, metaFor, robotsTxt, sitemapXml } from './lib/seo.js';
 
 const seoLookup = {
@@ -112,9 +112,10 @@ async function api(req, res, url) {
 }
 
 async function handleRequest(req, res) {
-  for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
+  for (const [name, value] of Object.entries(securityHeaders())) res.setHeader(name, value);
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   if (req.method === 'POST' && url.pathname === '/api/media') {
+    if (guardRequest(req, res, url, send)) return;
     const user = await requireCourseManager(req, res);
     if (!user) return;
     return mediaUpload.single('media')(req, res, async error => {
@@ -230,6 +231,12 @@ async function clearExpiredSessions() {
   }
 }
 setInterval(clearExpiredSessions, 60 * 60 * 1000).unref();
+const problems = productionProblems();
+if (problems.length) {
+  console.error('Chess Arena will not start in production until these settings are fixed:');
+  for (const problem of problems) console.error(`  - ${problem}`);
+  process.exit(1);
+}
 try {
   await runMigrations();
 } catch (error) {

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, BookOpen, BookmarkCheck, Check, ChevronRight, Clock, Globe, LifeBuoy, Lock, LogOut, Medal, MessageCircle, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Swords, Tag } from 'lucide-react';
 import { api } from '../app/api.js';
+import Agreement from '../legal/Agreement.jsx';
 import { describePromo } from '../commerce/promo.js';
 import { categoriesOf, formatHours } from '../courses/metadata.js';
 import { lessonStatus, stepKind, stepsFromLesson } from '../courses/steps.js';
@@ -473,6 +474,7 @@ export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoC
                   <>
                     <button className="btn btn-primary btn-block" disabled={busy} onClick={pay}><MessageCircle size={16} /> {t('Checkout on WhatsApp')}</button>
                     <p className="muted small">{t('Pay by CliQ. WhatsApp opens with your order ready to send, and we reply with the payment details.')}</p>
+                    <Agreement refunds />
                   </>
                 ) : <button className="btn btn-primary btn-block" onClick={() => go('signin')}>{t('Sign in to check out')}</button>
               ) : (
@@ -582,6 +584,7 @@ export function Auth({ mode, form, setForm, error, busy, onSubmit, go, googleAut
         <label className="field"><span className="field-label">{t('Password')}</span><input className="input" type="password" autoComplete={signup ? 'new-password' : 'current-password'} required minLength={signup ? 8 : undefined} value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} dir="ltr" />{signup && <span className="field-hint">{t('At least 8 characters')}</span>}</label>
         {!signup && <button type="button" className="link auth-forgot" onClick={() => go('recover')}>{t('Forgot your password?')}</button>}
         <button className="btn btn-primary btn-lg btn-block" disabled={busy}>{busy ? '…' : signup ? t('Create an account') : t('Sign in')}</button>
+        {signup && <Agreement />}
         <p className="auth-switch">
           {signup ? t('Already have an account?') : t('New to Chess Arena?')}{' '}
           <button type="button" className="link" onClick={() => go(signup ? 'signin' : 'signup')}>{signup ? t('Sign in') : t('Create an account')}</button>

@@ -40,3 +40,11 @@ test('titles', () => {
   assert.equal(titleFor('store', { brandName: 'Arena' }), 'Courses · Arena');
   assert.equal(titleFor('learn', { brandName: 'Arena', bookTitle: 'Book', lessonTitle: 'L1' }), 'L1 · Book · Arena');
 });
+
+test('legal pages have their own addresses and titles', () => {
+  for (const view of ['terms', 'privacy', 'refunds']) {
+    const path = pathFor({ view });
+    assert.equal(parsePath(path).view, view);
+    assert.notEqual(titleFor(view), 'Chess Arena');
+  }
+});

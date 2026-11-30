@@ -36,3 +36,34 @@ test('forwarded addresses are used only behind a trusted proxy', () => {
   assert.equal(clientIp(req, false), '127.0.0.1');
   assert.equal(clientIp(req, true), '1.2.3.4');
 });
+
+test('cross-site writes are blocked only when APP_URL is set and the Origin differs', async () => {
+  const { crossSiteBlocked } = await import('./security.js');
+  const env = { APP_URL: 'https://chess.example.com/' };
+  const req = (method, origin) => ({ method, headers: origin ? { origin } : {} });
+  assert.equal(crossSiteBlocked(req('POST', 'https://evil.example'), env), true);
+  assert.equal(crossSiteBlocked(req('POST', 'https://chess.example.com'), env), false);
+  assert.equal(crossSiteBlocked(req('DELETE', 'http://chess.example.com'), env), true, 'http is a different origin');
+  assert.equal(crossSiteBlocked(req('GET', 'https://evil.example'), env), false, 'reads are not blocked');
+  assert.equal(crossSiteBlocked(req('POST'), env), false, 'no Origin header: not a browser cross-site request');
+  assert.equal(crossSiteBlocked(req('POST', 'https://evil.example'), {}), false, 'not enforced without APP_URL (local dev)');
+});
+
+test('HSTS is sent only for an https site', async () => {
+  const { securityHeaders } = await import('./security.js');
+  assert.ok(securityHeaders({ APP_URL: 'https://chess.example.com' })['Strict-Transport-Security']);
+  assert.equal(securityHeaders({ APP_URL: 'http://localhost:5173' })['Strict-Transport-Security'], undefined);
+});
+
+test('production refuses unsafe settings and accepts safe ones', async () => {
+  const { productionProblems } = await import('./security.js');
+  assert.deepEqual(productionProblems({ NODE_ENV: 'development', PAYMENTS_MODE: 'beta' }), []);
+  const unsafe = productionProblems({ NODE_ENV: 'production', PAYMENTS_MODE: 'beta', POSTGRES_PASSWORD: 'change-me', DATABASE_URL: 'postgresql://u:change-me@db/x' });
+  assert.equal(unsafe.length, 4);
+  const safe = { NODE_ENV: 'production', APP_URL: 'https://chess.example.com', COOKIE_SECURE: 'true', DATABASE_URL: 'postgresql://u:Str0ng@db/x', POSTGRES_PASSWORD: 'Str0ng' };
+  assert.deepEqual(productionProblems(safe), []);
+});
+
+test('uploads have their own size budget', () => {
+  assert.ok(ruleFor('POST', '/api/media').max >= 25 * 1024 * 1024);
+});

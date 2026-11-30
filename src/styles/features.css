@@ -385,3 +385,9 @@
   .pricing-grid { grid-template-columns: 1fr; }
   .price-card-flag { inset-inline-start: 16px; }
 }
+
+/* ---------- Terms, privacy and refund pages ---------- */
+.legal-page .legal-section { margin-top: 28px; }
+.legal-page .legal-section h2 { font-size: 19px; margin-bottom: 8px; }
+.legal-page .legal-section p { line-height: 1.65; margin: 0 0 10px; max-width: 68ch; }
+.legal-links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--border); }

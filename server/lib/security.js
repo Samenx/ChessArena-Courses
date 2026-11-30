@@ -16,6 +16,8 @@ export const RULES = [
   { method: 'POST', path: '/api/support', limit: 6, windowMs: HOUR, max: 50_000 },
   { method: 'POST', path: '/api/promo/check', limit: 30, windowMs: 10 * MINUTE, max: 10_000 },
   { method: 'POST', path: '/api/events', limit: 240, windowMs: MINUTE, max: 10_000 },
+  // Uploads (admins only) may be up to 25 MB; multipart framing adds a little.
+  { method: 'POST', path: '/api/media', limit: 60, windowMs: 10 * MINUTE, max: 26 * 1024 * 1024 },
 ];
 /** Every other API request: a generous ceiling that only stops floods. */
 export const DEFAULT_RULE = { limit: 600, windowMs: MINUTE, max: 6_000_000 };
@@ -67,14 +69,57 @@ export const SECURITY_HEADERS = {
   'Content-Security-Policy': "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com",
 };
 
+/** Sent only when the public address is HTTPS: tells browsers to never use plain HTTP for this site again. */
+export const HSTS = 'max-age=31536000; includeSubDomains';
+export function securityHeaders(env = process.env) {
+  return String(env.APP_URL || '').startsWith('https://') ? { ...SECURITY_HEADERS, 'Strict-Transport-Security': HSTS } : SECURITY_HEADERS;
+}
+
+const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+/**
+ * Blocks requests that change data when the browser says they come from another site (CSRF, on top of
+ * SameSite cookies). Enforced only when APP_URL names the public address; requests without an Origin
+ * header (curl, server-to-server) are not browser cross-site requests and pass.
+ */
+export function crossSiteBlocked(req, env = process.env) {
+  if (!UNSAFE_METHODS.has(req.method) || !env.APP_URL) return false;
+  const origin = req.headers.origin;
+  if (!origin) return false;
+  try {
+    return origin !== new URL(env.APP_URL).origin;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Settings that must be right before real people use the site. Returns the problems as sentences;
+ * the server refuses to start in production while any remain.
+ */
+export function productionProblems(env = process.env) {
+  if (env.NODE_ENV !== 'production') return [];
+  const problems = [];
+  if (!String(env.APP_URL || '').startsWith('https://')) problems.push('APP_URL must be the public https:// address of the site.');
+  if (env.COOKIE_SECURE !== 'true') problems.push('COOKIE_SECURE must be true, so sign-in cookies are sent over HTTPS only.');
+  if (env.PAYMENTS_MODE === 'beta') problems.push('PAYMENTS_MODE=beta is for local testing only. Remove it.');
+  if (/change-me/.test(String(env.DATABASE_URL || '')) || env.POSTGRES_PASSWORD === 'change-me')
+    problems.push('The database password is still "change-me". Set POSTGRES_PASSWORD to a long random value.');
+  if (env.ADMIN_PASSWORD && /use-a-private-password/.test(env.ADMIN_PASSWORD)) problems.push('ADMIN_PASSWORD is still the example value.');
+  return problems;
+}
+
 const limiter = createLimiter();
 setInterval(() => limiter.sweep(), 5 * MINUTE).unref();
 
 /**
- * Applies size and rate limits to an API request. Returns true when the request was rejected
+ * Applies the cross-site check and size and rate limits to an API request. Returns true when the request was rejected
  * (and the response already sent).
  */
 export function guardRequest(req, res, url, send) {
+  if (crossSiteBlocked(req)) {
+    send(res, 403, { error: 'This request came from another site and was blocked.' });
+    return true;
+  }
   const rule = ruleFor(req.method, url.pathname);
   const budget = rule || DEFAULT_RULE;
   const length = Number(req.headers['content-length'] || 0);

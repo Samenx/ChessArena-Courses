@@ -98,12 +98,13 @@ function CreateBot({ me, notify, onCreated }) {
         <div className="bot-create-row">
           {platform === 'pgn'
             ? <PgnPicker value={file} onChange={setFile} notify={notify} />
-            : <label className="field"><span className="field-label">{t('{site} username', { site: PLATFORM[platform] })}</span><input className="input input-lg" dir="ltr" value={username} onChange={e => setUsername(e.target.value)} placeholder="e.g. magnus" autoComplete="off" spellCheck={false} /></label>}
+            : <label className="field"><span className="field-label">{t('{site} username', { site: PLATFORM[platform] })}</span><input className="input input-lg" dir="ltr" value={username} onChange={e => setUsername(e.target.value)} placeholder={t('e.g. your own username')} autoComplete="off" spellCheck={false} /></label>}
           <label className="field"><span className="field-label">{t('Bot name')} <i>{t('optional')}</i></span><input className="input input-lg" value={name} maxLength={60} onChange={e => setName(e.target.value)} placeholder={username || file.player || t('e.g. Sara’s bot')} /></label>
         </div>
         <div className="bot-create-submit">
           <button className="btn btn-primary btn-lg" disabled={!ready || busy}>{busy ? t('Starting…') : t('Build my bot')}</button>
           <p className="field-hint">{t('At least {n} standard games are needed. Building takes a while: usually 20 to 60 minutes. You can leave this page; the bot keeps building.', { n: me.minGames })}</p>
+          <p className="field-hint bot-disclaimer">{t('Bots imitate the style in public games. They are not the real player, and we are not affiliated with the player, Lichess or Chess.com. A player who wants their bot removed can ask us through Help and support.')} <a href="/terms" target="_blank" rel="noopener">{t('Terms of Service')}</a></p>
         </div>
       </div>
     </form>

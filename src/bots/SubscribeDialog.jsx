@@ -7,6 +7,7 @@ import { whatsappLink } from '../commerce/whatsapp.js';
 import { t } from '../i18n.js';
 import { planLabel, savings } from './plans.js';
 import { dateLabel } from './format.js';
+import Agreement from '../legal/Agreement.jsx';
 
 const language = () => (document.documentElement.lang === 'ar' ? 'ar' : 'en');
 
@@ -67,6 +68,7 @@ export default function SubscribeDialog({ settings, initialPlan, onClose, onSent
             <label className="field"><span className="field-label">{t('Payment reference')} <i>{t('optional')}</i></span><input className="input" dir="auto" maxLength={200} value={reference} onChange={e => setReference(e.target.value)} placeholder={t('e.g. the transfer number or your phone number')} /></label>
           </>
         )}
+        <Agreement refunds />
       </div>
     </Dialog>
   );

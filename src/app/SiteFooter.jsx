@@ -9,6 +9,7 @@ const TikTok = props => (
 const XLogo = props => (
   <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" {...props}><path d="M17.75 3h3.07l-6.7 7.66L22 21h-6.17l-4.83-6.32L5.47 21H2.4l7.17-8.2L2 3h6.33l4.36 5.77L17.75 3Zm-1.08 16.17h1.7L7.4 4.74H5.58l11.09 14.43Z" /></svg>
 );
+const LEGAL_LABELS = { terms: 'Terms of Service', privacy: 'Privacy Policy', refunds: 'Refund Policy' };
 const ICONS = { facebook: Facebook, instagram: Instagram, youtube: Youtube, tiktok: TikTok, x: XLogo, whatsapp: MessageCircle };
 
 /** The site footer: about, link columns, contact details and social links. Edited in Site settings. */
@@ -71,6 +72,12 @@ export default function SiteFooter({ footer, brand, user, go, onReport, support,
       </div>
       <div className="foot-bottom">
         <span>{footer.copyright || `© ${year} ${brand.name}. ${t('All rights reserved.')}`}</span>
+        {/* Always shown: the legal pages must stay reachable whatever the footer settings say. */}
+        <nav className="foot-legal" aria-label={t('Legal')}>
+          {['terms', 'privacy', 'refunds'].map(link => (
+            <button key={link} className="link-quiet" onClick={() => follow(link)} tabIndex={preview ? -1 : undefined}>{t(LEGAL_LABELS[link])}</button>
+          ))}
+        </nav>
       </div>
     </footer>
   );

@@ -18,6 +18,9 @@ const SIMPLE = {
   review: '/review',
   bots: '/bots',
   pricing: '/pricing',
+  terms: '/terms',
+  privacy: '/privacy',
+  refunds: '/refunds',
   editor: '/studio',
   notfound: '/404',
 };
@@ -61,7 +64,8 @@ export function parsePath(pathname = '/') {
 const TITLES = {
   home: '', store: 'Courses', start: 'Get started', library: 'My library', cart: 'Cart', account: 'Account',
   signin: 'Sign in', signup: 'Sign up', recover: 'Recover your account', reset: 'New password', help: 'Help',
-  review: 'Review', bots: 'Chess bots', pricing: 'Pricing', editor: 'Studio', notfound: 'Page not found',
+  review: 'Review', bots: 'Chess bots', pricing: 'Pricing',
+  terms: 'Terms of Service', privacy: 'Privacy Policy', refunds: 'Refund Policy', editor: 'Studio', notfound: 'Page not found',
 };
 
 /** Browser tab title for a view. `t` translates the label. */

@@ -6,6 +6,7 @@ import { DEFAULT_BRAND, darkenHex, normalizeBrand } from '../branding/brand.js';
 import { DEFAULT_HOME, normalizeHome } from '../branding/home.js';
 import { appearanceVars, DEFAULT_APPEARANCE, DEFAULT_FOOTER } from '../branding/site.js';
 import SiteFooter from './SiteFooter.jsx';
+import LegalPage from '../legal/LegalPage.jsx';
 import { directionFor, t } from '../i18n.js';
 import { pageToStep, stepToPage } from '../courses/steps.js';
 import { courseCompletionPercent, completedLessonIds, recordExerciseCompletion, recordLessonCompletion } from '../progress/completion.js';
@@ -524,6 +525,7 @@ export default function App() {
   else if (view === 'help') page = <HelpPage support={support} user={user} clientId={clientId} go={go} />;
   else if (view === 'review' && user) page = <Practice notify={notify} onDueChange={setDueCount} onOpenBook={id => { const found = books.find(item => item.id === id); if (found) openBook(found); }} />;
   else if (view === 'pricing') page = <Pricing user={user} go={go} notify={notify} />;
+  else if (view === 'terms' || view === 'privacy' || view === 'refunds') page = <LegalPage view={view} language={language} brand={brand} support={support} footer={footer} go={go} />;
   else if (view === 'bots') page = <BotPage copy={pageCopy} user={user} go={go} notify={notify} shareToken={botShare} clearShareToken={() => setBotShare('')} />;
   else if (view === 'editor' && canAuthor) {
     page = (

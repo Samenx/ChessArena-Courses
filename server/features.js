@@ -120,10 +120,21 @@ async function promoBookError(db, bookId) {
 
 function googleConfig(req) {
   const clientId = process.env.GOOGLE_CLIENT_ID, secret = process.env.GOOGLE_CLIENT_SECRET;
-  if (!clientId || !secret) return null;
-  const proto = req.headers['x-forwarded-proto'] || (process.env.COOKIE_SECURE === 'true' ? 'https' : 'http');
+  const redirectUri = googleRedirectUri(req);
+  if (!clientId || !secret || !redirectUri) return null;
+  return { clientId, secret, redirectUri };
+}
+/**
+ * Where Google sends the user back. A fixed address (GOOGLE_REDIRECT_URI, else APP_URL) wins, because
+ * request headers can be forged. Headers are used only outside production, for local development.
+ */
+export function googleRedirectUri(req, env = process.env) {
+  if (env.GOOGLE_REDIRECT_URI) return env.GOOGLE_REDIRECT_URI;
+  if (env.APP_URL) return `${env.APP_URL.replace(/\/+$/, '')}/api/auth/google/callback`;
+  if (env.NODE_ENV === 'production') return null;
+  const proto = req.headers['x-forwarded-proto'] || (env.COOKIE_SECURE === 'true' ? 'https' : 'http');
   const host = req.headers['x-forwarded-host'] || req.headers.host;
-  return { clientId, secret, redirectUri: process.env.GOOGLE_REDIRECT_URI || `${proto}://${host}/api/auth/google/callback` };
+  return `${proto}://${host}/api/auth/google/callback`;
 }
 export const googleEnabled = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 
@@ -506,13 +517,27 @@ export async function handleFeatureRoute(req, res, url, ctx) {
     const email = String(profile.email).toLowerCase();
     let { rows } = await pool.query('SELECT id FROM users WHERE google_sub=$1', [profile.sub]);
     if (!rows.length) {
-      ({ rows } = await pool.query('UPDATE users SET google_sub=$1 WHERE LOWER(email)=$2 AND google_sub IS NULL RETURNING id', [profile.sub, email]));
+      // Linking Google to an existing account with the same address. If that address was never
+      // confirmed, someone else may have registered it with a password they know: Google has now proved
+      // who owns the address, so that password and every open session stop working.
+      const { rows: match } = await pool.query('SELECT id,email_verified_at FROM users WHERE LOWER(email)=$1 AND google_sub IS NULL LIMIT 1', [email]);
+      if (match.length) {
+        const unconfirmed = !match[0].email_verified_at;
+        const salt = randomBytes(16).toString('hex'), digest = (await scrypt(randomBytes(32).toString('hex'), salt, 64)).toString('hex');
+        ({ rows } = await pool.query(
+          `UPDATE users SET google_sub=$2, email_verified_at=COALESCE(email_verified_at, NOW()),
+             password_salt=CASE WHEN $3 THEN $4 ELSE password_salt END,
+             password_hash=CASE WHEN $3 THEN $5 ELSE password_hash END
+           WHERE id=$1 AND google_sub IS NULL RETURNING id`,
+          [match[0].id, profile.sub, unconfirmed, salt, digest]));
+        if (rows.length && unconfirmed) await pool.query('DELETE FROM user_sessions WHERE user_id=$1', [rows[0].id]);
+      }
     }
     let created = false;
     if (!rows.length) {
       const salt = randomBytes(16).toString('hex'), digest = (await scrypt(randomBytes(32).toString('hex'), salt, 64)).toString('hex');
       const name = clip(profile.name || email.split('@')[0], 100).padEnd(2, '.');
-      ({ rows } = await pool.query('INSERT INTO users(display_name,email,password_salt,password_hash,google_sub) VALUES($1,$2,$3,$4,$5) RETURNING id', [name, email, salt, digest, profile.sub]));
+      ({ rows } = await pool.query('INSERT INTO users(display_name,email,password_salt,password_hash,google_sub,email_verified_at) VALUES($1,$2,$3,$4,$5,NOW()) RETURNING id', [name, email, salt, digest, profile.sub]));
       created = true;
     }
     await issueSession(rows[0].id, res);

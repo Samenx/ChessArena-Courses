@@ -1,7 +1,10 @@
-# Local or single-server deployment: PostgreSQL, the API (serves the site) and the bot worker.
-#   cp .env.example .env   # set ADMIN_EMAIL, ADMIN_PASSWORD, APP_URL, SMTP_URL ...
+# Single-server deployment: PostgreSQL, the API (serves the site), the bot worker and Caddy (HTTPS).
+#   cp .env.example .env   # set DOMAIN, APP_URL, POSTGRES_PASSWORD, ADMIN_EMAIL, ADMIN_PASSWORD, SMTP_URL ...
 #   docker compose up -d --build
 #   docker compose run --rm api node db/setup.js   # first run: schema, sample courses, admin
+# Only Caddy is reachable from the internet (ports 80 and 443). It gets and renews the TLS certificate
+# for DOMAIN on its own; point the domain's DNS A record at the server first.
+# The API refuses to start in production with unsafe settings (see productionProblems in server/lib/security.js).
 services:
   db:
     image: postgres:17
@@ -23,9 +26,11 @@ services:
     environment:
       DATABASE_URL: postgresql://chessarena:${POSTGRES_PASSWORD:-change-me}@db:5432/chessboard_press
       API_HOST: 0.0.0.0
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      TRUST_PROXY: "true"
+    # Reachable from the server itself only (for checks); the public goes through Caddy.
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     volumes:
       - uploads:/data/uploads
     depends_on:
@@ -44,6 +49,24 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  caddy:
+    image: caddy:2
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env, for example chessarena.example.com}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    restart: unless-stopped
+
 volumes:
   pgdata:
   uploads:
+  caddy_data:
+  caddy_config:

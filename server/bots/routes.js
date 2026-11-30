@@ -10,6 +10,7 @@ import { sleep, thinkMs } from './think.js';
 import { Chess } from 'chess.js';
 import { EnginePool } from './engine.js';
 import { chooseMove, applyUci } from './select.js';
+import { reviewState } from './review.js';
 import { USERNAME_RE, gamesFromPgn } from './importers.js';
 import { playerNames } from './pgn.js';
 import { settings as analysisSettings } from './analysis.js';
@@ -343,6 +344,21 @@ export async function handleBotRoute(req, res, url, ctx) {
     }
   }
 
+  // Game review: engine analysis of a finished game, made once by the worker. POST asks for it.
+  if ((m = pathname.match(/^\/api\/bot-games\/([0-9a-f-]{36})\/analysis$/i)) && (method === 'GET' || method === 'POST')) {
+    const user = await requireUser(req, res); if (!user) return true;
+    const { rows: [game] } = await db.query('SELECT id,status FROM bot_games WHERE id=$1 AND user_id=$2', [m[1], user.id]);
+    if (!game) { send(res, 404, { error: 'Game not found.' }); return true; }
+    if (method === 'POST') {
+      if (game.status !== 'finished') { send(res, 409, { error: 'Finish the game to review it.' }); return true; }
+      // Queue it once; a failed review can be asked for again.
+      await db.query(`INSERT INTO bot_game_reviews(game_id) VALUES($1)
+        ON CONFLICT (game_id) DO UPDATE SET status='queued',attempts=0,progress=0,error=NULL,created_at=NOW() WHERE bot_game_reviews.status='failed'`, [game.id]);
+    }
+    const { rows: [review] } = await db.query('SELECT status,progress,analysis FROM bot_game_reviews WHERE game_id=$1', [game.id]);
+    send(res, 200, reviewState(review)); return true;
+  }
+
   if ((m = pathname.match(/^\/api\/bot-games\/([0-9a-f-]{36})(?:\/(move|resign|undo|hint))?$/i))) {
     const user = await requireUser(req, res); if (!user) return true;
     const action = m[2] || '';
@@ -357,14 +373,14 @@ export async function handleBotRoute(req, res, url, ctx) {
       if (row !== locked) { await client.query('COMMIT'); send(res, 409, { error: 'Your time ran out.', game: gameState(row) }); return true; }
       if (method !== 'POST' || !action) { await client.query('ROLLBACK'); return false; }
       if (row.status !== 'active') { await client.query('ROLLBACK'); send(res, 409, { error: 'This game is over.' }); return true; }
-      if (action === 'undo' && row.white_ms != null) { await client.query('ROLLBACK'); send(res, 409, { error: 'Take-backs are off in games with a clock.' }); return true; }
       if (action === 'undo') {
         // take back the user's last move and the bot's reply to it
         const userTurn = (row.moves.length % 2 === 0) === (row.user_color === 'w');
         const drop = userTurn ? 2 : 1;
         const keep = row.moves.length - drop;
         if (keep < (row.user_color === 'b' ? 1 : 0)) { await client.query('ROLLBACK'); send(res, 409, { error: 'There is no move to take back.' }); return true; }
-        const { rows: [next] } = await client.query('UPDATE bot_games SET moves=$2,reasons=$3::jsonb,updated_at=NOW() WHERE id=$1 RETURNING *', [row.id, row.moves.slice(0, keep), JSON.stringify(row.reasons.filter(r => r.ply < keep))]);
+        // In a timed game both clocks keep what they have left, and the learner's starts again from now.
+        const { rows: [next] } = await client.query('UPDATE bot_games SET moves=$2,reasons=$3::jsonb,turn_started_at=CASE WHEN white_ms IS NULL THEN NULL ELSE clock_timestamp() END,updated_at=NOW() WHERE id=$1 RETURNING *', [row.id, row.moves.slice(0, keep), JSON.stringify(row.reasons.filter(r => r.ply < keep))]);
         await client.query('COMMIT'); send(res, 200, gameState(next)); return true;
       }
       if (action === 'hint') {

@@ -218,7 +218,15 @@ a.brand { color: var(--ink); }
 .prose strong { font-weight: 700; }
 
 /* ---------- Board ---------- */
-.board { width: 100%; max-width: 100%; margin: 0 auto; touch-action: none; user-select: none; }
+.board { position: relative; width: 100%; max-width: 100%; margin: 0 auto; touch-action: none; user-select: none; }
+/* review marks on a square's top corner, like chess sites */
+.board-badge { position: absolute; z-index: 6; width: 4.6%; min-width: 18px; aspect-ratio: 1; transform: translate(-62%, -38%); border-radius: 50%; display: grid; place-items: center;
+  font: 800 clamp(9px, 1.7vw, 13px)/1 var(--font-ui); letter-spacing: -0.04em; color: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 0 1.5px rgba(255, 255, 255, 0.9); pointer-events: none; animation: badge-pop 0.18s ease-out both; }
+@keyframes badge-pop { from { transform: translate(-62%, -38%) scale(0.4); opacity: 0; } to { transform: translate(-62%, -38%) scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .board-badge { animation: none; } }
+/* the move-quality colours, shared by board badges and move lists */
+.bd-brilliant { background: #1aa998; } .bd-great { background: #4f86d1; } .bd-best { background: #5f9c6c; font-size: 1.15em; }
+.bd-inaccuracy { background: #dcb535; color: #2a2108; } .bd-mistake { background: #e2703a; } .bd-blunder { background: #d23f33; }
 .board-bar { direction: ltr; display: flex; align-items: center; gap: 4px; margin-top: 10px; min-height: 36px; }
 .board-bar-spacer { flex: 1; }
 .ply-count { font: 600 13px var(--font-ui); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 52px; text-align: center; }
@@ -332,3 +340,5 @@ button.mv:hover { background: var(--sunken); }
 @media (max-width: 900px) {
   .topnav-link.is-pricing.is-on { border-inline-start-color: transparent; }
 }
+.btn-danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+.btn-danger:hover:not(:disabled) { filter: brightness(1.08); }

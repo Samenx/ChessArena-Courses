@@ -14,6 +14,7 @@ import BotLanding from './BotLanding.jsx';
 import SubscribeDialog, { SubscribeButton } from './SubscribeDialog.jsx';
 import Avatar from '../ui/Avatar.jsx';
 import AvatarEditor from '../ui/AvatarEditor.jsx';
+import useConfirm from '../ui/useConfirm.jsx';
 
 const STAGES = [
   ['fetching', 'Fetching the games'],
@@ -156,15 +157,17 @@ function AccessLine({ access, me, onSubscribe }) {
 }
 
 function ShareBox({ bot, notify, onChange }) {
+  const [confirm, confirmDialog] = useConfirm();
   const link = bot.shareToken ? `${window.location.origin}/bots?bot=${bot.shareToken}` : '';
   const share = async () => { try { await api(`/api/bots/${enc(bot.id)}/share`, { method: 'POST' }); onChange(); } catch (e) { notify(e.message); } };
   const stop = async () => {
-    if (!window.confirm(t('Stop sharing? The link stops working and everyone you shared it with loses access.'))) return;
+    if (!(await confirm({ title: t('Stop sharing?'), message: t('The link stops working and everyone you shared it with loses access.'), action: t('Stop sharing'), danger: true }))) return;
     try { await api(`/api/bots/${enc(bot.id)}/share`, { method: 'DELETE' }); onChange(); } catch (e) { notify(e.message); }
   };
   const copy = async () => { try { await navigator.clipboard.writeText(link); notify(t('Link copied.')); } catch { notify(link); } };
   return (
     <section className="panel bot-panel">
+      {confirmDialog}
       <header className="panel-head"><div><h3><Share2 size={16} /> {t('Share')}</h3><p className="muted small">{t('Anyone with the link can add the bot after signing in. They get one free game; after that they need their own subscription.')}</p></div></header>
       {link ? (
         <>
@@ -212,11 +215,13 @@ function UpdatePanel({ bot, access, notify, onChange, onSubscribe }) {
 
 /** A ready bot: who it imitates, access, and its tabs. */
 function BotHome({ bot, me, user, notify, reload, onSubscribe, onBack }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [tab, setTab] = useState('play');
+  const [reviewId, setReviewId] = useState(null); // a game to open straight away in the Games tab
   const [editing, setEditing] = useState(false);
   const manage = bot.access.isOwner || bot.access.isAdmin;
   const del = async () => {
-    if (!window.confirm(t('Delete {name}? All its analysis is removed. Your free game is not given back.', { name: bot.name }))) return;
+    if (!(await confirm({ title: t('Delete {name}?', { name: bot.name }), message: t('All its analysis is removed. Your free game is not given back.'), action: t('Delete'), danger: true }))) return;
     try { await api(`/api/bots/${enc(bot.id)}`, { method: 'DELETE' }); notify(t('Bot deleted.')); reload(); } catch (e) { notify(e.message); }
   };
   const leave = async () => { try { await api(`/api/bots/${enc(bot.id)}/leave`, { method: 'POST' }); reload(); onBack?.(); } catch (e) { notify(e.message); } };
@@ -226,6 +231,7 @@ function BotHome({ bot, me, user, notify, reload, onSubscribe, onBack }) {
   const a = bot.active;
   return (
     <div className={`bot-home ${tab === 'play' || tab === 'games' ? 'is-play' : ''}`}>
+      {confirmDialog}
       <section className="bot-head">
         <button className="bot-head-avatar" disabled={!manage} onClick={() => setEditing(true)} aria-label={manage ? t('Edit the bot’s face') : bot.name}>
           <Avatar avatar={bot.avatar} seed={bot.id} size={56} />{manage && <span><PenLine size={12} /></span>}
@@ -242,9 +248,9 @@ function BotHome({ bot, me, user, notify, reload, onSubscribe, onBack }) {
           <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'is-on' : ''} onClick={() => setTab(key)}>{label}</button>
         ))}
       </div>
-      {tab === 'play' && <BotGame bot={bot} me={me} user={user} notify={notify} onSubscribe={onSubscribe} onFinished={reload} />}
+      {tab === 'play' && <BotGame bot={bot} me={me} user={user} notify={notify} onSubscribe={onSubscribe} onFinished={reload} onReview={id => { setReviewId(id); setTab('games'); }} />}
       {tab === 'profile' && <BotProfile botId={bot.id} username={bot.username} />}
-      {tab === 'games' && <BotGames bot={bot} user={user} notify={notify} onContinue={() => setTab('play')} />}
+      {tab === 'games' && <BotGames bot={bot} user={user} notify={notify} initialOpenId={reviewId} onContinue={() => setTab('play')} />}
       {tab === 'settings' && manage && (
         <div className="bot-settings">
           <section className="panel bot-panel"><header className="panel-head"><div><h3><PenLine size={16} /> {t('The bot’s face')}</h3><p className="muted small">{t('Give the bot its own avatar. Everyone who plays it sees this face.')}</p></div><button className="btn" onClick={() => setEditing(true)}>{t('Edit avatar')}</button></header></section>
@@ -281,6 +287,7 @@ function SharedLanding({ token, user, go, notify, onJoined }) {
 }
 
 export default function BotPage({ user, go, notify, shareToken, clearShareToken, copy }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [me, setMe] = useState(null);
   const [openId, setOpenId] = useState(null);
   const [subscribe, setSubscribe] = useState(false);
@@ -320,7 +327,7 @@ export default function BotPage({ user, go, notify, shareToken, clearShareToken,
   if (!me) return <div className="page bot-page">{head}</div>;
   const own = me.bot;
   const opened = openId ? (own?.id === openId ? own : me.shared.find(b => b.id === openId)) : own;
-  const del = async () => { if (!window.confirm(t('Cancel building and delete this bot?'))) return; try { await api(`/api/bots/${enc(own.id)}`, { method: 'DELETE' }); load(); } catch (e) { notify(e.message); } };
+  const del = async () => { if (!(await confirm({ title: t('Cancel building and delete this bot?'), action: t('Delete'), cancel: t('Keep building'), danger: true }))) return; try { await api(`/api/bots/${enc(own.id)}`, { method: 'DELETE' }); load(); } catch (e) { notify(e.message); } };
 
   let body;
   if (opened && opened.active) body = <BotHome key={opened.id} bot={opened} me={me} user={user} notify={notify} reload={load} onSubscribe={() => setSubscribe(true)} onBack={() => setOpenId(null)} />;
@@ -338,6 +345,7 @@ export default function BotPage({ user, go, notify, shareToken, clearShareToken,
 
   return (
     <div className={`page bot-page ${opened?.active ? 'is-playing' : ''} ${landing ? 'is-landing' : ''}`}>
+      {confirmDialog}
       {!opened?.active && !landing && head}
       <div className="bot-topbar">
         {(me.shared.length > 0) && (

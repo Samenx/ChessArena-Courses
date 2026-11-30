@@ -9,6 +9,7 @@ import path from 'node:path';
 import { pool } from '../../db/pool.js';
 import { EnginePool } from './engine.js';
 import { buildVersion } from './analysis.js';
+import { claimReview, runReview } from './review.js';
 
 const WORKER = `${os.hostname()}-${process.pid}`;
 const STALE = "INTERVAL '10 minutes'";
@@ -60,6 +61,17 @@ async function main() {
   const stop = () => { stopping = true; engines.close(); setTimeout(() => process.exit(0), 200); };
   process.on('SIGINT', stop); process.on('SIGTERM', stop);
   console.log(`Bot worker ${WORKER} started`);
+  // Game reviews run in their own loop with their own engine, so a review never waits behind a bot build.
+  const reviewEngines = new EnginePool(Number(process.env.BOT_REVIEW_ENGINES || 1), 'review');
+  process.on('exit', () => reviewEngines.close());
+  (async () => {
+    while (!stopping) {
+      let review = null;
+      try { review = await claimReview(pool); } catch (error) { console.error('Could not read reviews:', error.message); }
+      if (review) await runReview(pool, reviewEngines, review);
+      else await new Promise(r => setTimeout(r, 1500));
+    }
+  })();
   while (!stopping) {
     let job = null;
     try { job = await claimJob(pool); } catch (error) { console.error('Could not read jobs:', error.message); }

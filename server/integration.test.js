@@ -220,6 +220,27 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     assert.equal((await call('DELETE', `/api/books/${freeId}`, { cookie: admin })).status, 200);
   });
 
+  await t.test('game review: only the player can ask, only for a finished game, queued once', async () => {
+    const pg = (await import('pg')).default;
+    const db = new pg.Pool({ connectionString: DB });
+    try {
+      const { rows: [me] } = await db.query('SELECT id FROM users WHERE email=$1', [email]);
+      const { rows: [bot] } = await db.query("INSERT INTO bots(owner_id,name,source_platform,source_username) VALUES($1,'Review bot','pgn','x') RETURNING id", [me.id]);
+      const { rows: [done] } = await db.query("INSERT INTO bot_games(bot_id,user_id,user_color,time_class,moves,status,result,ending) VALUES($1,$2,'w','blitz',$3,'finished','loss','resigned') RETURNING id", [bot.id, me.id, ['e2e4', 'e7e5']]);
+      const { rows: [live] } = await db.query("INSERT INTO bot_games(bot_id,user_id,user_color,time_class,moves) VALUES($1,$2,'w','blitz','{}') RETURNING id", [bot.id, me.id]);
+      const url = id => `/api/bot-games/${id}/analysis`;
+      assert.deepEqual((await call('GET', url(done.id), { cookie: student })).data, { status: 'none', progress: 0 });
+      assert.equal((await call('POST', url(done.id), { cookie: student })).data.status, 'queued');
+      assert.equal((await call('POST', url(done.id), { cookie: student })).data.status, 'queued', 'asking again does not add a second job');
+      const { rows: [{ n }] } = await db.query('SELECT COUNT(*)::int AS n FROM bot_game_reviews WHERE game_id=$1', [done.id]);
+      assert.equal(n, 1);
+      assert.equal((await call('POST', url(live.id), { cookie: student })).status, 409, 'an active game cannot be reviewed yet');
+      assert.equal((await call('GET', url(done.id), { cookie: admin })).status, 404, 'someone else’s game is not found, even for an admin');
+      assert.equal((await call('GET', url(done.id))).status, 401);
+      await db.query('DELETE FROM bots WHERE id=$1', [bot.id]);
+    } finally { await db.end(); }
+  });
+
   await t.test('the admin can delete the course', async () => {
     assert.equal((await call('DELETE', `/api/books/${encodeURIComponent(id)}`, { cookie: admin })).status, 200);
   });

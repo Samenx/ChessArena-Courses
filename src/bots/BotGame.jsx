@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
-import { Download, Flag, FlipVertical2, Gauge, Hourglass, Lightbulb, Lock, Play, Rocket, RotateCcw, Sparkles, Timer, Undo2, Zap } from 'lucide-react';
+import { Download, Flag, SearchCheck, FlipVertical2, Gauge, Hourglass, Lightbulb, Lock, Play, Rocket, RotateCcw, Sparkles, Timer, Undo2, Zap } from 'lucide-react';
 import { api, enc } from '../app/api.js';
 import Board from '../ui/Board.jsx';
 import Avatar from '../ui/Avatar.jsx';
@@ -113,7 +113,7 @@ export function pgnOf(game, bot, userName) {
   return chess.pgn();
 }
 
-export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished }) {
+export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished, onReview }) {
   const [game, setGame] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [color, setColor] = useState('w');
@@ -156,7 +156,11 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
 
   const start = async () => {
     try { localStorage.setItem('chessarena-bot-clock', clockId); } catch { /* private mode */ }
-    try { setGame(await api(`/api/bots/${enc(bot.id)}/games`, { method: 'POST', body: { color, timeClass, clock: clockId } })); setLocked(false); setHint(null); }
+    try {
+      setGame(await api(`/api/bots/${enc(bot.id)}/games`, { method: 'POST', body: { color, timeClass, clock: clockId } })); setLocked(false); setHint(null);
+      // On a phone the setup sits under the board: bring the board and its action row into view.
+      if (window.matchMedia('(max-width: 600px)').matches) requestAnimationFrame(() => document.querySelector('.play-board-col')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    }
     catch (error) { if (error.message === t('Your free game with this bot is used. Subscribe to keep playing.')) setLocked(true); notify(error.message); }
   };
   const lastMove = useMemo(() => {
@@ -182,8 +186,10 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
     return true;
   };
   const refreshGame = () => api(`/api/bot-games/${enc(game.id)}`).then(next => { setGame(next.status === 'finished' ? { ...next, keep: true } : next); if (next.status === 'finished') onFinished?.(); }).catch(() => {});
+  const [confirmResign, setConfirmResign] = useState(false);
+  useEffect(() => setConfirmResign(false), [game?.id, game?.status]);
   const resign = async () => {
-    if (!window.confirm(t('Resign this game?'))) return;
+    setConfirmResign(false);
     try { setGame({ ...(await api(`/api/bot-games/${enc(game.id)}/resign`, { method: 'POST' })), keep: true }); onFinished?.(); } catch (e) { notify(e.message); }
   };
   const undo = async () => { try { setGame(await api(`/api/bot-games/${enc(game.id)}/undo`, { method: 'POST' })); setHint(null); } catch (e) { notify(e.message); } };
@@ -254,18 +260,31 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
             )}
             <footer className="play-panel-foot">
               {finished ? (
-                <button className="play-cta" onClick={() => setGame(null)}><RotateCcw size={18} /><span>{t('New game')}</span></button>
+                <div className="play-end">
+                  <button className="play-cta" onClick={() => setGame(null)}><RotateCcw size={18} /><span>{t('New game')}</span></button>
+                  {onReview && game.moves.length > 0 && <button className="play-cta is-secondary" onClick={() => onReview(game.id)}><SearchCheck size={18} /><span>{t('Review the game')}</span></button>}
+                </div>
               ) : (
+                confirmResign ? (
+                  <div className="play-confirm" role="alertdialog" aria-label={t('Resign this game?')} onKeyDown={e => { if (e.key === 'Escape') setConfirmResign(false); }}>
+                    <p><Flag size={16} aria-hidden="true" /> {t('Resign this game?')}</p>
+                    <div>
+                      <button className="play-confirm-yes" onClick={resign} autoFocus>{t('Resign')}</button>
+                      <button className="play-confirm-no" onClick={() => setConfirmResign(false)}>{t('Keep playing')}</button>
+                    </div>
+                  </div>
+                ) : (
                 <div className="play-actions">
-                  <button className="play-action" onClick={resign}><Flag size={17} /><span>{t('Resign')}</span></button>
-                  <button className="play-action" onClick={undo} disabled={Boolean(game.clock) || !userTurn || game.moves.length < (game.userColor === 'w' ? 2 : 3)} title={game.clock ? t('Take-backs are off in games with a clock.') : undefined}><Undo2 size={17} /><span>{t('Take back')}</span></button>
+                  <button className="play-action" onClick={() => setConfirmResign(true)}><Flag size={17} /><span>{t('Resign')}</span></button>
+                  <button className="play-action" onClick={undo} disabled={!userTurn || game.moves.length < (game.userColor === 'w' ? 2 : 3)}><Undo2 size={17} /><span>{t('Take back')}</span></button>
                   <button className="play-action" onClick={askHint} disabled={!userTurn}><Lightbulb size={17} /><span>{t('Hint')}</span></button>
                 </div>
+                )
               )}
               <div className="play-tools">
                 <button onClick={() => setFlipped(!flipped)} title={t('Flip board')} aria-label={t('Flip board')}><FlipVertical2 size={16} /></button>
                 <button onClick={download} title={t('Download PGN')} aria-label={t('Download PGN')}><Download size={16} /></button>
-                <span className="play-tools-meta">{sans.length ? t('{n} moves', { n: Math.ceil(sans.length / 2) }) : ''}</span>
+                <span className="play-tools-meta">{sans.length ? tn(Math.ceil(sans.length / 2), '{n} move', '{n} moves') : ''}</span>
               </div>
             </footer>
           </>
@@ -340,7 +359,8 @@ const PANEL = 340 + 28; // the side panel and the gap beside the board (see .pla
  * its bottom corner resizes it when dragged. The size is remembered; double-click the handle to fit the screen.
  * On narrow screens (panel below the board) the board simply fills the width.
  */
-export function useBoardSize() {
+/** `reserve`: extra height (px) the page shows above the board, such as the review's engine lines. */
+export function useBoardSize(reserve = 0) {
   // A callback ref: the game renders nothing until it has loaded, so measuring must start when the row appears.
   const [layoutEl, layout] = useState(null);
   const [saved, setSaved] = useState(() => { try { const v = Number(localStorage.getItem(SIZE_KEY)); return v >= MIN_BOARD ? v : null; } catch { return null; } });
@@ -356,7 +376,7 @@ export function useBoardSize() {
       const byWidth = el.clientWidth - (wide ? PANEL : 0);
       // Fit the screen height: from where the board row starts, leave room for both player bars and a little air.
       const top = Math.min(320, Math.max(0, el.getBoundingClientRect().top + window.scrollY));
-      const byHeight = window.innerHeight - top - 98;
+      const byHeight = window.innerHeight - top - 98 - reserve;
       setRoom({ max: Math.max(MIN_BOARD, Math.floor(wide ? Math.min(byWidth, byHeight) : byWidth)), wide });
     };
     measure();
@@ -364,7 +384,7 @@ export function useBoardSize() {
     ro.observe(el);
     window.addEventListener('resize', measure);
     return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
-  }, [layoutEl]);
+  }, [layoutEl, reserve]);
 
   const clampSize = v => Math.round(Math.min(room.max, Math.max(MIN_BOARD, v)));
   const current = clampSize(live ?? saved ?? room.max);

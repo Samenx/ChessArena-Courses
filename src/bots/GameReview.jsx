@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
-import { ArrowLeft, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ClipboardCopy, Download, Equal, FlipVertical2, Minus, Play, Plus, Timer } from 'lucide-react';
+import { ArrowLeft, BookOpen, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ClipboardCopy, Cpu, Download, Equal, FlipVertical2, Minus, Play, Plus, RotateCcw, Timer } from 'lucide-react';
 import Avatar from '../ui/Avatar.jsx';
 import { api, enc } from '../app/api.js';
 import Board from '../ui/Board.jsx';
 import { EmptyState } from '../ui/common.jsx';
 import { t, tn } from '../i18n.js';
 import { dateLabel } from './format.js';
+import { classifyMoves, formatEval, isMate, lineToSan, markInfo, summary, winChance } from './review.js';
 import { loadOpenings, material, openingOf, pgnOf, PlayerBar, resultLine, TIME_ICON, TIME_LABEL, useBoardSize } from './BotGame.jsx';
 
 const ENDED = { checkmate: 'Checkmate', resigned: 'Resignation', stalemate: 'Stalemate', repetition: 'Repetition', insufficient: 'Insufficient material', fifty: '50-move rule' };
@@ -25,16 +26,16 @@ function downloadPgn(game, bot, user) {
 }
 
 /** The Games tab: every game against this bot, and a move-by-move review of any of them. */
-export default function BotGames({ bot, user, notify, onContinue }) {
+export default function BotGames({ bot, user, notify, onContinue, initialOpenId = null }) {
   const [games, setGames] = useState(null);
   const [openings, setOpenings] = useState(null);
-  const [openId, setOpenId] = useState(null);
+  const [openId, setOpenId] = useState(initialOpenId);
   useEffect(() => { api(`/api/bots/${enc(bot.id)}/games`).then(setGames).catch(() => setGames([])); }, [bot.id]);
   useEffect(() => { loadOpenings().then(setOpenings); }, []);
 
   if (!games) return null;
   const opened = games.find(g => g.id === openId);
-  if (opened) return <Review key={opened.id} game={opened} bot={bot} user={user} opening={openingOf(opened.moves, openings)} notify={notify} onBack={() => setOpenId(null)} />;
+  if (opened) return <Review key={opened.id} game={opened} bot={bot} user={user} opening={openingOf(opened.moves, openings)} openings={openings} notify={notify} onBack={() => setOpenId(null)} />;
   if (!games.length) {
     return (
       <EmptyState title={t('No games yet')} action={<button className="btn btn-primary" onClick={onContinue}><Play size={15} /> {t('Play your first game')}</button>}>
@@ -122,8 +123,158 @@ export default function BotGames({ bot, user, notify, onContinue }) {
   );
 }
 
-/** Replay one game: board, clickable moves, and why the bot chose each of its moves. */
-function Review({ game, bot, user, opening, notify, onBack }) {
+/** The engine analysis of a finished game: asks the worker for it once, then follows its progress. */
+function useAnalysis(game) {
+  const [state, setState] = useState({ status: 'loading', progress: 0 });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (game.status !== 'finished') { setState({ status: 'unavailable', progress: 0 }); return undefined; }
+    let stopped = false, timer = null;
+    const url = `/api/bot-games/${enc(game.id)}/analysis`;
+    const follow = async first => {
+      try {
+        let next = await api(url, first ? { method: 'POST' } : undefined);
+        if (stopped) return;
+        setState(next);
+        if (next.status === 'queued' || next.status === 'running') timer = setTimeout(() => follow(false), 2000);
+      } catch { if (!stopped) setState({ status: 'failed', progress: 0 }); }
+    };
+    follow(true);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [game.id, game.status, attempt]);
+  return [state, () => { setState({ status: 'queued', progress: 0 }); setAttempt(n => n + 1); }];
+}
+
+const VERDICT = { brilliant: 'is brilliant', great: 'is a great move', best: 'is the best move', excellent: 'is excellent', good: 'is good', book: 'is a book move', inaccuracy: 'is an inaccuracy', mistake: 'is a mistake', blunder: 'is a blunder' };
+
+/** Evaluation bar and Stockfish's two best lines for the position on the board. */
+function EngineLines({ state, position, fen, onRetry, verdict, place = 'top' }) {
+  if (state.status === 'unavailable') return null;
+  if (state.status !== 'done') {
+    const failed = state.status === 'failed';
+    return (
+      <div className={`engine is-waiting is-${place}`} role="status">
+        <Cpu size={15} aria-hidden="true" />
+        <span>{failed ? t('The analysis could not be made.') : state.status === 'loading' ? t('Loading the analysis…') : t('Analysing the game… {n}%', { n: state.progress || 0 })}</span>
+        {failed ? <button type="button" className="engine-retry" onClick={onRetry}><RotateCcw size={14} /> {t('Try again')}</button>
+          : <span className="engine-progress" aria-hidden="true"><i style={{ width: `${state.progress || 0}%` }} /></span>}
+      </div>
+    );
+  }
+  return (
+    <div className={`engine is-${place}`}>
+      {verdict && (
+        <p className={`engine-verdict mk-${verdict.mark}`} dir="auto">
+          <span className={`engine-score ${(position?.cp ?? 0) >= 0 ? 'is-white' : 'is-black'}`} dir="ltr">{formatEval(position?.cp ?? 0)}</span>
+          {verdict.glyph ? <span className={`mv-badge bd-${verdict.mark}`} aria-hidden="true">{verdict.glyph}</span> : verdict.mark === 'book' ? <BookOpen size={15} className="mk-book" aria-hidden="true" /> : null}
+          <span><b dir="ltr">{verdict.san}</b> {t(VERDICT[verdict.mark])}</span>
+          {verdict.bestSan && <span className="engine-verdict-best">{t('Best was')} <b dir="ltr">{verdict.bestSan}</b></span>}
+        </p>
+      )}
+      {position?.lines?.length > 0 ? (
+        <ol className="engine-lines" dir="ltr" aria-label={t('Best engine lines')}>
+          {position.lines.map((line, i) => (
+            <li key={i}>
+              <span className={`engine-score ${line.cp >= 0 ? 'is-white' : 'is-black'}`}>{formatEval(line.cp)}</span>
+              <span className="engine-moves">{lineToSan(fen, line.pv).map((m, j) => <span key={j}>{m.prefix && <em>{m.prefix}</em>}{m.san}</span>)}</span>
+            </li>
+          ))}
+        </ol>
+      ) : <p className="engine-final">{t('The game is over in this position.')}</p>}
+    </div>
+  );
+}
+
+/**
+ * Vertical evaluation bar beside the board: White's share fills from White's side of the board
+ * (the bottom unless the board is flipped), with the score written at the leading end.
+ */
+function EvalBar({ state, cp = 0, whiteAtBottom = true, layout = 'vertical' }) {
+  const ready = state.status === 'done';
+  const white = ready ? winChance(cp) : 50;
+  const text = formatEval(cp);
+  // One decimal fits the narrow bar: 0.5, 7.1, M3.
+  const short = isMate(cp) ? text.replace(/[−+]/, '') : (Math.abs(cp) / 100).toFixed(1);
+  const ahead = cp >= 0 ? 'white' : 'black';
+  // The score sits at the end of the side that is ahead, inside its own colour.
+  const atBottom = (ahead === 'white') === whiteAtBottom;
+  if (layout === 'horizontal') {
+    // Above the engine lines on small screens: White fills from the left.
+    return (
+      <div className={`eval-bar-h ${ready ? '' : 'is-waiting'}`} role="img" aria-label={ready ? t('Evaluation {score}', { score: text }) : t('Loading the analysis…')}>
+        <i style={{ width: `${white}%` }} />
+        {ready && <b className={`is-${ahead}`} dir="ltr">{text}</b>}
+      </div>
+    );
+  }
+  return (
+    <div className={`eval-bar ${whiteAtBottom ? '' : 'is-flipped'} ${ready ? '' : 'is-waiting'}`} role="img" aria-label={ready ? t('Evaluation {score}', { score: text }) : t('Loading the analysis…')}>
+      <i style={{ height: `${white}%` }} />
+      {ready && <b className={`is-${ahead} ${atBottom ? 'at-bottom' : 'at-top'}`} dir="ltr">{short}</b>}
+    </div>
+  );
+}
+
+/** White's winning chances over the game. Click or tap to jump to a move. */
+function EvalGraph({ positions, classified, ply, onPick }) {
+  const n = positions.length - 1;
+  if (n < 1) return null;
+  const points = positions.map((p, i) => `${(i / n) * 100},${100 - winChance(p.cp)}`).join(' ');
+  const pick = e => {
+    const box = e.currentTarget.getBoundingClientRect();
+    onPick(Math.round(((e.clientX - box.left) / box.width) * n));
+  };
+  const flagged = classified.filter(m => m.mark === 'blunder' || m.mark === 'mistake');
+  return (
+    <div className="eval-graph" onClick={pick} role="img" aria-label={t('Evaluation graph')} dir="ltr">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <polygon points={`0,100 ${points} 100,100`} className="eval-graph-white" />
+        <line x1="0" y1="50" x2="100" y2="50" className="eval-graph-mid" />
+      </svg>
+      {flagged.map(m => <i key={m.ply} className={`eval-dot mk-${m.mark}`} style={{ left: `${(m.ply / n) * 100}%`, top: `${100 - winChance(positions[m.ply].cp)}%` }} />)}
+      <span className="eval-now" style={{ left: `${(ply / n) * 100}%` }} />
+    </div>
+  );
+}
+
+function Accuracy({ classified, userColor, botName, userName }) {
+  const rows = [[userName, summary(classified, userColor)], [botName, summary(classified, userColor === 'w' ? 'b' : 'w')]];
+  if (rows.every(([, s]) => s.accuracy === null)) return null;
+  return (
+    <div className="accuracy">
+      {rows.map(([name, s]) => (
+        <div key={name} className="accuracy-row">
+          <span className="accuracy-name" dir="auto">{name}</span>
+          <b className="accuracy-score">{s.accuracy === null ? '–' : s.accuracy.toFixed(1)}</b>
+          <span className="accuracy-marks">
+            <span className="mk-inaccuracy" title={t('Inaccuracies')}>?! {s.inaccuracy}</span>
+            <span className="mk-mistake" title={t('Mistakes')}>? {s.mistake}</span>
+            <span className="mk-blunder" title={t('Blunders')}>?? {s.blunder}</span>
+          </span>
+        </div>
+      ))}
+      <span className="accuracy-label">{t('Accuracy')}</span>
+    </div>
+  );
+}
+
+/** Steps through the game when the board is swiped sideways on a touch screen. */
+function useSwipe(onStep) {
+  const start = useRef(null);
+  return {
+    onTouchStart: e => { const p = e.touches[0]; start.current = { x: p.clientX, y: p.clientY }; },
+    onTouchEnd: e => {
+      const s = start.current; start.current = null;
+      if (!s) return;
+      const p = e.changedTouches[0];
+      const dx = p.clientX - s.x, dy = p.clientY - s.y;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) onStep(dx < 0 ? 1 : -1);
+    },
+  };
+}
+
+/** Replay one game with Stockfish's view: engine lines, move marks, accuracy and the evaluation graph. */
+function Review({ game, bot, user, opening, openings, notify, onBack }) {
   const positions = useMemo(() => {
     const chess = new Chess();
     const list = [{ fen: chess.fen(), last: null, san: '' }];
@@ -137,8 +288,10 @@ function Review({ game, bot, user, opening, notify, onBack }) {
   const total = positions.length - 1;
   const [ply, setPly] = useState(total);
   const [flipped, setFlipped] = useState(false);
+  const [analysis, retry] = useAnalysis(game);
   const board = useBoardSize();
   const go = n => setPly(Math.max(0, Math.min(total, n)));
+  const swipe = useSwipe(step => setPly(p => Math.max(0, Math.min(total, p + step))));
 
   useEffect(() => {
     const onKey = e => {
@@ -152,6 +305,10 @@ function Review({ game, bot, user, opening, notify, onBack }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [total]);
 
+  const done = analysis.status === 'done' && analysis.analysis?.positions?.length;
+  const evals = done ? analysis.analysis.positions : null;
+  const classified = useMemo(() => (evals ? classifyMoves({ positions: evals }, game.moves, openings) : []), [evals, game.moves, openings]);
+
   const pos = positions[ply];
   const m = material(pos.fen);
   const userColor = game.userColor;
@@ -160,27 +317,70 @@ function Review({ game, bot, user, opening, notify, onBack }) {
   const atEnd = ply === total;
   const flippedView = flipped !== (userColor === 'b');
   const rating = bot.active?.summary?.ratings?.[game.timeClass]?.latest;
+  const best = evals?.[ply]?.lines?.[0]?.pv?.[0];
+  const arrows = best ? [[best.slice(0, 2), best.slice(2, 4), 'rgba(95, 156, 124, 0.85)']] : [];
+  const userName = user?.name || t('You');
+  const shown = ply > 0 ? classified[ply - 1] : null;
+  const shownInfo = shown && markInfo(shown.mark);
+  // What the move on the board was worth, and the engine's choice when the move was not the best.
+  const verdict = shown ? (() => {
+    const bestUci = evals?.[ply - 1]?.lines?.[0]?.pv?.[0];
+    const weaker = ['inaccuracy', 'mistake', 'blunder'].includes(shown.mark);
+    const bestSan = weaker && bestUci ? lineToSan(positions[ply - 1].fen, [bestUci])[0]?.san : '';
+    return { mark: shown.mark, glyph: shownInfo?.badge ? shownInfo.glyph : '', san: pos.san, bestSan };
+  })() : null;
+  const badges = shownInfo?.badge && pos.last ? [{ square: pos.last[1], text: shownInfo.glyph, className: `bd-${shown.mark}`, label: t(shownInfo.label) }] : [];
 
   const botBar = <PlayerBar avatar={bot.avatar} seed={bot.id} name={bot.name} rating={rating} captured={botColor === 'w' ? m.byWhite : m.byBlack} plus={botColor === 'w' ? m.balance : -m.balance} active={false} status={atEnd && finished && game.result === 'loss' ? t('Winner') : null} />;
-  const userBar = <PlayerBar avatar={user?.avatar} seed={user?.id} name={user?.name || t('You')} captured={userColor === 'w' ? m.byWhite : m.byBlack} plus={userColor === 'w' ? m.balance : -m.balance} active={atEnd && finished && game.result === 'win'} status={atEnd && finished && game.result === 'win' ? t('Winner') : null} />;
+  const userBar = <PlayerBar avatar={user?.avatar} seed={user?.id} name={userName} captured={userColor === 'w' ? m.byWhite : m.byBlack} plus={userColor === 'w' ? m.balance : -m.balance} active={atEnd && finished && game.result === 'win'} status={atEnd && finished && game.result === 'win' ? t('Winner') : null} />;
   const copy = async () => {
-    try { await navigator.clipboard.writeText(pgnOf(game, bot, user?.name || t('You'))); notify?.(t('PGN copied.')); } catch { notify?.(t('Could not copy. Use Download instead.')); }
+    try { await navigator.clipboard.writeText(pgnOf(game, bot, userName)); notify?.(t('PGN copied.')); } catch { notify?.(t('Could not copy. Use Download instead.')); }
   };
+  const nav = (
+    <div className="review-nav" dir="ltr" role="group" aria-label={t('Move through the game')}>
+      <button type="button" className="review-flip" onClick={() => setFlipped(!flipped)} title={t('Flip board')} aria-label={t('Flip board')}><FlipVertical2 size={18} /></button>
+      <button type="button" onClick={() => go(0)} disabled={ply === 0} title={t('First move')} aria-label={t('First move')}><ChevronFirst size={19} /></button>
+      <button type="button" onClick={() => go(ply - 1)} disabled={ply === 0} title={t('Previous move')} aria-label={t('Previous move')}><ChevronLeft size={22} /></button>
+      <button type="button" onClick={() => go(ply + 1)} disabled={atEnd} title={t('Next move')} aria-label={t('Next move')}><ChevronRight size={22} /></button>
+      <button type="button" onClick={() => go(total)} disabled={atEnd} title={t('Last move')} aria-label={t('Last move')}><ChevronLast size={19} /></button>
+    </div>
+  );
 
   return (
     <div className="play review" ref={board.layout} style={board.width ? { '--board-w': `${board.width}px` } : undefined}>
       <div className={`play-board-col ${board.dragging ? 'is-resizing' : ''}`} style={board.width ? { width: `${board.width}px` } : undefined}>
+        <div className="review-top">
+          <button type="button" className="review-back" onClick={onBack} aria-label={t('All games')}><ArrowLeft size={18} aria-hidden="true" /></button>
+          {verdict ? (
+            <span className={`review-top-verdict mk-${verdict.mark}`} dir="auto">
+              {verdict.glyph ? <span className={`mv-badge bd-${verdict.mark}`} aria-hidden="true">{verdict.glyph}</span> : verdict.mark === 'book' ? <BookOpen size={14} className="mk-book" aria-hidden="true" /> : null}
+              <span><b dir="ltr">{verdict.san}</b> {t(VERDICT[verdict.mark])}</span>
+              {verdict.bestSan && <small>{t('Best was')} <b dir="ltr">{verdict.bestSan}</b></small>}
+            </span>
+          ) : <span dir="auto">{finished ? resultLine(game) : t('Game in progress')}</span>}
+        </div>
+        {analysis.status !== 'unavailable' && <div className="review-hbar"><EvalBar state={analysis} cp={evals?.[ply]?.cp} layout="horizontal" /></div>}
+        <EngineLines state={analysis} position={evals?.[ply]} fen={pos.fen} onRetry={retry} verdict={verdict} place="top" />
         {flippedView ? userBar : botBar}
-        <div className="play-board">
+        <div className="review-board-row">
+          <EvalBar state={analysis} cp={evals?.[ply]?.cp} whiteAtBottom={!flippedView} />
+        <div className="play-board" {...swipe}>
           {board.handle}
-          <Board fen={pos.fen} orientation={flippedView ? 'black' : 'white'} movable={false} lastMove={pos.last} label={t('Review of the game against {name}', { name: bot.name })} size="lg" sound={false} />
+          <Board fen={pos.fen} orientation={flippedView ? 'black' : 'white'} movable={false} lastMove={pos.last} arrows={arrows} badges={badges} label={t('Review of the game against {name}', { name: bot.name })} size="lg" sound={false} />
+        </div>
         </div>
         {flippedView ? botBar : userBar}
       </div>
 
       <aside className="play-panel is-playing review-panel">
+        <div className="review-bar">
+          <button type="button" className="review-back is-text" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />{t('All games')}</button>
+          <span className="review-bar-title"><Cpu size={16} aria-hidden="true" /> {t('Analysis')}</span>
+          {evals && <span className="review-bar-meta" dir="ltr">{t('depth')}={analysis.analysis.depth} | Stockfish</span>}
+        </div>
+        <EngineLines state={analysis} position={evals?.[ply]} fen={pos.fen} onRetry={retry} verdict={verdict} place="panel" />
         <header className="play-panel-head review-head">
-          <button type="button" className="review-back" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />{t('All games')}</button>
+          <button type="button" className="review-back is-text" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />{t('All games')}</button>
           <span className="play-panel-title">{finished ? resultLine(game) : t('Game in progress')}</span>
           <span className="play-opening" dir="ltr" title={opening || undefined}>{opening || t('Starting position')}</span>
           <span className="review-meta">
@@ -188,19 +388,24 @@ function Review({ game, bot, user, opening, notify, onBack }) {
             {game.timeClass && TIME_LABEL[game.timeClass] ? ` · ${t(`${TIME_LABEL[game.timeClass]} games`)}` : ''}
             {` · ${dateLabel(game.createdAt)}`}
           </span>
+          <span className="review-head-tools">
+            <button type="button" onClick={() => downloadPgn(game, bot, user)}><Download size={15} /> {t('Download PGN')}</button>
+            <button type="button" onClick={copy}><ClipboardCopy size={15} /> {t('Copy PGN')}</button>
+          </span>
         </header>
 
-        <ReviewMoves positions={positions} ply={ply} onPick={go} />
+        {evals && (
+          <div className="review-insights">
+            <Accuracy classified={classified} userColor={userColor} botName={bot.name} userName={userName} />
+            <EvalGraph positions={evals} classified={classified} ply={ply} onPick={go} />
+          </div>
+        )}
+
+        <ReviewMoves positions={positions} classified={classified} ply={ply} onPick={go} />
 
         <footer className="play-panel-foot">
-          <div className="review-nav" dir="ltr" role="group" aria-label={t('Move through the game')}>
-            <button type="button" onClick={() => go(0)} disabled={ply === 0} title={t('First move')} aria-label={t('First move')}><ChevronFirst size={19} /></button>
-            <button type="button" onClick={() => go(ply - 1)} disabled={ply === 0} title={t('Previous move')} aria-label={t('Previous move')}><ChevronLeft size={19} /></button>
-            <button type="button" onClick={() => go(ply + 1)} disabled={atEnd} title={t('Next move')} aria-label={t('Next move')}><ChevronRight size={19} /></button>
-            <button type="button" onClick={() => go(total)} disabled={atEnd} title={t('Last move')} aria-label={t('Last move')}><ChevronLast size={19} /></button>
-          </div>
+          {nav}
           <div className="play-tools">
-            <button onClick={() => setFlipped(!flipped)} title={t('Flip board')} aria-label={t('Flip board')}><FlipVertical2 size={16} /></button>
             <button onClick={() => downloadPgn(game, bot, user)} title={t('Download PGN')} aria-label={t('Download PGN')}><Download size={16} /></button>
             <button onClick={copy} title={t('Copy PGN')} aria-label={t('Copy PGN')}><ClipboardCopy size={16} /></button>
             <span className="play-tools-meta">{ply ? t('Move {n} of {total}', { n: Math.ceil(ply / 2), total: Math.ceil(total / 2) }) : t('Start')}</span>
@@ -211,17 +416,32 @@ function Review({ game, bot, user, opening, notify, onBack }) {
   );
 }
 
-function ReviewMoves({ positions, ply, onPick }) {
+function MoveMark({ mark }) {
+  if (!mark) return null;
+  const info = markInfo(mark);
+  if (mark === 'book') return <BookOpen size={12} className="mv-mark mk-book" aria-label={t(info.label)} />;
+  if (!info.badge) return null;
+  return <span className={`mv-badge bd-${mark}`} role="img" aria-label={t(info.label)} title={t(info.label)}>{info.glyph}</span>;
+}
+
+function ReviewMoves({ positions, classified, ply, onPick }) {
   const ref = useRef(null);
-  useEffect(() => { ref.current?.querySelector('.is-last')?.scrollIntoView({ block: 'nearest' }); }, [ply]);
+  useEffect(() => {
+    const list = ref.current, current = list?.querySelector('.is-last');
+    if (!list || !current) return;
+    // Keep the current move in the middle of the list without scrolling the page.
+    const row = current.closest('li');
+    list.scrollTo({ top: row.offsetTop - list.clientHeight / 2 + row.clientHeight / 2, behavior: 'smooth' });
+  }, [ply]);
   const rows = [];
   for (let i = 1; i < positions.length; i += 2) {
     const cell = j => (j < positions.length
-      ? <button type="button" className={`mv ${ply === j ? 'is-last' : ''}`} onClick={() => onPick(j)} aria-current={ply === j ? 'step' : undefined}>{positions[j].san}</button>
+      ? <button type="button" className={`mv ${ply === j ? 'is-last' : ''} ${classified[j - 1] ? `is-${classified[j - 1].mark}` : ''}`} onClick={() => onPick(j)} aria-current={ply === j ? 'step' : undefined}>
+          {positions[j].san}<MoveMark mark={classified[j - 1]?.mark} />
+        </button>
       : <span />);
-    rows.push(<li key={i}><span className="mv-n">{(i + 1) / 2}</span>{cell(i)}{cell(i + 1)}</li>);
+    rows.push(<li key={i}><span className="mv-n">{(i + 1) / 2}.</span>{cell(i)}{cell(i + 1)}</li>);
   }
   if (!rows.length) return <div className="play-moves is-empty"><p>{t('No moves were played in this game.')}</p></div>;
   return <ol className="play-moves review-moves" ref={ref} dir="ltr">{rows}</ol>;
 }
-

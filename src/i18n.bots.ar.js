@@ -46,7 +46,10 @@ export const AR_BOTS = {
   'Personal bots are not available right now.': 'البوتات الشخصية غير متاحة حاليًا.',
 
   // ---- access and subscription
-  'Cancel': 'إلغاء', 'Bot subscription': 'اشتراك البوتات', 'I have paid, send for confirmation': 'دفعت، أرسل للتأكيد', 'for {days} days': 'لمدة {days} يومًا',
+  'The analysis could not be made.': 'تعذّر إجراء التحليل.', 'Loading the analysis…': 'جارٍ تحميل التحليل…', 'Analysing the game… {n}%': 'جارٍ تحليل المباراة… {n}%', 'Try again': 'حاول مجددًا', 'Evaluation {score}': 'التقييم {score}', 'Best engine lines': 'أفضل خطوط المحرك', 'The game is over in this position.': 'انتهت المباراة في هذا الوضع.', 'Evaluation graph': 'رسم التقييم', 'Inaccuracies': 'عدم الدقة', 'Blunders': 'الأخطاء الفادحة', 'Accuracy': 'الدقة', 'Book': 'نظرية', 'Excellent': 'ممتاز',
+  'Brilliant': 'رائعة', 'Great move': 'نقلة عظيمة', 'is brilliant': 'نقلة رائعة', 'is a great move': 'نقلة عظيمة', 'is the best move': 'أفضل نقلة', 'is excellent': 'نقلة ممتازة', 'is good': 'نقلة جيدة', 'is a book move': 'نقلة نظرية', 'is an inaccuracy': 'عدم دقة', 'is a mistake': 'خطأ', 'is a blunder': 'خطأ فادح', 'Best was': 'الأفضل كان', 'Review the game': 'راجع المباراة',
+  'Analysis': 'التحليل', 'depth': 'العمق',
+  'Cancel': 'إلغاء', 'Stop sharing?': 'إيقاف المشاركة؟', 'The link stops working and everyone you shared it with loses access.': 'سيتوقف الرابط عن العمل ويفقد كل من شاركته معهم الوصول.', 'Delete {name}?': 'حذف {name}؟', 'All its analysis is removed. Your free game is not given back.': 'سيُحذف كل تحليله، ولن تُستعاد مباراتك المجانية.', 'Keep building': 'تابع البناء', 'OK': 'موافق', 'Bot subscription': 'اشتراك البوتات', 'I have paid, send for confirmation': 'دفعت، أرسل للتأكيد', 'for {days} days': 'لمدة {days} يومًا',
   'Unlimited games with your bot and with bots people share with you, plus bot updates.': 'مباريات غير محدودة مع بوتك ومع البوتات التي يشاركها الآخرون معك، إضافة إلى تحديث البوت.',
   'How to pay': 'طريقة الدفع', 'Contact us through Help and support to pay. We confirm your payment by hand, usually within a day.': 'تواصل معنا عبر المساعدة والدعم للدفع. نؤكد دفعتك يدويًا، عادةً خلال يوم.',
   'Payment reference': 'مرجع الدفع', 'e.g. the transfer number or your phone number': 'مثل: رقم التحويل أو رقم هاتفك',
@@ -85,7 +88,7 @@ export const AR_BOTS = {
   'This is your free game. After it, playing needs a subscription.': 'هذه مباراتك المجانية. بعدها يحتاج اللعب إلى اشتراك.', 'Your free game is used': 'استخدمت مباراتك المجانية',
   'Subscribe to keep playing: {price} for {days} days, unlimited games.': 'اشترك لمواصلة اللعب: {price} لمدة {days} يومًا، مباريات غير محدودة.',
   'Board against {name}': 'الرقعة ضد {name}', '{name} is thinking…': '{name} يفكّر…', 'Your move.': 'دورك.', 'Waiting for {name}…': 'في انتظار {name}…',
-  'Resign': 'استسلام', 'Resign this game?': 'الاستسلام في هذه المباراة؟', 'Done': 'تم', 'Flip board': 'اقلب الرقعة', 'See the board': 'اعرض الرقعة', 'That was your free game.': 'كانت هذه مباراتك المجانية.',
+  'Resign': 'استسلام', 'Resign this game?': 'الاستسلام في هذه المباراة؟', 'Keep playing': 'تابع اللعب', 'Done': 'تم', 'Flip board': 'اقلب الرقعة', 'See the board': 'اعرض الرقعة', 'That was your free game.': 'كانت هذه مباراتك المجانية.',
   'You won {how}.': 'فزت {how}.', 'You lost {how}.': 'خسرت {how}.', 'Draw {how}.': 'تعادل {how}.',
   'by checkmate': 'بكش مات', 'by resignation': 'بالاستسلام', 'by stalemate': 'بالطريق المسدود', 'by repetition': 'بالتكرار', 'insufficient material': 'لعدم كفاية القطع', 'by the 50-move rule': 'بقاعدة الخمسين نقلة',
   '{n} move against {name}.': 'نقلة واحدة ضد {name}.', '{n} moves against {name}.': '{n} نقلات ضد {name}.',

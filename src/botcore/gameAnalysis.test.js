@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyseMoves, MATE, reviewState } from './review.js';
+import { analyseMoves } from './gameAnalysis.js';
+import { MATE } from './uci.js';
 
 // A fake engine: +30 for whoever is to move, best move "e2e4"-style placeholder, records each call.
 function fakeEngines() {
@@ -23,6 +24,7 @@ test('scores are stored from White’s side, up to three lines each, PV cut to 8
   assert.equal(positions[1].lines[1].cp, -10);
   assert.equal(positions[0].lines[0].pv.length, 8);
   assert.ok(engines.calls.every(c => c.options.multipv === 3 && c.options.depth === 9));
+  assert.equal(positions[0].lines.length, 2, 'the fake engine gives two lines');
 });
 
 test('a checkmate position is scored without asking the engine', async () => {
@@ -39,10 +41,5 @@ test('progress is reported up to 100', async () => {
   await analyseMoves(fakeEngines(), ['e2e4', 'e7e5', 'g1f3'], { depth: 6, onProgress: p => seen.push(p) });
   assert.equal(seen.at(-1), 100);
   assert.deepEqual(seen, [...seen].sort((a, b) => a - b));
-});
-
-test('review state hides the analysis until it is done', () => {
-  assert.deepEqual(reviewState(null), { status: 'none', progress: 0 });
-  assert.deepEqual(reviewState({ status: 'running', progress: 40, analysis: null }), { status: 'running', progress: 40 });
-  assert.ok(reviewState({ status: 'done', progress: 100, analysis: { positions: [] } }).analysis);
+  assert.equal(seen.length, 4, 'once per position');
 });

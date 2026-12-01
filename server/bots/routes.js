@@ -6,15 +6,12 @@
  */
 import { randomBytes } from 'node:crypto';
 import { chargeMove, clockFor, liveClock } from '../../src/bots/clock.js';
-import { sleep, thinkMs } from './think.js';
 import { Chess } from 'chess.js';
-import { EnginePool } from './engine.js';
-import { chooseMove, applyUci } from './select.js';
-import { reviewState } from './review.js';
-import { wakeWorker } from '../lib/workerWake.js';
+import { applyUci } from '../../src/botcore/select.js';
+import { analysisProblem, reviewState, storeAnalysis } from './review.js';
 import { USERNAME_RE, gamesFromPgn } from './importers.js';
-import { playerNames } from './pgn.js';
-import { settings as analysisSettings } from './analysis.js';
+import { playerNames } from '../../src/botcore/pgn.js';
+import { buildProblem, gamesForBuild, ingestGames, settings as analysisSettings, storeBuild } from './analysis.js';
 import { normalizeCurrency } from '../../src/commerce/money.js';
 import { newReference, whatsappLink } from '../../src/commerce/whatsapp.js';
 import { DEFAULT_PLANS, normalizePlans, planLabel } from '../../src/bots/plans.js';
@@ -22,8 +19,6 @@ import { translate } from '../../src/i18n.js';
 import { paymentSettings } from '../lib/orders.js';
 import { normalizeAvatar } from '../../src/ui/avatar.js';
 
-let playEngines = null;
-const enginesForPlay = () => (playEngines ||= new EnginePool(Number(process.env.BOT_PLAY_ENGINES || 1), 'play'));
 
 const DEFAULT_SETTINGS = { enabled: true, plans: DEFAULT_PLANS.map(p => ({ ...p })), price: DEFAULT_PLANS[0].price, days: DEFAULT_PLANS[0].days, instructions: '' };
 const MAX_PGN = 5_000_000;
@@ -97,15 +92,22 @@ async function loadBot(db, id) {
   return (await db.query('SELECT * FROM bots WHERE id=$1', [id])).rows[0] || null;
 }
 
+/**
+ * Fetch a version's games in the background (network only, no analysis). The owner's browser then
+ * builds the bot. Failures are stored on the version.
+ */
+function startIngest(db, versionId) {
+  ingestGames(db, versionId).catch(error => console.error(`Fetching games for ${versionId} failed:`, error.message));
+}
+
 async function queueVersion(db, botId, source, uploadPgn = null) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
     const { rows: [{ next }] } = await client.query('SELECT COALESCE(MAX(version),0)+1 AS next FROM bot_versions WHERE bot_id=$1', [botId]);
     const { rows: [v] } = await client.query('INSERT INTO bot_versions(bot_id,version,source,upload_pgn) VALUES($1,$2,$3,$4) RETURNING id', [botId, next, source, uploadPgn]);
-    await client.query('INSERT INTO bot_jobs(version_id) VALUES($1)', [v.id]);
     await client.query('COMMIT');
-    wakeWorker(); // after the commit, so the worker can see the job
+    startIngest(db, v.id);
     return v.id;
   } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
 }
@@ -160,12 +162,16 @@ function ending(chess, userColor) {
   return null;
 }
 
-async function botReply(db, bot, row) {
-  const { rows: [version] } = await db.query("SELECT id,model,profile->'summary'->'ratings' AS ratings FROM bot_versions WHERE id=$1", [row.version_id]);
-  if (!version?.model) throw new Error('This bot is not ready yet.');
-  const engines = enginesForPlay();
-  if (engines.waiting.length > 20) throw Object.assign(new Error('The bots are very busy right now. Try your move again in a moment.'), { status: 503 });
-  return chooseMove({ db, engines, version, moves: row.moves, timeClass: row.time_class });
+/** A move's explanation as sent by the browser, kept small and of known types. */
+function cleanReason(r = {}) {
+  const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : null);
+  const int = v => (Number.isInteger(v) && Math.abs(v) < 1e6 ? v : null);
+  return {
+    sources: Array.isArray(r.sources) ? r.sources.slice(0, 6).map(v => str(v, 20)).filter(Boolean) : [],
+    seen: int(r.seen) ?? 0, similar: int(r.similar) ?? 0, trap: r.trap === true,
+    engineRank: int(r.engineRank), motifs: Array.isArray(r.motifs) ? r.motifs.slice(0, 10).map(v => str(v, 30)).filter(Boolean) : [],
+    probability: Math.max(0, Math.min(100, int(r.probability) ?? 0)), candidates: int(r.candidates) ?? 0, obvious: r.obvious === true, rating: int(r.rating),
+  };
 }
 
 export async function handleBotRoute(req, res, url, ctx) {
@@ -243,7 +249,7 @@ export async function handleBotRoute(req, res, url, ctx) {
     }
   }
 
-  if ((m = pathname.match(/^\/api\/bots\/([0-9a-f-]{36})(?:\/(versions|refresh|upload|share|games|leave|avatar))?$/i))) {
+  if ((m = pathname.match(/^\/api\/bots\/([0-9a-f-]{36})(?:\/(versions|refresh|upload|share|games|leave|avatar|brain))?$/i))) {
     const user = await requireUser(req, res); if (!user) return true;
     const bot = await loadBot(db, m[1]);
     if (!bot) { send(res, 404, { error: 'Bot not found.' }); return true; }
@@ -253,6 +259,14 @@ export async function handleBotRoute(req, res, url, ctx) {
     const manage = access.isOwner || access.isAdmin;
 
     if (method === 'GET' && !action) { send(res, 200, { ...(await botView(db, bot, { full: true })), access, shareToken: manage ? bot.share_token : undefined }); return true; }
+
+    // What a player's device needs to choose this bot's moves: the model and the player's history.
+    if (method === 'GET' && action === 'brain') {
+      if (!bot.active_version_id) { send(res, 409, { error: 'This bot is not ready yet.' }); return true; }
+      const { rows: [v] } = await db.query("SELECT id,model,profile->'summary'->'ratings' AS ratings FROM bot_versions WHERE id=$1", [bot.active_version_id]);
+      const { rows: history } = await db.query('SELECT game_id AS "gameId",pos_key AS "posKey",struct_key AS "structKey",material_key AS "materialKey",move_uci AS uci,cp_loss AS "cpLoss" FROM bot_decisions WHERE version_id=$1', [v.id]);
+      send(res, 200, { versionId: v.id, model: v.model, ratings: v.ratings || null, history }, { 'cache-control': 'private, max-age=86400' }); return true;
+    }
 
     if (method === 'PUT' && action === 'avatar') {
       if (!manage) { send(res, 403, { error: 'Only the bot’s creator can change it.' }); return true; }
@@ -282,7 +296,7 @@ export async function handleBotRoute(req, res, url, ctx) {
       if (!manage) { send(res, 403, { error: 'Only the bot’s creator can update it.' }); return true; }
       if (!access.isAdmin && !access.subscription) { send(res, 402, { error: 'Updating a bot needs an active subscription.' }); return true; }
       const latest = await latestVersion(db, bot.id);
-      if (latest && ['queued', 'analysing'].includes(latest.status)) { send(res, 409, { error: 'This bot is already being analysed.' }); return true; }
+      if (latest && ['queued', 'fetching', 'waiting', 'analysing'].includes(latest.status)) { send(res, 409, { error: 'This bot is already being built.' }); return true; }
       if (!access.isAdmin && latest && Date.now() - new Date(latest.createdAt).getTime() < REFRESH_COOLDOWN_HOURS * 3600e3) { send(res, 429, { error: 'A bot can be updated once a day. Try again tomorrow.' }); return true; }
       let pgn = null;
       if (action === 'refresh' && bot.source_platform === 'pgn') { send(res, 400, { error: 'This bot was built from a file. Upload a new PGN file instead.' }); return true; }
@@ -335,49 +349,81 @@ export async function handleBotRoute(req, res, url, ctx) {
           [bot.id, bot.active_version_id, user.id, color, timeClass, free, clock?.initial ?? null, clock?.increment ?? 0, clock ? new Date() : null]));
         await client.query('COMMIT');
       } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
-      if (color === 'b') {
-        const started = Date.now();
-        const move = await botReply(db, bot, row);
-        await sleep(Math.max(0, thinkMs({ timeClass, ply: 0, obvious: move.reason?.obvious }) - (Date.now() - started)));
-        // The clock starts for the learner once the bot's first move is on the board.
-        ({ rows: [row] } = await db.query('UPDATE bot_games SET moves=array_append(moves,$2),reasons=reasons || $3::jsonb,turn_started_at=CASE WHEN white_ms IS NULL THEN NULL ELSE clock_timestamp() END,updated_at=NOW() WHERE id=$1 RETURNING *', [row.id, move.uci, JSON.stringify([{ ply: 0, ...move.reason }])]));
-      }
+      // With Black, the bot (White) moves first: the player's browser chooses that move and sends it.
       send(res, 201, gameState(row)); return true;
     }
   }
 
-  // Game review: engine analysis of a finished game, made once by the worker. POST asks for it.
+  // Building a bot on the owner's device: the browser downloads the stored games, reports progress,
+  // and sends the finished build. `fetch` (re)starts fetching games for a version that needs them.
+  if ((m = pathname.match(/^\/api\/bot-versions\/([0-9a-f-]{36})\/(source|progress|result|fetch)$/i))) {
+    const user = await requireUser(req, res); if (!user) return true;
+    const { rows: [version] } = await db.query('SELECT v.id,v.status,v.bot_id,b.owner_id FROM bot_versions v JOIN bots b ON b.id=v.bot_id WHERE v.id=$1', [m[1]]);
+    if (!version || (version.owner_id !== user.id && user.role !== 'admin')) { send(res, 404, { error: 'Bot version not found.' }); return true; }
+    const action = m[2];
+    const building = ['waiting', 'analysing'].includes(version.status);
+    if (method === 'POST' && action === 'fetch') {
+      if (version.status !== 'queued') { send(res, 409, { error: 'The games are already fetched.' }); return true; }
+      startIngest(db, version.id);
+      send(res, 202, { status: 'fetching' }); return true;
+    }
+    if (method === 'GET' && action === 'source') {
+      if (!building) { send(res, 409, { error: 'This version is not waiting to be built.' }); return true; }
+      send(res, 200, { versionId: version.id, games: await gamesForBuild(db, version.id) }); return true;
+    }
+    if (method === 'POST' && action === 'progress') {
+      if (!building) { send(res, 409, { error: 'This version is not being built.' }); return true; }
+      const data = await body(req);
+      const stage = ['positions', 'engine', 'classifying', 'behaviour', 'model', 'validating', 'saving'].includes(data.stage) ? data.stage : 'engine';
+      const progress = Math.max(5, Math.min(99, Math.round(Number(data.progress) || 0)));
+      await db.query("UPDATE bot_versions SET status='analysing',stage=$2,progress=$3 WHERE id=$1", [version.id, stage, progress]);
+      send(res, 200, { ok: true }); return true;
+    }
+    if (method === 'POST' && action === 'result') {
+      if (!building) { send(res, 409, { error: 'This version is not being built.' }); return true; }
+      const result = await body(req, { max: 24_000_000 });
+      const { rows: games } = await db.query('SELECT id FROM bot_source_games WHERE version_id=$1', [version.id]);
+      const problem = buildProblem(result, new Set(games.map(g => g.id)));
+      if (problem) { send(res, 400, { error: problem }); return true; }
+      const passed = await storeBuild(db, version.id, { ...result, gameCount: games.length });
+      send(res, 200, { passed }); return true;
+    }
+    return false;
+  }
+
+  // Game review: the player's browser analyses a finished game and stores the result here once.
   if ((m = pathname.match(/^\/api\/bot-games\/([0-9a-f-]{36})\/analysis$/i)) && (method === 'GET' || method === 'POST')) {
     const user = await requireUser(req, res); if (!user) return true;
-    const { rows: [game] } = await db.query('SELECT id,status FROM bot_games WHERE id=$1 AND user_id=$2', [m[1], user.id]);
+    const { rows: [game] } = await db.query('SELECT id,status,moves FROM bot_games WHERE id=$1 AND user_id=$2', [m[1], user.id]);
     if (!game) { send(res, 404, { error: 'Game not found.' }); return true; }
     if (method === 'POST') {
       if (game.status !== 'finished') { send(res, 409, { error: 'Finish the game to review it.' }); return true; }
-      // Queue it once; a failed review can be asked for again.
-      await db.query(`INSERT INTO bot_game_reviews(game_id) VALUES($1)
-        ON CONFLICT (game_id) DO UPDATE SET status='queued',attempts=0,progress=0,error=NULL,created_at=NOW() WHERE bot_game_reviews.status='failed'`, [game.id]);
+      const { analysis } = await body(req);
+      const problem = analysisProblem(analysis, game.moves.length);
+      if (problem) { send(res, 400, { error: problem }); return true; }
+      await storeAnalysis(db, game.id, analysis);
     }
-    const { rows: [review] } = await db.query('SELECT status,progress,analysis FROM bot_game_reviews WHERE game_id=$1', [game.id]);
-    if (method === 'POST' && review?.status === 'queued') wakeWorker();
+    const { rows: [review] } = await db.query('SELECT status,analysis FROM bot_game_reviews WHERE game_id=$1', [game.id]);
     send(res, 200, reviewState(review)); return true;
   }
 
-  if ((m = pathname.match(/^\/api\/bot-games\/([0-9a-f-]{36})(?:\/(move|resign|undo|hint))?$/i))) {
+  // Playing: the server keeps the rules and the clocks; the bot's moves are chosen on the player's
+  // device (src/botcore/select.js) and sent with /bot. `move` is the player's own move.
+  if ((m = pathname.match(/^\/api\/bot-games\/([0-9a-f-]{36})(?:\/(move|bot|resign|undo))?$/i))) {
     const user = await requireUser(req, res); if (!user) return true;
     const action = m[2] || '';
     const client = await db.connect();
-    let deferred = null; // a bot reply shown after its thinking pause, once the connection is back in the pool
     try {
       await client.query('BEGIN');
       const { rows: [locked] } = await client.query('SELECT * FROM bot_games WHERE id=$1 AND user_id=$2 FOR UPDATE', [m[1], user.id]);
       if (!locked) { await client.query('ROLLBACK'); send(res, 404, { error: 'Game not found.' }); return true; }
       const row = await flagIfExpired(client, locked);
       if (method === 'GET' && !action) { await client.query('COMMIT'); send(res, 200, gameState(row)); return true; }
-      if (row !== locked) { await client.query('COMMIT'); send(res, 409, { error: 'Your time ran out.', game: gameState(row) }); return true; }
+      if (row !== locked) { await client.query('COMMIT'); send(res, 409, { error: row.result === 'win' ? 'The bot ran out of time.' : 'Your time ran out.', game: gameState(row) }); return true; }
       if (method !== 'POST' || !action) { await client.query('ROLLBACK'); return false; }
       if (row.status !== 'active') { await client.query('ROLLBACK'); send(res, 409, { error: 'This game is over.' }); return true; }
       if (action === 'undo') {
-        // take back the user's last move and the bot's reply to it
+        // take back the user's last move (and the bot's reply to it, when there is one)
         const userTurn = (row.moves.length % 2 === 0) === (row.user_color === 'w');
         const drop = userTurn ? 2 : 1;
         const keep = row.moves.length - drop;
@@ -386,14 +432,6 @@ export async function handleBotRoute(req, res, url, ctx) {
         const { rows: [next] } = await client.query('UPDATE bot_games SET moves=$2,reasons=$3::jsonb,turn_started_at=CASE WHEN white_ms IS NULL THEN NULL ELSE clock_timestamp() END,updated_at=NOW() WHERE id=$1 RETURNING *', [row.id, row.moves.slice(0, keep), JSON.stringify(row.reasons.filter(r => r.ply < keep))]);
         await client.query('COMMIT'); send(res, 200, gameState(next)); return true;
       }
-      if (action === 'hint') {
-        await client.query('ROLLBACK');
-        const chess = new Chess();
-        for (const uci of row.moves) applyUci(chess, uci);
-        if (chess.turn() !== row.user_color) { send(res, 409, { error: 'Wait for the bot to move.' }); return true; }
-        const [best] = await enginesForPlay().analyse(chess.fen(), { depth: 10, multipv: 1 });
-        send(res, 200, { from: best?.move?.slice(0, 2) || null, to: best?.move?.slice(2, 4) || null }); return true;
-      }
       if (action === 'resign') {
         const { rows: [done] } = await client.query("UPDATE bot_games SET status='finished',result='loss',ending='resigned',updated_at=NOW() WHERE id=$1 RETURNING *", [row.id]);
         await client.query('COMMIT'); send(res, 200, gameState(done)); return true;
@@ -401,47 +439,23 @@ export async function handleBotRoute(req, res, url, ctx) {
       const data = await body(req);
       const chess = new Chess();
       for (const uci of row.moves) applyUci(chess, uci);
-      if (chess.turn() !== row.user_color) { await client.query('ROLLBACK'); send(res, 409, { error: 'Wait for the bot to move.' }); return true; }
+      const mover = action === 'bot' ? (row.user_color === 'w' ? 'b' : 'w') : row.user_color;
+      if (chess.turn() !== mover) { await client.query('ROLLBACK'); send(res, 409, { error: action === 'bot' ? 'It is not the bot’s turn.' : 'Wait for the bot to move.' }); return true; }
       if (Number.isInteger(data.ply) && data.ply !== row.moves.length) { await client.query('ROLLBACK'); send(res, 409, { error: 'The game moved on. Reload to continue.' }); return true; }
       const played = applyUci(chess, String(data.uci || ''));
       if (!played) { await client.query('ROLLBACK'); send(res, 400, { error: 'That move is not legal.' }); return true; }
       const moves = [...row.moves, played.from + played.to + (played.promotion || '')];
-      let over = ending(chess, row.user_color), reasons = row.reasons;
-      // Timed game: charge the learner for their thinking time, then the bot for its own.
-      let times = row.white_ms == null ? null : chargeMove({ white: row.white_ms, black: row.black_ms, increment: row.increment_ms }, row.user_color, Date.now() - new Date(row.turn_started_at).getTime());
-      if (times?.flagged) { moves.pop(); over = { result: 'loss', ending: 'timeout' }; }
-      // Human pace: the reply appears after a short think. The pause is charged to the bot's clock and
-      // the learner's clock starts when the move appears; the lock is released before waiting.
-      let pause = 0;
-      if (!over) {
-        const bot = await loadBot(client, row.bot_id);
-        const thinking = Date.now();
-        const reply = await botReply(db, bot, { ...row, moves });
-        const computed = Date.now() - thinking;
-        const botSide = row.user_color === 'w' ? 'b' : 'w';
-        const remaining = times ? (botSide === 'w' ? times.white : times.black) : null;
-        pause = Math.max(0, thinkMs({ timeClass: row.time_class, ply: moves.length, obvious: reply.reason?.obvious, remainingMs: remaining }) - computed);
-        moves.push(reply.uci);
-        applyUci(chess, reply.uci);
-        reasons = [...reasons, { ply: moves.length - 1, ...reply.reason }];
-        over = ending(chess, row.user_color);
-        if (times) {
-          times = chargeMove({ ...times, increment: row.increment_ms }, botSide, computed + pause);
-          if (times.flagged && !over) over = { result: 'win', ending: 'timeout' };
-        }
-      }
-      const { rows: [next] } = await client.query('UPDATE bot_games SET moves=$2,reasons=$3::jsonb,status=$4,result=$5,ending=$6,white_ms=COALESCE($7,white_ms),black_ms=COALESCE($8,black_ms),turn_started_at=CASE WHEN white_ms IS NULL THEN NULL ELSE clock_timestamp() + make_interval(secs => $9::float / 1000) END,updated_at=NOW() WHERE id=$1 RETURNING *',
-        [row.id, moves, JSON.stringify(reasons), over ? 'finished' : 'active', over?.result || null, over?.ending || null, times?.white ?? null, times?.black ?? null, pause]);
+      let over = ending(chess, row.user_color);
+      const reasons = action === 'bot' ? [...row.reasons, { ply: moves.length - 1, ...cleanReason(data.reason) }] : row.reasons;
+      // Timed game: the mover pays for the time since their turn began (the bot's turn includes its
+      // thinking pause on the player's device).
+      const times = row.white_ms == null ? null : chargeMove({ white: row.white_ms, black: row.black_ms, increment: row.increment_ms }, mover, Date.now() - new Date(row.turn_started_at).getTime());
+      if (times?.flagged) { moves.pop(); reasons.length = row.reasons.length; over = { result: mover === row.user_color ? 'loss' : 'win', ending: 'timeout' }; }
+      const { rows: [next] } = await client.query('UPDATE bot_games SET moves=$2,reasons=$3::jsonb,status=$4,result=$5,ending=$6,white_ms=COALESCE($7,white_ms),black_ms=COALESCE($8,black_ms),turn_started_at=CASE WHEN white_ms IS NULL THEN NULL ELSE clock_timestamp() END,updated_at=NOW() WHERE id=$1 RETURNING *',
+        [row.id, moves, JSON.stringify(reasons), over ? 'finished' : 'active', over?.result || null, over?.ending || null, times?.white ?? null, times?.black ?? null]);
       await client.query('COMMIT');
-      deferred = { next, pause };
+      send(res, 200, gameState(next)); return true;
     } catch (error) { await client.query('ROLLBACK').catch(() => {}); if (error.status) { send(res, error.status, { error: error.message }); return true; } throw error; } finally { client.release(); }
-    if (deferred) {
-      if (deferred.pause) await sleep(deferred.pause);
-      const shown = gameState(deferred.next);
-      if (shown.clock) shown.clock.serverNow = new Date().toISOString();
-      send(res, 200, shown);
-    }
-    return true;
   }
 
   if (method === 'POST' && pathname === '/api/bot-subscription') {

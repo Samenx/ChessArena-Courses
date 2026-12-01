@@ -5,8 +5,8 @@ import { moveFacts, phaseOf, positionContext, posKey } from './chessFeatures.js'
 import { normalizeGame, playerNames, replayGame, splitPgn, timeClassOf } from './pgn.js';
 import { HistoryIndex } from './history.js';
 import { FEATURES, calibrateTemperature, choiceLikelihood, choiceProbs, expectedLoss, features, guardLimits, probabilities, qualify, train, winPct } from './model.js';
-import { classify, validate } from './analysis.js';
-import { parseInfo, scoreToCp } from './engine.js';
+import { classify, validate } from './build.js';
+import { parseInfo, scoreToCp } from './uci.js';
 
 const factsFor = (fen, san, prev) => { const c = new Chess(fen); const m = c.moves({ verbose: true }).find(x => x.san === san); return moveFacts(c, m, prev); };
 

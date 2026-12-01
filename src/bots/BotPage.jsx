@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, Check, Copy, Crown, FileUp, Link2, Lock, PenLine, RefreshCw, Share2, Trash2, Users } from 'lucide-react';
+import { Bell, Check, Copy, Cpu, Crown, FileUp, Link2, Lock, PenLine, RefreshCw, Share2, Trash2, Users } from 'lucide-react';
 import { minutesLeft } from './eta.js';
 import { playCompleteSound } from '../ui/sound.js';
 import { api, enc } from '../app/api.js';
@@ -15,6 +15,8 @@ import SubscribeDialog, { SubscribeButton } from './SubscribeDialog.jsx';
 import Avatar from '../ui/Avatar.jsx';
 import AvatarEditor from '../ui/AvatarEditor.jsx';
 import useConfirm from '../ui/useConfirm.jsx';
+import { buildOnThisDevice, buildingElsewhere, onBuild } from './builder.js';
+import { engineCount } from '../engine/pool.js';
 
 const STAGES = [
   ['fetching', 'Fetching the games'],
@@ -27,7 +29,8 @@ const STAGES = [
   ['saving', 'Saving the bot'],
 ];
 const PLATFORM = { lichess: 'Lichess', chesscom: 'Chess.com', pgn: 'PGN' };
-const building = bot => ['queued', 'analysing'].includes(bot?.latest?.status);
+const building = bot => ['queued', 'fetching', 'waiting', 'analysing'].includes(bot?.latest?.status);
+const needsDevice = bot => ['waiting', 'analysing'].includes(bot?.latest?.status);
 
 function readFile(file) {
   return new Promise((resolve, reject) => {
@@ -104,7 +107,7 @@ function CreateBot({ me, notify, onCreated }) {
         </div>
         <div className="bot-create-submit">
           <button className="btn btn-primary btn-lg" disabled={!ready || busy}>{busy ? t('Starting…') : t('Build my bot')}</button>
-          <p className="field-hint">{t('At least {n} standard games are needed. Building takes a while: usually 20 to 60 minutes. You can leave this page; the bot keeps building.', { n: me.minGames })}</p>
+          <p className="field-hint">{t('At least {n} standard games are needed. Your own device builds the bot: usually 5 to 15 minutes on a computer, longer on a phone. Keep the page open while it builds.', { n: me.minGames })}</p>
           <p className="field-hint bot-disclaimer">{t('Bots imitate the style in public games. They are not the real player, and we are not affiliated with the player, Lichess or Chess.com. A player who wants their bot removed can ask us through Help and support.')} <a href="/terms" target="_blank" rel="noopener">{t('Terms of Service')}</a></p>
         </div>
       </div>
@@ -114,18 +117,36 @@ function CreateBot({ me, notify, onCreated }) {
 
 const canNotify = () => typeof window !== 'undefined' && 'Notification' in window;
 
-function BuildProgress({ bot, onDelete, samples = [] }) {
+/** The build running on this page (src/bots/builder.js), as React state. */
+function useLocalBuild() {
+  const [state, setState] = useState(null);
+  useEffect(() => onBuild(next => setState(next ? { ...next } : null)), []);
+  return state;
+}
+
+function BuildProgress({ bot, onDelete, onRetry, isOwner, samples = [] }) {
   const v = bot.latest;
-  const current = STAGES.findIndex(([key]) => key === v.stage);
-  const eta = v.status === 'queued' ? null : minutesLeft(samples);
+  const local = useLocalBuild();
+  const here = local?.versionId === v.id ? local : null;
+  const stage = here ? here.stage : v.stage;
+  const progress = here ? here.progress : v.progress;
+  const current = STAGES.findIndex(([key]) => key === stage);
+  const eta = here ? minutesLeft(here.samples || []) : v.status === 'queued' ? null : minutesLeft(samples);
   const [permission, setPermission] = useState(() => (canNotify() ? Notification.permission : 'unsupported'));
+  let note;
+  if (here?.error) note = <p className="callout callout-bad" role="alert" dir="auto">{here.error} {isOwner && <button className="btn btn-sm" onClick={onRetry}>{t('Try again')}</button>}</p>;
+  else if (here) note = <p className="callout bot-device-note"><Cpu size={15} aria-hidden="true" /> {t('Your device is building this bot with {n} engines. Keep this page open; you can use other tabs and apps.', { n: engineCount() })}</p>;
+  else if (['queued', 'fetching'].includes(v.status)) note = <p className="muted small">{t('Fetching the games…')}</p>;
+  else if (isOwner && buildingElsewhere(v.id)) note = <p className="muted small">{t('This bot is being built in another tab of this browser.')}</p>;
+  else if (isOwner) note = <p className="muted small">{t('The bot is built on your device. Open this page to continue.')} <button className="btn btn-sm" onClick={onRetry}>{t('Continue building')}</button></p>;
+  else note = <p className="muted small">{t('The owner’s device is building this bot.')}</p>;
   return (
     <section className="panel bot-build" aria-live="polite">
       <div className="bot-build-head">
         <div><h2>{t('Building {name}', { name: bot.name })}</h2><p className="muted">{PLATFORM[bot.platform]} · <span dir="ltr">{bot.username}</span></p></div>
-        <b className="bot-build-pct">{v.progress}%</b>
+        <b className="bot-build-pct">{progress}%</b>
       </div>
-      <Progress value={v.progress} label={t('Building progress')} />
+      <Progress value={progress} label={t('Building progress')} />
       <ol className="bot-stages">
         {STAGES.map(([key, label], i) => (
           <li key={key} className={i < current ? 'is-done' : i === current ? 'is-now' : ''}>
@@ -133,10 +154,8 @@ function BuildProgress({ bot, onDelete, samples = [] }) {
           </li>
         ))}
       </ol>
-      <p className="muted small">
-        {v.status === 'queued' ? t('Waiting for a free analysis slot.') : t('You can leave this page. The bot keeps building.')}
-        {eta ? ` ${tn(eta, 'About {n} minute left.', 'About {n} minutes left.')}` : ''}
-      </p>
+      {note}
+      {eta && !here?.error ? <p className="muted small">{tn(eta, 'About {n} minute left.', 'About {n} minutes left.')}</p> : null}
       {permission === 'default' && (
         <button className="btn btn-sm" onClick={() => Notification.requestPermission().then(setPermission).catch(() => {})}><Bell size={14} /> {t('Notify me when it is ready')}</button>
       )}
@@ -321,6 +340,19 @@ export default function BotPage({ user, go, notify, shareToken, clearShareToken,
     return () => clearTimeout(timer.current);
   }, [me]);
 
+  // The owner's device builds the bot: start as soon as the games are fetched (once per page visit;
+  // a failure waits for "Try again"). Versions from before on-device builds fetch their games first.
+  const tried = useRef(new Set());
+  const startDeviceBuild = (bot, again = false) => {
+    const v = bot?.latest;
+    if (!v) return;
+    if (v.status === 'queued') { if (!tried.current.has(`fetch:${v.id}`)) { tried.current.add(`fetch:${v.id}`); api(`/api/bot-versions/${enc(v.id)}/fetch`, { method: 'POST' }).then(load).catch(() => {}); } return; }
+    if (!needsDevice(bot) || buildingElsewhere(v.id) || (tried.current.has(v.id) && !again)) return;
+    tried.current.add(v.id);
+    buildOnThisDevice(v.id).then(load).catch(() => load());
+  };
+  useEffect(() => { if (me?.bot) startDeviceBuild(me.bot); }, [me]);
+
   const head = <header className="page-head bot-page-head"><div><h1>{t('Chess bots')}</h1><p className="lede">{t('Play against a bot that learned one real player: their openings, habits, traps and mistakes.')}</p></div></header>;
   if (shareToken) return <div className="page bot-page">{head}<SharedLanding token={shareToken} user={user} go={go} notify={notify} onJoined={id => { clearShareToken(); setOpenId(id); load(); }} /></div>;
   if (!user) return <div className="page bot-page is-landing"><BotLanding settings={guestSettings} user={null} go={go} copy={copy} /></div>;
@@ -331,7 +363,7 @@ export default function BotPage({ user, go, notify, shareToken, clearShareToken,
 
   let body;
   if (opened && opened.active) body = <BotHome key={opened.id} bot={opened} me={me} user={user} notify={notify} reload={load} onSubscribe={() => setSubscribe(true)} onBack={() => setOpenId(null)} />;
-  else if (opened && building(opened)) body = <BuildProgress bot={opened} onDelete={opened === own ? del : null} samples={samples.current[opened.latest?.id] || []} />;
+  else if (opened && building(opened)) body = <BuildProgress bot={opened} isOwner={opened === own} onRetry={() => startDeviceBuild(opened, true)} onDelete={opened === own ? del : null} samples={samples.current[opened.latest?.id] || []} />;
   else if (opened && opened === own) body = (
     <section className="panel bot-failed">
       <h2>{t('The bot could not be built')}</h2>

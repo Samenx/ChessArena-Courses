@@ -8,7 +8,7 @@
  * before relying on them, and update LEGAL_UPDATED whenever the wording changes.
  */
 
-export const LEGAL_UPDATED = '2026-11-30';
+export const LEGAL_UPDATED = '2026-12-01';
 export const LEGAL_VIEWS = ['terms', 'privacy', 'refunds'];
 
 const en = {
@@ -39,7 +39,7 @@ const en = {
       ] },
       { heading: 'Content and copyright', paragraphs: [
         'Courses, text, diagrams and software on {brand} belong to us or to their authors. If you believe something on the site infringes your copyright, write to {contact} with the address of the page and proof of ownership, and we will review it and remove it where appropriate.',
-        'The site uses open-source software, including Stockfish (GPL-3.0) and chess.js (BSD-2-Clause). Their licences apply to that software.',
+        'The site uses open-source software, including Stockfish (GPL-3.0), which runs in your browser to analyse games and play the bots, and chess.js (BSD-2-Clause). Their licences apply to that software. Stockfish’s licence is at /engine/sf19/COPYING.txt and its source code at https://github.com/nmrugg/stockfish.js (version 19.0.1) and https://github.com/official-stockfish/Stockfish.',
       ] },
       { heading: 'Availability and liability', paragraphs: [
         'We work to keep the site available and correct, but it is provided “as is”. We may change or stop features, and occasional interruptions happen.',
@@ -137,7 +137,7 @@ const ar = {
       ] },
       { heading: 'المحتوى وحقوق النشر', paragraphs: [
         'الدورات والنصوص والرسوم والبرمجيات على {brand} ملك لنا أو لمؤلفيها. إن رأيت أن شيئًا على الموقع يعتدي على حقوقك، فراسلنا على {contact} مع رابط الصفحة وإثبات الملكية، وسنراجعه ونحذفه عند الاقتضاء.',
-        'يستخدم الموقع برمجيات مفتوحة المصدر منها Stockfish (رخصة GPL-3.0) وchess.js (رخصة BSD-2-Clause)، وتسري تراخيصها على تلك البرمجيات.',
+        'يستخدم الموقع برمجيات مفتوحة المصدر منها Stockfish (رخصة GPL-3.0) الذي يعمل في متصفحك لتحليل المباريات وتشغيل الروبوتات، وchess.js (رخصة BSD-2-Clause)، وتسري تراخيصها على تلك البرمجيات. رخصة Stockfish متاحة على /engine/sf19/COPYING.txt وشيفرته المصدرية على https://github.com/nmrugg/stockfish.js (الإصدار 19.0.1) وhttps://github.com/official-stockfish/Stockfish.',
       ] },
       { heading: 'التوفر والمسؤولية', paragraphs: [
         'نعمل على إبقاء الموقع متاحًا وصحيحًا، لكنه يُقدَّم «كما هو». قد نغيّر الميزات أو نوقفها، وقد تحدث انقطاعات أحيانًا.',

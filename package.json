@@ -4,16 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k \"node --watch server/index.js\" \"node --watch server/bots/worker.js\" \"vite --host 0.0.0.0\"",
+    "dev": "concurrently -k \"node --watch server/index.js\" \"vite --host 0.0.0.0\"",
     "build": "vite build",
     "test": "node --test",
     "preview": "vite preview",
     "api": "node server/index.js",
     "db:migrate": "node db/migrate.js",
     "start": "node server/index.js",
-    "start:prod": "node server/start.js",
+    "start:prod": "node server/index.js",
     "db:setup": "node db/setup.js",
-    "bots:worker": "node server/bots/worker.js",
     "bots:selftest": "node server/bots/selftest.js",
     "test:integration": "node --test server/integration.test.js",
     "db:backup": "node scripts/backup.js"

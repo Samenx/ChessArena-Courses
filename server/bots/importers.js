@@ -2,7 +2,7 @@
  * Retrieve a player's latest standard games from Lichess or Chess.com and normalize them.
  * Requests are sequential (both platforms ask for that) and time out instead of hanging a job.
  */
-import { normalizeGame, splitPgn } from './pgn.js';
+import { normalizeGame, splitPgn } from '../../src/botcore/pgn.js';
 
 export const USERNAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{1,29}$/;
 

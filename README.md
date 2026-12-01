@@ -42,13 +42,16 @@ Set `PAYMENTS_MODE=beta` only for local testing. Beta checkout creates `test_pai
 
 Learners can build a bot that imitates one real player from their latest 200 standard games (Lichess, Chess.com or a PGN file). Each account can create one bot. Everyone gets one free game with their own bot and one with each bot shared with them. After that, playing needs a subscription. Learners pay manually and an admin confirms the payment in **Studio → Chess bots**, where the price, length and payment instructions are set.
 
-Bots are built by a separate worker so long analysis never slows the site:
+All chess analysis runs on the visitor's own device, never on the server: Stockfish 19 (the "lite",
+single-threaded WebAssembly build from the `stockfish` npm package) runs in Web Workers, one per spare
+CPU core (`src/engine/pool.js`). That covers building a bot (`src/botcore/build.js`, driven by
+`src/bots/builder.js`), the bot's moves in a game (`src/botcore/select.js`), hints, and game reviews
+(`src/botcore/gameAnalysis.js`). The server only fetches games from Lichess / Chess.com, checks and stores
+results, and keeps the rules and clocks of every game, so it stays light however many people build bots.
 
-```sh
-npm run bots:worker      # `npm run dev` starts it too
-```
-
-On the server, install a native Stockfish and set `STOCKFISH_PATH` (see `.env.example`). Without it the slower WebAssembly build from the `stockfish` npm package is used. Running Stockfish on your own server is fine under its GPL licence. Shipping it to browsers would require offering its source.
+The engine files are served from `node_modules/stockfish/bin` at `/engine/sf19/`, with Stockfish's GPL
+licence at `/engine/sf19/COPYING.txt`; the Terms page links to the engine's source code, as the GPL
+requires when the engine is sent to browsers.
 
 How a bot decides: candidates come from Stockfish (MultiPV), the player's moves in the same and similar positions, and forcing tactical ideas. Any move Stockfish did not list is evaluated separately (`searchmoves`), so a player's favourite dubious line is scored, never discarded. A per-player model trained on the player's own decisions then picks the move. Its temperature is calibrated so the bot's mistake rate matches the player's. Each version is tested on the player's most recent games, which are held out from training, and only replaces the active version if it predicts the player better than plain Stockfish.
 

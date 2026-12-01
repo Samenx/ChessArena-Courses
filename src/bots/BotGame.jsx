@@ -7,6 +7,18 @@ import Avatar from '../ui/Avatar.jsx';
 import { formatMoney } from '../commerce/money.js';
 import { t, tn } from '../i18n.js';
 import { CLOCK_PRESETS, formatClock, liveClock } from './clock.js';
+import { chooseMove, historyIndex } from '../botcore/select.js';
+import { sleep, thinkMs } from '../botcore/think.js';
+import { playEngines } from '../engine/pool.js';
+
+/** What the device needs to play a bot (model + the player's history), loaded once per bot version. */
+const brains = new Map();
+function brainFor(botId) {
+  if (!brains.has(botId)) {
+    brains.set(botId, api(`/api/bots/${enc(botId)}/brain`).then(b => ({ ...b, index: historyIndex(b.history) })).catch(error => { brains.delete(botId); throw error; }));
+  }
+  return brains.get(botId);
+}
 
 export const TIME_LABEL = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapid', classical: 'Classical', daily: 'Daily' };
 export const TIME_ICON = { bullet: Rocket, blitz: Zap, rapid: Timer, classical: Hourglass, daily: Gauge };
@@ -185,15 +197,51 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
       .finally(() => setPending(null));
     return true;
   };
+  // The bot's turn: this device chooses its move (src/botcore/select.js), waits a human-like pause,
+  // and sends it. The server checks it is legal and charges the bot's clock for the real time taken.
+  const botTurnFor = useRef(null);
+  useEffect(() => {
+    if (!game || game.status !== 'active' || pending) return;
+    if (new Chess(game.fen).turn() === game.userColor) return;
+    const key = `${game.id}:${game.moves.length}`;
+    if (botTurnFor.current === key) return;
+    botTurnFor.current = key;
+    const started = Date.now();
+    (async () => {
+      const brain = await brainFor(bot.id);
+      const reply = await chooseMove({ engines: playEngines(), version: { model: brain.model, ratings: brain.ratings }, history: brain.index, moves: game.moves, timeClass: game.timeClass });
+      if (!reply) return;
+      const botSide = game.userColor === 'w' ? 'black' : 'white';
+      const remaining = game.clock ? liveClock(game.clock, game.userColor === 'w' ? 'b' : 'w', Date.now() + skew)[botSide] : null;
+      await sleep(Math.max(0, thinkMs({ timeClass: game.timeClass, ply: game.moves.length, obvious: reply.reason?.obvious, remainingMs: remaining }) - (Date.now() - started)));
+      if (botTurnFor.current !== key) return; // a take-back or a new game happened meanwhile
+      const next = await api(`/api/bot-games/${enc(game.id)}/bot`, { method: 'POST', body: { uci: reply.uci, ply: game.moves.length, reason: reply.reason } });
+      if (botTurnFor.current !== key) return;
+      setGame(next.status === 'finished' ? { ...next, keep: true } : next);
+      if (next.status === 'finished') onFinished?.();
+    })().catch(error => {
+      botTurnFor.current = null;
+      if (error.status === 409) refreshGame();
+      else notify(error.message || t('The bot could not move. Check your connection and try again.'));
+    });
+  }, [game, pending]);
+
   const refreshGame = () => api(`/api/bot-games/${enc(game.id)}`).then(next => { setGame(next.status === 'finished' ? { ...next, keep: true } : next); if (next.status === 'finished') onFinished?.(); }).catch(() => {});
   const [confirmResign, setConfirmResign] = useState(false);
   useEffect(() => setConfirmResign(false), [game?.id, game?.status]);
   const resign = async () => {
     setConfirmResign(false);
+    botTurnFor.current = null;
     try { setGame({ ...(await api(`/api/bot-games/${enc(game.id)}/resign`, { method: 'POST' })), keep: true }); onFinished?.(); } catch (e) { notify(e.message); }
   };
-  const undo = async () => { try { setGame(await api(`/api/bot-games/${enc(game.id)}/undo`, { method: 'POST' })); setHint(null); } catch (e) { notify(e.message); } };
-  const askHint = async () => { try { const h = await api(`/api/bot-games/${enc(game.id)}/hint`, { method: 'POST' }); if (h.from) setHint(h); } catch (e) { notify(e.message); } };
+  const undo = async () => { botTurnFor.current = null; try { setGame(await api(`/api/bot-games/${enc(game.id)}/undo`, { method: 'POST' })); setHint(null); } catch (e) { notify(e.message); } };
+  // Hints come from this device's engine too.
+  const askHint = async () => {
+    try {
+      const [best] = await playEngines().analyse(game.fen, { depth: 12, multipv: 1 });
+      if (best?.move) setHint({ from: best.move.slice(0, 2), to: best.move.slice(2, 4) });
+    } catch (e) { notify(e.message); }
+  };
   const download = () => {
     const blob = new Blob([pgnOf(game, bot, user?.name || t('You'))], { type: 'application/x-chess-pgn' });
     const a = document.createElement('a');

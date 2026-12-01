@@ -8,6 +8,8 @@ import { EmptyState } from '../ui/common.jsx';
 import { t, tn } from '../i18n.js';
 import { dateLabel } from './format.js';
 import { classifyMoves, formatEval, isMate, lineToSan, markInfo, summary, winChance } from './review.js';
+import { analyseMoves } from '../botcore/gameAnalysis.js';
+import { enginePool } from '../engine/pool.js';
 import { loadOpenings, material, openingOf, pgnOf, PlayerBar, resultLine, TIME_ICON, TIME_LABEL, useBoardSize } from './BotGame.jsx';
 
 const ENDED = { checkmate: 'Checkmate', resigned: 'Resignation', stalemate: 'Stalemate', repetition: 'Repetition', insufficient: 'Insufficient material', fifty: '50-move rule' };
@@ -123,26 +125,30 @@ export default function BotGames({ bot, user, notify, onContinue, initialOpenId 
   );
 }
 
-/** The engine analysis of a finished game: asks the worker for it once, then follows its progress. */
+/**
+ * The engine analysis of a finished game. A saved one opens instantly; otherwise this device analyses
+ * the game (all its engines in parallel) and saves the result for next time and other devices.
+ */
 function useAnalysis(game) {
   const [state, setState] = useState({ status: 'loading', progress: 0 });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (game.status !== 'finished') { setState({ status: 'unavailable', progress: 0 }); return undefined; }
-    let stopped = false, timer = null;
+    const controller = new AbortController();
     const url = `/api/bot-games/${enc(game.id)}/analysis`;
-    const follow = async first => {
-      try {
-        let next = await api(url, first ? { method: 'POST' } : undefined);
-        if (stopped) return;
-        setState(next);
-        if (next.status === 'queued' || next.status === 'running') timer = setTimeout(() => follow(false), 2000);
-      } catch { if (!stopped) setState({ status: 'failed', progress: 0 }); }
-    };
-    follow(true);
-    return () => { stopped = true; clearTimeout(timer); };
+    (async () => {
+      const saved = await api(url).catch(() => null);
+      if (controller.signal.aborted) return;
+      if (saved?.status === 'done') { setState(saved); return; }
+      setState({ status: 'running', progress: 0 });
+      const analysis = await analyseMoves(enginePool(), game.moves, { signal: controller.signal, onProgress: progress => setState({ status: 'running', progress }) });
+      if (controller.signal.aborted) return;
+      setState({ status: 'done', analysis });
+      api(url, { method: 'POST', body: { analysis } }).catch(() => { /* shown anyway; saved next time */ });
+    })().catch(() => { if (!controller.signal.aborted) setState({ status: 'failed', progress: 0 }); });
+    return () => controller.abort();
   }, [game.id, game.status, attempt]);
-  return [state, () => { setState({ status: 'queued', progress: 0 }); setAttempt(n => n + 1); }];
+  return [state, () => { setState({ status: 'running', progress: 0 }); setAttempt(n => n + 1); }];
 }
 
 const VERDICT = { brilliant: 'is brilliant', great: 'is a great move', best: 'is the best move', excellent: 'is excellent', good: 'is good', book: 'is a book move', inaccuracy: 'is an inaccuracy', mistake: 'is a mistake', blunder: 'is a blunder' };

@@ -1,4 +1,5 @@
-# Single-server deployment: PostgreSQL, the API (serves the site), the bot worker and Caddy (HTTPS).
+# Single-server deployment: PostgreSQL, the API (serves the site) and Caddy (HTTPS).
+# Chess analysis (bot building, bot moves, hints, reviews) runs in the visitors' browsers.
 #   cp .env.example .env   # set DOMAIN, APP_URL, POSTGRES_PASSWORD, ADMIN_EMAIL, ADMIN_PASSWORD, SMTP_URL ...
 #   docker compose up -d --build
 #   docker compose run --rm api node db/setup.js   # first run: schema, sample courses, admin
@@ -33,17 +34,6 @@ services:
       - "127.0.0.1:3001:3001"
     volumes:
       - uploads:/data/uploads
-    depends_on:
-      db:
-        condition: service_healthy
-    restart: unless-stopped
-
-  worker:
-    build: .
-    command: ["node", "server/bots/worker.js"]
-    env_file: .env
-    environment:
-      DATABASE_URL: postgresql://chessarena:${POSTGRES_PASSWORD:-change-me}@db:5432/chessboard_press
     depends_on:
       db:
         condition: service_healthy

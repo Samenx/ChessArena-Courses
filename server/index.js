@@ -61,6 +61,13 @@ import { handlePaymentRoute } from './routes/payments.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { port, host } = listenAddress();
 const mediaDir = path.resolve(root, process.env.MEDIA_DIR || 'uploads');
+const stockfishDir = path.join(root, 'node_modules', 'stockfish', 'bin');
+const ENGINE_FILES = {
+  'stockfish-19-lite-single.js': { name: 'stockfish-19-lite-single.js', type: 'text/javascript; charset=utf-8' },
+  'stockfish-19-lite-single.wasm': { name: 'stockfish-19-lite-single.wasm', type: 'application/wasm' },
+  // Stockfish is GPL-3.0: its licence travels with it.
+  'COPYING.txt': { name: '../Copying.txt', type: 'text/plain; charset=utf-8' },
+};
 const mediaUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 },
@@ -154,6 +161,20 @@ async function handleRequest(req, res) {
         return send(res, 500, { error: 'Could not save the media file.' });
       }
     });
+  }
+  // The chess engine the browser runs (bots, hints, reviews). Only these two files, cached for a year:
+  // the path carries the Stockfish version, so a new version gets a new address.
+  if (req.method === 'GET' && url.pathname.startsWith('/engine/sf19/')) {
+    const file = ENGINE_FILES[url.pathname.slice('/engine/sf19/'.length)];
+    if (!file) { res.writeHead(404); return res.end('Not found'); }
+    try {
+      const data = await fs.readFile(path.join(stockfishDir, file.name));
+      res.writeHead(200, { 'content-type': file.type, 'cache-control': 'public, max-age=31536000, immutable', 'cross-origin-resource-policy': 'same-origin' });
+      return res.end(data);
+    } catch {
+      res.writeHead(404);
+      return res.end('Engine not installed');
+    }
   }
   if (url.pathname.startsWith('/api/')) return api(req, res, url);
   if (url.pathname.startsWith('/media/')) {

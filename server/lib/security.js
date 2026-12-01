@@ -18,12 +18,16 @@ export const RULES = [
   { method: 'POST', path: '/api/events', limit: 240, windowMs: MINUTE, max: 10_000 },
   // Uploads (admins only) may be up to 25 MB; multipart framing adds a little.
   { method: 'POST', path: '/api/media', limit: 60, windowMs: 10 * MINUTE, max: 26 * 1024 * 1024 },
+  // A finished bot build, analysed on the owner's device (decisions for every game).
+  { method: 'POST', path: /^\/api\/bot-versions\/[0-9a-f-]{36}\/result$/i, limit: 20, windowMs: HOUR, max: 24_000_000 },
+  // Build progress reports while a device analyses.
+  { method: 'POST', path: /^\/api\/bot-versions\/[0-9a-f-]{36}\/progress$/i, limit: 400, windowMs: HOUR, max: 2_000 },
 ];
 /** Every other API request: a generous ceiling that only stops floods. */
 export const DEFAULT_RULE = { limit: 600, windowMs: MINUTE, max: 6_000_000 };
 
 export function ruleFor(method, pathname) {
-  return RULES.find(rule => rule.method === method && rule.path === pathname) || null;
+  return RULES.find(rule => rule.method === method && (rule.path instanceof RegExp ? rule.path.test(pathname) : rule.path === pathname)) || null;
 }
 
 /** Fixed-window counter keyed by an arbitrary string. `now` is injectable for tests. */

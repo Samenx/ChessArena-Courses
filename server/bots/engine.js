@@ -6,6 +6,9 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { goCommand, isMateScore, linesFrom, parseInfo, scoreToCp } from '../../src/botcore/uci.js';
+
+export { isMateScore, parseInfo, scoreToCp };
 
 const require = createRequire(import.meta.url);
 
@@ -15,24 +18,6 @@ export function engineCommand() {
   return { cmd: process.execPath, args: [path.join(dir, 'bin', process.env.STOCKFISH_NPM_BUILD || 'stockfish-19-single.js')] };
 }
 
-const MATE = 100000;
-/** A UCI score as centipawns for the side to move. Mates become ±(100000 − distance). */
-export function scoreToCp(kind, value) {
-  if (kind === 'mate') return value > 0 ? MATE - value : -MATE - value;
-  return value;
-}
-export const isMateScore = cp => Math.abs(cp) > MATE - 1000;
-
-/** Parse one `info` line into { multipv, depth, cp, pv } or null. */
-export function parseInfo(line) {
-  if (!line.startsWith('info ') || !line.includes(' pv ')) return null;
-  const depth = Number(/ depth (\d+)/.exec(line)?.[1]);
-  const score = / score (cp|mate) (-?\d+)/.exec(line);
-  if (!score || / (lowerbound|upperbound)/.test(line)) return null;
-  const multipv = Number(/ multipv (\d+)/.exec(line)?.[1] || 1);
-  const pv = line.slice(line.indexOf(' pv ') + 4).trim().split(/\s+/);
-  return { multipv, depth, cp: scoreToCp(score[1], Number(score[2])), pv };
-}
 
 class Engine {
   constructor(name) { this.name = name; this.proc = null; this.buffer = ''; this.listeners = new Set(); this.multipv = 1; }
@@ -91,15 +76,13 @@ class Engine {
     }
     this.send(`position fen ${fen}`);
     const lines = new Map();
-    const go = `go ${movetime ? `movetime ${movetime}` : `depth ${depth}`}${searchmoves ? ` searchmoves ${searchmoves.join(' ')}` : ''}`;
+    const go = goCommand({ depth, movetime, searchmoves });
     let best = '';
     await this.waitFor(go, l => { if (l.startsWith('bestmove')) { best = l.split(' ')[1]; return true; } return false; }, Number(process.env.BOT_ENGINE_TIMEOUT_MS || 60000), line => {
       const info = parseInfo(line);
       if (info) lines.set(info.multipv, info);
     });
-    const result = [...lines.values()].sort((a, b) => a.multipv - b.multipv).map(l => ({ move: l.pv[0], cp: l.cp, pv: l.pv.slice(0, 8) }));
-    if (!result.length && best && best !== '(none)') result.push({ move: best, cp: 0, pv: [best] });
-    return result;
+    return linesFrom(lines, best);
   }
 
   stop() { try { this.send('quit'); this.proc?.kill(); } catch { /* already gone */ } }

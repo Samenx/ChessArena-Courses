@@ -11,32 +11,25 @@ import { HistoryIndex } from './history.js';
 import { choiceProbs, features, sample, weightsFromNames } from './model.js';
 import { obviousIndex, strengthFor } from './strength.js';
 
-const histories = new Map();
-const HISTORY_CACHE = 20;
-
-/** The player's decisions for a version (all of them: validation is over by the time it plays). */
-export async function historyFor(db, versionId) {
-  if (histories.has(versionId)) return histories.get(versionId);
-  const { rows } = await db.query('SELECT game_id AS "gameId",pos_key AS "posKey",struct_key AS "structKey",material_key AS "materialKey",move_uci AS uci,cp_loss AS "cpLoss" FROM bot_decisions WHERE version_id=$1', [versionId]);
-  const index = new HistoryIndex(rows);
-  histories.set(versionId, index);
-  if (histories.size > HISTORY_CACHE) histories.delete(histories.keys().next().value);
-  return index;
-}
+/**
+ * The player's decisions as a lookup index. `rows` are { gameId, posKey, structKey, materialKey, uci, cpLoss }
+ * (all of them: validation is over by the time the bot plays). Built once per bot and kept by the caller.
+ */
+export const historyIndex = rows => new HistoryIndex(rows);
 
 /**
- * Choose the bot's move. `moves` is the game so far in UCI from the standard start.
- * Returns { uci, san, reason } or null when the game is over.
+ * Choose the bot's move. `moves` is the game so far in UCI from the standard start; `history` is a
+ * historyIndex for the bot's version. Returns { uci, san, reason } or null when the game is over.
+ * Pure apart from the engine: runs on the player's device.
  */
-export async function chooseMove({ db, engines, version, moves, timeClass, random = Math.random }) {
+export async function chooseMove({ engines, version, history, moves, timeClass, random = Math.random }) {
   const chess = new Chess();
   let previous = null;
   for (const uci of moves) previous = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
   if (chess.isGameOver()) return null;
   const fen = chess.fen(), ply = moves.length;
   const model = version.model;
-  const history = await historyFor(db, version.id);
-  const { candidates } = await evaluateCandidates({ fen, ply, previous, engines, db, history, depth: model.depth, multipv: model.multipv });
+  const { candidates } = await evaluateCandidates({ fen, ply, previous, engines, history, depth: model.depth, multipv: model.multipv });
   const ctx = positionContext(new Chess(fen), ply);
   const weights = weightsFromNames(model.weights);
   const temperature = model.temperatures?.[timeClass] || model.temperatures?.all || 1;

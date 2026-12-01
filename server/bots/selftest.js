@@ -13,9 +13,9 @@
 import pg from 'pg';
 import { Chess } from 'chess.js';
 import { EnginePool } from './engine.js';
-import { buildVersion } from './analysis.js';
-import { finishVersion } from './worker.js';
-import { chooseMove } from './select.js';
+import { gamesForBuild, ingestGames, storeBuild } from './analysis.js';
+import { runBuild } from '../../src/botcore/build.js';
+import { chooseMove as choose, historyIndex } from '../../src/botcore/select.js';
 import { runMigrations } from '../../db/migrate.js';
 
 const url = process.env.BOT_SELFTEST_DATABASE_URL;
@@ -72,13 +72,17 @@ async function main() {
   for (let i = 0; i < GAMES; i++) pgns.push(await syntheticGame(i));
   const { rows: [user] } = await db.query("INSERT INTO users(display_name,email,password_salt,password_hash) VALUES('Selftest','selftest-' || gen_random_uuid() || '@local','x','x') RETURNING id");
   const { rows: [bot] } = await db.query("INSERT INTO bots(owner_id,name,source_platform,source_username) VALUES($1,'Jerome','pgn','Jerome') RETURNING id", [user.id]);
-  const { rows: [version] } = await db.query("INSERT INTO bot_versions(bot_id,version,source,upload_pgn) VALUES($1,1,'import',$2) RETURNING id", [bot.id, pgns.join('\n\n')]);
-  console.log('Building the bot...');
+  const { rows: [version] } = await db.query("INSERT INTO bot_versions(bot_id,version,source,upload_pgn) VALUES($1,1,'upload',$2) RETURNING id", [bot.id, pgns.join('\n\n')]);
+  console.log('Building the bot (the same pipeline the browser runs)...');
   const started = Date.now();
-  const result = await buildVersion(db, engines, version.id, { log: m => console.log('  ' + m) });
-  await finishVersion(db, version.id, result);
+  await ingestGames(db, version.id);
+  const result = await runBuild({ games: await gamesForBuild(db, version.id), engines, onProgress: (stage, p) => { if (stage !== 'engine') console.log(`  ${stage} ${Math.round(p)}%`); } });
+  await storeBuild(db, version.id, result);
   console.log(`Built in ${Math.round((Date.now() - started) / 1000)} s\n`);
   const { rows: [active] } = await db.query('SELECT * FROM bot_versions WHERE id=$1', [version.id]);
+  const { rows: historyRows } = await db.query('SELECT game_id AS "gameId",pos_key AS "posKey",struct_key AS "structKey",material_key AS "materialKey",move_uci AS uci,cp_loss AS "cpLoss" FROM bot_decisions WHERE version_id=$1', [version.id]);
+  const history = historyIndex(historyRows);
+  const chooseMove = options => choose({ ...options, history });
 
   let passed = true;
   const v = result.validation, p = result.profile;

@@ -26,9 +26,6 @@ jobs:
     needs: tests
     runs-on: ubuntu-latest
     environment: production
-    env:
-      STOCKFISH_URL: https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
-      STOCKFISH_SHA256: 9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,19 +38,8 @@ jobs:
       - name: Keep production dependencies only
         run: npm prune --omit=dev
 
-      - name: Add native Stockfish (checksum verified)
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/sf.tar.gz" "$STOCKFISH_URL"
-          echo "$STOCKFISH_SHA256  $RUNNER_TEMP/sf.tar.gz" | sha256sum -c -
-          mkdir -p "$RUNNER_TEMP/sf" bin
-          tar xzf "$RUNNER_TEMP/sf.tar.gz" -C "$RUNNER_TEMP/sf"
-          cp "$RUNNER_TEMP/sf/stockfish/stockfish-linux-x86-64-universal" bin/stockfish
-          cp "$RUNNER_TEMP/sf/stockfish/Copying.txt" bin/STOCKFISH-COPYING.txt
-          chmod 755 bin/stockfish
-          printf 'uci\nquit\n' | ./bin/stockfish | grep -q uciok
-
       - name: Package
-        run: zip -qry release.zip package.json package-lock.json server db src public dist node_modules bin
+        run: zip -qry release.zip package.json package-lock.json server db src public dist node_modules
 
       - name: Check the Azure settings
         id: azure

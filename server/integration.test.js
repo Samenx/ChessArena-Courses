@@ -220,7 +220,7 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     assert.equal((await call('DELETE', `/api/books/${freeId}`, { cookie: admin })).status, 200);
   });
 
-  await t.test('game review: only the player can ask, only for a finished game, queued once', async () => {
+  await t.test('game review: the player’s device sends the analysis; the server checks and stores it', async () => {
     const pg = (await import('pg')).default;
     const db = new pg.Pool({ connectionString: DB });
     try {
@@ -229,16 +229,68 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
       const { rows: [done] } = await db.query("INSERT INTO bot_games(bot_id,user_id,user_color,time_class,moves,status,result,ending) VALUES($1,$2,'w','blitz',$3,'finished','loss','resigned') RETURNING id", [bot.id, me.id, ['e2e4', 'e7e5']]);
       const { rows: [live] } = await db.query("INSERT INTO bot_games(bot_id,user_id,user_color,time_class,moves) VALUES($1,$2,'w','blitz','{}') RETURNING id", [bot.id, me.id]);
       const url = id => `/api/bot-games/${id}/analysis`;
-      assert.deepEqual((await call('GET', url(done.id), { cookie: student })).data, { status: 'none', progress: 0 });
-      assert.equal((await call('POST', url(done.id), { cookie: student })).data.status, 'queued');
-      assert.equal((await call('POST', url(done.id), { cookie: student })).data.status, 'queued', 'asking again does not add a second job');
-      const { rows: [{ n }] } = await db.query('SELECT COUNT(*)::int AS n FROM bot_game_reviews WHERE game_id=$1', [done.id]);
-      assert.equal(n, 1);
-      assert.equal((await call('POST', url(live.id), { cookie: student })).status, 409, 'an active game cannot be reviewed yet');
+      const line = (cp, pv) => ({ cp, lines: [{ cp, pv }] });
+      const analysis = { depth: 14, positions: [line(20, ['e2e4']), line(25, ['e7e5']), line(20, ['g1f3'])] };
+      assert.deepEqual((await call('GET', url(done.id), { cookie: student })).data, { status: 'none' });
+      assert.equal((await call('POST', url(done.id), { cookie: student, body: { analysis: { ...analysis, positions: analysis.positions.slice(0, 2) } } })).status, 400, 'must cover every position');
+      assert.equal((await call('POST', url(done.id), { cookie: student, body: { analysis: { ...analysis, positions: [line(20, ['e2e4']), line(25, ['zz99']), line(20, ['g1f3'])] } } })).status, 400, 'moves must be UCI');
+      const saved = await call('POST', url(done.id), { cookie: student, body: { analysis } });
+      assert.equal(saved.data.status, 'done');
+      assert.equal((await call('GET', url(done.id), { cookie: student })).data.analysis.positions.length, 3);
+      assert.equal((await call('POST', url(live.id), { cookie: student, body: { analysis } })).status, 409, 'an active game cannot be reviewed yet');
       assert.equal((await call('GET', url(done.id), { cookie: admin })).status, 404, 'someone else’s game is not found, even for an admin');
       assert.equal((await call('GET', url(done.id))).status, 401);
       await db.query('DELETE FROM bots WHERE id=$1', [bot.id]);
     } finally { await db.end(); }
+  });
+
+  await t.test('bots are built on the owner’s device: the server fetches games, then checks and stores the result', async () => {
+    const { Chess } = await import('chess.js');
+    // 24 short games by "Tester", deterministic
+    let seed = 3; const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const pgns = [];
+    for (let i = 0; i < 24; i++) {
+      const c = new Chess();
+      for (let ply = 0; ply < 24 && !c.isGameOver(); ply++) { const ms = c.moves(); c.move(ms[Math.floor(rand() * ms.length)]); }
+      const white = i % 2 === 0;
+      c.header('Event', 'Rated blitz game', 'White', white ? 'Tester' : `Opp${i}`, 'Black', white ? `Opp${i}` : 'Tester', 'Result', '1-0', 'TimeControl', '300+0', 'UTCDate', `2026.10.${String(1 + i).padStart(2, '0')}`, 'Site', `test-${i}`);
+      pgns.push(c.pgn());
+    }
+    const created = await call('POST', '/api/bots', { cookie: student, body: { name: 'Tester bot', platform: 'pgn', pgn: pgns.join('\n\n'), player: 'Tester' } });
+    assert.equal(created.status, 201, JSON.stringify(created.data));
+    const botId = created.data.id;
+    let latest;
+    for (let i = 0; i < 50; i++) { latest = (await call('GET', '/api/bots/me', { cookie: student })).data.bot.latest; if (latest.status !== 'queued' && latest.status !== 'fetching') break; await new Promise(r => setTimeout(r, 100)); }
+    assert.equal(latest.status, 'waiting', 'games fetched, waiting for the owner’s device');
+    const vid = latest.id;
+    assert.equal((await call('GET', `/api/bot-versions/${vid}/source`, { cookie: admin })).status, 200, 'admins may build any bot');
+    const source = await call('GET', `/api/bot-versions/${vid}/source`, { cookie: student });
+    assert.equal(source.data.games.length, 24);
+    assert.equal((await call('POST', `/api/bot-versions/${vid}/progress`, { cookie: student, body: { stage: 'engine', progress: 40 } })).status, 200);
+    assert.equal((await call('GET', '/api/bots/me', { cookie: student })).data.bot.latest.status, 'analysing');
+    const g = source.data.games[0];
+    const decision = { gameId: g.id, ply: 0, fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', posKey: 'k', structKey: 's', materialKey: 'm', uci: 'e2e4', san: 'e4', phase: 'opening', timeClass: 'blitz', clockMs: null, split: 'train', context: {}, playedEval: 20, bestEval: 20, cpLoss: 0, tags: ['q:best'] };
+    const result = { profile: { summary: {} }, model: { weights: { a: 0.5 }, temperatures: { all: 1 }, depth: 12, multipv: 4, timeClasses: ['blitz'] }, validation: { passed: true, agreement: 50 }, decisions: [decision] };
+    assert.equal((await call('POST', `/api/bot-versions/${vid}/result`, { cookie: student, body: { ...result, decisions: [{ ...decision, gameId: '00000000-0000-0000-0000-000000000000' }] } })).status, 400, 'decisions must belong to this version’s games');
+    assert.equal((await call('POST', `/api/bot-versions/${vid}/result`, { cookie: student, body: { ...result, model: { ...result.model, weights: { a: 'x' } } } })).status, 400, 'the model must be numbers');
+    const stored = await call('POST', `/api/bot-versions/${vid}/result`, { cookie: student, body: result });
+    assert.equal(stored.status, 200, JSON.stringify(stored.data));
+    const bot = (await call('GET', `/api/bots/${botId}`, { cookie: student })).data;
+    assert.ok(bot.active, 'the build is active');
+    assert.equal((await call('POST', `/api/bot-versions/${vid}/result`, { cookie: student, body: result })).status, 409, 'a finished version cannot be overwritten');
+    const brain = await call('GET', `/api/bots/${botId}/brain`, { cookie: student });
+    assert.equal(brain.data.history.length, 1);
+
+    // Live play: the server keeps the rules; the bot's move comes from the player's device.
+    const game = (await call('POST', `/api/bots/${botId}/games`, { cookie: student, body: { color: 'w', clock: 'none' } })).data;
+    assert.equal((await call('POST', `/api/bot-games/${game.id}/bot`, { cookie: student, body: { uci: 'e2e4', ply: 0 } })).status, 409, 'not the bot’s turn');
+    const afterMine = await call('POST', `/api/bot-games/${game.id}/move`, { cookie: student, body: { uci: 'e2e4', ply: 0 } });
+    assert.equal(afterMine.data.moves.length, 1, 'the server waits for the bot’s move');
+    assert.equal((await call('POST', `/api/bot-games/${game.id}/bot`, { cookie: student, body: { uci: 'e2e4', ply: 1 } })).status, 400, 'an illegal bot move is refused');
+    const afterBot = await call('POST', `/api/bot-games/${game.id}/bot`, { cookie: student, body: { uci: 'e7e5', ply: 1, reason: { probability: 80, sources: ['engine_best'], evil: 'x'.repeat(5000) } } });
+    assert.equal(afterBot.data.moves.length, 2);
+    assert.equal(afterBot.data.reasons.at(-1).probability, 80);
+    assert.equal(afterBot.data.reasons.at(-1).evil, undefined, 'unknown reason fields are dropped');
   });
 
   await t.test('the admin can delete the course', async () => {

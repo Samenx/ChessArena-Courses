@@ -27,6 +27,7 @@ import { DEFAULT_CURRENCY, formatMoney, setCurrency } from '../commerce/money.js
 import { pageKeyFor, pageSections } from '../branding/pages.js';
 import HomeSections from '../store/HomeSections.jsx';
 import { parsePath, pathFor, titleFor } from './routes.js';
+import { KingGlyph } from '../ui/pieces.jsx';
 
 function readStore(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function writeStore(key, value) { try { localStorage.setItem(key, value); } catch { /* private mode */ } }
@@ -477,7 +478,7 @@ export default function App() {
   };
   let page;
   if (loadState === 'loading') page = <PageSkeleton view={view} />;
-  else if (loadState === 'error') page = <div className="page"><EmptyState glyph="♚" title={t('The server could not be reached')} action={<button className="btn" onClick={() => window.location.reload()}>{t('Try again')}</button>}>{t('Check your internet connection, then reload the page.')}</EmptyState></div>;
+  else if (loadState === 'error') page = <div className="page"><EmptyState glyph={<KingGlyph />} title={t('The server could not be reached')} action={<button className="btn" onClick={() => window.location.reload()}>{t('Try again')}</button>}>{t('Check your internet connection, then reload the page.')}</EmptyState></div>;
   else if (view === 'home') page = <Home {...homeProps} />;
   else if (view === 'store') page = <Catalog books={shelfBooks} query={query} setQuery={setQuery} category={category} setCategory={setCategory} level={level} setLevel={setLevel} progressFor={progressFor} openBook={openBook} go={go} />;
   else if (view === 'start') page = <GetStarted books={shelfBooks} prefs={prefs} setPrefs={setPrefs} user={user} go={go} openBook={openBook} tryLesson={(b, index) => startBook(b, index, true)} track={track} />;

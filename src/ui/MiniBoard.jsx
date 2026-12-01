@@ -1,5 +1,6 @@
 import React from 'react';
 import { readPlacement } from '../lib/chess.js';
+import { KingSvg } from './pieces.jsx';
 
 const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 
@@ -15,7 +16,7 @@ export default function MiniBoard({ fen, flipped = false }) {
       const piece = board[square];
       cells.push(
         <span key={square} className={(file + rank) % 2 === 0 ? 'mb-dark' : 'mb-light'}>
-          {piece ? <i className={piece.color === 'w' ? 'mb-w' : 'mb-b'}>{GLYPH[piece.type]}</i> : null}
+          {piece ? <i className={piece.color === 'w' ? 'mb-w' : 'mb-b'}>{piece.type === 'k' ? <KingSvg color={piece.color} size="1.15em" /> : GLYPH[piece.type]}</i> : null}
         </span>,
       );
     }

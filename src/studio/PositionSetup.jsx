@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Eraser, Hand, RefreshCw } from 'lucide-react';
 import { EMPTY_FEN, positionProblem, readPlacement, safeGame, sanitizeCastling, START_FEN, turnOf, withFenFields, writePlacement } from '../lib/chess.js';
 import Board from '../ui/Board.jsx';
+import { KingSvg } from '../ui/pieces.jsx';
 
 const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 const NAMES = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
@@ -65,7 +66,7 @@ export default function PositionSetup({ fen, onChange, orientation = 'white', on
         const code = `${color}${type}`;
         return (
           <button key={code} className={`tool piece-tool piece-${color} ${tool === code ? 'is-on' : ''}`} onClick={() => setTool(tool === code ? 'move' : code)} title={`Place ${color === 'w' ? 'white' : 'black'} ${NAMES[type]}`} aria-label={`Place ${color === 'w' ? 'white' : 'black'} ${NAMES[type]}`}>
-            {GLYPH[type]}
+            {type === 'k' ? <KingSvg color={color} size="1em" /> : GLYPH[type]}
           </button>
         );
       })}

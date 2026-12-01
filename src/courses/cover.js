@@ -11,7 +11,7 @@ export const COVER_TONES = {
   Strategy: '#3c4150',
   Endgames: '#57442f',
 };
-export const COVER_GLYPHS = { Openings: '♞', Middlegame: '♛', Tactics: '♝', Strategy: '♜', Endgames: '♚' };
+export const COVER_GLYPHS = { Openings: '♞', Middlegame: '♛', Tactics: '♝', Strategy: '♜', Endgames: '♟' };
 const CREAM = '#efe6d2';
 const HEX = /^#[0-9a-f]{6}$/i;
 const MAX_LAYERS = 30;

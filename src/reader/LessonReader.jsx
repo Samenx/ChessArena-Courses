@@ -6,6 +6,7 @@ import { completedExerciseIds, completedLessonIds, lessonIsComplete } from '../p
 import { t, tn } from '../i18n.js';
 import { formatHours } from '../courses/metadata.js';
 import Prose from '../ui/Prose.jsx';
+import { KingGlyph } from '../ui/pieces.jsx';
 import StepView from './StepView.jsx';
 
 function locate(book, lessonId) {
@@ -239,7 +240,7 @@ export default function LessonReader({
       </section>
     ) : (
       <section className="finish">
-        <span className="finish-mark" aria-hidden="true">{courseDone ? '♔' : <Check size={34} strokeWidth={2.5} />}</span>
+        <span className="finish-mark" aria-hidden="true">{courseDone ? <KingGlyph /> : <Check size={34} strokeWidth={2.5} />}</span>
         <h1>{courseDone ? t('Course complete') : t('Lesson complete')}</h1>
         <p className="finish-sub">{courseDone ? t('You have finished every lesson in {title}.', { title: book.title }) : lesson.title}</p>
         <dl className="finish-stats">

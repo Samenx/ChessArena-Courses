@@ -4,6 +4,7 @@ import { api, enc } from '../app/api.js';
 import { describePromo, promoProblem } from '../commerce/promo.js';
 import { EmptyState } from '../ui/common.jsx';
 import { currentCurrency, formatMoney } from '../commerce/money.js';
+import { KingGlyph } from '../ui/pieces.jsx';
 
 // ---------------------------------------------------------------- analytics
 
@@ -344,7 +345,7 @@ export function PaymentsPanel({ notify }) {
               </li>
             ))}
           </ul>
-        ) : <EmptyState glyph="♔" title={status === 'pending_payment' ? 'No orders waiting' : 'No orders here'}>{status === 'pending_payment' ? 'Orders appear here when a buyer checks out on WhatsApp.' : 'Nothing matches.'}</EmptyState>}
+        ) : <EmptyState glyph={<KingGlyph />} title={status === 'pending_payment' ? 'No orders waiting' : 'No orders here'}>{status === 'pending_payment' ? 'Orders appear here when a buyer checks out on WhatsApp.' : 'Nothing matches.'}</EmptyState>}
       </section>
     </div>
   );

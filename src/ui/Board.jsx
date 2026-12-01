@@ -3,6 +3,7 @@ import { Chessboard } from 'react-chessboard';
 import { safeGame } from '../lib/chess.js';
 import { playCaptureSound, playMoveSound } from './sound.js';
 import { t } from '../i18n.js';
+import { customPieces } from './pieces.jsx';
 
 /** The legal move that turns `before` into `after`, if they are exactly one move apart. */
 function singleMoveBetween(before, after) {
@@ -120,6 +121,7 @@ export default function Board({
         showBoardNotation={coordinates}
         animationDuration={animation}
         areArrowsAllowed
+        customPieces={customPieces}
       />
       {badges.map(badge => {
         const file = badge.square.charCodeAt(0) - 97, rank = Number(badge.square[1]) - 1;

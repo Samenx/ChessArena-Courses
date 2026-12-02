@@ -1,5 +1,6 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -65,6 +66,9 @@ const stockfishDir = path.join(root, 'node_modules', 'stockfish', 'bin');
 const ENGINE_FILES = {
   'stockfish-19-lite-single.js': { name: 'stockfish-19-lite-single.js', type: 'text/javascript; charset=utf-8' },
   'stockfish-19-lite-single.wasm': { name: 'stockfish-19-lite-single.wasm', type: 'application/wasm' },
+  // the full engine (large neural network, about 99 MB), offered for reviewing one game
+  'stockfish-19-single.js': { name: 'stockfish-19-single.js', type: 'text/javascript; charset=utf-8' },
+  'stockfish-19-single.wasm': { name: 'stockfish-19-single.wasm', type: 'application/wasm' },
   // Stockfish is GPL-3.0: its licence travels with it.
   'COPYING.txt': { name: '../Copying.txt', type: 'text/plain; charset=utf-8' },
 };
@@ -168,9 +172,11 @@ async function handleRequest(req, res) {
     const file = ENGINE_FILES[url.pathname.slice('/engine/sf19/'.length)];
     if (!file) { res.writeHead(404); return res.end('Not found'); }
     try {
-      const data = await fs.readFile(path.join(stockfishDir, file.name));
-      res.writeHead(200, { 'content-type': file.type, 'cache-control': 'public, max-age=31536000, immutable', 'cross-origin-resource-policy': 'same-origin' });
-      return res.end(data);
+      // streamed: the full engine is about 99 MB, too much to hold in memory per request
+      const full = path.join(stockfishDir, file.name);
+      const { size } = await fs.stat(full);
+      res.writeHead(200, { 'content-type': file.type, 'content-length': size, 'cache-control': 'public, max-age=31536000, immutable', 'cross-origin-resource-policy': 'same-origin' });
+      return createReadStream(full).pipe(res);
     } catch {
       res.writeHead(404);
       return res.end('Engine not installed');

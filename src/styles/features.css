@@ -391,3 +391,18 @@
 .legal-page .legal-section h2 { font-size: 19px; margin-bottom: 8px; }
 .legal-page .legal-section p { line-height: 1.65; margin: 0 0 10px; max-width: 68ch; }
 .legal-links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--border); }
+
+/* three plans: Free, Pro, Premium */
+.pricing-length { display: flex; width: fit-content; margin: 0 auto 18px; }
+.pricing-length button { padding: 7px 14px; }
+.pricing-length .plan-save { margin-inline-start: 6px; font-style: normal; }
+.pricing-grid.is-tiers { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.price-card h2 { display: flex; align-items: center; gap: 8px; }
+.price-card.is-free h2 svg { color: var(--good); }
+.price-card.is-pro h2 svg, .price-card.is-premium h2 svg { color: var(--brass); }
+.price-card-intro { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+.price-card.is-premium { background: linear-gradient(180deg, color-mix(in srgb, var(--brass) 8%, var(--surface)), var(--surface) 40%); }
+.premium-chip { display: inline-flex; align-items: center; gap: 3px; margin-inline-start: 6px; padding: 0 6px; border-radius: 999px; background: var(--brass-soft); color: var(--ink); font-size: 10.5px; font-style: normal; font-weight: 700; }
+.premium-included { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.premium-included svg { color: var(--brass); }
+.price-card-list { align-content: start; }

@@ -29,9 +29,27 @@ export function analysisProblem(analysis, moveCount) {
   return null;
 }
 
-/** Stores a finished analysis (replacing an older one). */
+/** Engines a review can be made with, weakest first. Reviews from before this were made with Lite. */
+export const REVIEW_ENGINES = ['sf19-lite', 'sf19'];
+const engineRank = engine => Math.max(0, REVIEW_ENGINES.indexOf(engine || 'sf19-lite'));
+
+/** True when review `next` is stronger than `current`: a bigger engine, or the same one searching deeper. */
+export function stronger(next, current) {
+  if (!current) return true;
+  const a = engineRank(next.engine), b = engineRank(current.engine);
+  return a !== b ? a > b : next.depth > current.depth;
+}
+
+/**
+ * Stores a finished analysis. An existing review is only replaced by a stronger one, so a quick review
+ * never overwrites a deep one. Returns false when the stored review was kept.
+ */
 export async function storeAnalysis(db, gameId, analysis) {
+  const engine = REVIEW_ENGINES.includes(analysis.engine) ? analysis.engine : 'sf19-lite';
+  const { rows: [current] } = await db.query("SELECT analysis FROM bot_game_reviews WHERE game_id=$1 AND status='done'", [gameId]);
+  if (current && !stronger({ engine, depth: analysis.depth }, current.analysis)) return false;
   await db.query(`INSERT INTO bot_game_reviews(game_id,status,progress,depth,analysis,finished_at) VALUES($1,'done',100,$2,$3::jsonb,NOW())
     ON CONFLICT (game_id) DO UPDATE SET status='done',progress=100,depth=EXCLUDED.depth,analysis=EXCLUDED.analysis,error=NULL,finished_at=NOW()`,
-  [gameId, analysis.depth, JSON.stringify({ depth: analysis.depth, positions: analysis.positions })]);
+  [gameId, analysis.depth, JSON.stringify({ depth: analysis.depth, engine, positions: analysis.positions })]);
+  return true;
 }

@@ -3,6 +3,7 @@ import { Chess } from 'chess.js';
 import { Download, Flag, SearchCheck, FlipVertical2, Gauge, Hourglass, Lightbulb, Lock, Play, Rocket, RotateCcw, Sparkles, Timer, Undo2, Zap } from 'lucide-react';
 import { api, enc } from '../app/api.js';
 import Board from '../ui/Board.jsx';
+import { loadOpenings } from './openingBook.js';
 import Avatar from '../ui/Avatar.jsx';
 import { formatMoney } from '../commerce/money.js';
 import { t, tn } from '../i18n.js';
@@ -27,7 +28,6 @@ const START = new Chess().fen();
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 const GLYPH = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛' };
 
-let openingsPromise = null;
 /** The most specific named opening reached by a list of UCI moves. */
 export function openingOf(moves, openings) {
   if (!openings) return '';
@@ -39,7 +39,7 @@ export function openingOf(moves, openings) {
   }
   return name;
 }
-export const loadOpenings = () => (openingsPromise ||= fetch('/openings.json').then(r => (r.ok ? r.json() : {})).catch(() => ({})));
+export { loadOpenings };
 
 /** Pieces each side has taken, and the material balance from White's side. */
 export function material(fen) {
@@ -125,7 +125,7 @@ export function pgnOf(game, bot, userName) {
   return chess.pgn();
 }
 
-export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished, onReview }) {
+export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished, onReview, lockPanel = null }) {
   const [game, setGame] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [color, setColor] = useState('w');
@@ -173,7 +173,7 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
       // On a phone the setup sits under the board: bring the board and its action row into view.
       if (window.matchMedia('(max-width: 600px)').matches) requestAnimationFrame(() => document.querySelector('.play-board-col')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
     }
-    catch (error) { if (error.message === t('Your free game with this bot is used. Subscribe to keep playing.')) setLocked(true); notify(error.message); }
+    catch (error) { if (error.status === 402) { setLocked(true); onFinished?.(); } notify(error.message); }
   };
   const lastMove = useMemo(() => {
     if (!playing || !game.moves.length || pending) return null;
@@ -303,7 +303,6 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
             {finished && (
               <div className={`play-result is-${game.result}`} role="status">
                 <b>{resultLine(game)}</b>
-                {game.free && !bot.access.subscription && !bot.access.isAdmin && <span>{t('That was your free game.')}</span>}
               </div>
             )}
             <footer className="play-panel-foot">
@@ -381,17 +380,11 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
               <OpponentFacts summary={bot.active?.summary} firstMove={bot.active?.firstMove} name={bot.username} />
             </div>
             <footer className="play-panel-foot">
-              {!bot.access.subscription && !bot.access.isAdmin && <p className="play-note"><Sparkles size={14} aria-hidden="true" />{t('This is your free game. After it, playing needs a subscription.')}</p>}
               <button className="play-cta" onClick={start}><Play size={18} fill="currentColor" /><span>{t('Play')}</span></button>
             </footer>
           </>
         ) : (
-          <div className="play-setup play-locked">
-            <span className="play-locked-icon"><Lock size={20} /></span>
-            <b>{t('Your free game is used')}</b>
-            <p>{t('Subscribe to keep playing: {price} for {days} days, unlimited games.', { price: formatMoney(me.settings.price, me.settings.currency), days: me.settings.days })}</p>
-            {me.pending ? <p className="small">{t('Payment sent. We will unlock the bot as soon as it is confirmed.')}</p> : <button className="play-cta" onClick={onSubscribe}><span>{t('Subscribe')}</span></button>}
-          </div>
+          <div className="play-setup play-locked">{lockPanel}</div>
         )}
       </aside>
     </div>

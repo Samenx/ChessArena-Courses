@@ -2,13 +2,14 @@ import { pool } from '../../db/pool.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { currentUser, requireUser } from '../lib/auth.js';
 import { validateReview } from '../../src/courses/reviews.js';
+import { premiumSql } from '../lib/catalog.js';
 
 /** Books in the same edition group as `bookId` (the course in every language). */
 const EDITION_IDS = `SELECT f.id FROM books b JOIN books f ON f.id=b.id OR (b.edition_group IS NOT NULL AND f.edition_group=b.edition_group) WHERE b.id=$1`;
 
 async function ownsCourse(userId, bookId) {
   const { rowCount } = await pool.query(
-    `SELECT 1 WHERE EXISTS(SELECT 1 FROM purchases WHERE user_id=$2 AND book_id IN (${EDITION_IDS})) OR EXISTS(SELECT 1 FROM course_enrollments WHERE user_id=$2 AND book_id IN (${EDITION_IDS}))`,
+    `SELECT 1 WHERE EXISTS(SELECT 1 FROM purchases WHERE user_id=$2 AND book_id IN (${EDITION_IDS})) OR EXISTS(SELECT 1 FROM course_enrollments WHERE user_id=$2 AND book_id IN (${EDITION_IDS})) OR ${premiumSql('$2::uuid')}`,
     [bookId, userId],
   );
   return rowCount > 0;

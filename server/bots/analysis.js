@@ -7,6 +7,8 @@ import { fetchGames } from './importers.js';
 
 export const settings = () => ({
   maxGames: Math.min(200, Number(process.env.BOT_MAX_GAMES || 200)),
+  fastGames: Math.min(200, Number(process.env.BOT_FAST_GAMES || 50)),
+  masterGames: Math.min(2000, Number(process.env.BOT_MASTER_GAMES || 2000)),
   minGames: Number(process.env.BOT_MIN_GAMES || 20),
   testShare: 0.2,
 });
@@ -35,7 +37,8 @@ export async function ingestGames(db, versionId) {
   await db.query('DELETE FROM bot_source_games WHERE version_id=$1', [versionId]);
   try {
     const platform = version.source === 'upload' ? 'pgn' : version.source_platform;
-    const { games, skipped } = await fetchGames(platform, version.source_username, { limit: cfg.maxGames, pgn: version.upload_pgn });
+    const limit = version.tier === 'fast' ? cfg.fastGames : version.tier === 'master' ? cfg.masterGames : cfg.maxGames;
+    const { games, skipped } = await fetchGames(platform, version.source_username, { limit, pgn: version.upload_pgn });
     if (games.length < cfg.minGames) throw new Error(`Only ${games.length} standard games were found for this player. At least ${cfg.minGames} are needed.`);
     games.sort((a, b) => String(a.playedAt || '').localeCompare(String(b.playedAt || '')));
     const testCount = Math.max(1, Math.round(games.length * cfg.testShare));
@@ -63,19 +66,9 @@ const finite = v => typeof v === 'number' && Number.isFinite(v);
 const text = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
 const optionalInt = v => v === null || v === undefined || (Number.isInteger(v) && Math.abs(v) <= 1e6);
 
-/**
- * Checks a build sent by a browser before anything is stored. Returns the problem as a sentence, or
- * null. It cannot prove the analysis is honest (the owner's device did it); it keeps the data well
- * formed, bounded and tied to this version's games, so a bad upload can only spoil the owner's own bot.
- */
-export function buildProblem(result, gameIds) {
-  if (!isObject(result)) return 'The build result is missing.';
-  const { model, profile, validation, decisions } = result;
-  if (!isObject(model) || !isObject(model.weights) || !Object.values(model.weights).every(finite)) return 'The bot model is not valid.';
-  if (!isObject(model.temperatures) || !Object.values(model.temperatures).every(t => finite(t) && t > 0 && t < 100)) return 'The bot model is not valid.';
-  if (!Number.isInteger(model.depth) || model.depth < 6 || model.depth > 22 || !Number.isInteger(model.multipv) || model.multipv < 1 || model.multipv > 8) return 'The analysis settings are not valid.';
-  if (!isObject(profile) || !isObject(validation) || typeof validation.passed !== 'boolean') return 'The bot profile is not valid.';
-  if (!Array.isArray(decisions) || !decisions.length || decisions.length > 20000) return 'The analysed positions are missing.';
+/** Checks analysed positions sent by a browser (all at once, or one part of them). */
+export function decisionsProblem(decisions, gameIds, max = 80000) {
+  if (!Array.isArray(decisions) || !decisions.length || decisions.length > max) return 'The analysed positions are missing.';
   for (const d of decisions) {
     if (!isObject(d) || !gameIds.has(d.gameId)) return 'A position does not belong to this bot’s games.';
     if (!Number.isInteger(d.ply) || d.ply < 0 || d.ply > 2000) return 'A position is not valid.';
@@ -89,6 +82,48 @@ export function buildProblem(result, gameIds) {
 }
 
 /**
+ * Checks a build sent by a browser before anything is stored. Returns the problem as a sentence, or
+ * null. It cannot prove the analysis is honest (the owner's device did it); it keeps the data well
+ * formed, bounded and tied to this version's games, so a bad upload can only spoil the owner's own bot.
+ * The positions come either inside the result or beforehand in parts (`decisionCount` says how many).
+ */
+export function buildProblem(result, gameIds) {
+  if (!isObject(result)) return 'The build result is missing.';
+  const { model, profile, validation, decisions } = result;
+  if (!isObject(model) || !isObject(model.weights) || !Object.values(model.weights).every(finite)) return 'The bot model is not valid.';
+  if (!isObject(model.temperatures) || !Object.values(model.temperatures).every(t => finite(t) && t > 0 && t < 100)) return 'The bot model is not valid.';
+  if (!Number.isInteger(model.depth) || model.depth < 6 || model.depth > 22 || !Number.isInteger(model.multipv) || model.multipv < 1 || model.multipv > 8) return 'The analysis settings are not valid.';
+  if (!isObject(profile) || !isObject(validation) || typeof validation.passed !== 'boolean') return 'The bot profile is not valid.';
+  if (decisions === undefined) return Number.isInteger(result.decisionCount) && result.decisionCount > 0 ? null : 'The analysed positions are missing.';
+  return decisionsProblem(decisions, gameIds);
+}
+
+const DECISION_COLS = ['version_id', 'game_id', 'ply', 'fen', 'pos_key', 'struct_key', 'material_key', 'move_uci', 'move_san', 'phase', 'time_class', 'clock_ms', 'split', 'context', 'played_eval', 'best_eval', 'cp_loss', 'tags'];
+
+async function insertDecisions(client, versionId, decisions) {
+  for (let i = 0; i < decisions.length; i += 300) {
+    const values = [], params = [];
+    for (const d of decisions.slice(i, i + 300)) {
+      const row = [versionId, d.gameId, d.ply, d.fen, d.posKey, d.structKey, d.materialKey, d.uci, d.san, d.phase, d.timeClass, d.clockMs ?? null, d.split, JSON.stringify(d.context), d.playedEval ?? null, d.bestEval ?? null, d.cpLoss ?? null, d.tags];
+      values.push(`(${row.map((_, j) => `$${params.length + j + 1}`).join(',')})`);
+      params.push(...row);
+    }
+    await client.query(`INSERT INTO bot_decisions(${DECISION_COLS.join(',')}) VALUES ${values.join(',')}`, params);
+  }
+}
+
+/** Stores one part of a build's analysed positions; `reset` clears what an earlier attempt sent. */
+export async function storeDecisions(db, versionId, decisions, { reset = false } = {}) {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    if (reset) await client.query('DELETE FROM bot_decisions WHERE version_id=$1', [versionId]);
+    await insertDecisions(client, versionId, decisions);
+    await client.query('COMMIT');
+  } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
+}
+
+/**
  * Stores a finished build and activates it when it passed validation (the previous version stays
  * until a new one passes). One transaction: a half-stored build never becomes active.
  */
@@ -97,21 +132,19 @@ export async function storeBuild(db, versionId, result) {
   try {
     await client.query('BEGIN');
     const { rows: [v] } = await client.query('SELECT bot_id,validation FROM bot_versions WHERE id=$1 FOR UPDATE', [versionId]);
-    await client.query('DELETE FROM bot_decisions WHERE version_id=$1', [versionId]);
-    const cols = ['version_id', 'game_id', 'ply', 'fen', 'pos_key', 'struct_key', 'material_key', 'move_uci', 'move_san', 'phase', 'time_class', 'clock_ms', 'split', 'context', 'played_eval', 'best_eval', 'cp_loss', 'tags'];
-    for (let i = 0; i < result.decisions.length; i += 300) {
-      const values = [], params = [];
-      for (const d of result.decisions.slice(i, i + 300)) {
-        const row = [versionId, d.gameId, d.ply, d.fen, d.posKey, d.structKey, d.materialKey, d.uci, d.san, d.phase, d.timeClass, d.clockMs ?? null, d.split, JSON.stringify(d.context), d.playedEval ?? null, d.bestEval ?? null, d.cpLoss ?? null, d.tags];
-        values.push(`(${row.map((_, j) => `$${params.length + j + 1}`).join(',')})`);
-        params.push(...row);
-      }
-      await client.query(`INSERT INTO bot_decisions(${cols.join(',')}) VALUES ${values.join(',')}`, params);
+    let count;
+    if (result.decisions) {
+      await client.query('DELETE FROM bot_decisions WHERE version_id=$1', [versionId]);
+      await insertDecisions(client, versionId, result.decisions);
+      count = result.decisions.length;
+    } else {
+      ({ rows: [{ count }] } = await client.query('SELECT COUNT(*)::int AS count FROM bot_decisions WHERE version_id=$1', [versionId]));
+      if (count !== result.decisionCount) throw Object.assign(new Error('Some analysed positions did not arrive. Build the bot again.'), { status: 409 });
     }
     const passed = result.validation.passed;
     const validation = { ...result.validation, skipped: v.validation?.skipped ?? 0 };
     await client.query(`UPDATE bot_versions SET status=$2,stage='done',progress=100,profile=$3::jsonb,model=$4::jsonb,validation=$5::jsonb,game_count=$6,decision_count=$7,finished_at=NOW(),error=$8 WHERE id=$1`,
-      [versionId, passed ? 'ready' : 'failed', JSON.stringify(result.profile), JSON.stringify(result.model), JSON.stringify(validation), result.gameCount, result.decisions.length,
+      [versionId, passed ? 'ready' : 'failed', JSON.stringify(result.profile), JSON.stringify(result.model), JSON.stringify(validation), result.gameCount, count,
         passed ? null : 'This version did not predict the player’s moves better than plain Stockfish on held-out games, so it was not activated.']);
     if (passed) {
       await client.query("UPDATE bot_versions SET status='archived' WHERE bot_id=$1 AND id<>$2 AND status='ready'", [v.bot_id, versionId]);

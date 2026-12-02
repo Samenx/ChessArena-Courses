@@ -10,9 +10,15 @@ import { parseBookText } from '../../src/import/bookText.js';
 import { pagesFromSteps } from '../../src/courses/steps.js';
 import { body } from './http.js';
 
+/**
+ * SQL condition: the user (`param`, a uuid expression) has an active Premium subscription, which opens
+ * every course for as long as it lasts. Courses bought separately stay theirs either way.
+ */
+export const premiumSql = param => `(${param} IS NOT NULL AND EXISTS(SELECT 1 FROM bot_subscriptions ps WHERE ps.user_id=${param} AND ps.status='active' AND ps.tier='premium' AND ps.starts_at<=NOW() AND ps.ends_at>NOW()))`;
+
 export async function booksList(includeDrafts = false, clientKey = '', userId = null, isAdmin = false) {
   const { rows: bookRows } = await pool.query(
-    `SELECT b.*,COUNT(DISTINCT c.id)::int AS chapter_count,(EXISTS(SELECT 1 FROM purchases p WHERE p.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group) AND (($3::uuid IS NOT NULL AND p.user_id=$3::uuid) OR ($3::uuid IS NULL AND p.user_id IS NULL AND p.client_key=$2))) OR EXISTS(SELECT 1 FROM course_enrollments e WHERE $3::uuid IS NOT NULL AND e.user_id=$3::uuid AND e.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group))) AS is_owned FROM books b LEFT JOIN chapters c ON c.book_id=b.id WHERE b.status <> 'archived' AND ($1::boolean OR b.status='published') AND (NOT $1::boolean OR b.status='published' OR $4::boolean OR b.created_by=$3::uuid) GROUP BY b.id ORDER BY b.created_at,b.id`,
+    `SELECT b.*,COUNT(DISTINCT c.id)::int AS chapter_count,(EXISTS(SELECT 1 FROM purchases p WHERE p.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group) AND (($3::uuid IS NOT NULL AND p.user_id=$3::uuid) OR ($3::uuid IS NULL AND p.user_id IS NULL AND p.client_key=$2))) OR EXISTS(SELECT 1 FROM course_enrollments e WHERE $3::uuid IS NOT NULL AND e.user_id=$3::uuid AND e.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group))) AS is_owned,${premiumSql('$3::uuid')} AS via_premium FROM books b LEFT JOIN chapters c ON c.book_id=b.id WHERE b.status <> 'archived' AND ($1::boolean OR b.status='published') AND (NOT $1::boolean OR b.status='published' OR $4::boolean OR b.created_by=$3::uuid) GROUP BY b.id ORDER BY b.created_at,b.id`,
     [includeDrafts, clientKey, userId, isAdmin],
   );
   const { rows: lessonRows } = await pool.query(
@@ -85,7 +91,8 @@ export async function booksList(includeDrafts = false, clientKey = '', userId = 
       reviews: ratings.get(b.id)?.count ?? 0,
       objectives: b.objectives || [],
       chapters: Number(b.chapter_count),
-      owned: b.is_owned,
+      owned: b.is_owned || (b.via_premium && b.status === 'published'),
+      includedWithPremium: Boolean(b.via_premium && !b.is_owned && Number(b.price) > 0),
       progress: 0,
       status: b.status,
       lessons: chapters.flatMap(c => c.lessons),

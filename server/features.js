@@ -10,6 +10,7 @@ import { normalizeAvatar } from '../src/ui/avatar.js';
 import { appUrl, composeEmail, mailEnabled, sendMail } from './lib/mail.js';
 import { createOrder, fulfilOrder, paymentSettings } from './lib/orders.js';
 import { whatsappLink } from '../src/commerce/whatsapp.js';
+import { premiumSql } from './lib/catalog.js';
 
 export const EVENT_NAMES = new Set([
   'visit', 'signup_view', 'signup_complete', 'signin_complete', 'onboarding_pick', 'search',
@@ -332,7 +333,7 @@ export async function handleFeatureRoute(req, res, url, ctx) {
     if (text.length > 5000) { send(res, 400, { error: 'A note can be at most 5000 characters.' }); return true; }
     const lesson = await pool.query(
       `SELECT l.id FROM lessons l JOIN chapters c ON c.id=l.chapter_id WHERE l.id=$1 AND c.book_id=$2
-       AND (l.is_preview OR EXISTS(SELECT 1 FROM purchases p WHERE p.book_id=c.book_id AND p.user_id=$3) OR EXISTS(SELECT 1 FROM course_enrollments e WHERE e.book_id=c.book_id AND e.user_id=$3) OR $4::boolean)`,
+       AND (l.is_preview OR EXISTS(SELECT 1 FROM purchases p WHERE p.book_id=c.book_id AND p.user_id=$3) OR EXISTS(SELECT 1 FROM course_enrollments e WHERE e.book_id=c.book_id AND e.user_id=$3) OR ${premiumSql('$3::uuid')} OR $4::boolean)`,
       [data.lessonId, String(data.bookId || ''), user.id, user.role === 'admin']);
     if (!lesson.rowCount) { send(res, 403, { error: 'Notes can be saved in your own courses.' }); return true; }
     const values = [user.id, data.bookId, data.lessonId, stepIndex, clip(data.stepTitle, 180), kind, text];

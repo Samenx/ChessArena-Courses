@@ -120,6 +120,22 @@ export class EnginePool {
     return fresh;
   }
 
+  /**
+   * One engine for a run of searches (a whole game while building): it keeps what it worked out in its
+   * hash between positions. `fn` gets { size: 1, analyse }.
+   */
+  async session(fn) {
+    let engine = await this.acquire();
+    const handle = {
+      size: 1,
+      analyse: async (fen, options) => {
+        try { return await engine.analyse(fen, options); }
+        catch { engine = await this.replace(engine); return engine.analyse(fen, options); }
+      },
+    };
+    try { return await fn(handle); } finally { this.release(engine); }
+  }
+
   /** Run one search, retrying once on a fresh engine if the process died. */
   async analyse(fen, options) {
     let engine = await this.acquire();

@@ -182,7 +182,7 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     assert.equal(sub.data.pending.amount, 12);
     assert.equal(sub.data.pending.days, 90);
     assert.ok(sub.data.whatsappUrl.startsWith('https://wa.me/962791234567'));
-    assert.ok(decodeURIComponent(sub.data.whatsappUrl).includes('Bot subscription · 3 months (90 days)'));
+    assert.ok(decodeURIComponent(sub.data.whatsappUrl).includes('Bot subscription · Pro · 3 months (90 days)'));
     const me = (await call('GET', '/api/bots/me', { cookie: student })).data;
     assert.equal(me.pending.reference, sub.data.pending.reference);
     assert.equal(me.pending.plan, 'd90');
@@ -260,14 +260,14 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     assert.equal(created.status, 201, JSON.stringify(created.data));
     const botId = created.data.id;
     let latest;
-    for (let i = 0; i < 50; i++) { latest = (await call('GET', '/api/bots/me', { cookie: student })).data.bot.latest; if (latest.status !== 'queued' && latest.status !== 'fetching') break; await new Promise(r => setTimeout(r, 100)); }
+    for (let i = 0; i < 50; i++) { latest = (await call('GET', '/api/bots/me', { cookie: student })).data.bots[0].latest; if (latest.status !== 'queued' && latest.status !== 'fetching') break; await new Promise(r => setTimeout(r, 100)); }
     assert.equal(latest.status, 'waiting', 'games fetched, waiting for the owner’s device');
     const vid = latest.id;
     assert.equal((await call('GET', `/api/bot-versions/${vid}/source`, { cookie: admin })).status, 200, 'admins may build any bot');
     const source = await call('GET', `/api/bot-versions/${vid}/source`, { cookie: student });
     assert.equal(source.data.games.length, 24);
     assert.equal((await call('POST', `/api/bot-versions/${vid}/progress`, { cookie: student, body: { stage: 'engine', progress: 40 } })).status, 200);
-    assert.equal((await call('GET', '/api/bots/me', { cookie: student })).data.bot.latest.status, 'analysing');
+    assert.equal((await call('GET', '/api/bots/me', { cookie: student })).data.bots[0].latest.status, 'analysing');
     const g = source.data.games[0];
     const decision = { gameId: g.id, ply: 0, fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', posKey: 'k', structKey: 's', materialKey: 'm', uci: 'e2e4', san: 'e4', phase: 'opening', timeClass: 'blitz', clockMs: null, split: 'train', context: {}, playedEval: 20, bestEval: 20, cpLoss: 0, tags: ['q:best'] };
     const result = { profile: { summary: {} }, model: { weights: { a: 0.5 }, temperatures: { all: 1 }, depth: 12, multipv: 4, timeClasses: ['blitz'] }, validation: { passed: true, agreement: 50 }, decisions: [decision] };
@@ -291,6 +291,144 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     assert.equal(afterBot.data.moves.length, 2);
     assert.equal(afterBot.data.reasons.at(-1).probability, 80);
     assert.equal(afterBot.data.reasons.at(-1).evil, undefined, 'unknown reason fields are dropped');
+  });
+
+  await t.test('bot kinds and plans: Fast is free, In-depth needs Pro, Master needs Premium, extra bots need a subscription', async () => {
+    const pg = (await import('pg')).default;
+    const db = new pg.Pool({ connectionString: DB });
+    try {
+      const signupFree = await call('POST', '/api/auth/signup', { body: { name: 'Free Player', email: `free-${Date.now()}@example.test`, password: 'student-password' } });
+      const free = signupFree.cookie;
+      const { rows: [freeUser] } = await db.query("SELECT id FROM users WHERE email LIKE 'free-%@example.test' ORDER BY created_at DESC LIMIT 1");
+      const make = (cookie, tier, name = 'Bot') => call('POST', '/api/bots', { cookie, body: { name, platform: 'lichess', username: 'nobody_here_123', tier } });
+      // creating a bot fetches its games in the background; wait for that to settle before faking a build
+      const settled = async botId => {
+        for (let i = 0; i < 300; i++) {
+          const { rows } = await db.query("SELECT 1 FROM bot_versions WHERE bot_id=$1 AND status IN ('queued','fetching')", [botId]);
+          if (!rows.length) return;
+          await new Promise(r => setTimeout(r, 100));
+        }
+      };
+
+      // In-depth or Master without a subscription is refused before anything is created
+      const deep = await make(free, 'deep');
+      assert.equal(deep.status, 402);
+      assert.equal(deep.data.upgrade, 'pro');
+      assert.equal((await make(free, 'master')).data.upgrade, 'premium');
+      // one Fast bot is free; it is the account's free pick
+      const first = await make(free, 'fast', 'Mine');
+      assert.equal(first.status, 201, JSON.stringify(first.data));
+      assert.equal(first.data.freePick, true);
+      assert.equal(first.data.access.tier, 'fast');
+      // a second bot needs a subscription
+      const second = await make(free, 'fast', 'Second');
+      assert.equal(second.status, 402);
+      assert.equal(second.data.upgrade, 'pro');
+      const me = (await call('GET', '/api/bots/me', { cookie: free })).data;
+      assert.equal(me.bots.length, 1);
+      assert.equal(me.limit, 1);
+
+      // a ready Fast bot plays as often as you like, for free
+      const botId = first.data.id;
+      await settled(botId);
+      const { rows: [{ vid }] } = await db.query('SELECT id AS vid FROM bot_versions WHERE bot_id=$1', [botId]);
+      await db.query("UPDATE bot_versions SET status='ready',model='{\"timeClasses\":[\"blitz\"],\"depth\":12,\"multipv\":4}'::jsonb,profile='{}'::jsonb WHERE id=$1", [vid]);
+      await db.query('UPDATE bots SET active_version_id=$2 WHERE id=$1', [botId, vid]);
+      for (let i = 0; i < 3; i++) {
+        const game = await call('POST', `/api/bots/${botId}/games`, { cookie: free, body: { color: 'w', clock: 'none' } });
+        assert.equal(game.status, 201, `free game ${i + 1}: ${JSON.stringify(game.data)}`);
+        await call('POST', `/api/bot-games/${game.data.id}/resign`, { cookie: free });
+      }
+      assert.equal((await call('POST', `/api/bots/${botId}/upgrade`, { cookie: free, body: { tier: 'deep' } })).status, 402, 'upgrading needs Pro');
+
+      // With Pro: more bots, In-depth allowed; Master still needs Premium
+      const { rows: [pro] } = await db.query("INSERT INTO bot_subscriptions(user_id,status,amount,currency,days,tier,starts_at,ends_at) VALUES($1,'active',5,'JOD',30,'pro',NOW(),NOW()+INTERVAL '30 days') RETURNING id", [freeUser.id]);
+      const extra = await make(free, 'deep', 'Extra');
+      assert.equal(extra.status, 201, JSON.stringify(extra.data));
+      assert.equal(extra.data.freePick, false);
+      assert.equal((await make(free, 'master')).status, 402, 'Master needs Premium');
+      const extraId = extra.data.id;
+      await settled(extraId);
+      const { rows: [{ xv }] } = await db.query('SELECT id AS xv FROM bot_versions WHERE bot_id=$1', [extraId]);
+      await db.query("UPDATE bot_versions SET status='ready',model='{\"timeClasses\":[\"blitz\"]}'::jsonb,profile='{}'::jsonb WHERE id=$1", [xv]);
+      await db.query('UPDATE bots SET active_version_id=$2 WHERE id=$1', [extraId, xv]);
+      assert.equal((await call('GET', `/api/bots/${extraId}`, { cookie: free })).data.access.canPlay, true);
+
+      // The subscription ends: the In-depth bot is locked; the free Fast bot still plays
+      await db.query("UPDATE bot_subscriptions SET ends_at=NOW()-INTERVAL '1 second' WHERE id=$1", [pro.id]);
+      const locked = (await call('GET', `/api/bots/${extraId}`, { cookie: free })).data.access;
+      assert.equal(locked.canPlay, false);
+      assert.equal(locked.lockReason, 'pro');
+      assert.equal((await call('POST', `/api/bots/${extraId}/games`, { cookie: free, body: { color: 'w' } })).status, 402);
+      assert.equal((await call('GET', `/api/bots/${botId}`, { cookie: free })).data.access.canPlay, true);
+      // switching the locked bot to Fast is allowed; while it is a Fast bot it still is not the free pick
+      assert.equal((await call('POST', `/api/bots/${extraId}/fast`, { cookie: free })).status, 202);
+      await settled(extraId);
+      const { rows: [fv] } = await db.query("SELECT id FROM bot_versions WHERE bot_id=$1 AND tier='fast'", [extraId]);
+      await db.query("UPDATE bot_versions SET status='archived' WHERE id=$1", [xv]);
+      await db.query("UPDATE bot_versions SET status='ready',model='{\"timeClasses\":[\"blitz\"]}'::jsonb,profile='{}'::jsonb WHERE id=$1", [fv.id]);
+      await db.query('UPDATE bots SET active_version_id=$2 WHERE id=$1', [extraId, fv.id]);
+      const asFast = (await call('GET', `/api/bots/${extraId}`, { cookie: free })).data;
+      assert.equal(asFast.access.lockReason, 'extra_bot');
+      assert.ok(asFast.restorable, 'the In-depth version is kept to bring back');
+      // "make this my free bot" moves the free pick (once a day)
+      assert.equal((await call('POST', `/api/bots/${extraId}/free-pick`, { cookie: free })).status, 200);
+      assert.equal((await call('GET', `/api/bots/${extraId}`, { cookie: free })).data.access.canPlay, true);
+      assert.equal((await call('GET', `/api/bots/${botId}`, { cookie: free })).data.access.lockReason, 'extra_bot');
+      assert.equal((await call('POST', `/api/bots/${botId}/free-pick`, { cookie: free })).status, 429);
+      // restoring In-depth needs the subscription again
+      assert.equal((await call('POST', `/api/bots/${extraId}/restore`, { cookie: free })).status, 402);
+      await db.query("UPDATE bot_subscriptions SET ends_at=NOW()+INTERVAL '30 days' WHERE id=$1", [pro.id]);
+      const restored = await call('POST', `/api/bots/${extraId}/restore`, { cookie: free });
+      assert.equal(restored.status, 200, JSON.stringify(restored.data));
+      assert.equal(restored.data.active.tier, 'deep');
+
+      // Premium bought during Pro: starts now and keeps the Pro days left
+      const premiumReq = await call('POST', '/api/bot-subscription', { cookie: free, body: { tier: 'premium', planId: 'd30', reference: 'x' } });
+      assert.equal(premiumReq.status, 201, JSON.stringify(premiumReq.data));
+      assert.equal(premiumReq.data.pending.tier, 'premium');
+      assert.equal((await call('PATCH', `/api/admin/bot-subscriptions/${premiumReq.data.pending.id}`, { cookie: admin, body: { action: 'confirm' } })).status, 200);
+      const sub = (await call('GET', '/api/bots/me', { cookie: free })).data.subscription;
+      assert.equal(sub.tier, 'premium');
+      const premiumDays = (new Date(sub.endsAt) - Date.now()) / 86400000;
+      assert.ok(premiumDays > 59 && premiumDays < 61, `30 Premium days + about 30 Pro days left, got ${premiumDays}`);
+      assert.equal((await make(free, 'master', 'Big')).status, 201, 'Premium builds Master bots');
+
+      // Premium opens every course; when it ends, the course locks again
+      const course = () => call('GET', '/api/books', { cookie: free }).then(r => r.data.find(item => item.id === id));
+      let book = await course();
+      assert.equal(book.owned, true);
+      assert.equal(book.includedWithPremium, true);
+      assert.ok(JSON.stringify(book).includes('Paid words'), 'Premium shows the lesson');
+      await db.query("UPDATE bot_subscriptions SET ends_at=NOW()-INTERVAL '1 second' WHERE user_id=$1", [freeUser.id]);
+      book = await course();
+      assert.equal(book.owned, false);
+      assert.equal(JSON.stringify(book).includes('Paid words'), false);
+      await db.query('DELETE FROM bots WHERE owner_id=$1', [freeUser.id]);
+    } finally { await db.end(); }
+  });
+
+  await t.test('a build can arrive in parts', async () => {
+    const pg = (await import('pg')).default;
+    const db = new pg.Pool({ connectionString: DB });
+    try {
+      const { rows: [me] } = await db.query('SELECT id FROM users WHERE email=$1', [email]);
+      const { rows: [bot] } = await db.query("INSERT INTO bots(owner_id,name,source_platform,source_username) VALUES($1,'Parts bot','pgn','x') RETURNING id", [me.id]);
+      const { rows: [v] } = await db.query("INSERT INTO bot_versions(bot_id,version,source,status,tier) VALUES($1,1,'upload','analysing','master') RETURNING id", [bot.id]);
+      const { rows: [g] } = await db.query("INSERT INTO bot_source_games(version_id,platform,external_id,time_class,player_color,result,split,pgn) VALUES($1,'pgn','p1','blitz','w','win','train','1. e4') RETURNING id", [v.id]);
+      const d = { gameId: g.id, ply: 0, fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', posKey: 'k', structKey: 's', materialKey: 'm', uci: 'e2e4', san: 'e4', phase: 'opening', timeClass: 'blitz', clockMs: null, split: 'train', context: {}, playedEval: 20, bestEval: 20, cpLoss: 0, tags: [] };
+      const url = `/api/bot-versions/${v.id}`;
+      assert.equal((await call('POST', `${url}/decisions`, { cookie: student, body: { part: 0, decisions: [d, { ...d, ply: 2 }] } })).status, 200);
+      assert.equal((await call('POST', `${url}/decisions`, { cookie: student, body: { part: 1, decisions: [{ ...d, ply: 4 }] } })).status, 200);
+      const result = { profile: { summary: {} }, model: { weights: { a: 0.5 }, temperatures: { all: 1 }, depth: 12, multipv: 4 }, validation: { passed: true } };
+      assert.equal((await call('POST', `${url}/result`, { cookie: student, body: { ...result, decisionCount: 5 } })).status, 409, 'a missing part is noticed');
+      assert.equal((await call('POST', `${url}/decisions`, { cookie: student, body: { part: 0, decisions: [d] } })).status, 200, 'part 0 starts over');
+      const stored = await call('POST', `${url}/result`, { cookie: student, body: { ...result, decisionCount: 1 } });
+      assert.equal(stored.status, 200, JSON.stringify(stored.data));
+      const { rows: [done] } = await db.query('SELECT decision_count FROM bot_versions WHERE id=$1', [v.id]);
+      assert.equal(done.decision_count, 1);
+      await db.query('DELETE FROM bots WHERE id=$1', [bot.id]);
+    } finally { await db.end(); }
   });
 
   await t.test('the admin can delete the course', async () => {

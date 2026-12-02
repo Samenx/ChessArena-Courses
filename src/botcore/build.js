@@ -2,8 +2,11 @@
  * Building a bot from a player's games, passes 2–7 of the pipeline. Runs on the player's own device
  * (the browser, with Stockfish in Web Workers) and in Node for tests; the server only fetches the games
  * (pass 1) and stores what this returns.
- *  2 positions  replay every game; the position before each of the player's moves
- *  3 engine     evaluate Stockfish candidates plus the played, historical and tactical moves
+ *  2 positions  replay every game; the position before each of the player's moves; mark known opening
+ *               theory (no engine needed) and, for In-depth bots, the sample of positions to analyse
+ *  3 engine     evaluate Stockfish candidates plus the played, historical and tactical moves. One game
+ *               runs on one engine, in order, so the engine reuses what it just worked out; a quick
+ *               look first and a deeper one only when it matters; decided games get a short look
  *  4 classify   motifs attempted / missed / allowed, mistake categories
  *  5 behaviour  history index with per-game counts and repeated dubious favourites (traps)
  *  6 model      train the move model on the train games, calibrate temperature, build the profile
@@ -12,14 +15,66 @@
 import { Chess } from 'chess.js';
 import { materialKey, moveFacts, positionContext, posKey, structKey } from './chessFeatures.js';
 import { replayGame } from './pgn.js';
-import { evaluateCandidates } from './candidates.js';
+import { evaluateCandidates, hashBytes } from './candidates.js';
 import { HistoryIndex } from './history.js';
 import { calibrateTemperature, choiceProbs, features, guardLimits, train, weightsByName } from './model.js';
 import { buildProfile } from './profile.js';
 import { obviousIndex, personalObviousMiss, ratingsFromGames, strengthFor } from './strength.js';
 
 /** Analysis settings. The same defaults on every device, so every bot is built the same way. */
-export const BUILD_DEFAULTS = Object.freeze({ depth: 12, multipv: 4, iterations: 250 });
+export const BUILD_DEFAULTS = Object.freeze({ depth: 12, quickDepth: 10, decidedDepth: 6, multipv: 4, iterations: 250 });
+
+/**
+ * What each kind of bot does. Fast: 50 games, every position, with the shortcuts. In-depth: 200 games,
+ * a sample of the train positions. Master: up to 2,000 games, every position at full depth.
+ */
+export const TIERS = Object.freeze({
+  fast: { sample: null, adaptive: true, decided: true },
+  deep: { sample: { train: 1500, test: 600 }, adaptive: true, decided: true },
+  master: { sample: null, adaptive: false, decided: false },
+});
+/** Opening theory: a named opening position in the first moves needs no engine (the move still counts). */
+export const BOOK_MAX_PLY = 30;
+/** A game is decided once the best line is this far ahead for either side. */
+export const DECIDED_CP = 600;
+
+/** Marks decisions in known opening positions (`book`: a Set of FEN keys, as in /openings.json). */
+export function markBook(decisions, book) {
+  if (!book) return;
+  for (const d of decisions) if (!d.forced && d.ply < BOOK_MAX_PLY && book.has(d.posKey)) d.book = true;
+}
+
+/**
+ * In-depth bots analyse a sample: up to `limits.train` positions of the train games and `limits.test` of
+ * the held-out test games (enough to measure the bot honestly), spread over phase × time control in
+ * proportion and picked by a hash, so a rebuild picks the same ones. The others still count for history
+ * and the profile; they just get no engine search.
+ */
+export function markSample(decisions, limits) {
+  if (!limits) return;
+  const rank = d => hashBytes(`${d.gameId}:${d.ply}`, 4).reduce((n, b) => n * 256 + b, 0);
+  for (const split of ['train', 'test']) {
+    const pool = decisions.filter(d => d.split === split && !d.forced && !d.book);
+    const limit = limits[split];
+    if (!limit || pool.length <= limit) continue;
+    const groups = new Map();
+    for (const d of pool) { const k = `${d.phase}|${d.timeClass}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
+    for (const list of groups.values()) {
+      const keep = Math.max(1, Math.round((limit * list.length) / pool.length));
+      list.sort((x, y) => rank(x) - rank(y)).forEach((d, i) => { if (i >= keep) d.skipped = true; });
+    }
+  }
+}
+
+/**
+ * A result worth a second, deeper look: the played move's drop in winning chances sits within 3 points
+ * of a quality threshold (10 inaccuracy, 20 mistake, 30 blunder), where a deeper search could change it.
+ */
+export function borderline(candidates, uci) {
+  const played = candidates.find(c => c.uci === uci);
+  if (!played) return false;
+  return [10, 20, 30].some(t => Math.abs(played.winDrop - t) <= 3);
+}
 
 const LOW_CLOCK_MS = 20000;
 export const lowClock = d => d.clockMs != null && d.clockMs < (d.timeClass === 'bullet' ? 10000 : LOW_CLOCK_MS);
@@ -80,7 +135,7 @@ export function extractDecisions(game) {
 export function designRows(decisions, index, { leaveOut }) {
   const rows = [];
   for (const d of decisions) {
-    if (d.forced || !d.candidates?.length) continue;
+    if (d.forced || d.book || d.decided || !d.candidates?.length) continue;
     const found = index.lookup(d.posKey, `${d.structKey}#${d.materialKey}`, leaveOut ? d.gameId : null);
     const cands = d.candidates.map(c => ({ ...c, hist: index.featuresFor(found, c.uci, leaveOut ? d.gameId : null) }));
     const y = cands.findIndex(c => c.uci === d.uci);
@@ -138,8 +193,9 @@ export function validate(weights, temperatureFor, rows, guard = null, strengthOf
  * `onProgress(stage, percent)` reports progress; `signal` (AbortSignal) stops the build.
  * Returns what the server stores: { profile, model, validation, decisions, gameCount, decisionCount }.
  */
-export async function runBuild({ games, engines, settings = {}, onProgress = () => {}, signal = null }) {
+export async function runBuild({ games, engines, tier = 'deep', book = null, store = null, settings = {}, onProgress = () => {}, signal = null }) {
   const cfg = { ...BUILD_DEFAULTS, ...settings };
+  const plan = TIERS[tier] || TIERS.deep;
   const stopIfAsked = () => { if (signal?.aborted) throw new Error('The build was stopped.'); };
 
   // Pass 2
@@ -148,46 +204,75 @@ export async function runBuild({ games, engines, settings = {}, onProgress = () 
   if (!decisions.length) throw new Error('No moves could be read from these games.');
   const gameById = new Map(games.map(g => [g.id, g]));
   const trainIndex = new HistoryIndex(decisions.filter(d => d.split === 'train'));
+  markBook(decisions, book);
+  markSample(decisions, plan.sample);
 
-  // Pass 3 (+ the motif facts of pass 4, computed alongside), spread over every engine
+  // Pass 3 (+ the motif facts of pass 4, computed alongside). Whole games go to one engine each,
+  // largest first, so the work spreads evenly and each engine keeps what it learned about the game.
   await onProgress('engine', 8);
-  const todo = decisions.filter(d => !d.forced);
+  const needsEngine = d => !d.forced && !d.book && !d.skipped;
+  const byGame = new Map();
+  for (const d of decisions) { if (!byGame.has(d.gameId)) byGame.set(d.gameId, []); byGame.get(d.gameId).push(d); }
+  const todoCount = decisions.filter(needsEngine).length;
+  const queue = [...byGame.values()].sort((x, y) => y.filter(needsEngine).length - x.filter(needsEngine).length);
   let done = 0;
   const workers = Math.max(1, engines.size || 1);
-  const queue = [...todo];
-  await Promise.all(Array.from({ length: workers }, async () => {
-    for (let d = queue.shift(); d; d = queue.shift()) {
-      stopIfAsked();
-      const { candidates, chess, byUci } = await evaluateCandidates({
-        fen: d.fen, ply: d.ply, previous: d.previous, engines, history: trainIndex,
-        excludeGame: d.split === 'train' ? d.gameId : null, include: [d.uci], depth: cfg.depth, multipv: cfg.multipv,
-      });
-      const played = candidates.find(c => c.uci === d.uci);
-      if (played) {
-        // what the opponent could do next: the first reply in the played move's principal variation
-        const reply = played.pv?.[1];
-        if (reply) {
-          chess.move(byUci.get(d.uci));
-          const replyMove = chess.moves({ verbose: true }).find(m => m.from + m.to + (m.promotion || '') === reply);
-          if (replyMove) { const f = moveFacts(chess, replyMove, null, d.ply + 1); played.replyMotifs = f.motifs; played.replyCapture = f.capture && f.net > 0; }
-          chess.undo();
-        }
-      }
-      d.candidates = candidates.map(c => ({ uci: c.uci, san: c.san, cp: c.cp, rank: c.rank, loss: c.loss, winDrop: c.winDrop, pv: c.pv?.slice(0, 4), facts: c.facts, sources: c.sources, replyMotifs: c.replyMotifs, replyCapture: c.replyCapture }));
-      d.played = d.candidates.find(c => c.uci === d.uci);
-      d.cpLoss = d.played?.loss ?? null;
-      if (++done % 10 === 0 || done === todo.length) await onProgress('engine', 8 + 72 * (done / todo.length));
+  const session = fn => (engines.session ? engines.session(fn) : fn(engines));
+
+  const analyseOne = async (engine, d, decided) => {
+    const base = { fen: d.fen, ply: d.ply, previous: d.previous, engines: engine, history: trainIndex, excludeGame: d.split === 'train' ? d.gameId : null, include: [d.uci], store };
+    let result;
+    if (decided) {
+      result = await evaluateCandidates({ ...base, depth: cfg.decidedDepth, multipv: 2, tacticalExtras: 0, randomExtras: 0, history: null });
+    } else if (plan.adaptive) {
+      result = await evaluateCandidates({ ...base, depth: cfg.quickDepth, multipv: cfg.multipv });
+      if (borderline(result.candidates, d.uci)) result = await evaluateCandidates({ ...base, depth: cfg.depth, multipv: cfg.multipv });
+    } else {
+      result = await evaluateCandidates({ ...base, depth: cfg.depth, multipv: cfg.multipv });
     }
-  }));
+    return result;
+  };
+
+  await Promise.all(Array.from({ length: workers }, () => session(async engine => {
+    for (let list = queue.shift(); list; list = queue.shift()) {
+      let decided = false;
+      for (const d of list) {
+        if (!needsEngine(d)) continue;
+        stopIfAsked();
+        const { candidates, chess, byUci } = await analyseOne(engine, d, decided);
+        if (decided) d.decided = true;
+        const played = candidates.find(c => c.uci === d.uci);
+        if (played) {
+          // what the opponent could do next: the first reply in the played move's principal variation
+          const reply = played.pv?.[1];
+          if (reply) {
+            chess.move(byUci.get(d.uci));
+            const replyMove = chess.moves({ verbose: true }).find(m => m.from + m.to + (m.promotion || '') === reply);
+            if (replyMove) { const f = moveFacts(chess, replyMove, null, d.ply + 1); played.replyMotifs = f.motifs; played.replyCapture = f.capture && f.net > 0; }
+            chess.undo();
+          }
+        }
+        d.candidates = candidates.map(c => ({ uci: c.uci, san: c.san, cp: c.cp, rank: c.rank, loss: c.loss, winDrop: c.winDrop, pv: c.pv?.slice(0, 4), facts: c.facts, sources: c.sources, replyMotifs: c.replyMotifs, replyCapture: c.replyCapture }));
+        d.played = d.candidates.find(c => c.uci === d.uci);
+        d.cpLoss = d.played?.loss ?? null;
+        // once either side is far ahead, the rest of the game says little about style
+        const best = Math.max(...candidates.map(c => c.cp));
+        if (plan.decided && Number.isFinite(best) && Math.abs(best) >= DECIDED_CP) decided = true;
+        if (++done % 10 === 0 || done === todoCount) await onProgress('engine', 8 + 72 * (done / todoCount));
+      }
+    }
+  })));
   stopIfAsked();
 
   // Pass 4
   await onProgress('classifying', 81);
-  for (const d of todo) if (d.played) d.tags = classify(d);
+  for (const d of decisions) if (d.played) d.tags = [...classify(d), ...(d.decided ? ['decided'] : [])];
+  for (const d of decisions) if (d.book) d.tags = ['book'];
 
   // Pass 5: behaviour index with losses (train games only, for honest validation)
   await onProgress('behaviour', 84);
-  const analysed = decisions.filter(d => d.forced || d.played);
+  // every position the player reached counts for history; only analysed ones carry evaluations
+  const analysed = decisions;
   const trainDecisions = analysed.filter(d => d.split === 'train'), testDecisions = analysed.filter(d => d.split === 'test');
   const index = new HistoryIndex(trainDecisions);
 
@@ -214,7 +299,7 @@ export async function runBuild({ games, engines, settings = {}, onProgress = () 
   validation.trainDecisions = trainRows.length;
 
   const profile = buildProfile({ games, decisions: analysed, gameById });
-  const model = { weights: weightsByName(fit.weights), temperatures, guard, strength: { ratings, obviousMiss }, depth: cfg.depth, multipv: cfg.multipv, trainLogLoss: fit.logLoss, timeClasses: Object.keys(byClass).sort((a, b) => byClass[b].length - byClass[a].length), version: 3 };
+  const model = { weights: weightsByName(fit.weights), temperatures, guard, strength: { ratings, obviousMiss }, depth: cfg.depth, multipv: cfg.multipv, analysis: plan.adaptive ? `adaptive-${cfg.quickDepth}/${cfg.depth}` : `full-${cfg.depth}`, tier, trainLogLoss: fit.logLoss, timeClasses: Object.keys(byClass).sort((a, b) => byClass[b].length - byClass[a].length), version: 3 };
 
   // What live play needs from each decision (the server stores these; full candidate lists stay here)
   const rows = analysed.map(d => {

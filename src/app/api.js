@@ -16,6 +16,7 @@ export async function api(url, { method = 'GET', body, signal } = {}) {
   if (!response.ok) {
     const error = new Error(t(data?.error || 'The request failed. Please try again.'));
     error.status = response.status;
+    error.data = data;
     throw error;
   }
   return data;

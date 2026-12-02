@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, BookmarkCheck, Check, ChevronRight, Clock, Globe, LifeBuoy, Lock, LogOut, Medal, MessageCircle, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Swords, Tag } from 'lucide-react';
+import { ArrowRight, BookOpen, BookmarkCheck, Check, ChevronRight, Clock, Crown, Globe, LifeBuoy, Lock, LogOut, Medal, MessageCircle, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Swords, Tag } from 'lucide-react';
 import { api } from '../app/api.js';
 import Agreement from '../legal/Agreement.jsx';
 import { describePromo } from '../commerce/promo.js';
@@ -43,7 +43,7 @@ export function BookCard({ book, progress, onOpen }) {
           </span>
         )}
         {owned
-          ? <span className="book-card-owned"><Progress value={pct} small /><small>{pct ? `${pct}%` : t('Start learning')}</small></span>
+          ? <span className="book-card-owned"><Progress value={pct} small /><small>{pct ? `${pct}%` : t('Start learning')}{book.includedWithPremium && <em className="premium-chip"><Crown size={10} aria-hidden="true" /> {t('Premium')}</em>}</small></span>
           : <Price book={book} />}
       </span>
     </button>
@@ -170,6 +170,7 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
   if (book.owned) {
     action = (
       <>
+        {book.includedWithPremium && <p className="premium-included"><Crown size={14} aria-hidden="true" /> {t('Included with Premium')}</p>}
         <div className="buy-progress"><Progress value={progress?.progress || 0} /><span>{done.length} / {lessons.length} {t('lessons')}</span></div>
         <button className="btn btn-primary btn-lg btn-block" onClick={() => startBook(book)}>{resumeLesson ? `${t('Continue')}: ${resumeLesson.title}` : t('Start learning')} <ArrowRight size={17} className="flip-rtl" /></button>
         {resumeLesson && <button className="btn btn-quiet btn-block" onClick={() => startBook(book, 0)}>{t('Start from beginning')}</button>}

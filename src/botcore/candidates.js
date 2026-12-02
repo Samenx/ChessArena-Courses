@@ -12,15 +12,21 @@ import { qualify } from './model.js';
 const memory = new Map();
 const MEMORY_LIMIT = 20000;
 
-/** Engine search with a memory cache: the same position in many games is analysed once. */
-export async function cachedAnalyse(engines, fen, options) {
+/**
+ * Engine search with a memory cache: the same position in many games is analysed once. `store`
+ * ({ get(key), set(key, value) }) keeps results between sessions, so an interrupted build resumes.
+ */
+export async function cachedAnalyse(engines, fen, options, store = null) {
   const key = JSON.stringify([posKey(fen), options.depth, options.multipv, [...(options.searchmoves || [])].sort()]);
   if (memory.has(key)) return memory.get(key);
+  const saved = store?.get(key);
+  if (saved) return saved;
   const pending = engines.analyse(fen, options);
   memory.set(key, pending); // parallel callers asking for the same position share one search
   try {
     const result = await pending;
     memory.set(key, result);
+    store?.set(key, result);
     if (memory.size > MEMORY_LIMIT) memory.delete(memory.keys().next().value);
     return result;
   } catch (error) { memory.delete(key); throw error; }
@@ -47,14 +53,14 @@ const compact = f => ({ ...f, motifs: f.motifs });
  * - `history` + `excludeGame`: the player's history (excluding one game while training)
  * - `include`: moves that must be evaluated (the played move during analysis)
  */
-export async function evaluateCandidates({ fen, ply = 0, previous = null, engines, history = null, excludeGame = null, include = [], depth = 12, multipv = 4, tacticalExtras = 2, randomExtras = 3 }) {
+export async function evaluateCandidates({ fen, ply = 0, previous = null, engines, history = null, excludeGame = null, include = [], depth = 12, multipv = 4, tacticalExtras = 2, randomExtras = 3, store = null }) {
   const { chess, moves } = legalMoves(fen);
   if (!moves.length) return { candidates: [], found: null };
   const byUci = new Map(moves.map(m => [uciOf(m), m]));
   const facts = new Map();
   const factsOf = uci => { if (!facts.has(uci)) facts.set(uci, compact(moveFacts(chess, byUci.get(uci), previous, ply))); return facts.get(uci); };
 
-  const lines = (await cachedAnalyse(engines, fen, { multipv: Math.min(multipv, moves.length), depth })).filter(l => byUci.has(l.move));
+  const lines = (await cachedAnalyse(engines, fen, { multipv: Math.min(multipv, moves.length), depth }, store)).filter(l => byUci.has(l.move));
   const inLines = new Set(lines.map(l => l.move));
   const sources = new Map(lines.map((l, i) => [l.move, new Set([i === 0 ? 'engine_best' : 'engine'])]));
   const tag = (uci, source) => { if (!sources.has(uci)) sources.set(uci, new Set()); sources.get(uci).add(source); };
@@ -82,7 +88,7 @@ export async function evaluateCandidates({ fen, ply = 0, previous = null, engine
   for (let i = 0; i < randomExtras && others.length; i++) { const u = others.splice(seed[i] % others.length, 1)[0]; extras.add(u); tag(u, 'other'); }
 
   const missing = [...extras].filter(u => !inLines.has(u));
-  const extraLines = missing.length ? (await cachedAnalyse(engines, fen, { multipv: missing.length, depth, searchmoves: missing })).filter(l => byUci.has(l.move)) : [];
+  const extraLines = missing.length ? (await cachedAnalyse(engines, fen, { multipv: missing.length, depth, searchmoves: missing }, store)).filter(l => byUci.has(l.move)) : [];
   const all = [
     ...lines.map((l, i) => ({ uci: l.move, cp: l.cp, pv: l.pv, rank: i + 1 })),
     ...extraLines.filter(l => !inLines.has(l.move)).map(l => ({ uci: l.move, cp: l.cp, pv: l.pv, rank: null })),

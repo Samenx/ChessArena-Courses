@@ -4,7 +4,7 @@ import { awardBadgeIfEarned, track } from '../features.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { currentUser, requireUser } from '../lib/auth.js';
 import { userCartKey } from '../lib/cart.js';
-import { booksList } from '../lib/catalog.js';
+import { booksList, premiumSql } from '../lib/catalog.js';
 import { recordActivity } from '../lib/activity.js';
 
 /** Catalogue, enrollment and course progress. Returns NOT_HANDLED when the request is for another route. */
@@ -74,7 +74,7 @@ export async function handleLearningRoute(req, res, url) {
     try {
       await client.query('BEGIN');
       const { rows: lessons } = await client.query(
-        `SELECT l.id,l.content,ARRAY(SELECT p.id FROM lesson_pages p WHERE p.lesson_id=l.id ORDER BY p.position) AS page_ids,CASE WHEN EXISTS(SELECT 1 FROM lesson_pages p WHERE p.lesson_id=l.id) THEN (SELECT COUNT(*)::int FROM lesson_pages p WHERE p.lesson_id=l.id) WHEN jsonb_typeof(l.content)='array' THEN GREATEST(1,jsonb_array_length(l.content)) ELSE 1 END AS page_count FROM books b JOIN chapters c ON c.book_id=b.id JOIN lessons l ON l.chapter_id=c.id WHERE b.id=$1 AND (EXISTS(SELECT 1 FROM purchases p WHERE p.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group) AND p.user_id=$2) OR EXISTS(SELECT 1 FROM course_enrollments e WHERE e.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group) AND e.user_id=$2)) ORDER BY c.position,l.position`,
+        `SELECT l.id,l.content,ARRAY(SELECT p.id FROM lesson_pages p WHERE p.lesson_id=l.id ORDER BY p.position) AS page_ids,CASE WHEN EXISTS(SELECT 1 FROM lesson_pages p WHERE p.lesson_id=l.id) THEN (SELECT COUNT(*)::int FROM lesson_pages p WHERE p.lesson_id=l.id) WHEN jsonb_typeof(l.content)='array' THEN GREATEST(1,jsonb_array_length(l.content)) ELSE 1 END AS page_count FROM books b JOIN chapters c ON c.book_id=b.id JOIN lessons l ON l.chapter_id=c.id WHERE b.id=$1 AND (EXISTS(SELECT 1 FROM purchases p WHERE p.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group) AND p.user_id=$2) OR EXISTS(SELECT 1 FROM course_enrollments e WHERE e.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group) AND e.user_id=$2) OR (b.status='published' AND ${premiumSql('$2::uuid')})) ORDER BY c.position,l.position`,
         [progressMatch[1], user.id],
       );
       if (!lessons.length) {

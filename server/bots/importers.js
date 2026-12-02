@@ -80,3 +80,50 @@ export async function fetchGames(platform, username, { limit = 200, pgn } = {}) 
   if (platform === 'pgn') return gamesFromPgn(pgn, username, limit);
   throw new Error('Unknown game source.');
 }
+
+const lookupCache = new Map();
+const LOOKUP_TTL = 10 * 60_000;
+
+/**
+ * A player's public profile, to confirm a username before building: the name as the site spells it,
+ * avatar (Chess.com only), title, ratings by time control and roughly how many games there are.
+ * Throws with `status` 404 when the account does not exist. Answers are cached for 10 minutes.
+ */
+export async function lookupPlayer(platform, username) {
+  if (!USERNAME_RE.test(username)) throw Object.assign(new Error('Enter a valid username.'), { status: 400 });
+  const key = `${platform}:${username.toLowerCase()}`;
+  const hit = lookupCache.get(key);
+  if (hit && Date.now() - hit.at < LOOKUP_TTL) return hit.value;
+  const notFound = () => Object.assign(new Error(platform === 'lichess' ? 'No Lichess account has this username.' : 'No Chess.com account has this username.'), { status: 404 });
+  const get = async url => {
+    const response = await fetch(url, { headers: { 'user-agent': userAgent(), accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+    if (response.status === 404) throw notFound();
+    if (!response.ok) throw Object.assign(new Error('The chess site could not be reached. Try again.'), { status: 502 });
+    return response.json();
+  };
+  let value;
+  if (platform === 'lichess') {
+    const u = await get(`https://lichess.org/api/user/${encodeURIComponent(username)}`);
+    if (u.closed || u.disabled) throw notFound();
+    const ratings = {};
+    for (const tc of ['bullet', 'blitz', 'rapid', 'classical']) if (u.perfs?.[tc]?.games) ratings[tc] = u.perfs[tc].rating;
+    value = { platform, username: u.username || username, title: u.title || null, avatar: null, ratings, games: u.count?.all ?? null };
+  } else {
+    const name = encodeURIComponent(username.toLowerCase());
+    const u = await get(`https://api.chess.com/pub/player/${name}`);
+    const stats = await get(`https://api.chess.com/pub/player/${name}/stats`).catch(() => ({}));
+    const ratings = {};
+    let games = 0;
+    for (const tc of ['bullet', 'blitz', 'rapid', 'daily']) {
+      const s = stats[`chess_${tc}`];
+      if (!s) continue;
+      if (s.last?.rating) ratings[tc === 'daily' ? 'correspondence' : tc] = s.last.rating;
+      games += (s.record?.win || 0) + (s.record?.loss || 0) + (s.record?.draw || 0);
+    }
+    const avatar = typeof u.avatar === 'string' && /^https:\/\/images\.chesscomfiles\.com\//.test(u.avatar) ? u.avatar : null;
+    value = { platform, username: u.username || username, title: u.title || null, avatar, ratings, games: games || null };
+  }
+  lookupCache.set(key, { at: Date.now(), value });
+  if (lookupCache.size > 2000) lookupCache.delete(lookupCache.keys().next().value);
+  return value;
+}

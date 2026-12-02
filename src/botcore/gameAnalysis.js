@@ -20,9 +20,9 @@ function finalScore(chess) {
 
 /**
  * Analyses every position of a game given in UCI moves. `onProgress(percent)` reports progress.
- * Returns { depth, positions: [{ cp, lines: [{ cp, pv }] }] }, one entry per position (0 = the start).
+ * Returns { depth, engine, positions: [{ cp, lines: [{ cp, pv }] }] }, one entry per position (0 = the start).
  */
-export async function analyseMoves(engines, moves, { depth = REVIEW_DEPTH, onProgress = () => {}, signal = null } = {}) {
+export async function analyseMoves(engines, moves, { depth = REVIEW_DEPTH, engine = 'sf19-lite', onProgress = () => {}, signal = null } = {}) {
   const chess = new Chess();
   const fens = [chess.fen()];
   const ended = [finalScore(chess)];
@@ -47,5 +47,5 @@ export async function analyseMoves(engines, moves, { depth = REVIEW_DEPTH, onPro
       onProgress(Math.floor((++done / fens.length) * 100));
     }
   }));
-  return { depth, positions };
+  return { depth, engine, positions };
 }

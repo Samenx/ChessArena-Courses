@@ -4,20 +4,28 @@
  * page shows it everywhere, and uploads the finished bot. Nothing heavy runs on the server.
  *
  * One controller per page, outside React, so moving between tabs of the site does not stop a build.
- * A lock in localStorage keeps two tabs from building the same version twice.
+ * A lock in localStorage keeps two tabs from building the same version twice. One build runs at a time
+ * on a device (they all share its cores): starting another one queues it behind.
+ * Engine results are saved in the browser as they come, so an interrupted build resumes (buildStore.js).
  */
 import { api, enc } from '../app/api.js';
 import { runBuild } from '../botcore/build.js';
 import { enginePool } from '../engine/pool.js';
+import { loadOpeningBook } from './openingBook.js';
+import { openBuildStore } from './buildStore.js';
 import { t } from '../i18n.js';
 
 const LOCK_FRESH_MS = 15_000;
 const lockKey = id => `chessarena-bot-build:${id}`;
 const tabId = Math.random().toString(36).slice(2);
 
-let current = null; // { versionId, stage, progress, error, done, startedAt }
+let current = null; // { versionId, stage, progress, error, done, startedAt, resumed }
+let queue = []; // version ids waiting for the build running now
+const PART = 4000; // analysed positions sent per request
 const listeners = new Set();
 const emit = () => { for (const fn of listeners) fn(current); };
+/** Version ids waiting their turn to build on this device. */
+export const queuedBuilds = () => [...queue];
 
 /** Subscribe to the build running on this page. Returns an unsubscribe function. */
 export function onBuild(fn) {
@@ -53,6 +61,12 @@ const warnOnLeave = event => { event.preventDefault(); event.returnValue = ''; }
 export function buildOnThisDevice(versionId) {
   if (current?.versionId === versionId && current.promise && !current.done && !current.error) return current.promise;
   if (buildingElsewhere(versionId)) return Promise.reject(new Error(t('This bot is being built in another tab of this browser.')));
+  // another bot is building here: wait for it, then start
+  if (current?.promise && !current.done && !current.error) {
+    if (!queue.includes(versionId)) queue.push(versionId);
+    emit();
+    return current.promise.catch(() => {}).then(() => { queue = queue.filter(id => id !== versionId); return buildOnThisDevice(versionId); });
+  }
   const controller = new AbortController();
   current = { versionId, stage: 'positions', progress: 5, error: null, done: false, startedAt: Date.now(), controller, samples: [] };
   emit();
@@ -62,10 +76,16 @@ export function buildOnThisDevice(versionId) {
     const wake = await keepAwake();
     window.addEventListener('beforeunload', warnOnLeave);
     let lastReport = 0;
+    let store = null;
     try {
-      const { games } = await api(`/api/bot-versions/${enc(versionId)}/source`);
+      const [{ games, tier }, book] = await Promise.all([api(`/api/bot-versions/${enc(versionId)}/source`), loadOpeningBook()]);
+      store = await openBuildStore(versionId);
+      if (store.resumed) { current = { ...current, resumed: store.resumed }; emit(); }
       const result = await runBuild({
         games,
+        tier,
+        book,
+        store,
         engines: enginePool(),
         signal: controller.signal,
         onProgress: (stage, progress) => {
@@ -82,7 +102,13 @@ export function buildOnThisDevice(versionId) {
       });
       current = { ...current, stage: 'saving', progress: 98 };
       emit();
-      const stored = await api(`/api/bot-versions/${enc(versionId)}/result`, { method: 'POST', body: result });
+      // the positions go first, in parts (a Master bot has tens of thousands), then the model
+      const { decisions, ...rest } = result;
+      for (let i = 0, part = 0; i < decisions.length; i += PART, part++) {
+        await api(`/api/bot-versions/${enc(versionId)}/decisions`, { method: 'POST', body: { part, decisions: decisions.slice(i, i + PART) } });
+      }
+      const stored = await api(`/api/bot-versions/${enc(versionId)}/result`, { method: 'POST', body: { ...rest, decisionCount: decisions.length } });
+      await store.clear();
       current = { ...current, stage: 'saving', progress: 100, done: true };
       emit();
       return stored;
@@ -91,6 +117,7 @@ export function buildOnThisDevice(versionId) {
       emit();
       throw error;
     } finally {
+      await store?.flush();
       clearInterval(lockTimer);
       dropLock(versionId);
       window.removeEventListener('beforeunload', warnOnLeave);

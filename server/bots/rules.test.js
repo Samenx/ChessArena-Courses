@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { playRule } from './routes.js';
+import { stronger } from './review.js';
+import { tierAtLeast } from '../../src/bots/plans.js';
+import { estimateMinutes } from '../../src/bots/eta.js';
+
+const pro = { tier: 'pro' }, premium = { tier: 'premium' };
+
+test('who can play which bot', () => {
+  const rule = over => playRule({ tier: 'fast', isOwner: true, isAdmin: false, freePick: true, subscription: null, ...over });
+  assert.equal(rule({}).canPlay, true, 'the free Fast bot');
+  assert.deepEqual(rule({ freePick: false }), { canPlay: false, lockReason: 'extra_bot' }, 'a second Fast bot without a subscription');
+  assert.equal(rule({ freePick: false, subscription: pro }).canPlay, true);
+  assert.equal(rule({ isOwner: false, freePick: false }).canPlay, true, 'shared Fast bots are free');
+  assert.deepEqual(rule({ tier: 'deep' }), { canPlay: false, lockReason: 'pro' });
+  assert.equal(rule({ tier: 'deep', subscription: pro }).canPlay, true);
+  assert.deepEqual(rule({ tier: 'master', subscription: pro }), { canPlay: false, lockReason: 'premium' });
+  assert.equal(rule({ tier: 'master', subscription: premium }).canPlay, true);
+  assert.equal(rule({ tier: 'master', isAdmin: true }).canPlay, true);
+});
+
+test('Premium includes Pro', () => {
+  assert.equal(tierAtLeast(premium, 'pro'), true);
+  assert.equal(tierAtLeast(pro, 'premium'), false);
+  assert.equal(tierAtLeast(null, 'pro'), false);
+  assert.equal(tierAtLeast({}, 'pro'), true, 'subscriptions from before tiers are Pro');
+});
+
+test('a stored review is only replaced by a stronger one', () => {
+  assert.equal(stronger({ engine: 'sf19', depth: 20 }, { engine: 'sf19-lite', depth: 16 }), true);
+  assert.equal(stronger({ engine: 'sf19-lite', depth: 16 }, { engine: 'sf19', depth: 20 }), false);
+  assert.equal(stronger({ engine: 'sf19-lite', depth: 16 }, { depth: 14 }), true, 'older reviews were Lite at depth 14');
+  assert.equal(stronger({ engine: 'sf19-lite', depth: 14 }, { depth: 14 }), false);
+  assert.equal(stronger({ engine: 'sf19', depth: 20 }, null), true);
+});
+
+test('build time estimates', () => {
+  assert.ok(estimateMinutes('fast', { engines: 7 }) <= 1, 'Fast on a laptop: about a minute');
+  assert.ok(estimateMinutes('deep', { engines: 4, mobile: true }) <= 5, 'In-depth on a phone: 5 minutes or less');
+  assert.ok(estimateMinutes('master', { engines: 7 }) > 30, 'Master takes a while');
+});

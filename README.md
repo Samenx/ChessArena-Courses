@@ -40,7 +40,13 @@ Set `PAYMENTS_MODE=beta` only for local testing. Beta checkout creates `test_pai
 
 ## Personalized chess bots
 
-Learners can build a bot that imitates one real player from their latest 200 standard games (Lichess, Chess.com or a PGN file). Each account can create one bot. Everyone gets one free game with their own bot and one with each bot shared with them. After that, playing needs a subscription. Learners pay manually and an admin confirms the payment in **Studio → Chess bots**, where the price, length and payment instructions are set.
+Learners can build a bot that imitates one real player from their standard games on Lichess, Chess.com or a PGN file. There are three kinds:
+
+- **Fast**: the latest 50 games. Free to build and to play, as often as you like; one per account without a subscription.
+- **In-depth**: 200 games. Needs **Pro**, which also allows up to 10 bots.
+- **Master**: up to 2,000 games, every position at full depth. Needs **Premium**, which also opens every paid course while it lasts.
+
+When a subscription ends, nothing is deleted: In-depth and Master bots lock until it is renewed (or can be switched to Fast), and only the account's chosen free bot keeps playing. Bots are built on the owner's device; long builds resume where they stopped. Learners pay manually and an admin confirms the payment in **Studio → Chess bots**, where the Pro and Premium lengths, prices and payment instructions are set.
 
 All chess analysis runs on the visitor's own device, never on the server: Stockfish 19 (the "lite",
 single-threaded WebAssembly build from the `stockfish` npm package) runs in Web Workers, one per spare

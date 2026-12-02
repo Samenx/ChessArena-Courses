@@ -2,6 +2,7 @@ import { pool } from '../../db/pool.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { currentUser } from '../lib/auth.js';
 import { userCartKey, mergeGuestCart, readCart } from '../lib/cart.js';
+import { premiumSql } from '../lib/catalog.js';
 
 /** Cart and orders. Returns NOT_HANDLED when the request is for another route. */
 export async function handleCommerceRoute(req, res, url) {
@@ -39,7 +40,7 @@ export async function handleCommerceRoute(req, res, url) {
       return send(res, 400, { error: 'A valid cart session is required.' });
     if (user) await mergeGuestCart(user, clientId);
     const book = await pool.query(
-      `SELECT id FROM books WHERE id=$1 AND price>0 AND status='published' AND EXISTS(SELECT 1 FROM chapters c JOIN lessons l ON l.chapter_id=c.id WHERE c.book_id=books.id) AND NOT EXISTS(SELECT 1 FROM purchases p WHERE p.book_id IN (SELECT f.id FROM books f WHERE f.id=books.id OR f.edition_group=books.edition_group) AND (($2::uuid IS NOT NULL AND p.user_id=$2) OR ($2::uuid IS NULL AND p.client_key=$3))) AND NOT EXISTS(SELECT 1 FROM course_enrollments e WHERE $2::uuid IS NOT NULL AND e.user_id=$2::uuid AND e.book_id IN (SELECT f.id FROM books f WHERE f.id=books.id OR f.edition_group=books.edition_group))`,
+      `SELECT id FROM books WHERE id=$1 AND price>0 AND status='published' AND EXISTS(SELECT 1 FROM chapters c JOIN lessons l ON l.chapter_id=c.id WHERE c.book_id=books.id) AND NOT EXISTS(SELECT 1 FROM purchases p WHERE p.book_id IN (SELECT f.id FROM books f WHERE f.id=books.id OR f.edition_group=books.edition_group) AND (($2::uuid IS NOT NULL AND p.user_id=$2) OR ($2::uuid IS NULL AND p.client_key=$3))) AND NOT EXISTS(SELECT 1 FROM course_enrollments e WHERE $2::uuid IS NOT NULL AND e.user_id=$2::uuid AND e.book_id IN (SELECT f.id FROM books f WHERE f.id=books.id OR f.edition_group=books.edition_group)) AND NOT ${premiumSql('$2::uuid')}`,
       [bookId, user?.id || null, clientId],
     );
     if (!book.rowCount)

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
-import { ArrowLeft, BookOpen, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ClipboardCopy, Cpu, Download, Equal, FlipVertical2, Minus, Play, Plus, RotateCcw, Timer } from 'lucide-react';
+import { ArrowLeft, BookOpen, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ClipboardCopy, Cpu, Download, Equal, Fish, FlipVertical2, Minus, Play, Plus, RotateCcw, Timer } from 'lucide-react';
 import Avatar from '../ui/Avatar.jsx';
 import { api, enc } from '../app/api.js';
 import Board from '../ui/Board.jsx';
@@ -9,7 +9,7 @@ import { t, tn } from '../i18n.js';
 import { dateLabel } from './format.js';
 import { classifyMoves, formatEval, isMate, lineToSan, markInfo, summary, winChance } from './review.js';
 import { analyseMoves } from '../botcore/gameAnalysis.js';
-import { enginePool } from '../engine/pool.js';
+import { downloadEngine, engineDownloaded, isMobileDevice, REVIEW_ENGINES, reviewPool } from '../engine/pool.js';
 import { loadOpenings, material, openingOf, pgnOf, PlayerBar, resultLine, TIME_ICON, TIME_LABEL, useBoardSize } from './BotGame.jsx';
 
 const ENDED = { checkmate: 'Checkmate', resigned: 'Resignation', stalemate: 'Stalemate', repetition: 'Repetition', insufficient: 'Insufficient material', fifty: '50-move rule' };
@@ -107,7 +107,7 @@ export default function BotGames({ bot, user, notify, onContinue, initialOpenId 
               </span>
               <span role="cell" className="gc-open">
                 <b dir="ltr">{name || (g.moves.length ? t('Opening') : t('Starting position'))}</b>
-                <small>{active ? t('In progress') : g.ending ? t(ENDED[g.ending] || g.ending) : statusLabel(g)}{g.free ? <em>{t('free game')}</em> : null}</small>
+                <small>{active ? t('In progress') : g.ending ? t(ENDED[g.ending] || g.ending) : statusLabel(g)}{g.tier ? <em className={`tier-chip is-${g.tier}`}>{t(TIER_LABEL[g.tier] || 'Fast')}</em> : null}</small>
               </span>
               <span role="cell" className="gc-moves">{Math.ceil(g.moves.length / 2)}</span>
               <span role="cell" className="gc-date">{dateLabel(g.createdAt)}</span>
@@ -125,13 +125,26 @@ export default function BotGames({ bot, user, notify, onContinue, initialOpenId 
   );
 }
 
+const TIER_LABEL = { fast: 'Fast', deep: 'In-depth', master: 'Master' };
+const ENGINE_KEY = 'chessarena-review-engine';
+const ENGINE_ORDER = ['sf19-lite', 'sf19'];
+const rememberedEngine = () => { try { return localStorage.getItem(ENGINE_KEY) === 'sf19' ? 'sf19' : 'sf19-lite'; } catch { return 'sf19-lite'; } };
+/** True when a review made with `next` would be stronger than `saved` (bigger engine, or deeper). */
+const strongerThan = (next, saved) => {
+  if (!saved) return true;
+  const a = ENGINE_ORDER.indexOf(next), b = ENGINE_ORDER.indexOf(saved.engine || 'sf19-lite');
+  return a !== b ? a > b : REVIEW_ENGINES[next].depth > saved.depth;
+};
+
 /**
  * The engine analysis of a finished game. A saved one opens instantly; otherwise this device analyses
- * the game (all its engines in parallel) and saves the result for next time and other devices.
+ * the game (all its engines in parallel) with the engine the player chose, and saves the result for
+ * next time and other devices. Choosing a stronger engine analyses the game again.
  */
 function useAnalysis(game) {
   const [state, setState] = useState({ status: 'loading', progress: 0 });
-  const [attempt, setAttempt] = useState(0);
+  const [engine, setEngine] = useState(rememberedEngine);
+  const [request, setRequest] = useState(0);
   useEffect(() => {
     if (game.status !== 'finished') { setState({ status: 'unavailable', progress: 0 }); return undefined; }
     const controller = new AbortController();
@@ -139,16 +152,49 @@ function useAnalysis(game) {
     (async () => {
       const saved = await api(url).catch(() => null);
       if (controller.signal.aborted) return;
-      if (saved?.status === 'done') { setState(saved); return; }
-      setState({ status: 'running', progress: 0 });
-      const analysis = await analyseMoves(enginePool(), game.moves, { signal: controller.signal, onProgress: progress => setState({ status: 'running', progress }) });
+      if (saved?.status === 'done' && !strongerThan(engine, saved.analysis)) { setState(saved); return; }
+      const spec = REVIEW_ENGINES[engine];
+      if (!engineDownloaded(engine)) {
+        setState({ status: 'downloading', progress: 0, loaded: 0, total: spec.megabytes * 1048576 });
+        await downloadEngine(engine, { signal: controller.signal, onProgress: ({ loaded, total }) => setState({ status: 'downloading', progress: Math.floor((loaded / total) * 100), loaded, total }) });
+      }
+      setState({ status: 'running', progress: 0, engine });
+      const analysis = await analyseMoves(reviewPool(engine), game.moves, { depth: spec.depth, engine, signal: controller.signal, onProgress: progress => setState({ status: 'running', progress, engine }) });
       if (controller.signal.aborted) return;
       setState({ status: 'done', analysis });
       api(url, { method: 'POST', body: { analysis } }).catch(() => { /* shown anyway; saved next time */ });
     })().catch(() => { if (!controller.signal.aborted) setState({ status: 'failed', progress: 0 }); });
     return () => controller.abort();
-  }, [game.id, game.status, attempt]);
-  return [state, () => { setState({ status: 'running', progress: 0 }); setAttempt(n => n + 1); }];
+  }, [game.id, game.status, engine, request]);
+  const choose = next => {
+    try { localStorage.setItem(ENGINE_KEY, next); } catch { /* private mode */ }
+    setEngine(next);
+  };
+  return { state, engine, choose, retry: () => { setState({ status: 'running', progress: 0 }); setRequest(n => n + 1); } };
+}
+
+const megabytes = bytes => Math.round(bytes / 1048576);
+
+/** Which Stockfish reviews the game: quick and light, or the full engine (downloaded once). */
+function EnginePicker({ engine, onChoose, state }) {
+  const busy = state.status === 'running' || state.status === 'downloading';
+  const mobile = isMobileDevice();
+  return (
+    <div className="engine-pick" role="radiogroup" aria-label={t('Analysis engine')}>
+      {Object.entries(REVIEW_ENGINES).map(([key, spec]) => {
+        const on = key === engine;
+        const hint = key === 'sf19' && !engineDownloaded(key)
+          ? (mobile ? t('Downloads {n} MB once · better on Wi-Fi', { n: spec.megabytes }) : t('Downloads {n} MB once', { n: spec.megabytes }))
+          : t('Depth {n}', { n: spec.depth });
+        return (
+          <button key={key} type="button" role="radio" aria-checked={on} className={`engine-pick-option ${on ? 'is-on' : ''}`} disabled={busy && !on} onClick={() => !on && onChoose(key)}>
+            <Fish size={15} className="engine-fish" aria-hidden="true" />
+            <span className="engine-pick-text"><b dir="ltr">{spec.label}</b><small>{t(spec.note)} · {hint}</small></span>
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 const VERDICT = { brilliant: 'is brilliant', great: 'is a great move', best: 'is the best move', excellent: 'is excellent', good: 'is good', book: 'is a book move', inaccuracy: 'is an inaccuracy', mistake: 'is a mistake', blunder: 'is a blunder' };
@@ -161,7 +207,9 @@ function EngineLines({ state, position, fen, onRetry, verdict, place = 'top' }) 
     return (
       <div className={`engine is-waiting is-${place}`} role="status">
         <Cpu size={15} aria-hidden="true" />
-        <span>{failed ? t('The analysis could not be made.') : state.status === 'loading' ? t('Loading the analysis…') : t('Analysing the game… {n}%', { n: state.progress || 0 })}</span>
+        <span>{failed ? t('The analysis could not be made.') : state.status === 'loading' ? t('Loading the analysis…')
+          : state.status === 'downloading' ? t('Getting Stockfish 19 · {a} of {b} MB', { a: megabytes(state.loaded || 0), b: megabytes(state.total || 0) })
+            : t('Analysing the game… {n}%', { n: state.progress || 0 })}</span>
         {failed ? <button type="button" className="engine-retry" onClick={onRetry}><RotateCcw size={14} /> {t('Try again')}</button>
           : <span className="engine-progress" aria-hidden="true"><i style={{ width: `${state.progress || 0}%` }} /></span>}
       </div>
@@ -294,7 +342,7 @@ function Review({ game, bot, user, opening, openings, notify, onBack }) {
   const total = positions.length - 1;
   const [ply, setPly] = useState(total);
   const [flipped, setFlipped] = useState(false);
-  const [analysis, retry] = useAnalysis(game);
+  const { state: analysis, retry, engine, choose } = useAnalysis(game);
   const board = useBoardSize();
   const go = n => setPly(Math.max(0, Math.min(total, n)));
   const swipe = useSwipe(step => setPly(p => Math.max(0, Math.min(total, p + step))));
@@ -382,8 +430,12 @@ function Review({ game, bot, user, opening, openings, notify, onBack }) {
         <div className="review-bar">
           <button type="button" className="review-back is-text" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />{t('All games')}</button>
           <span className="review-bar-title"><Cpu size={16} aria-hidden="true" /> {t('Analysis')}</span>
-          {evals && <span className="review-bar-meta" dir="ltr">{t('depth')}={analysis.analysis.depth} | Stockfish</span>}
+          {evals && <span className="review-bar-meta" dir="ltr"><Fish size={13} className="engine-fish" aria-hidden="true" /> {REVIEW_ENGINES[analysis.analysis.engine || 'sf19-lite']?.label || 'Stockfish'} · {t('depth')} {analysis.analysis.depth}</span>}
         </div>
+        {analysis.status !== 'unavailable' && <EnginePicker engine={engine} onChoose={choose} state={analysis} />}
+        {evals && (analysis.analysis.engine || 'sf19-lite') === 'sf19-lite' && engine === 'sf19-lite' && (
+          <button type="button" className="engine-upgrade" onClick={() => choose('sf19')}><Fish size={14} aria-hidden="true" /> {t('Analyse again with Stockfish 19')}</button>
+        )}
         <EngineLines state={analysis} position={evals?.[ply]} fen={pos.fen} onRetry={retry} verdict={verdict} place="panel" />
         <header className="play-panel-head review-head">
           <button type="button" className="review-back is-text" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />{t('All games')}</button>

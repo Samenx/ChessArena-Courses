@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Crown, Sparkles, Star, Zap } from 'lucide-react';
+import { Check, ChevronDown, Crown, Lock, Plus, Sparkles, Star, X, Zap } from 'lucide-react';
 import { api } from '../app/api.js';
 import { formatMoney } from '../commerce/money.js';
 import { LIMIT_RANGES, planLabel, savings } from '../bots/plans.js';
+import { CARDS, DEFAULT_COPY, MAX_LINES } from '../bots/planCopy.js';
+import { translate } from '../i18n.js';
 
 /** The lengths offered for Pro and Premium. Typing a price turns one on; clearing it turns it off. */
 const LENGTHS = [30, 90, 180, 365];
@@ -26,13 +28,52 @@ function toPlans({ rows, extra }) {
   ];
 }
 
+/** A card's default words in both languages, as editable text. */
+const defaultWords = card => ({
+  intro: { en: DEFAULT_COPY[card].intro, ar: translate(DEFAULT_COPY[card].intro, 'ar') },
+  items: DEFAULT_COPY[card].items.map(i => ({ en: i, ar: translate(i, 'ar') })),
+});
+
+/** Saved custom words, or the defaults, for every card: what the editor shows. */
+const toWords = copy => Object.fromEntries(CARDS.map(card => [card, copy?.[card] ? JSON.parse(JSON.stringify(copy[card])) : defaultWords(card)]));
+
+/** Only cards that differ from their default wording are saved, so untouched cards keep the automatic translations. */
+const toCopy = words => Object.fromEntries(CARDS.filter(card => JSON.stringify(words[card]) !== JSON.stringify(defaultWords(card))).map(card => [card, words[card]]));
+
 const fromSettings = s => ({
   pro: toRows(s.plans),
   premium: toRows(s.premiumPlans),
   limits: { ...s.limits },
   enabled: s.enabled,
   instructions: s.instructions || '',
+  words: toWords(s.copy),
 });
+
+/**
+ * A card's words in one language: the intro line and the bullet lines. `auto` are the lines with
+ * numbers, shown locked (they follow the number boxes); the others can be changed, removed or added.
+ */
+function CardWords({ value, onChange, language, auto = [] }) {
+  const dir = language === 'ar' ? 'rtl' : 'ltr';
+  const setIntro = text => onChange({ ...value, intro: { ...value.intro, [language]: text } });
+  const setItem = (i, text) => onChange({ ...value, items: value.items.map((item, j) => (j === i ? { ...item, [language]: text } : item)) });
+  return (
+    <div className="card-words" lang={language}>
+      <input className="input input-sm card-words-intro" dir={dir} value={value.intro[language] || ''} placeholder={language === 'ar' ? value.intro.en : 'A short line under the price'} aria-label="Intro line" onChange={e => setIntro(e.target.value)} />
+      <ul>
+        {auto.map(line => <li key={line} className="is-auto" title="Follows the number above"><Lock size={12} aria-hidden="true" /><span dir={dir}>{line}</span></li>)}
+        {value.items.map((item, i) => (
+          <li key={i}>
+            <Check size={13} aria-hidden="true" />
+            <input className="input input-sm" dir={dir} value={item[language] || ''} placeholder={language === 'ar' ? item.en : ''} aria-label={`Line ${i + 1}`} onChange={e => setItem(i, e.target.value)} />
+            <button type="button" className="icon-btn icon-btn-sm" aria-label={`Remove line ${i + 1}`} onClick={() => onChange({ ...value, items: value.items.filter((_, j) => j !== i) })}><X size={13} /></button>
+          </li>
+        ))}
+      </ul>
+      {value.items.length < MAX_LINES && <button type="button" className="card-words-add" onClick={() => onChange({ ...value, items: [...value.items, { en: '', ar: '' }] })}><Plus size={13} aria-hidden="true" /> Add a line</button>}
+    </div>
+  );
+}
 
 /** A small number box inside a sentence ("Bots learn from [50] games"), checked against its range. */
 function InlineNumber({ value, onChange, range, label }) {
@@ -88,6 +129,7 @@ export default function PricingSettings({ notify }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [more, setMore] = useState(false);
+  const [language, setLanguage] = useState('en');
   useEffect(() => { api('/api/bot-settings').then(s => { setSaved(s); setDraft(fromSettings(s)); }).catch(e => setError(e.message)); }, []);
   const changed = useMemo(() => saved && draft && JSON.stringify(draft) !== JSON.stringify(fromSettings(saved)), [draft, saved]);
   if (!draft) return error ? <p className="field-error">{error}</p> : null;
@@ -102,25 +144,33 @@ export default function PricingSettings({ notify }) {
     if (!toPlans(draft.premium).length) { setError('Premium needs at least one price.'); return; }
     setBusy(true);
     try {
-      const next = await api('/api/admin/bot-settings', { method: 'PUT', body: { enabled: draft.enabled, instructions: draft.instructions, plans: toPlans(draft.pro), premiumPlans: toPlans(draft.premium), limits: draft.limits } });
+      const next = await api('/api/admin/bot-settings', { method: 'PUT', body: { enabled: draft.enabled, instructions: draft.instructions, plans: toPlans(draft.pro), premiumPlans: toPlans(draft.premium), limits: draft.limits, copy: toCopy(draft.words) } });
       setSaved(next); setDraft(fromSettings(next)); notify?.('Pricing saved.');
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
+  const words = (card, auto) => <CardWords value={draft.words[card]} language={language} auto={auto} onChange={w => set({ words: { ...draft.words, [card]: w } })} />;
+  const autoLine = (en, ar) => (language === 'ar' ? ar : en);
   const extras = [['pro', 'Pro'], ['premium', 'Premium']].flatMap(([key, name]) => draft[key].extra.map(p => ({ key, name, plan: p })));
 
   return (
     <section className="panel pricing-settings">
       <header className="panel-head">
-        <div><h3>Pricing</h3><p className="muted small">Type a price to offer a length, clear it to stop offering it, and tap ★ for the one to recommend.</p></div>
+        <div><h3>Pricing</h3><p className="muted small">Type a price to offer a length, clear it to stop offering it, and tap ★ for the one to recommend. The words on each card are yours to change too.</p></div>
         <a className="btn btn-sm" href="/pricing" target="_blank" rel="noopener">View the Pricing page</a>
       </header>
+      <div className="pricing-language">
+        <span className="muted small">Card text in</span>
+        <div className="segmented" role="radiogroup" aria-label="Language of the card text">
+          {[['en', 'English'], ['ar', 'العربية']].map(([key, label]) => <button key={key} type="button" role="radio" aria-checked={language === key} className={language === key ? 'is-on' : ''} onClick={() => setLanguage(key)}>{label}</button>)}
+        </div>
+      </div>
 
       <div className="pricing-cards">
         <article className="price-edit is-free">
           <h4><Zap size={17} aria-hidden="true" /> Free</h4>
           <p className="price-edit-free">{formatMoney(0, currency)}</p>
           <p className="price-edit-line">Bots learn from <InlineNumber value={L.fastGames} range={LIMIT_RANGES.fastGames} label="Games a free bot learns from" onChange={v => limit('fastGames', v)} /> games</p>
-          <p className="price-edit-line muted">1 bot · unlimited games</p>
+          {words('free', [autoLine(`Fast bots: built from the latest ${L.fastGames} games`, translate('Fast bots: built from the latest {n} games', 'ar', { n: L.fastGames }))])}
         </article>
 
         <article className="price-edit is-pro">
@@ -128,13 +178,14 @@ export default function PricingSettings({ notify }) {
           <PriceRows plan={draft.pro} currency={currency} onChange={pro => set({ pro })} />
           <p className="price-edit-line">Bots learn from <InlineNumber value={L.deepGames} range={LIMIT_RANGES.deepGames} label="Games an In-depth bot learns from" onChange={v => limit('deepGames', v)} /> games</p>
           <p className="price-edit-line">Up to <InlineNumber value={L.maxBots} range={LIMIT_RANGES.maxBots} label="Bots per subscriber" onChange={v => limit('maxBots', v)} /> bots</p>
+          {words('pro', [autoLine(`Up to ${L.maxBots} bots`, translate('Up to {n} bots', 'ar', { n: L.maxBots })), autoLine(`In-depth bots: built from ${L.deepGames} games`, translate('In-depth bots: built from {n} games', 'ar', { n: L.deepGames }))])}
         </article>
 
         <article className="price-edit is-premium">
           <h4><Crown size={17} aria-hidden="true" /> Premium</h4>
           <PriceRows plan={draft.premium} currency={currency} onChange={premium => set({ premium })} />
           <p className="price-edit-line">Bots learn from up to <InlineNumber value={L.masterGames} range={LIMIT_RANGES.masterGames} label="Games a Master bot learns from" onChange={v => limit('masterGames', v)} /> games</p>
-          <p className="price-edit-line muted">Everything in Pro + every course</p>
+          {words('premium', [autoLine(`Master bots: up to ${Number(L.masterGames).toLocaleString('en-US')} games analysed`, translate('Master bots: up to {n} games analysed', 'ar', { n: Number(L.masterGames).toLocaleString('en-US') }))])}
         </article>
       </div>
 

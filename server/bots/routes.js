@@ -20,6 +20,7 @@ import { normalizeCurrency } from '../../src/commerce/money.js';
 import { newReference, whatsappLink } from '../../src/commerce/whatsapp.js';
 import { BOT_TIERS, DEFAULT_PLANS, DEFAULT_PREMIUM_PLANS, FREE_BOTS, SUB_TIERS, normalizeLimits, normalizePlans, planLabel, tierAtLeast } from '../../src/bots/plans.js';
 import { defaultLimits } from './analysis.js';
+import { normalizeCopy } from '../../src/bots/planCopy.js';
 import { lookupPlayer } from './importers.js';
 import { translate } from '../../src/i18n.js';
 import { paymentSettings } from '../lib/orders.js';
@@ -41,7 +42,8 @@ export function normalizeBotSettings(input = {}) {
   const instructions = String(input.instructions ?? '').slice(0, 1000);
   // limits saved before they were settings fall back to the server's defaults (environment variables)
   const limits = normalizeLimits(input.limits || {}, defaultLimits());
-  return { enabled: input.enabled !== false, plans, premiumPlans, price: plans[0].price, days: plans[0].days, premiumPrice: premiumPlans[0].price, instructions, limits, maxBots: limits.maxBots };
+  const copy = normalizeCopy(input.copy);
+  return { enabled: input.enabled !== false, plans, premiumPlans, price: plans[0].price, days: plans[0].days, premiumPrice: premiumPlans[0].price, instructions, limits, maxBots: limits.maxBots, copy };
 }
 
 async function botSettings(db) {

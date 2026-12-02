@@ -351,13 +351,35 @@ button.answer-move:hover { text-decoration: underline; text-underline-offset: 3p
 .pgn-import { margin-bottom: 24px; display: grid; gap: 12px; }
 .pgn-lessons { margin: 6px 0; padding-inline-start: 20px; columns: 2; font-size: 14px; }
 
-/* Site settings → Pricing: a summary of the three plans above the editors */
-.pricing-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 18px; }
-.pricing-overview > div { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-2); }
-.pricing-overview svg { color: var(--brass); grid-row: span 2; }
-.pricing-overview > div:first-child svg { color: var(--good); }
-.pricing-overview b { font-size: 15px; }
-.pricing-overview span { grid-column: 2; font-weight: 600; font-variant-numeric: tabular-nums; }
-.pricing-overview small { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; margin-top: 4px; }
-.pricing-settings .plan-editor-head b { display: inline-flex; align-items: center; gap: 6px; }
-@media (max-width: 760px) { .pricing-overview { grid-template-columns: 1fr; } }
+/* Site settings → Pricing: the three plans as editable cards, like the public Pricing page */
+.pricing-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 6px 0 14px; align-items: start; }
+.price-edit { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); }
+.price-edit.is-pro { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.price-edit h4 { display: flex; align-items: center; gap: 8px; margin: 0; font: 650 17px/1.2 var(--font-ui); }
+.price-edit.is-free h4 svg { color: var(--good); }
+.price-edit.is-pro h4 svg, .price-edit.is-premium h4 svg { color: var(--brass); }
+.price-edit-free { margin: 0; font: 600 26px/1.1 var(--font-read); }
+.price-edit-line { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 14px; }
+.price-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.price-rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto 30px; align-items: center; gap: 8px; }
+.price-rows li.is-off .price-rows-name { color: var(--muted); }
+.price-rows-name { display: grid; font-weight: 600; font-size: 14px; white-space: nowrap; line-height: 1.25; }
+.price-rows-input { display: inline-flex; align-items: center; gap: 4px; }
+.price-rows-input .input { width: 70px; text-align: end; font-variant-numeric: tabular-nums; }
+.price-rows-input small { color: var(--muted); font-size: 12px; }
+.price-rows-save { color: var(--good); font-size: 11.5px; font-weight: 600; }
+.price-rows-star { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--faint); }
+.price-rows-star:hover:not(:disabled) { color: var(--brass); background: var(--sunken); }
+.price-rows-star.is-on { color: var(--brass); }
+.price-rows-star:disabled { opacity: 0.3; cursor: default; }
+.inline-number { display: inline-flex; align-items: center; gap: 6px; }
+.inline-number .input { width: 78px; text-align: center; font-variant-numeric: tabular-nums; }
+.inline-number .input.is-bad { border-color: var(--bad); }
+.inline-number .field-error { font-size: 12px; }
+.pricing-more { border-top: 1px solid var(--border); padding-top: 10px; }
+.pricing-more-toggle { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ink-2); padding: 6px 0; }
+.pricing-more-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+.pricing-more-body { display: grid; gap: 14px; padding-top: 10px; max-width: 640px; }
+.pricing-savebar { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 14px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow-pop); }
+.pricing-savebar span { margin-inline-end: auto; font-weight: 600; }
+@media (max-width: 900px) { .pricing-cards { grid-template-columns: 1fr; } }

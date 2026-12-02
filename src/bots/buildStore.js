@@ -73,3 +73,15 @@ export async function openBuildStore(versionId) {
     },
   };
 }
+
+/** Forgets a build's saved results without loading them (once the bot is stored on the server). */
+export async function clearBuildStore(versionId) {
+  try {
+    const db = await openDb();
+    await new Promise(resolve => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).delete(range(versionId));
+      tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
+    });
+  } catch { /* nothing saved */ }
+}

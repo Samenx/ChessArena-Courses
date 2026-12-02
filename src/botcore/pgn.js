@@ -101,6 +101,9 @@ export function replayGame(pgn) {
     before: m.before,
     san: m.san,
     uci: m.from + m.to + (m.promotion || ''),
+    to: m.to,
+    captured: m.captured || null,
+    move: m, // the full move (chess.js verbose), for move facts without recomputing
     color: m.color,
     // clock shown after the player's previous move = time left when this move started
     clockMs: ply >= 2 ? clocks[ply - 2] : clocks[ply],

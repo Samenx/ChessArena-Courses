@@ -11,8 +11,8 @@ function userAgent() {
   return `ChessArena-Bots/1.0${contact}`;
 }
 
-async function getJson(url, headers = {}) {
-  const response = await fetch(url, { headers: { 'user-agent': userAgent(), ...headers }, signal: AbortSignal.timeout(45000) });
+async function getJson(url, headers = {}, timeout = 45000) {
+  const response = await fetch(url, { headers: { 'user-agent': userAgent(), ...headers }, signal: AbortSignal.timeout(timeout) });
   if (response.status === 404) throw new Error('That account was not found.');
   if (response.status === 429) throw new Error('The chess site is limiting requests right now. Try again in a few minutes.');
   if (!response.ok) throw new Error(`The chess site answered with an error (${response.status}).`);
@@ -34,7 +34,8 @@ function collect(raw, username, limit) {
 export async function fetchLichess(username, limit = 200) {
   if (!USERNAME_RE.test(username)) throw new Error('Enter a valid username.');
   const url = `https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${limit}&clocks=true&opening=true&pgnInJson=true&perfType=bullet,blitz,rapid,classical,correspondence`;
-  const response = await getJson(url, { accept: 'application/x-ndjson' });
+  // Lichess streams games at roughly 20–30 a second: give large requests the time they need
+  const response = await getJson(url, { accept: 'application/x-ndjson' }, Math.max(45000, limit * 200));
   const text = await response.text();
   const raw = [];
   for (const line of text.split('\n')) {

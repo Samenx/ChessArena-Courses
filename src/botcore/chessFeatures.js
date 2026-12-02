@@ -97,7 +97,8 @@ export function positionContext(chess, ply = 0) {
   const openness = locked >= 3 ? 'closed' : (openFiles >= 2 || pawns.length <= 10) ? 'open' : 'semi';
   const myKing = kingSquare(chess, me), theirKing = kingSquare(chess, them);
   const wing = s => (!s ? 'none' : fileOf(s) <= 2 ? 'queen' : fileOf(s) >= 5 ? 'king' : 'center');
-  const moves = chess.moves({ verbose: true });
+  // plain move list: counting moves and captures needs no move details (much faster than verbose)
+  const moves = chess.moves();
   const myExposed = phase !== 'endgame' && (kingShield(chess, me) <= 1 || zoneAttackers(chess, them) >= 2);
   const theirExposed = phase !== 'endgame' && (kingShield(chess, them) <= 1 || zoneAttackers(chess, me) >= 2);
   const pressure = zoneAttackers(chess, me);
@@ -112,7 +113,7 @@ export function positionContext(chess, ply = 0) {
     oppositeCastling: wing(myKing) !== 'center' && wing(theirKing) !== 'center' && wing(myKing) !== wing(theirKing),
     attacking: pressure >= 2 || theirExposed,
     legal: moves.length,
-    captures: moves.filter(m => m.captured).length,
+    captures: moves.filter(m => m.includes('x')).length,
   };
 }
 

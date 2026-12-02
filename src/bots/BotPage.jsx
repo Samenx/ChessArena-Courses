@@ -15,7 +15,7 @@ import SubscribeDialog, { SubscribeButton } from './SubscribeDialog.jsx';
 import Avatar from '../ui/Avatar.jsx';
 import AvatarEditor from '../ui/AvatarEditor.jsx';
 import useConfirm from '../ui/useConfirm.jsx';
-import { buildOnThisDevice, buildingElsewhere, onBuild, queuedBuilds } from './builder.js';
+import { buildOnThisDevice, buildingElsewhere, interruptedBuild, onBuild, queuedBuilds } from './builder.js';
 import { engineCount, isMobileDevice } from '../engine/pool.js';
 import { PLATFORMS, PlatformName } from '../ui/brandIcons.jsx';
 import { BOT_TIERS, botTierName, tierAtLeast, SUB_TIER_NAMES } from './plans.js';
@@ -275,7 +275,15 @@ function BuildProgress({ bot, onDelete, onRetry, isOwner, samples = [], waitingF
   const tier = v.tier || 'fast';
   let note;
   if (here?.error) note = <p className="callout callout-bad" role="alert" dir="auto">{here.error} {isOwner && <button className="btn btn-sm" onClick={onRetry}>{t('Try again')}</button>}</p>;
-  else if (here) note = <p className="callout bot-device-note"><Cpu size={15} aria-hidden="true" /> {t('Your device is building this bot using {n} of its processor cores. Keep this page open; you can use other tabs and apps.', { n: engineCount() })}</p>;
+  else if (here) note = <p className="callout bot-device-note"><Cpu size={15} aria-hidden="true" /> {t('Your device is building this bot using {n} of its processor cores. Keep this page open; you can use other tabs and apps.', { n: here.engines || engineCount() })}</p>;
+  else if (isOwner && interruptedBuild(v.id)) note = (
+    <div className="callout bot-device-note" role="alert">
+      <RotateCcw size={15} aria-hidden="true" />
+      <div><b>{t('The last build stopped before it finished.')}</b> {t('The page was closed or the device ran short of memory. It continues from where it stopped, using fewer processor cores so the device stays comfortable.')}
+        <div className="inline-form"><button className="btn btn-sm btn-primary" onClick={onRetry}>{t('Continue building')}</button></div>
+      </div>
+    </div>
+  );
   else if (waitingFor) note = <p className="callout bot-device-note"><Cpu size={15} aria-hidden="true" /> {t('Waiting for {name} to finish building, then this one starts.', { name: waitingFor })}</p>;
   else if (['queued', 'fetching'].includes(v.status)) note = <p className="muted small">{t('Fetching the games…')}</p>;
   else if (isOwner && buildingElsewhere(v.id)) note = <p className="muted small">{t('This bot is being built in another tab of this browser.')}</p>;
@@ -586,6 +594,8 @@ export default function BotPage({ user, go, notify, shareToken, clearShareToken,
     if (!v) return;
     if (v.status === 'queued') { if (!tried.current.has(`fetch:${v.id}`)) { tried.current.add(`fetch:${v.id}`); api(`/api/bot-versions/${enc(v.id)}/fetch`, { method: 'POST' }).then(load).catch(() => {}); } return; }
     if (!needsDevice(bot) || buildingElsewhere(v.id) || (tried.current.has(v.id) && !again)) return;
+    // a build that stopped mid-way (closed tab, out of memory) waits for "Continue" instead of crashing again
+    if (!again && interruptedBuild(v.id)) return;
     tried.current.add(v.id);
     buildOnThisDevice(v.id).then(load).catch(() => load());
   };

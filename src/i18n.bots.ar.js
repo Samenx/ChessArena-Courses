@@ -209,6 +209,9 @@ export const AR_BOTS = {
   'Use at least 8 characters. You stay signed in on this device after changing it.': 'استخدم 8 أحرف على الأقل. ستبقى مسجّلًا الدخول على هذا الجهاز بعد تغييرها.',
   '{n} more characters needed.': 'يلزم {n} أحرف إضافية.', 'The two new passwords are different.': 'كلمتا المرور الجديدتان مختلفتان.', 'Show passwords': 'إظهار كلمات المرور', 'Saving…': 'جارٍ الحفظ…',
   'Repeat the new password': 'أعد كتابة كلمة المرور الجديدة', 'Password': 'كلمة المرور',
+  'The last build stopped before it finished.': 'توقف البناء السابق قبل أن يكتمل.',
+  'The page was closed or the device ran short of memory. It continues from where it stopped, using fewer processor cores so the device stays comfortable.': 'أُغلقت الصفحة أو نفدت ذاكرة الجهاز. يكمل البناء من حيث توقف، باستخدام أنوية معالج أقل ليبقى الجهاز مريحًا.',
+  'The build stopped: this device may be short of memory. Try again, or build on a computer.': 'توقف البناء: قد تكون ذاكرة هذا الجهاز غير كافية. حاول مجددًا، أو ابنِ البوت على حاسوب.',
   // ---- bot kinds (Fast, In-depth, Master), plans (Free, Pro, Premium), sources and engines
   'Fast': 'سريع', 'In-depth': 'معمّق', 'Master': 'أستاذ', 'Pro': 'برو', 'Premium': 'بريميوم', 'Quick': 'سريع', 'Strongest': 'الأقوى', 'Most accurate': 'الأدق',
   'Lichess': 'ليشس', 'Chess.com': 'Chess.com', 'Kind': 'النوع', 'Kind of bot': 'نوع البوت', 'Locked': 'مقفل', 'Upgrade': 'ترقية', 'shared': 'مشترك', 'free bot': 'البوت المجاني',

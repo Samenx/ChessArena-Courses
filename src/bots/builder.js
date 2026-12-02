@@ -9,10 +9,9 @@
  * Engine results are saved in the browser as they come, so an interrupted build resumes (buildStore.js).
  */
 import { api, enc } from '../app/api.js';
-import { runBuild } from '../botcore/build.js';
-import { enginePool } from '../engine/pool.js';
+import { engineCount } from '../engine/pool.js';
 import { loadOpeningBook } from './openingBook.js';
-import { openBuildStore } from './buildStore.js';
+import { clearBuildStore } from './buildStore.js';
 import { t } from '../i18n.js';
 
 const LOCK_FRESH_MS = 15_000;
@@ -54,11 +53,43 @@ async function keepAwake() {
 
 const warnOnLeave = event => { event.preventDefault(); event.returnValue = ''; };
 
+/*
+ * A build that is running writes an "attempt" note; it is removed whenever the build ends normally
+ * (finished, failed, stopped). A note still there on the next visit, with no tab building, means the
+ * tab was closed mid-build or crashed: the page then asks before starting again instead of starting
+ * on its own (which could crash it again), and the next attempt uses half the engines.
+ */
+const attemptKey = id => `chessarena-bot-build-attempt:${id}`;
+const readAttempt = id => { try { return JSON.parse(localStorage.getItem(attemptKey(id)) || 'null'); } catch { return null; } };
+const writeAttempt = (id, value) => { try { localStorage.setItem(attemptKey(id), JSON.stringify(value)); } catch { /* private mode */ } };
+const clearAttempt = id => { try { localStorage.removeItem(attemptKey(id)); } catch { /* private mode */ } };
+
+/** True when the last build of this version on this device stopped without finishing (and none runs now). */
+export const interruptedBuild = versionId => Boolean(readAttempt(versionId)) && !lockHolder(versionId) && current?.versionId !== versionId;
+
+/** Runs the analysis in a dedicated worker (src/bots/buildWorker.js); resolves with the build result. */
+function runInWorker({ versionId, games, tier, book, engines, signal, onProgress, onResumed }) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('./buildWorker.js', import.meta.url), { type: 'module' });
+    const finish = () => { signal?.removeEventListener('abort', stop); worker.terminate(); };
+    const stop = () => worker.postMessage({ type: 'stop' });
+    signal?.addEventListener('abort', stop);
+    worker.onmessage = ({ data }) => {
+      if (data.type === 'progress') onProgress(data.stage, data.progress);
+      else if (data.type === 'resumed') onResumed(data.count);
+      else if (data.type === 'done') { finish(); resolve(data.result); }
+      else if (data.type === 'error') { finish(); reject(new Error(data.message)); }
+    };
+    worker.onerror = event => { finish(); reject(new Error(event.message || t('The build stopped: this device may be short of memory. Try again, or build on a computer.'))); };
+    worker.postMessage({ type: 'start', versionId, games, tier, book: [...book], engines });
+  });
+}
+
 /**
  * Builds `versionId` on this device. Resolves with { passed } when stored, or rejects with the error.
  * Calling it again for the version already running returns the same promise.
  */
-export function buildOnThisDevice(versionId) {
+export function buildOnThisDevice(versionId, { gentle = false } = {}) {
   if (current?.versionId === versionId && current.promise && !current.done && !current.error) return current.promise;
   if (buildingElsewhere(versionId)) return Promise.reject(new Error(t('This bot is being built in another tab of this browser.')));
   // another bot is building here: wait for it, then start
@@ -76,18 +107,23 @@ export function buildOnThisDevice(versionId) {
     const wake = await keepAwake();
     window.addEventListener('beforeunload', warnOnLeave);
     let lastReport = 0;
-    let store = null;
+    // after an interrupted attempt, go easier on the device: half the engines
+    const previous = readAttempt(versionId);
+    const engines = gentle || previous ? Math.max(1, Math.floor(engineCount() / 2)) : engineCount();
+    writeAttempt(versionId, { at: Date.now(), tries: (previous?.tries || 0) + 1 });
+    let ended = false;
     try {
       const [{ games, tier }, book] = await Promise.all([api(`/api/bot-versions/${enc(versionId)}/source`), loadOpeningBook()]);
-      store = await openBuildStore(versionId);
-      if (store.resumed) { current = { ...current, resumed: store.resumed }; emit(); }
-      const result = await runBuild({
+      current = { ...current, engines };
+      emit();
+      const result = await runInWorker({
+        versionId,
         games,
         tier,
         book,
-        store,
-        engines: enginePool(),
+        engines,
         signal: controller.signal,
+        onResumed: count => { current = { ...current, resumed: count }; emit(); },
         onProgress: (stage, progress) => {
           const pct = Math.round(progress);
           const samples = current.samples.at(-1)?.progress === pct ? current.samples : [...current.samples.slice(-30), { at: Date.now(), progress: pct }];
@@ -108,16 +144,18 @@ export function buildOnThisDevice(versionId) {
         await api(`/api/bot-versions/${enc(versionId)}/decisions`, { method: 'POST', body: { part, decisions: decisions.slice(i, i + PART) } });
       }
       const stored = await api(`/api/bot-versions/${enc(versionId)}/result`, { method: 'POST', body: { ...rest, decisionCount: decisions.length } });
-      await store.clear();
+      await clearBuildStore(versionId);
+      ended = true;
       current = { ...current, stage: 'saving', progress: 100, done: true };
       emit();
       return stored;
     } catch (error) {
+      ended = true; // a failure the page saw is not a crash
       current = { ...current, error: error.message || String(error) };
       emit();
       throw error;
     } finally {
-      await store?.flush();
+      if (ended) clearAttempt(versionId);
       clearInterval(lockTimer);
       dropLock(versionId);
       window.removeEventListener('beforeunload', warnOnLeave);

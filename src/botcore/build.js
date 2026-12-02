@@ -22,6 +22,9 @@ import { calibrateTemperature, choiceProbs, features, guardLimits, qualify, trai
 import { buildProfile } from './profile.js';
 import { obviousIndex, personalObviousMiss, ratingsFromGames, strengthFor } from './strength.js';
 
+/** Gives the page a moment to draw and answer clicks between chunks of heavy work. */
+const breathe = () => new Promise(resolve => setTimeout(resolve, 0));
+
 /** Analysis settings. The same defaults on every device, so every bot is built the same way. */
 export const BUILD_DEFAULTS = Object.freeze({ depth: 12, quickDepth: 10, decidedDepth: 6, multipv: 4, iterations: 250 });
 
@@ -86,23 +89,33 @@ export const lowClock = d => d.clockMs != null && d.clockMs < (d.timeClass === '
  * the opening repertoire and habits with no engine; only a move that is itself a tactic (a motif or a
  * sacrifice, read from the position) gets one quick check, to know whether it worked.
  */
-export function markLight(decisions, games, plan) {
-  if (!plan?.core) return;
+export function coreGames(games, plan) {
+  if (!plan?.core) return null;
   const newest = games.map((g, i) => ({ g, i })).sort((a, b) => String(b.g.playedAt || '').localeCompare(String(a.g.playedAt || '')) || b.i - a.i);
   const core = new Set(newest.slice(0, plan.core).map(x => x.g.id));
   for (const g of games) if (g.split === 'test') core.add(g.id);
+  return core;
+}
+
+/** The played move's facts (motifs, sacrifice), by making the move and taking it back. */
+function playedFacts(d) {
+  try {
+    const chess = new Chess(d.fen);
+    const move = chess.move({ from: d.uci.slice(0, 2), to: d.uci.slice(2, 4), promotion: d.uci[4] });
+    chess.undo();
+    return moveFacts(chess, move, d.previous, d.ply);
+  } catch { return null; }
+}
+
+export function markLight(decisions, games, plan) {
+  const core = coreGames(games, plan);
+  if (!core) return;
   for (const d of decisions) {
     if (core.has(d.gameId)) continue;
     d.light = true;
     if (d.forced || d.book || d.ply >= plan.light.maxPly) { d.skipped = true; continue; }
-    let facts = null;
-    try {
-      const chess = new Chess(d.fen);
-      const move = chess.moves({ verbose: true }).find(m => m.from + m.to + (m.promotion || '') === d.uci);
-      if (move) facts = moveFacts(chess, move, d.previous, d.ply);
-    } catch { /* unreadable: no facts */ }
-    d.lightFacts = facts;
-    if (!facts || !(facts.motifs.length || facts.sacrifice)) d.skipped = true;
+    if (d.lightFacts === undefined) d.lightFacts = playedFacts(d);
+    if (!d.lightFacts || !(d.lightFacts.motifs.length || d.lightFacts.sacrifice)) d.skipped = true;
   }
 }
 
@@ -119,7 +132,7 @@ export async function lightCheck(engine, d, { depth, multipv }, store = null) {
   const best = lines[0];
   const list = best.move === d.uci ? [best] : [best, played];
   const chess = new Chess(d.fen);
-  const sanOf = uci => chess.moves({ verbose: true }).find(m => m.from + m.to + (m.promotion || '') === uci)?.san || uci;
+  const sanOf = uci => chess.moves({ square: uci.slice(0, 2), verbose: true }).find(m => m.from + m.to + (m.promotion || '') === uci)?.san || uci;
   return qualify(list.map((l, i) => ({ uci: l.move, cp: l.cp, pv: (l.pv || [l.move]).slice(0, 4), rank: i + 1 }))).map(c => ({
     ...c, san: sanOf(c.uci),
     facts: c.uci === d.uci ? (d.lightFacts || { motifs: [] }) : { motifs: [] }, // missed tactics are counted in full games only
@@ -159,7 +172,7 @@ export function classify(d) {
 }
 
 /** Pass 2: the position before every move the player made. */
-export function extractDecisions(game) {
+export function extractDecisions(game, { facts = false } = {}) {
   const out = [];
   let replay;
   try { replay = replayGame(game.pgn); } catch { return out; }
@@ -167,13 +180,14 @@ export function extractDecisions(game) {
     if (m.color !== game.playerColor) continue;
     const chess = new Chess(m.before);
     const prev = m.ply > 0 ? replay[m.ply - 1] : null;
-    const prevMove = prev ? new Chess(prev.before).move(prev.san) : null;
+    const context = positionContext(chess, m.ply);
     out.push({
       gameId: game.id, ply: m.ply, fen: m.before, posKey: posKey(m.before), structKey: structKey(chess), materialKey: materialKey(chess),
       uci: m.uci, san: m.san, timeClass: game.timeClass, clockMs: m.clockMs, split: game.split,
-      context: positionContext(chess, m.ply), forced: chess.moves().length === 1,
-      previous: prevMove ? { to: prevMove.to, captured: prevMove.captured || null } : null,
+      context, forced: context.legal === 1,
+      previous: prev ? { to: prev.to, captured: prev.captured } : null,
     });
+    if (facts) { try { out[out.length - 1].lightFacts = moveFacts(chess, m.move, out[out.length - 1].previous, m.ply); } catch { out[out.length - 1].lightFacts = null; } }
     out[out.length - 1].phase = out[out.length - 1].context.phase;
   }
   return out;
@@ -246,9 +260,14 @@ export async function runBuild({ games, engines, tier = 'deep', book = null, sto
   const plan = TIERS[tier] || TIERS.deep;
   const stopIfAsked = () => { if (signal?.aborted) throw new Error('The build was stopped.'); };
 
-  // Pass 2
+  // Pass 2: a few games at a time, so the page stays responsive while thousands of games are read
   await onProgress('positions', 6);
-  const decisions = games.flatMap(extractDecisions);
+  const core = coreGames(games, plan);
+  const decisions = [];
+  for (let i = 0; i < games.length; i++) {
+    decisions.push(...extractDecisions(games[i], { facts: Boolean(core && !core.has(games[i].id)) }));
+    if (i % 10 === 9) { stopIfAsked(); await breathe(); if (i % 50 === 49) await onProgress('positions', 6 + 2 * (i / games.length)); }
+  }
   if (!decisions.length) throw new Error('No moves could be read from these games.');
   const gameById = new Map(games.map(g => [g.id, g]));
   const trainIndex = new HistoryIndex(decisions.filter(d => d.split === 'train'));
@@ -327,11 +346,8 @@ export async function runBuild({ games, engines, tier = 'deep', book = null, sto
   // light positions without a search: the tactics the move attempted need no engine
   for (const d of decisions) {
     if (!d.light || d.played || d.forced || d.book) continue;
-    try {
-      const chess = new Chess(d.fen);
-      const move = chess.moves({ verbose: true }).find(m => m.from + m.to + (m.promotion || '') === d.uci);
-      if (move) { const f = moveFacts(chess, move, d.previous, d.ply); d.tags = [...f.motifs.map(m => `m:${m}`), ...(f.sacrifice ? ['m:sacrifice'] : []), 'light']; }
-    } catch { /* an unreadable position keeps no tags */ }
+    const f = d.lightFacts;
+    d.tags = f ? [...f.motifs.map(m => `m:${m}`), ...(f.sacrifice ? ['m:sacrifice'] : []), 'light'] : ['light'];
   }
 
   // Pass 5: behaviour index with losses (train games only, for honest validation)

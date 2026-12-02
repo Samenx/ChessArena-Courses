@@ -111,7 +111,7 @@ function PlatformTiles({ value, onChange }) {
  */
 function UsernameField({ platform, value, onChange, onChecked }) {
   const [check, setCheck] = useState({ status: 'idle' });
-  const { Icon, name, profile } = PLATFORMS[platform];
+  const { Icon, name } = PLATFORMS[platform];
   useEffect(() => {
     const username = value.trim();
     if (username.length < 2) { setCheck({ status: 'idle' }); onChecked(null); return undefined; }
@@ -135,8 +135,8 @@ function UsernameField({ platform, value, onChange, onChecked }) {
     <div className="field username-field">
       <label className="field-label" htmlFor="bot-username">{t('{site} username', { site: name })}</label>
       <div className={`username-input is-${check.status}`}>
-        <span className="username-prefix" aria-hidden="true"><Icon size={18} /><span dir="ltr">{profile}</span></span>
-        <input id="bot-username" className="input input-lg" dir="ltr" value={value} onChange={e => onChange(e.target.value)} placeholder={t('username')}
+        <span className="username-prefix" aria-hidden="true"><Icon size={18} /></span>
+        <input id="bot-username" className="input input-lg" dir="ltr" value={value} onChange={e => onChange(e.target.value)} placeholder={t('{site} username', { site: name })}
           autoComplete="off" autoCapitalize="none" spellCheck={false} aria-describedby="bot-username-status" aria-invalid={check.status === 'missing' || check.status === 'invalid'} />
         <span className="username-state" aria-hidden="true">
           {check.status === 'checking' && <Loader2 size={16} className="spin" />}

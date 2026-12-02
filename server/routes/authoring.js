@@ -16,6 +16,21 @@ import {
   insertImportedChapters,
 } from '../lib/catalog.js';
 
+/**
+ * Language editions are one course: a lesson's "free sample" setting is copied from `bookId` to the same
+ * lesson (same chapter order, same lesson order) in its other editions.
+ */
+export async function syncSamples(db, bookId) {
+  await db.query(`WITH ranked AS (
+      SELECT l.id, l.is_preview, b.id AS book_id,
+        DENSE_RANK() OVER (PARTITION BY b.id ORDER BY c.position, c.id) AS ch,
+        ROW_NUMBER() OVER (PARTITION BY c.id ORDER BY l.position, l.id) AS ln
+      FROM books b JOIN chapters c ON c.book_id=b.id JOIN lessons l ON l.chapter_id=c.id
+      WHERE b.edition_group IS NOT NULL AND b.edition_group=(SELECT edition_group FROM books WHERE id=$1))
+    UPDATE lessons t SET is_preview=s.is_preview FROM ranked s, ranked o
+    WHERE s.book_id=$1 AND o.book_id<>$1 AND o.ch=s.ch AND o.ln=s.ln AND t.id=o.id AND t.is_preview IS DISTINCT FROM s.is_preview`, [bookId]);
+}
+
 /** Book import, editions, books, chapters and lessons (course managers). Returns NOT_HANDLED when the request is for another route. */
 export async function handleAuthoringRoute(req, res, url) {
   if (req.method === 'POST' && url.pathname === '/api/books/import') {
@@ -161,6 +176,7 @@ export async function handleAuthoringRoute(req, res, url) {
         );
       }
       await insertImportedChapters(client, id, plan.chapters);
+      await syncSamples(client, self.id);
       await client.query('COMMIT');
       return send(res, existing ? 200 : 201, { ok: true, id, replaced: Boolean(existing), stats: plan.stats });
     } catch (error) {
@@ -573,6 +589,7 @@ export async function handleAuthoringRoute(req, res, url) {
         return send(res, 404, { error: 'Lesson not found in this book.' });
       }
       await persistLessonPages(client, rows[0].id, pages);
+      if (typeof data.preview === 'boolean') await syncSamples(client, lessonEditMatch[1]);
       await client.query('COMMIT');
       return send(res, 200, { id: rows[0].id });
     } catch (error) {

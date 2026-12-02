@@ -431,6 +431,30 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     } finally { await db.end(); }
   });
 
+  await t.test('a free sample lesson is free in every language edition', async () => {
+    const pg = (await import('pg')).default;
+    const db = new pg.Pool({ connectionString: DB });
+    try {
+      const make = async (title, language) => {
+        const book = await call('POST', '/api/books', { cookie: admin, body: { title, price: 5, status: 'draft', language } });
+        const bid = encodeURIComponent(book.data.id);
+        for (const name of ['One', 'Two']) await call('POST', `/api/books/${bid}/lessons`, { cookie: admin, body: { title: name, body: 'x', content: [{ type: 'text', text: 'x' }] } });
+        return book.data.id;
+      };
+      const en = await make('Edition test', 'en'), ar = await make('Edition test AR', 'ar');
+      const { randomUUID } = await import('node:crypto');
+      await db.query("UPDATE books SET edition_group=$3,language=CASE WHEN id=$2 THEN 'ar' ELSE 'en' END WHERE id IN ($1,$2)", [en, ar, randomUUID()]);
+      const lessons = async id => (await db.query('SELECT l.id,l.title,l.is_preview FROM lessons l JOIN chapters c ON c.id=l.chapter_id WHERE c.book_id=$1 ORDER BY c.position,l.position', [id])).rows;
+      const [, second] = await lessons(en);
+      const saved = await call('PATCH', `/api/books/${encodeURIComponent(en)}/lessons/${second.id}`, { cookie: admin, body: { title: 'Two', text: 'x', pages: [{ title: 'P', blocks: [{ type: 'text', text: 'x' }] }], preview: true } });
+      assert.equal(saved.status, 200, JSON.stringify(saved.data));
+      assert.deepEqual((await lessons(ar)).map(l => l.is_preview), [false, true], 'the Arabic edition follows');
+      await call('PATCH', `/api/books/${encodeURIComponent(en)}/lessons/${second.id}`, { cookie: admin, body: { title: 'Two', text: 'x', pages: [{ title: 'P', blocks: [{ type: 'text', text: 'x' }] }], preview: false } });
+      assert.deepEqual((await lessons(ar)).map(l => l.is_preview), [false, false], 'and back');
+      for (const id of [en, ar]) await call('DELETE', `/api/books/${encodeURIComponent(id)}`, { cookie: admin });
+    } finally { await db.end(); }
+  });
+
   await t.test('the admin can delete the course', async () => {
     assert.equal((await call('DELETE', `/api/books/${encodeURIComponent(id)}`, { cookie: admin })).status, 200);
   });

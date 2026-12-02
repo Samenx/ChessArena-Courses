@@ -121,7 +121,7 @@ async function botView(db, bot, { full = false } = {}) {
   const { rows: [kept] } = await db.query("SELECT id,tier,version,finished_at AS \"finishedAt\" FROM bot_versions WHERE bot_id=$1 AND status='archived' AND tier IN ('deep','master') AND profile IS NOT NULL ORDER BY version DESC LIMIT 1", [bot.id]);
   const { rows: [{ last }] } = await db.query('SELECT MAX(updated_at) AS last FROM bot_games WHERE bot_id=$1', [bot.id]);
   return {
-    id: bot.id, name: bot.name, platform: bot.source_platform, username: bot.source_username, ownerName: owner?.name || '', avatar: bot.avatar || null,
+    id: bot.id, name: bot.name, platform: bot.source_platform, username: bot.source_username, ownerName: owner?.name || '', avatar: bot.avatar || (bot.photo ? { photo: bot.photo } : null),
     createdAt: bot.created_at, shareToken: undefined, latest, active, freePick: Boolean(bot.is_free_pick),
     restorable: kept && (!active || active.tier === 'fast') ? kept : null, lastPlayedAt: last || null,
   };
@@ -324,7 +324,9 @@ export async function handleBotRoute(req, res, url, ctx) {
       try { ({ pgn, player: username } = validatePgnSource(data)); } catch (error) { send(res, 400, { error: error.message }); return true; }
     } else if (!USERNAME_RE.test(username)) { send(res, 400, { error: 'Enter a valid username.' }); return true; }
     // the account's first bot is the one that keeps playing without a subscription
-    const { rows: [bot] } = await db.query('INSERT INTO bots(owner_id,name,source_platform,source_username,is_free_pick) VALUES($1,$2,$3,$4,$5) RETURNING *', [user.id, name, platform, username, picks === 0]);
+    // a Chess.com player's bot wears their profile photo (the lookup is usually cached from the form)
+    const photo = platform === 'chesscom' ? await lookupPlayer('chesscom', username).then(p => p.avatar).catch(() => null) : null;
+    const { rows: [bot] } = await db.query('INSERT INTO bots(owner_id,name,source_platform,source_username,is_free_pick,photo) VALUES($1,$2,$3,$4,$5,$6) RETURNING *', [user.id, name, platform, username, picks === 0, photo]);
     await queueVersion(db, bot.id, 'import', pgn, tier);
     send(res, 201, { ...(await botView(db, bot)), access: await accessFor(db, user, bot) }); return true;
   }

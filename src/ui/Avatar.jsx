@@ -103,8 +103,18 @@ function Glasses({ style }) {
   return <g>{[42, 64].map(x => <rect key={x} x={x} y="54" width="14" height="11.5" rx="2.6" {...frame} {...lens} />)}{bridge}</g>;
 }
 
-/** A face avatar. `avatar` is the saved config (or null); `seed` gives a stable face when there is none. */
+/**
+ * An avatar: a profile photo when `avatar.photo` is set (a bot of a Chess.com player), otherwise a drawn
+ * face. `avatar` is the saved config (or null); `seed` gives a stable face when there is none.
+ */
 export default function Avatar({ avatar, seed, size = 40, title, className = '' }) {
+  if (avatar?.photo) {
+    return <img className={`face-avatar is-photo ${className}`} src={avatar.photo} width={size} height={size} alt={title || ''} aria-hidden={title ? undefined : true} referrerPolicy="no-referrer" loading="lazy" style={{ borderRadius: '50%', objectFit: 'cover' }} />;
+  }
+  return <FaceAvatar avatar={avatar} seed={seed} size={size} title={title} className={className} />;
+}
+
+function FaceAvatar({ avatar, seed, size, title, className }) {
   const a = avatarFor(avatar, seed);
   const raw = useId().replace(/[^a-zA-Z0-9]/g, '');
   const id = n => `av${raw}${n}`;

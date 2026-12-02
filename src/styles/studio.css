@@ -350,3 +350,14 @@ button.answer-move:hover { text-decoration: underline; text-underline-offset: 3p
 [dir='rtl'] .frame[data-drop-target='after'] { box-shadow: inset 3px 0 0 var(--brass); }
 .pgn-import { margin-bottom: 24px; display: grid; gap: 12px; }
 .pgn-lessons { margin: 6px 0; padding-inline-start: 20px; columns: 2; font-size: 14px; }
+
+/* Site settings → Pricing: a summary of the three plans above the editors */
+.pricing-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 18px; }
+.pricing-overview > div { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-2); }
+.pricing-overview svg { color: var(--brass); grid-row: span 2; }
+.pricing-overview > div:first-child svg { color: var(--good); }
+.pricing-overview b { font-size: 15px; }
+.pricing-overview span { grid-column: 2; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pricing-overview small { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+.pricing-settings .plan-editor-head b { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 760px) { .pricing-overview { grid-template-columns: 1fr; } }

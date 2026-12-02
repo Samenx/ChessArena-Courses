@@ -26,9 +26,30 @@ export const BOT_TIERS = Object.freeze({
 });
 export const botTierName = tier => BOT_TIERS[tier]?.name || 'In-depth';
 
-/** Bots one account may keep: one without a subscription, this many with one. */
+/** Bots one account may keep without a subscription (its free pick). */
 export const FREE_BOTS = 1;
 export const SUBSCRIBER_BOTS = 10;
+
+/**
+ * What each plan includes, set by the admin in Site settings → Pricing: how many games each kind of bot
+ * learns from, and how many bots a subscriber can keep. Ranges keep builds possible on a phone.
+ */
+export const DEFAULT_LIMITS = Object.freeze({ fastGames: 50, deepGames: 200, masterGames: 2000, maxBots: SUBSCRIBER_BOTS });
+export const LIMIT_RANGES = Object.freeze({ fastGames: [20, 200], deepGames: [50, 500], masterGames: [200, 2000], maxBots: [1, 50] });
+export const LIMIT_LABELS = Object.freeze({ fastGames: 'Fast bot games', deepGames: 'In-depth bot games', masterGames: 'Master bot games', maxBots: 'Bots per subscriber' });
+
+export function normalizeLimits(input = {}, defaults = DEFAULT_LIMITS) {
+  const out = {};
+  for (const [key, [min, max]] of Object.entries(LIMIT_RANGES)) {
+    const raw = input?.[key] ?? defaults[key];
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < min || n > max) throw new Error(`${LIMIT_LABELS[key]} must be a whole number from ${min} to ${max}.`);
+    out[key] = n;
+  }
+  if (out.fastGames > out.deepGames) throw new Error('A Fast bot cannot learn from more games than an In-depth bot.');
+  if (out.deepGames > out.masterGames) throw new Error('An In-depth bot cannot learn from more games than a Master bot.');
+  return out;
+}
 
 export const MAX_PLANS = 4;
 export const DEFAULT_PLANS = Object.freeze([

@@ -18,7 +18,8 @@ import { playerNames } from '../../src/botcore/pgn.js';
 import { buildProblem, decisionsProblem, gamesForBuild, ingestGames, settings as analysisSettings, storeBuild, storeDecisions } from './analysis.js';
 import { normalizeCurrency } from '../../src/commerce/money.js';
 import { newReference, whatsappLink } from '../../src/commerce/whatsapp.js';
-import { BOT_TIERS, DEFAULT_PLANS, DEFAULT_PREMIUM_PLANS, FREE_BOTS, SUBSCRIBER_BOTS, SUB_TIERS, normalizePlans, planLabel, tierAtLeast } from '../../src/bots/plans.js';
+import { BOT_TIERS, DEFAULT_PLANS, DEFAULT_PREMIUM_PLANS, FREE_BOTS, SUB_TIERS, normalizeLimits, normalizePlans, planLabel, tierAtLeast } from '../../src/bots/plans.js';
+import { defaultLimits } from './analysis.js';
 import { lookupPlayer } from './importers.js';
 import { translate } from '../../src/i18n.js';
 import { paymentSettings } from '../lib/orders.js';
@@ -27,7 +28,6 @@ import { normalizeAvatar } from '../../src/ui/avatar.js';
 
 const DEFAULT_SETTINGS = { enabled: true, plans: DEFAULT_PLANS.map(p => ({ ...p })), premiumPlans: DEFAULT_PREMIUM_PLANS.map(p => ({ ...p })), price: DEFAULT_PLANS[0].price, days: DEFAULT_PLANS[0].days, instructions: '' };
 const BUILDING = ['queued', 'fetching', 'waiting', 'analysing'];
-const maxBots = () => Number(process.env.BOT_MAX_PER_SUBSCRIBER || SUBSCRIBER_BOTS);
 const MAX_PGN = 5_000_000;
 const REFRESH_COOLDOWN_HOURS = 24;
 
@@ -39,7 +39,9 @@ export function normalizeBotSettings(input = {}) {
   const plans = normalizePlans(input);
   const premiumPlans = normalizePlans({ plans: input.premiumPlans }, DEFAULT_PREMIUM_PLANS);
   const instructions = String(input.instructions ?? '').slice(0, 1000);
-  return { enabled: input.enabled !== false, plans, premiumPlans, price: plans[0].price, days: plans[0].days, premiumPrice: premiumPlans[0].price, instructions, maxBots: maxBots() };
+  // limits saved before they were settings fall back to the server's defaults (environment variables)
+  const limits = normalizeLimits(input.limits || {}, defaultLimits());
+  return { enabled: input.enabled !== false, plans, premiumPlans, price: plans[0].price, days: plans[0].days, premiumPrice: premiumPlans[0].price, instructions, limits, maxBots: limits.maxBots };
 }
 
 async function botSettings(db) {
@@ -268,15 +270,15 @@ export async function handleBotRoute(req, res, url, ctx) {
     const subscription = await activeSubscription(db, user.id);
     const pending = await pendingSubscription(db, user.id);
     const known = { subscription, pending };
+    const s = await botSettings(db);
     const { rows: ownRows } = await db.query('SELECT * FROM bots WHERE owner_id=$1 ORDER BY created_at', [user.id]);
     const { rows: sharedRows } = await db.query('SELECT b.* FROM bot_access a JOIN bots b ON b.id=a.bot_id WHERE a.user_id=$1 ORDER BY a.created_at DESC', [user.id]);
     const bots = [];
     for (const b of ownRows) bots.push({ ...(await botView(db, b)), access: await accessFor(db, user, b, known), shareToken: b.share_token });
     const shared = [];
     for (const b of sharedRows) shared.push({ ...(await botView(db, b)), access: await accessFor(db, user, b, known) });
-    const limit = user.role === 'admin' ? maxBots() : subscription ? maxBots() : FREE_BOTS;
-    const cfg = analysisSettings();
-    send(res, 200, { bots, shared, subscription, pending, limit, settings: await botSettings(db), minGames: cfg.minGames, games: { fast: cfg.fastGames, deep: cfg.maxGames, master: cfg.masterGames } });
+    const limit = user.role === 'admin' || subscription ? s.limits.maxBots : FREE_BOTS;
+    send(res, 200, { bots, shared, subscription, pending, limit, settings: s, minGames: analysisSettings().minGames, games: { fast: s.limits.fastGames, deep: s.limits.deepGames, master: s.limits.masterGames } });
     return true;
   }
 
@@ -313,7 +315,7 @@ export async function handleBotRoute(req, res, url, ctx) {
     const isAdmin = user.role === 'admin';
     const subscription = await activeSubscription(db, user.id);
     const { rows: [{ count, picks }] } = await db.query('SELECT COUNT(*)::int AS count,COUNT(*) FILTER (WHERE is_free_pick)::int AS picks FROM bots WHERE owner_id=$1', [user.id]);
-    if (!isAdmin && count >= (subscription ? maxBots() : FREE_BOTS)) {
+    if (!isAdmin && count >= (subscription ? s.limits.maxBots : FREE_BOTS)) {
       if (!subscription) { send(res, 402, { error: 'More than one bot needs a subscription.', upgrade: 'pro' }); return true; }
       send(res, 409, { error: `You have ${count} bots, the most an account can keep. Delete one to make another.` }); return true;
     }

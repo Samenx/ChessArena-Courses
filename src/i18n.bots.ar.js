@@ -212,6 +212,8 @@ export const AR_BOTS = {
   'The last build stopped before it finished.': 'توقف البناء السابق قبل أن يكتمل.',
   'The page was closed or the device ran short of memory. It continues from where it stopped, using fewer processor cores so the device stays comfortable.': 'أُغلقت الصفحة أو نفدت ذاكرة الجهاز. يكمل البناء من حيث توقف، باستخدام أنوية معالج أقل ليبقى الجهاز مريحًا.',
   'The build stopped: this device may be short of memory. Try again, or build on a computer.': 'توقف البناء: قد تكون ذاكرة هذا الجهاز غير كافية. حاول مجددًا، أو ابنِ البوت على حاسوب.',
+  'Fast bots: built from the latest {n} games': 'بوتات سريعة: تُبنى من آخر {n} مباراة', 'Up to {n} bots': 'حتى {n} بوتات',
+  'In-depth bots: built from {n} games': 'بوتات معمّقة: تُبنى من {n} مباراة', 'Master bots: up to {n} games analysed': 'بوتات الأستاذ: تحليل حتى {n} مباراة',
   // ---- bot kinds (Fast, In-depth, Master), plans (Free, Pro, Premium), sources and engines
   'Fast': 'سريع', 'In-depth': 'معمّق', 'Master': 'أستاذ', 'Pro': 'برو', 'Premium': 'بريميوم', 'Quick': 'سريع', 'Strongest': 'الأقوى', 'Most accurate': 'الأدق',
   'Lichess': 'ليشس', 'Chess.com': 'Chess.com', 'Kind': 'النوع', 'Kind of bot': 'نوع البوت', 'Locked': 'مقفل', 'Upgrade': 'ترقية', 'shared': 'مشترك', 'free bot': 'البوت المجاني',

@@ -455,6 +455,39 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     } finally { await db.end(); }
   });
 
+  await t.test('admins set every plan in one place: prices, lengths and what each plan includes', async () => {
+    const current = (await call('GET', '/api/bot-settings')).data;
+    const body = { enabled: true, plans: [{ days: 30, price: 6 }, { days: 365, price: 50, featured: true }], premiumPlans: [{ days: 30, price: 15, featured: true }], limits: { fastGames: 25, deepGames: 150, masterGames: 1000, maxBots: 3 } };
+    assert.equal((await call('PUT', '/api/admin/bot-settings', { cookie: student, body })).status, 403, 'only admins');
+    const saved = await call('PUT', '/api/admin/bot-settings', { cookie: admin, body });
+    assert.equal(saved.status, 200, JSON.stringify(saved.data));
+    const pub = (await call('GET', '/api/bot-settings')).data;
+    assert.deepEqual(pub.limits, body.limits);
+    assert.deepEqual(pub.plans.map(p => [p.days, p.price]), [[30, 6], [365, 50]]);
+    assert.equal(pub.premiumPlans[0].price, 15);
+    assert.equal((await call('PUT', '/api/admin/bot-settings', { cookie: admin, body: { ...body, limits: { ...body.limits, fastGames: 5 } } })).status, 400, 'out of range');
+    assert.equal((await call('PUT', '/api/admin/bot-settings', { cookie: admin, body: { ...body, limits: { ...body.limits, fastGames: 180, deepGames: 100 } } })).status, 400, 'Fast cannot learn from more games than In-depth');
+    const me = (await call('GET', '/api/bots/me', { cookie: student })).data;
+    assert.deepEqual(me.games, { fast: 25, deep: 150, master: 1000 });
+    // a new Fast bot learns from the saved number of games
+    const { Chess } = await import('chess.js');
+    const pgns = [];
+    for (let i = 0; i < 30; i++) { const c = new Chess(); for (const m of ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5']) c.move(m); c.header('White', 'Limit', 'Black', `O${i}`, 'Result', '1-0', 'TimeControl', '300+0', 'UTCDate', `2026.09.${String(1 + (i % 28)).padStart(2, '0')}`, 'Site', `lim-${i}`); pgns.push(c.pgn()); }
+    const pg = (await import('pg')).default;
+    const db = new pg.Pool({ connectionString: DB });
+    try {
+      const { rows: [u] } = await db.query('SELECT id FROM users WHERE email=$1', [email]);
+      await db.query('DELETE FROM bots WHERE owner_id=$1', [u.id]);
+      const bot = await call('POST', '/api/bots', { cookie: student, body: { name: 'Limit bot', platform: 'pgn', pgn: pgns.join('\n\n'), player: 'Limit', tier: 'fast' } });
+      assert.equal(bot.status, 201, JSON.stringify(bot.data));
+      let v;
+      for (let i = 0; i < 50; i++) { ({ rows: [v] } = await db.query('SELECT status,game_count FROM bot_versions WHERE bot_id=$1', [bot.data.id])); if (v.status === 'waiting') break; await new Promise(r => setTimeout(r, 100)); }
+      assert.equal(v.game_count, 25);
+      await db.query('DELETE FROM bots WHERE owner_id=$1', [u.id]);
+    } finally { await db.end(); }
+    await call('PUT', '/api/admin/bot-settings', { cookie: admin, body: { enabled: current.enabled, plans: current.plans, premiumPlans: current.premiumPlans, limits: current.limits } });
+  });
+
   await t.test('the admin can delete the course', async () => {
     assert.equal((await call('DELETE', `/api/books/${encodeURIComponent(id)}`, { cookie: admin })).status, 200);
   });

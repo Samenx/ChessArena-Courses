@@ -6,9 +6,11 @@ import { t } from '../i18n.js';
 import { planLabel, savings } from '../bots/plans.js';
 import SubscribeDialog, { SubscribeButton } from '../bots/SubscribeDialog.jsx';
 
-const FREE = ['1 bot', 'Fast bots: built from the latest 50 games', 'Unlimited games', 'Share with friends: they play your Fast bot free too', 'Game review with Stockfish 19'];
-const PRO = ['Up to 10 bots', 'In-depth bots: built from 200 games', 'The closest imitation: traps, typical mistakes, time-trouble habits', 'Play In-depth bots shared with you', 'Update your bots with new games'];
-const PREMIUM = ['Master bots: up to 2,000 games analysed', 'Every chess course included', 'Everything in Pro'];
+// What each plan includes; the numbers come from Site settings → Pricing. Each item: [text, params].
+const FREE = L => [['1 bot'], ['Fast bots: built from the latest {n} games', { n: L.fastGames }], ['Unlimited games'], ['Share with friends: they play your Fast bot free too'], ['Game review with Stockfish 19']];
+const PRO = L => [['Up to {n} bots', { n: L.maxBots }], ['In-depth bots: built from {n} games', { n: L.deepGames }], ['The closest imitation: traps, typical mistakes, time-trouble habits'], ['Play In-depth bots shared with you'], ['Update your bots with new games']];
+const PREMIUM = L => [['Master bots: up to {n} games analysed', { n: Number(L.masterGames).toLocaleString('en-US') }], ['Every chess course included'], ['Everything in Pro']];
+const LIMITS = { fastGames: 50, deepGames: 200, masterGames: 2000, maxBots: 10 };
 
 /** Public pricing: Free, Pro and Premium (paid by CliQ on WhatsApp), and courses. */
 export default function Pricing({ user, go, notify }) {
@@ -33,6 +35,7 @@ export default function Pricing({ user, go, notify }) {
   const pro = plans.length ? pick(plans, days) : null;
   const premium = premiumPlans.length ? pick(premiumPlans, days) : null;
   const tier = me?.subscription?.tier;
+  const limits = settings?.limits || LIMITS;
   const choose = (which, plan) => (user ? setChosen({ tier: which, plan: plan.id }) : go('signin'));
   const column = (which, plan, list, icon, title, intro, items, featured) => {
     if (!plan) return null;
@@ -45,7 +48,7 @@ export default function Pricing({ user, go, notify }) {
         <p className="price-card-price"><b>{formatMoney(plan.price, currency)}</b> <span className="muted">{t('for {days} days', { days: plan.days })}</span></p>
         <p className="price-card-save">{save > 0 ? t('Save {n}%', { n: save }) : ' '}</p>
         <p className="price-card-intro">{t(intro)}</p>
-        <ul className="price-card-list">{items.map(item => <li key={item}><Check size={15} /> {t(item)}{item === 'Every chess course included' && courses ? <small className="muted"> · {t('{n} courses', { n: courses })}</small> : null}</li>)}</ul>
+        <ul className="price-card-list">{items.map(([item, params]) => <li key={item}><Check size={15} /> {t(item, params)}{item === 'Every chess course included' && courses ? <small className="muted"> · {t('{n} courses', { n: courses })}</small> : null}</li>)}</ul>
         <button className={`btn btn-block ${featured ? 'btn-primary' : ''}`} disabled={busy} onClick={() => choose(which, plan)}>
           {!user ? t('Sign in to subscribe') : current ? t('Extend {plan}', { plan: t(title) })
             : which === 'premium' && tier === 'pro' ? t('Upgrade to Premium') : <>{settings?.whatsapp && <MessageCircle size={15} />} {t('Choose {plan}', { plan: t(title) })}</>}
@@ -77,11 +80,11 @@ export default function Pricing({ user, go, notify }) {
           <p className="price-card-price"><b>{formatMoney(0, currency)}</b></p>
           <p className="price-card-save"> </p>
           <p className="price-card-intro">{t('Everything you need to practise against one player.')}</p>
-          <ul className="price-card-list">{FREE.map(item => <li key={item}><Check size={15} /> {t(item)}</li>)}</ul>
+          <ul className="price-card-list">{FREE(limits).map(([item, params]) => <li key={item}><Check size={15} /> {t(item, params)}</li>)}</ul>
           <button className="btn btn-block" onClick={() => go(user ? 'bots' : 'signup')}>{user ? t('Go to chess bots') : t('Create a free account')}</button>
         </article>
-        {column('pro', pro, plans, <Sparkles size={18} aria-hidden="true" />, 'Pro', 'Everything in Free, plus:', PRO, true)}
-        {column('premium', premium, premiumPlans, <Crown size={18} aria-hidden="true" />, 'Premium', 'Everything in Pro, plus:', PREMIUM, false)}
+        {column('pro', pro, plans, <Sparkles size={18} aria-hidden="true" />, 'Pro', 'Everything in Free, plus:', PRO(limits), true)}
+        {column('premium', premium, premiumPlans, <Crown size={18} aria-hidden="true" />, 'Premium', 'Everything in Pro, plus:', PREMIUM(limits), false)}
       </section>
       {busy && <p className="muted small pricing-note">{t('You already have a payment waiting for confirmation.')}</p>}
 

@@ -3,10 +3,11 @@
  * them to the bot owner's browser, which runs passes 2–7 (src/botcore/build.js) on that device, and
  * stores the result after checking it is well formed.
  */
+import { DEFAULT_LIMITS, normalizeLimits } from '../../src/bots/plans.js';
 import { fetchGames } from './importers.js';
 
 export const settings = () => ({
-  maxGames: Math.min(200, Number(process.env.BOT_MAX_GAMES || 200)),
+  maxGames: Math.min(500, Number(process.env.BOT_MAX_GAMES || 200)),
   fastGames: Math.min(200, Number(process.env.BOT_FAST_GAMES || 50)),
   masterGames: Math.min(2000, Number(process.env.BOT_MASTER_GAMES || 2000)),
   minGames: Number(process.env.BOT_MIN_GAMES || 20),
@@ -25,6 +26,18 @@ async function insertGames(db, versionId, games) {
   return rows;
 }
 
+/** The game counts and bot limits before the admin saves any: from the environment, else the defaults. */
+export function defaultLimits() {
+  const cfg = settings();
+  return { ...DEFAULT_LIMITS, fastGames: cfg.fastGames, deepGames: cfg.maxGames, masterGames: cfg.masterGames, maxBots: Number(process.env.BOT_MAX_PER_SUBSCRIBER || DEFAULT_LIMITS.maxBots) };
+}
+
+/** The limits the admin set in Site settings → Pricing (stored with the bot settings). */
+async function savedLimits(db) {
+  const { rows: [row] } = await db.query("SELECT value FROM app_settings WHERE key='bots'");
+  try { return normalizeLimits(row?.value?.limits || {}, defaultLimits()); } catch { return defaultLimits(); }
+}
+
 /**
  * Pass 1: fetch the player's latest games (network only) and store them with a chronological
  * train/test split. The version then waits for the owner's browser to build it.
@@ -37,7 +50,8 @@ export async function ingestGames(db, versionId) {
   await db.query('DELETE FROM bot_source_games WHERE version_id=$1', [versionId]);
   try {
     const platform = version.source === 'upload' ? 'pgn' : version.source_platform;
-    const limit = version.tier === 'fast' ? cfg.fastGames : version.tier === 'master' ? cfg.masterGames : cfg.maxGames;
+    const limits = await savedLimits(db);
+    const limit = version.tier === 'fast' ? limits.fastGames : version.tier === 'master' ? limits.masterGames : limits.deepGames;
     const { games, skipped } = await fetchGames(platform, version.source_username, { limit, pgn: version.upload_pgn });
     if (games.length < cfg.minGames) throw new Error(`Only ${games.length} standard games were found for this player. At least ${cfg.minGames} are needed.`);
     games.sort((a, b) => String(a.playedAt || '').localeCompare(String(b.playedAt || '')));

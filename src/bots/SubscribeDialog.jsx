@@ -34,10 +34,11 @@ export function PlanOption({ plan, plans, currency, checked, onChange, name = 'b
  * Choose a bot plan and pay. With a store WhatsApp number, the chat opens with the order ready to
  * send (CliQ is arranged there); without one, the older "I have paid" form with a reference.
  */
-export const TIER_PERKS = {
-  pro: ['Up to 10 bots', 'In-depth bots: built from 200 games', 'Unlimited games with every bot you can open'],
-  premium: ['Everything in Pro', 'Master bots: up to 2,000 games analysed', 'Every chess course included'],
-};
+/** What Pro and Premium include, with the numbers from Site settings → Pricing. Each item: [text, params]. */
+export const tierPerks = (L = { deepGames: 200, masterGames: 2000, maxBots: 10 }) => ({
+  pro: [['Up to {n} bots', { n: L.maxBots }], ['In-depth bots: built from {n} games', { n: L.deepGames }], ['Unlimited games with every bot you can open']],
+  premium: [['Everything in Pro'], ['Master bots: up to {n} games analysed', { n: Number(L.masterGames).toLocaleString('en-US') }], ['Every chess course included']],
+});
 
 const plansFor = (settings, tier) => {
   const list = tier === 'premium' ? settings.premiumPlans : settings.plans;
@@ -73,7 +74,7 @@ export default function SubscribeDialog({ settings, initialPlan, initialTier = '
             <label key={key} className={`sub-tier ${tier === key ? 'is-on' : ''}`}>
               <input type="radio" name="sub-tier" checked={tier === key} onChange={() => pickTier(key)} />
               <b>{t(SUB_TIER_NAMES[key])}</b>
-              <ul>{TIER_PERKS[key].map(p => <li key={p}><Check size={13} aria-hidden="true" /> {t(p)}</li>)}</ul>
+              <ul>{tierPerks(settings.limits)[key].map(([p, params]) => <li key={p}><Check size={13} aria-hidden="true" /> {t(p, params)}</li>)}</ul>
             </label>
           ))}
         </div>

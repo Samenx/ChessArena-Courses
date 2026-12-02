@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { HERO_FONTS, HERO_FONTS_AR, HERO_SIZE } from '../branding/heroFonts.js';
 import { defaultPageSections, EDITABLE_PAGES, PAGE_FIELD_LABELS, pageSections } from '../branding/pages.js';
-import { AlertCircle, ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Coins, Copy, Eye, EyeOff, Files, Image as ImageIcon, KeyRound, LayoutTemplate, LifeBuoy, Paintbrush, PanelBottom, Plus, Shapes, Trash2, Users } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Coins, Copy, Eye, EyeOff, Files, Image as ImageIcon, KeyRound, LayoutTemplate, LifeBuoy, Paintbrush, PanelBottom, Plus, Shapes, Tags, Trash2, Users } from 'lucide-react';
 import { api, enc, uploadFile } from '../app/api.js';
 import { COURSE_SOURCES, DEFAULT_HOME, HOME_TARGETS, homeSections, newSection, SECTION_TYPES, VISIBILITY } from '../branding/home.js';
 import { DEFAULT_FAQ } from '../branding/support.js';
@@ -12,6 +12,7 @@ import HomeSections from '../store/HomeSections.jsx';
 import { BookCover } from '../ui/common.jsx';
 import ExerciseEditor from './ExerciseEditor.jsx';
 import { AutoTextarea } from './fields.jsx';
+import PricingSettings from './PricingSettings.jsx';
 
 function TargetSelect({ value, onChange, label, books = [] }) {
   return (
@@ -679,7 +680,7 @@ const SETTINGS_NAV = [
     { key: 'backgrounds', label: 'Backgrounds', icon: Paintbrush },
     { key: 'footer', label: 'Footer', icon: PanelBottom },
   ] },
-  { group: 'Store', items: [{ key: 'currency', label: 'Currency', icon: Coins }] },
+  { group: 'Store', items: [{ key: 'pricing', label: 'Pricing', icon: Tags }, { key: 'currency', label: 'Currency', icon: Coins }] },
   { group: 'Support', items: [{ key: 'help', label: 'Help page', icon: LifeBuoy }] },
   { group: 'Accounts', items: [{ key: 'people', label: 'People', icon: Users }] },
 ];
@@ -774,6 +775,8 @@ export default function SiteSettings({ heroDraft, setHeroDraft, saveHero, heroIm
         {pane('backgrounds', appearance && <BackgroundSettings appearance={appearance} setAppearanceDraft={setAppearanceDraft} saveAppearance={saveAppearance} home={home} homeDraft={homeDraft} setHomeDraft={setHomeDraft} saveHome={saveHome} />)}
 
         {pane('footer', footer && <FooterSettings footer={footer} saveFooter={saveFooter} brand={brandDraft} support={support} />)}
+
+        {pane('pricing', <PricingSettings notify={notify} />)}
 
         {pane('currency', <CurrencySettings currency={currency} saveCurrency={saveCurrency} />)}
 

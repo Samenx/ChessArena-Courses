@@ -22,8 +22,8 @@ export default function BotLanding({ settings, user, go, form, copy = {} }) {
             </div>
             <ul className="table-hero-facts">
               <li><b>{t('Free')}</b> {t('Fast bots, unlimited games')}</li>
-              <li><b>200</b> {t('games for In-depth bots')}</li>
-              <li><b>2,000</b> {t('games for Master bots')}</li>
+              <li><b>{Number(settings?.limits?.deepGames ?? 200).toLocaleString('en-US')}</b> {t('games for In-depth bots')}</li>
+              <li><b>{Number(settings?.limits?.masterGames ?? 2000).toLocaleString('en-US')}</b> {t('games for Master bots')}</li>
               {price && <li><b>{price}</b> {t('Pro, per {days} days', { days: settings.days })}</li>}
             </ul>
           </div>

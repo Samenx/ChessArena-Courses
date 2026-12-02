@@ -8,7 +8,7 @@ import SubscribeDialog, { SubscribeButton } from '../bots/SubscribeDialog.jsx';
 
 const FREE = ['1 bot', 'Fast bots: built from the latest 50 games', 'Unlimited games', 'Share with friends: they play your Fast bot free too', 'Game review with Stockfish 19'];
 const PRO = ['Up to 10 bots', 'In-depth bots: built from 200 games', 'The closest imitation: traps, typical mistakes, time-trouble habits', 'Play In-depth bots shared with you', 'Update your bots with new games'];
-const PREMIUM = ['Master bots: up to 2,000 games, complete analysis', 'Every chess course included', 'Everything in Pro'];
+const PREMIUM = ['Master bots: up to 2,000 games analysed', 'Every chess course included', 'Everything in Pro'];
 
 /** Public pricing: Free, Pro and Premium (paid by CliQ on WhatsApp), and courses. */
 export default function Pricing({ user, go, notify }) {

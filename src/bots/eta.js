@@ -16,13 +16,12 @@ export function minutesLeft(samples = []) {
 /**
  * Minutes a build should take on this device before it starts: positions the kind of bot analyses ×
  * engine seconds per position (measured on a laptop core; phones' cores are about 2.5× slower) ÷ engines.
- * Fast and In-depth use the quick-then-deep search; Master analyses every position fully.
+ * Fast and In-depth use the quick-then-deep search; Master analyses its newest 200 games fully and gives
+ * older games a quick tactical check.
  */
-const POSITIONS = { fast: 1300, deep: 2100, master: 50000 };
-const SECONDS = { adaptive: 0.22, full: 0.5 };
+const WORK = { fast: 1300 * 0.22, deep: 2100 * 0.22, master: 8300 * 0.32 + 12500 * 0.011 }; // engine seconds on a laptop core
 export function estimateMinutes(tier, { engines = 2, mobile = false } = {}) {
-  const per = (tier === 'master' ? SECONDS.full : SECONDS.adaptive) * (mobile ? 2.5 : 1);
-  return Math.max(1, Math.round(((POSITIONS[tier] || POSITIONS.deep) * per) / Math.max(1, engines) / 60));
+  return Math.max(1, Math.round(((WORK[tier] || WORK.deep) * (mobile ? 2.5 : 1)) / Math.max(1, engines) / 60));
 }
 
 /** "about 3 min" / "about 2 h" */

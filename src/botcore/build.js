@@ -11,13 +11,14 @@
  *  5 behaviour  history index with per-game counts and repeated dubious favourites (traps)
  *  6 model      train the move model on the train games, calibrate temperature, build the profile
  *  7 validate   measure agreement and mistake rates on held-out games the model never saw
+ * Master bots analyse their newest 200 games in full; older games are "light" (see markLight).
  */
 import { Chess } from 'chess.js';
 import { materialKey, moveFacts, positionContext, posKey, structKey } from './chessFeatures.js';
 import { replayGame } from './pgn.js';
-import { evaluateCandidates, hashBytes } from './candidates.js';
+import { cachedAnalyse, evaluateCandidates, hashBytes } from './candidates.js';
 import { HistoryIndex } from './history.js';
-import { calibrateTemperature, choiceProbs, features, guardLimits, train, weightsByName } from './model.js';
+import { calibrateTemperature, choiceProbs, features, guardLimits, qualify, train, weightsByName } from './model.js';
 import { buildProfile } from './profile.js';
 import { obviousIndex, personalObviousMiss, ratingsFromGames, strengthFor } from './strength.js';
 
@@ -31,7 +32,8 @@ export const BUILD_DEFAULTS = Object.freeze({ depth: 12, quickDepth: 10, decided
 export const TIERS = Object.freeze({
   fast: { sample: null, adaptive: true, decided: true },
   deep: { sample: { train: 1500, test: 600 }, adaptive: true, decided: true },
-  master: { sample: null, adaptive: false, decided: false },
+  // Master: the newest 200 games in full; older games give openings (no engine) and a quick tactical check
+  master: { sample: null, adaptive: true, decided: false, core: 200, light: { depth: 7, multipv: 2, maxPly: 80 } },
 });
 /** Opening theory: a named opening position in the first moves needs no engine (the move still counts). */
 export const BOOK_MAX_PLY = 30;
@@ -78,6 +80,52 @@ export function borderline(candidates, uci) {
 
 const LOW_CLOCK_MS = 20000;
 export const lowClock = d => d.clockMs != null && d.clockMs < (d.timeClass === 'bullet' ? 10000 : LOW_CLOCK_MS);
+
+/**
+ * Master bots: games beyond the newest `core` (and not held out for testing) are light. Their moves feed
+ * the opening repertoire and habits with no engine; only a move that is itself a tactic (a motif or a
+ * sacrifice, read from the position) gets one quick check, to know whether it worked.
+ */
+export function markLight(decisions, games, plan) {
+  if (!plan?.core) return;
+  const newest = games.map((g, i) => ({ g, i })).sort((a, b) => String(b.g.playedAt || '').localeCompare(String(a.g.playedAt || '')) || b.i - a.i);
+  const core = new Set(newest.slice(0, plan.core).map(x => x.g.id));
+  for (const g of games) if (g.split === 'test') core.add(g.id);
+  for (const d of decisions) {
+    if (core.has(d.gameId)) continue;
+    d.light = true;
+    if (d.forced || d.book || d.ply >= plan.light.maxPly) { d.skipped = true; continue; }
+    let facts = null;
+    try {
+      const chess = new Chess(d.fen);
+      const move = chess.moves({ verbose: true }).find(m => m.from + m.to + (m.promotion || '') === d.uci);
+      if (move) facts = moveFacts(chess, move, d.previous, d.ply);
+    } catch { /* unreadable: no facts */ }
+    d.lightFacts = facts;
+    if (!facts || !(facts.motifs.length || facts.sacrifice)) d.skipped = true;
+  }
+}
+
+/**
+ * The quick check of a light position: the two best moves and the played move at a low depth. Enough to
+ * grade the move (loss, drop in winning chances); no history, extras or replies. Returns the candidates
+ * in the same shape a full analysis has, the best line first.
+ */
+export async function lightCheck(engine, d, { depth, multipv }, store = null) {
+  const lines = await cachedAnalyse(engine, d.fen, { multipv, depth }, store);
+  if (!lines.length) return [];
+  let played = lines.find(l => l.move === d.uci);
+  if (!played) played = (await cachedAnalyse(engine, d.fen, { multipv: 1, depth, searchmoves: [d.uci] }, store))[0] || { move: d.uci, cp: lines[0].cp - 300, pv: [d.uci] };
+  const best = lines[0];
+  const list = best.move === d.uci ? [best] : [best, played];
+  const chess = new Chess(d.fen);
+  const sanOf = uci => chess.moves({ verbose: true }).find(m => m.from + m.to + (m.promotion || '') === uci)?.san || uci;
+  return qualify(list.map((l, i) => ({ uci: l.move, cp: l.cp, pv: (l.pv || [l.move]).slice(0, 4), rank: i + 1 }))).map(c => ({
+    ...c, san: sanOf(c.uci),
+    facts: c.uci === d.uci ? (d.lightFacts || { motifs: [] }) : { motifs: [] }, // missed tactics are counted in full games only
+    sources: c.uci === d.uci ? ['played'] : ['engine_best'],
+  }));
+}
 
 /** Quality class from the drop in winning chances (Lichess thresholds). */
 export function quality(winDrop, loss) {
@@ -135,7 +183,7 @@ export function extractDecisions(game) {
 export function designRows(decisions, index, { leaveOut }) {
   const rows = [];
   for (const d of decisions) {
-    if (d.forced || d.book || d.decided || !d.candidates?.length) continue;
+    if (d.forced || d.book || d.decided || d.light || !d.candidates?.length) continue;
     const found = index.lookup(d.posKey, `${d.structKey}#${d.materialKey}`, leaveOut ? d.gameId : null);
     const cands = d.candidates.map(c => ({ ...c, hist: index.featuresFor(found, c.uci, leaveOut ? d.gameId : null) }));
     const y = cands.findIndex(c => c.uci === d.uci);
@@ -206,6 +254,7 @@ export async function runBuild({ games, engines, tier = 'deep', book = null, sto
   const trainIndex = new HistoryIndex(decisions.filter(d => d.split === 'train'));
   markBook(decisions, book);
   markSample(decisions, plan.sample);
+  markLight(decisions, games, plan);
 
   // Pass 3 (+ the motif facts of pass 4, computed alongside). Whole games go to one engine each,
   // largest first, so the work spreads evenly and each engine keeps what it learned about the game.
@@ -239,6 +288,13 @@ export async function runBuild({ games, engines, tier = 'deep', book = null, sto
       for (const d of list) {
         if (!needsEngine(d)) continue;
         stopIfAsked();
+        if (d.light) {
+          d.candidates = await lightCheck(engine, d, plan.light, store);
+          d.played = d.candidates.find(c => c.uci === d.uci);
+          d.cpLoss = d.played?.loss ?? null;
+          if (++done % 10 === 0 || done === todoCount) await onProgress('engine', 8 + 72 * (done / todoCount));
+          continue;
+        }
         const { candidates, chess, byUci } = await analyseOne(engine, d, decided);
         if (decided) d.decided = true;
         const played = candidates.find(c => c.uci === d.uci);
@@ -268,6 +324,15 @@ export async function runBuild({ games, engines, tier = 'deep', book = null, sto
   await onProgress('classifying', 81);
   for (const d of decisions) if (d.played) d.tags = [...classify(d), ...(d.decided ? ['decided'] : [])];
   for (const d of decisions) if (d.book) d.tags = ['book'];
+  // light positions without a search: the tactics the move attempted need no engine
+  for (const d of decisions) {
+    if (!d.light || d.played || d.forced || d.book) continue;
+    try {
+      const chess = new Chess(d.fen);
+      const move = chess.moves({ verbose: true }).find(m => m.from + m.to + (m.promotion || '') === d.uci);
+      if (move) { const f = moveFacts(chess, move, d.previous, d.ply); d.tags = [...f.motifs.map(m => `m:${m}`), ...(f.sacrifice ? ['m:sacrifice'] : []), 'light']; }
+    } catch { /* an unreadable position keeps no tags */ }
+  }
 
   // Pass 5: behaviour index with losses (train games only, for honest validation)
   await onProgress('behaviour', 84);

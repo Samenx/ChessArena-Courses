@@ -44,7 +44,7 @@ Learners can build a bot that imitates one real player from their standard games
 
 - **Fast**: the latest 50 games. Free to build and to play, as often as you like; one per account without a subscription.
 - **In-depth**: 200 games. Needs **Pro**, which also allows up to 10 bots.
-- **Master**: up to 2,000 games, every position at full depth. Needs **Premium**, which also opens every paid course while it lasts.
+- **Master**: up to 2,000 games analysed. Needs **Premium**, which also opens every paid course while it lasts.
 
 When a subscription ends, nothing is deleted: In-depth and Master bots lock until it is renewed (or can be switched to Fast), and only the account's chosen free bot keeps playing. Bots are built on the owner's device; long builds resume where they stopped. Learners pay manually and an admin confirms the payment in **Studio → Chess bots**, where the Pro and Premium lengths, prices and payment instructions are set.
 

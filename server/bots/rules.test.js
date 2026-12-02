@@ -38,5 +38,6 @@ test('a stored review is only replaced by a stronger one', () => {
 test('build time estimates', () => {
   assert.ok(estimateMinutes('fast', { engines: 7 }) <= 1, 'Fast on a laptop: about a minute');
   assert.ok(estimateMinutes('deep', { engines: 4, mobile: true }) <= 5, 'In-depth on a phone: 5 minutes or less');
-  assert.ok(estimateMinutes('master', { engines: 7 }) > 30, 'Master takes a while');
+  assert.ok(estimateMinutes('master', { engines: 7 }) <= 8, 'Master on a laptop: about 7 minutes');
+  assert.ok(estimateMinutes('master', { engines: 4, mobile: true }) <= 32, 'Master on a phone: about half an hour');
 });

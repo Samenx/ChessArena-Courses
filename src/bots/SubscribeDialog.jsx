@@ -36,7 +36,7 @@ export function PlanOption({ plan, plans, currency, checked, onChange, name = 'b
  */
 export const TIER_PERKS = {
   pro: ['Up to 10 bots', 'In-depth bots: built from 200 games', 'Unlimited games with every bot you can open'],
-  premium: ['Everything in Pro', 'Master bots: up to 2,000 games, complete analysis', 'Every chess course included'],
+  premium: ['Everything in Pro', 'Master bots: up to 2,000 games analysed', 'Every chess course included'],
 };
 
 const plansFor = (settings, tier) => {

@@ -171,7 +171,7 @@ function TierCards({ value, onChange, me }) {
   const cards = [
     { key: 'fast', icon: <Zap size={18} />, title: 'Fast', price: t('Free · unlimited games'), lines: [t('Latest {n} games', { n: me.games?.fast ?? 50 }), t('Good for quick practice')] },
     { key: 'deep', icon: <Sparkles size={18} />, title: 'In-depth', badge: 'Most accurate', price: tierAtLeast(sub, 'pro') ? t('Included in your plan') : t('{tier} · from {price}', { tier: t('Pro'), price: money(me.settings.price) }), lines: [t('Latest {n} games', { n: me.games?.deep ?? 200 }), t('Closest to how they really play: opening traps, typical mistakes, time-trouble habits')] },
-    { key: 'master', icon: <Crown size={18} />, title: 'Master', price: tierAtLeast(sub, 'premium') ? t('Included in your plan') : t('{tier} · from {price}', { tier: t('Premium'), price: money(me.settings.premiumPrice) }), lines: [t('Up to {n} games, complete analysis', { n: (me.games?.master ?? 2000).toLocaleString() }), t('Every position checked at full depth')] },
+    { key: 'master', icon: <Crown size={18} />, title: 'Master', price: tierAtLeast(sub, 'premium') ? t('Included in your plan') : t('{tier} · from {price}', { tier: t('Premium'), price: money(me.settings.premiumPrice) }), lines: [t('Up to {n} games analysed', { n: (me.games?.master ?? 2000).toLocaleString() }), t('Our most detailed bot')] },
   ];
   return (
     <div className="tier-cards" role="radiogroup" aria-label={t('How well should it know them?')}>
@@ -302,7 +302,7 @@ function BuildProgress({ bot, onDelete, onRetry, isOwner, samples = [], waitingF
       {here?.resumed ? <p className="muted small"><RotateCcw size={13} aria-hidden="true" /> {t('Resuming: the work already done on this device is kept.')}</p> : null}
       {eta && !here?.error ? <p className="muted small">{tn(eta, 'About {n} minute left.', 'About {n} minutes left.')}</p>
         : !here?.error && v.status !== 'failed' ? <p className="muted small">{t('Usually {time} on this device.', { time: durationLabel(deviceMinutes(tier), t) })}</p> : null}
-      {tier === 'master' && <p className="muted small">{t('Master bots take a while. A computer is much faster than a phone; if you close the page, the build continues from where it stopped next time you open it here.')}</p>}
+      {tier === 'master' && <p className="muted small">{t('If you close the page, the build continues from where it stopped next time you open it here.')}</p>}
       {permission === 'default' && (
         <button className="btn btn-sm" onClick={() => Notification.requestPermission().then(setPermission).catch(() => {})}><Bell size={14} /> {t('Notify me when it is ready')}</button>
       )}

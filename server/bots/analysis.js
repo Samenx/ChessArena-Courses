@@ -41,7 +41,8 @@ export async function ingestGames(db, versionId) {
     const { games, skipped } = await fetchGames(platform, version.source_username, { limit, pgn: version.upload_pgn });
     if (games.length < cfg.minGames) throw new Error(`Only ${games.length} standard games were found for this player. At least ${cfg.minGames} are needed.`);
     games.sort((a, b) => String(a.playedAt || '').localeCompare(String(b.playedAt || '')));
-    const testCount = Math.max(1, Math.round(games.length * cfg.testShare));
+    // the held-out games are the newest of the latest 200 (a Master bot analyses those 200 in full)
+    const testCount = Math.max(1, Math.round(Math.min(games.length, 200) * cfg.testShare));
     games.forEach((g, i) => { g.split = i >= games.length - testCount ? 'test' : 'train'; });
     const stored = await insertGames(db, versionId, games);
     // The PGN upload has done its job once the games are stored.

@@ -3,7 +3,7 @@
  *
  *   Free     one Fast bot (latest 50 games), unlimited games
  *   Pro      up to 10 bots, Fast or In-depth (200 games)
- *   Premium  everything in Pro, Master bots (up to 2,000 games, complete analysis) and every course
+ *   Premium  everything in Pro, Master bots (the newest 200 games in full, openings and tactics from up to 2,000) and every course
  *
  * Each paid tier is sold in several lengths at different prices (monthly, 3 months, yearly...).
  */

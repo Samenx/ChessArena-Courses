@@ -171,3 +171,34 @@ test('one illegal move is reported once, and later references point back to it',
   assert.match(result.errors[0].message, /“Nf5” is not a legal move for Black/);
   assert.match(result.errors[1].message, /error on line 8 stops early/);
 });
+
+test('a set-up can say who moves, and only the side not to move may not be in check', () => {
+  const ok = parseBookText(book('BOARD: White: Kg1, Re1, Qe7; Black: Kg8, f7, g7, h7, Re8; Black to move\nBlack is in check.\nEXERCISE:\nPOSITION: White: Kg1, Rd1; Black: Kh8, Ra2, g7, h7; Black to move\nQUESTION: Black plays.\nCORRECT MOVES: Ra1'));
+  assert.deepEqual(ok.errors, []);
+  const [board, exercise] = lessonSteps(ok);
+  assert.match(board.fen, / b /);
+  assert.match(exercise.exercise.startingFen, / b /);
+  const bad = parseBookText(book('BOARD: White: Kg1, Re8; Black: Kg8, f7, g7, h7\nWhite to move with Black in check.'));
+  assert.match(bad.errors[0].message, /side not to move is in check/);
+});
+
+test('POSITION: Board above reuses the last BOARD of the lesson', () => {
+  const result = parseBookText(book('BOARD: White: Kg1, Rd1; Black: Kh8, g7, h7; White to move\nStudy this.\nEXERCISE:\nPOSITION: Board above\nQUESTION: Mate in one.\nCORRECT MOVES: Rd8#'));
+  assert.deepEqual(result.errors, []);
+  const [board, exercise] = lessonSteps(result);
+  assert.equal(exercise.exercise.startingFen, board.fen);
+
+  const missing = parseBookText(book('EXERCISE:\nPOSITION: Board above\nQUESTION: ?\nCORRECT MOVES: e4'));
+  assert.match(missing.errors[0].message, /needs a BOARD earlier in this lesson/);
+  const broken = parseBookText(book('BOARD: White: Kg1, Re8; Black: Kg8\nBad.\nEXERCISE:\nPOSITION: Board above\nQUESTION: ?\nCORRECT MOVES: Kf2'));
+  assert.equal(broken.errors.length, 2);
+  assert.match(broken.errors[1].message, /BOARD on line \d+, which has an error/);
+});
+
+test('the downloaded template explains every label on its own', async () => {
+  const { STEP_LABELS, STRUCTURE_LABELS, BOOK_LABELS, LESSON_LABELS, LABEL_ALIASES } = await import('./template.js');
+  const notes = TEMPLATE_TEXT.split('\n').filter(l => l.startsWith('%%')).join('\n');
+  const labels = [...Object.keys(STEP_LABELS), ...Object.values(STEP_LABELS).flat(), ...STRUCTURE_LABELS, ...BOOK_LABELS, ...LESSON_LABELS, ...Object.keys(LABEL_ALIASES)];
+  for (const label of new Set(labels)) assert.ok(notes.includes(`${label}:`), `${label}: is not explained in the template`);
+  for (const phrase of ['Black to move', 'Board above', 'Empty board', 'Leave it out']) assert.ok(notes.includes(phrase), phrase);
+});

@@ -277,11 +277,17 @@ export function parseBookText(text) {
     lessonSequences.push(nodes.map(n => ({ number: n.number, color: n.color, san: bareSan(n.san), fenAfter: n.fenAfter })));
   }
 
-  /** "After 3...Bc5", "After 1. e4 e5", "Start", a set-up ("White: Ke1, e4; Black: Ke8"), or a FEN → FEN. */
+  /** "After 3...Bc5", "After 1. e4 e5", "Start", "Board above" (the lesson's last BOARD), a set-up ("White: Ke1, e4; Black: Ke8"), or a FEN → FEN. */
   function resolvePosition(ref, line) {
     const s = String(ref || '').trim();
     if (!s) { fail(line, 'A position is required here (for example “After 3...Bc5”, “Start”, “White: Ke1, e4; Black: Ke8”, or a FEN).'); return null; }
     if (/^(start|starting position|initial position)$/i.test(s)) return START_FEN;
+    if (/^(the\s+)?(board\s+above|previous\s+board|same\s+(as\s+(the\s+)?)?board(\s+above)?)\.?$/i.test(s)) {
+      const board = lesson?.lastBoard;
+      if (!board) { fail(line, `“${s}” needs a BOARD earlier in this lesson. Add a BOARD step above, or write the position here.`); return null; }
+      if (!board.fen) { fail(line, `“${s}” refers to the BOARD on line ${board.line}, which has an error. Fix that error first.`); return null; }
+      return board.fen;
+    }
     if (looksLikeSetup(s)) {
       const setup = parseSetup(s);
       if (setup.error) { fail(line, setup.error); return null; }
@@ -406,6 +412,7 @@ export function parseBookText(text) {
     }
     if (s.key === 'BOARD') {
       const fen = resolvePosition(s.seg.inline, s.seg.line);
+      lesson.lastBoard = { fen, line: s.seg.line };
       if (!fen) return;
       const explanation = [bodyText(s.seg.body), valueOf(f.EXPLANATION), f._extra].filter(Boolean).join('\n\n');
       if (!explanation) warn(s.seg.line, 'This BOARD has no text. Students will only see the position.');

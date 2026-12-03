@@ -29,11 +29,23 @@ export const LABEL_ALIASES = {
 
 export const SYNTAX = [
   {
+    title: 'How the file works',
+    items: [
+      { label: 'TEMPLATE: line', use: `Keep the first line exactly as it is ("${TEMPLATE_HEADER}"). It tells the importer which version of the template you wrote.` },
+      { label: 'Labels', use: 'A label is a word in CAPITALS at the start of a line, followed by a colon, e.g. "QUESTION:". Only capitals count: "Question:" in normal case is ordinary text.' },
+      { label: 'Steps', use: 'A lesson is a list of steps, shown to the student one after another. A step starts with its label (TEXT, MOVES, BOARD, EXERCISE, QUIZ, IMAGE, VIDEO, CONTINUE). The step’s options follow on the next lines, in any order, until the next step begins.' },
+      { label: 'One line or several', use: 'TITLE, POSITION, START, PLAYER, RETRY, CORRECT ANSWER and the book details take their value on the same line. TEXT, DESCRIPTION, EXPLANATION, QUESTION, HINT, SOLUTION, LINE, CONTINUE and the lists can also continue on the lines below. Text written under a BOARD, IMAGE or VIDEO is shown with it.' },
+      { label: 'Checking', use: 'Every move, position and answer is checked when you import. Each problem is listed with its line number, and nothing is created until the file is clean.' },
+      { label: 'Limits', use: 'A lesson can have at most 200 steps. Split longer lessons in two.' },
+    ],
+  },
+  {
     title: 'Structure',
     items: [
       { label: '# BOOK: title', use: 'First line of the book (after TEMPLATE). One per file.' },
       { label: '## CHAPTER: title', use: 'Starts a chapter. Chapters hold lessons only.' },
       { label: '### LESSON: title', use: 'Starts a lesson. Text written straight under it becomes the lesson introduction.' },
+      { label: 'INTRO:', use: 'Optional. Another way to write the lesson introduction.' },
       { label: '#### SECTION: title', use: 'A sub-heading inside a lesson. Text under it becomes its own step.' },
       { label: '%% comment', use: 'Lines starting with %% are notes for yourself and are not imported.' },
     ],
@@ -55,8 +67,8 @@ export const SYNTAX = [
     title: 'Lesson steps',
     items: [
       { label: 'TEXT:', use: 'Explanation text. Blank line = new paragraph. **bold**, *italic*, "- " bullets, "1) " numbered lists, "#### " sub-headings.' },
-      { label: 'MOVES:', use: 'Moves in normal notation (SAN/PGN). {comments} after a move become notes on that move; (parentheses) are variations. Options: START (position), PLAYER (White/Black — the other side moves automatically), TITLE, EXPLANATION.' },
-      { label: 'BOARD: position', use: 'Shows a position with text. Text under it (or EXPLANATION) is shown beside the board.' },
+      { label: 'MOVES:', use: 'Moves in normal notation (SAN/PGN). {comments} after a move become notes on that move; (parentheses) are variations. Options: START: (the position to start from; the normal start if left out), PLAYER: (White/Black — the student plays that side, the other side moves automatically), TITLE:, EXPLANATION:.' },
+      { label: 'BOARD: position', use: 'Shows a position with text. Text under it (or EXPLANATION) is shown beside the board. Options: TITLE:, PLAYER: (White/Black: the side shown at the bottom; by default the side to move).' },
       { label: 'EXERCISE:', use: 'The student finds a move. See "Exercises" below.' },
       { label: 'QUIZ:', use: 'A multiple-choice question. See "Quizzes" below.' },
       { label: 'IMAGE: https://… / VIDEO: https://…', use: 'Optional media by link. Text under it is the caption.' },
@@ -67,11 +79,12 @@ export const SYNTAX = [
   {
     title: 'Positions — you never write FEN unless you want to',
     items: [
-      { label: 'After 3...Bc5', use: 'The position after that move in an earlier MOVES block of this lesson (or earlier lessons of the chapter). 3. Bc4 is White’s move, 3...Bc5 Black’s.' },
+      { label: 'After 3...Bc5', use: 'The position after that move in an earlier MOVES block: first this lesson is searched, then the chapter, then the whole book. If the move appears more than once, write the full sequence instead. 3. Bc4 is White’s move, 3...Bc5 Black’s.' },
       { label: 'After 1. e4 e5 2. Nf3', use: 'Several moves are played from the starting position.' },
       { label: 'Start', use: 'The normal starting position.' },
       { label: 'White: Ke1, e4; Black: Ke8', use: 'Set up the board yourself: only the pieces you list are placed. K Q R B N = king, queen, rook, bishop, knight; a square on its own (e4) is a pawn. You may also write words: "White: King g1, Rook d1, Pawns f2 g2 h2". Separate the sides with ";". A side can be left out or written "Black: none".' },
       { label: 'Black to move', use: 'Add it to a set-up ("White: Ra1; Black: Kh8; Black to move"). Without it White moves first, unless only Black has pieces.' },
+      { label: 'Board above', use: 'The position of the last BOARD in this lesson. Use it in POSITION: so the student studies a board and then solves it, without repeating the set-up.' },
       { label: 'Empty board', use: 'A board with no pieces at all, to show the squares, files and ranks.' },
       { label: 'A FEN', use: 'Any FEN, for endgames or composed positions.' },
     ],
@@ -89,7 +102,7 @@ export const SYNTAX = [
   {
     title: 'Exercises',
     items: [
-      { label: 'POSITION:', use: 'Required. The side to move is the student’s side.' },
+      { label: 'POSITION:', use: 'Required. Any position (see "Positions"): After a move, a set-up, a FEN, Start, or Board above. The side to move is the student’s side, so write "Black to move" in a set-up for a Black exercise.' },
       { label: 'QUESTION:', use: 'What you ask the student.' },
       { label: 'CORRECT MOVES:', use: 'One or more accepted moves: "c3, O-O" or "- c3: message for this move".' },
       { label: 'CORRECT FEEDBACK:', use: 'Message for correct moves that have no message of their own.' },
@@ -98,7 +111,8 @@ export const SYNTAX = [
       { label: 'LINE:', use: 'Continue after the answer: "4. c3 Nf6 5. d4". The student plays their side; replies are automatic. {comments} become messages.' },
       { label: 'RETRY:', use: '"Allow another attempt" (unlimited), "Reveal the answer after 2 tries", or "No retry" (answer shown after the first mistake).' },
       { label: 'HINT:', use: 'Offered behind a "Show a hint" button.' },
-      { label: 'SOLUTION:', use: 'Shown once the exercise is solved.' },
+      { label: 'SOLUTION:', use: 'Shown once the exercise is solved. EXPLANATION: is accepted instead.' },
+      { label: 'CONTINUE:', use: 'Text shown as the next step, after the exercise.' },
     ],
   },
   {
@@ -110,26 +124,58 @@ export const SYNTAX = [
       { label: 'EXPLANATION:', use: 'Shown after the correct answer.' },
       { label: 'OPTION FEEDBACK:', use: 'Messages for specific wrong answers: "- B: why not".' },
       { label: 'WRONG FEEDBACK:', use: 'Message for other wrong answers.' },
-      { label: 'POSITION:', use: 'Optional board shown with the question.' },
+      { label: 'HINT:', use: 'Offered behind a "Show a hint" button.' },
+      { label: 'CONTINUE:', use: 'Text shown as the next step, after the quiz.' },
+      { label: 'POSITION:', use: 'Optional. Leave it out for a question without a board, or give any position (see "Positions") to show a board with the question.' },
     ],
+  },
+  {
+    title: 'Other names the importer accepts',
+    items: Object.entries(LABEL_ALIASES).map(([name, label]) => ({ label: `${name}:`, use: `Same as ${label}:` })),
   },
 ];
 
+/** The whole reference as %% notes, so the downloaded template explains everything on its own. */
+function wrap(text, width, indent) {
+  const lines = [];
+  let line = '';
+  for (const word of text.split(/\s+/)) {
+    if (line && (line + ' ' + word).length > width) { lines.push(line); line = word; } else line = line ? `${line} ${word}` : word;
+  }
+  if (line) lines.push(line);
+  return lines.map((l, i) => (i ? indent : '') + l);
+}
+export const REFERENCE_TEXT = [
+  '%% ================================================================',
+  '%% HOW TO WRITE A BOOK — the complete reference',
+  '%% ================================================================',
+  '%% Lines starting with %% are notes for you. They are not imported, so you can',
+  '%% keep this reference in your file or delete it.',
+  ...SYNTAX.flatMap(group => [
+    '%%',
+    `%% ---- ${group.title.toUpperCase()} ----`,
+    ...group.items.flatMap(item => wrap(item.use, 88, '%%     ').map((l, i) => (i ? l : `%% ${item.label}\n%%     ${l}`))),
+  ]),
+  '%%',
+  '%% ================================================================',
+  '%% Below is a book outline that uses every feature. Replace the text with yours.',
+  '%% ================================================================',
+].join('\n');
+
 export const TEMPLATE_TEXT = `${TEMPLATE_HEADER}
-%% Lines starting with %% are notes for you and are not imported.
-%% Labels are written in CAPITALS followed by a colon. Everything else is your text.
-%% Write moves in normal chess notation. The importer builds every position for you.
-%% To place pieces yourself, write a set-up instead of moves, e.g. "BOARD: White: Ke1, e4; Black: Ke8".
-%% Only the listed pieces appear, kings are optional, and "Empty board" gives a board with no pieces.
+${REFERENCE_TEXT}
 
 # BOOK: Your book title
 AUTHOR: Your name
 DESCRIPTION:
 Who is this book for, and what will they be able to do after reading it?
+
+A second paragraph is fine too.
 CATEGORY: Openings
 LEVEL: Beginner
 LANGUAGE: English
 PRICE: 0
+HOURS: 4
 LEARN:
 - First thing students will learn
 - Second thing students will learn
@@ -142,30 +188,68 @@ A short introduction to the lesson.
 TEXT:
 Write your explanation here. Leave a blank line between paragraphs.
 
+Use **bold**, *italic*, and lists:
+- a bullet point
+1) a numbered point
+
+#### SECTION: A sub-heading
+Text under a SECTION becomes its own step with this heading.
+
+TITLE: The main line
 MOVES:
 1. e4 e5 2. Nf3 Nc6 {A comment after a move becomes a note on that move.}
+(2... d6 {A variation in brackets is shown as an extra line.})
+3. Bc4 Bc5
+PLAYER: White
 EXPLANATION:
-What should the student notice in this sequence?
+The student plays White's moves; Black answers automatically.
 
 EXERCISE:
+TITLE: Find the move
 POSITION: After 2...Nc6
 QUESTION: What should White play now?
 CORRECT MOVES:
 - Bc4: Message for this correct move.
+- Bb5: Another accepted move, with its own message.
+CORRECT FEEDBACK: Message for correct moves that have no message of their own.
 WRONG MOVES:
 - Na3: Message for this particular mistake.
 WRONG FEEDBACK: Message for any other wrong move.
+LINE: 3. Bc4 Bc5 {Black replies.} 4. c3 {The student plays this move too.}
 HINT: An optional hint.
-RETRY: Allow another attempt
+SOLUTION: Shown once the exercise is solved.
+RETRY: Reveal the answer after 2 tries
+CONTINUE:
+Text shown as the next step, after the exercise.
 
 QUIZ:
-QUESTION: Your question?
+QUESTION: A question without a board?
 OPTIONS:
 A. First answer
 B. Second answer
 C. Third answer
 CORRECT ANSWER: A
 EXPLANATION: Why A is right.
+OPTION FEEDBACK:
+- B: Why B is wrong.
+WRONG FEEDBACK: Message for any other wrong answer.
+HINT: An optional hint.
+
+QUIZ:
+POSITION: After 3...Bc5
+QUESTION: A question with a board. Choose all that apply.
+OPTIONS:
+A. First answer
+B. Second answer
+C. Third answer
+CORRECT ANSWER: A, C
+EXPLANATION: Why A and C are right.
+
+## CHAPTER: Second chapter title
+
+### LESSON: Positions you set up yourself
+INTRO:
+This lesson starts from boards you set up, without any moves before them.
 
 %% A set-up board: only the pieces you list. Kings are optional.
 BOARD: White: Ke1, e4; Black: Ke8
@@ -178,10 +262,41 @@ MOVES:
 START: White: e2
 EXPLANATION:
 The pawn moves two squares on its first move, then one square at a time.
+
+%% A board with Black to move. Write "Black to move" or White moves first.
+BOARD: White: Kg1, Rd1, f2, g2, h2; Black: Kg8, Ra2, f7, g7, h7; Black to move
+TITLE: Black to move
+PLAYER: Black
+Study this board first. The exercise below uses it.
+
+%% "Board above" starts an exercise from the last BOARD in the lesson.
+EXERCISE:
+POSITION: Board above
+QUESTION: Black to play. Win a pawn.
+CORRECT MOVES: Rxf2
+RETRY: Allow another attempt
+
+%% An exercise from its own set-up, with no BOARD or moves before it.
+EXERCISE:
+POSITION: White: Kg1, Rd1, f2, g2, h2; Black: Kg8, f7, g7, h7; White to move
+QUESTION: White to play. Checkmate in one.
+CORRECT MOVES: Rd8#
+RETRY: No retry
+
+%% Any FEN works as a position too.
+BOARD: 8/4P3/8/8/8/8/k7/4K3 w - - 0 1
+TITLE: A position from a FEN
+The white pawn is about to promote.
+
+IMAGE: https://example.com/picture.jpg
+A caption for the picture.
+
+VIDEO: https://example.com/video.mp4
+A caption for the video.
 `;
 
 export const EXAMPLE_TEXT = `${TEMPLATE_HEADER}
-%% A complete example that uses every feature of the template.
+%% A complete example book. The full reference is at the top of the template file.
 
 # BOOK: Understanding the Italian Game
 AUTHOR: Chess Arena Example
@@ -301,7 +416,7 @@ TITLE: One step from a queen
 The white pawn is about to promote. The black king is far away.
 
 EXERCISE:
-POSITION: 8/4P3/8/8/8/8/k7/4K3 w - - 0 1
+POSITION: Board above
 QUESTION: Finish the job.
 CORRECT MOVES: e8=Q
 CORRECT FEEDBACK: A new queen — the rest is simple technique.

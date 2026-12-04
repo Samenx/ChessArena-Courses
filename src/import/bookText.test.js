@@ -202,3 +202,40 @@ test('the downloaded template explains every label on its own', async () => {
   for (const label of new Set(labels)) assert.ok(notes.includes(`${label}:`), `${label}: is not explained in the template`);
   for (const phrase of ['Black to move', 'Board above', 'Empty board', 'Leave it out']) assert.ok(notes.includes(phrase), phrase);
 });
+
+test('ARROWS and CIRCLES draw on a BOARD, and on a MOVES block before the first move', () => {
+  const result = parseBookText(book('BOARD: Start\nARROWS: e2-e4, g1-f3 red\nCIRCLES: e4, f7 BLUE\nLook.\nMOVES:\n1. e4 e5\nARROWS: d2-d4 yellow'));
+  assert.deepEqual(result.errors, []);
+  const [board, line] = lessonSteps(result);
+  assert.deepEqual(board.arrows, [{ from: 'e2', to: 'e4', color: 'green' }, { from: 'g1', to: 'f3', color: 'red' }]);
+  assert.deepEqual(board.circles, [{ square: 'e4', color: 'green' }, { square: 'f7', color: 'blue' }]);
+  assert.equal(board.explanation, 'Look.');
+  assert.deepEqual(line.arrows, [{ from: 'd2', to: 'd4', color: 'yellow' }]);
+  assert.equal(line.circles, undefined);
+});
+
+test('[%cal] and [%csl] in a move comment draw after that move and are removed from the note', () => {
+  const result = parseBookText(book('MOVES:\n{[%csl Ge4]} 1. e4 {Centre. [%cal Gd1h5,Rf1c4] [%csl Rf7]} e5 2. Nf3 (2. Qh5 {[%cal Yh5f7]}) Nc6'));
+  assert.deepEqual(result.errors, []);
+  const [line, variation] = lessonSteps(result);
+  assert.deepEqual(line.circles, [{ square: 'e4', color: 'green' }]);
+  assert.equal(line.moves[0].explanation, 'Centre.');
+  assert.deepEqual(line.moves[0].arrows, [{ from: 'd1', to: 'h5', color: 'green' }, { from: 'f1', to: 'c4', color: 'red' }]);
+  assert.deepEqual(line.moves[0].circles, [{ square: 'f7', color: 'red' }]);
+  assert.equal(line.moves[1].arrows, undefined);
+  assert.deepEqual(variation.moves[0].arrows, [{ from: 'h5', to: 'f7', color: 'yellow' }]);
+});
+
+test('a bad arrow, circle or colour is an error on its line', () => {
+  const result = parseBookText(book('BOARD: Start\nARROWS: e2-e9\nCIRCLES: e4 pink\nMOVES:\n1. e4 {[%cal Xe2e4]}'));
+  assert.equal(result.errors.length, 3);
+  assert.match(result.errors[0].message, /not an arrow/);
+  assert.match(result.errors[1].message, /not a drawing colour/);
+  assert.match(result.errors[2].message, /\[%cal\]/);
+  assert.deepEqual(result.errors.map(e => e.line), [8, 9, 11]);
+});
+
+test('files written with template 1.1 still import', () => {
+  const result = parseBookText(book('TEXT: Hello.').replace(TEMPLATE_HEADER, 'TEMPLATE: Chess Arena Book Template 1.1'));
+  assert.deepEqual(result.errors, []);
+});

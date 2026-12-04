@@ -2,14 +2,14 @@
  * The single specification for text book import.
  * The parser (bookText.js), the downloadable files, and the in-app reference all read from here.
  */
-export const TEMPLATE_VERSION = '1.1';
+export const TEMPLATE_VERSION = '1.2';
 export const TEMPLATE_HEADER = `TEMPLATE: Chess Arena Book Template ${TEMPLATE_VERSION}`;
 
 /** Labels that start a step inside a lesson, with the labels each step accepts. */
 export const STEP_LABELS = {
   TEXT: ['TITLE'],
-  MOVES: ['TITLE', 'START', 'PLAYER', 'EXPLANATION'],
-  BOARD: ['TITLE', 'PLAYER', 'EXPLANATION'],
+  MOVES: ['TITLE', 'START', 'PLAYER', 'EXPLANATION', 'ARROWS', 'CIRCLES'],
+  BOARD: ['TITLE', 'PLAYER', 'EXPLANATION', 'ARROWS', 'CIRCLES'],
   EXERCISE: ['TITLE', 'POSITION', 'QUESTION', 'CORRECT MOVES', 'CORRECT FEEDBACK', 'WRONG MOVES', 'WRONG FEEDBACK', 'LINE', 'HINT', 'SOLUTION', 'RETRY', 'CONTINUE'],
   QUIZ: ['TITLE', 'POSITION', 'QUESTION', 'OPTIONS', 'CORRECT ANSWER', 'EXPLANATION', 'WRONG FEEDBACK', 'OPTION FEEDBACK', 'HINT', 'CONTINUE'],
   IMAGE: ['TITLE', 'EXPLANATION'],
@@ -34,7 +34,7 @@ export const SYNTAX = [
       { label: 'TEMPLATE: line', use: `Keep the first line exactly as it is ("${TEMPLATE_HEADER}"). It tells the importer which version of the template you wrote.` },
       { label: 'Labels', use: 'A label is a word in CAPITALS at the start of a line, followed by a colon, e.g. "QUESTION:". Only capitals count: "Question:" in normal case is ordinary text.' },
       { label: 'Steps', use: 'A lesson is a list of steps, shown to the student one after another. A step starts with its label (TEXT, MOVES, BOARD, EXERCISE, QUIZ, IMAGE, VIDEO, CONTINUE). The step’s options follow on the next lines, in any order, until the next step begins.' },
-      { label: 'One line or several', use: 'TITLE, POSITION, START, PLAYER, RETRY, CORRECT ANSWER and the book details take their value on the same line. TEXT, DESCRIPTION, EXPLANATION, QUESTION, HINT, SOLUTION, LINE, CONTINUE and the lists can also continue on the lines below. Text written under a BOARD, IMAGE or VIDEO is shown with it.' },
+      { label: 'One line or several', use: 'TITLE, POSITION, START, PLAYER, RETRY, CORRECT ANSWER, ARROWS, CIRCLES and the book details take their value on the same line. TEXT, DESCRIPTION, EXPLANATION, QUESTION, HINT, SOLUTION, LINE, CONTINUE and the lists can also continue on the lines below. Text written under a BOARD, IMAGE or VIDEO is shown with it.' },
       { label: 'Checking', use: 'Every move, position and answer is checked when you import. Each problem is listed with its line number, and nothing is created until the file is clean.' },
       { label: 'Limits', use: 'A lesson can have at most 200 steps. Split longer lessons in two.' },
     ],
@@ -67,8 +67,8 @@ export const SYNTAX = [
     title: 'Lesson steps',
     items: [
       { label: 'TEXT:', use: 'Explanation text. Blank line = new paragraph. **bold**, *italic*, "- " bullets, "1) " numbered lists, "#### " sub-headings.' },
-      { label: 'MOVES:', use: 'Moves in normal notation (SAN/PGN). {comments} after a move become notes on that move; (parentheses) are variations. Options: START: (the position to start from; the normal start if left out), PLAYER: (White/Black — the student plays that side, the other side moves automatically), TITLE:, EXPLANATION:.' },
-      { label: 'BOARD: position', use: 'Shows a position with text. Text under it (or EXPLANATION) is shown beside the board. Options: TITLE:, PLAYER: (White/Black: the side shown at the bottom; by default the side to move).' },
+      { label: 'MOVES:', use: 'Moves in normal notation (SAN/PGN). {comments} after a move become notes on that move; (parentheses) are variations. Options: START: (the position to start from; the normal start if left out), PLAYER: (White/Black — the student plays that side, the other side moves automatically), TITLE:, EXPLANATION:, ARROWS:, CIRCLES: (see "Arrows and circles").' },
+      { label: 'BOARD: position', use: 'Shows a position with text. Text under it (or EXPLANATION) is shown beside the board. Options: TITLE:, PLAYER: (White/Black: the side shown at the bottom; by default the side to move), ARROWS:, CIRCLES: (see "Arrows and circles").' },
       { label: 'EXERCISE:', use: 'The student finds a move. See "Exercises" below.' },
       { label: 'QUIZ:', use: 'A multiple-choice question. See "Quizzes" below.' },
       { label: 'IMAGE: https://… / VIDEO: https://…', use: 'Optional media by link. Text under it is the caption.' },
@@ -87,6 +87,17 @@ export const SYNTAX = [
       { label: 'Board above', use: 'The position of the last BOARD in this lesson. Use it in POSITION: so the student studies a board and then solves it, without repeating the set-up.' },
       { label: 'Empty board', use: 'A board with no pieces at all, to show the squares, files and ranks.' },
       { label: 'A FEN', use: 'Any FEN, for endgames or composed positions.' },
+    ],
+  },
+  {
+    title: 'Arrows and circles — draw on the board to explain',
+    items: [
+      { label: 'ARROWS: e2-e4, g1-f3 red', use: 'Under a BOARD or MOVES. Each arrow is two squares joined by "-", separated by commas. Add a colour after an arrow, or leave it green.' },
+      { label: 'CIRCLES: e4, f7 red', use: 'Under a BOARD or MOVES. Circles one or more squares, separated by commas, each with an optional colour.' },
+      { label: 'Colours', use: 'green (the default), red, blue and yellow. A habit that helps students: green for good ideas, red for threats and weaknesses, blue and yellow for anything else.' },
+      { label: 'On MOVES', use: 'ARROWS and CIRCLES on a MOVES block are shown on the starting position, before the first move. When the student plays the first move they disappear.' },
+      { label: '{[%cal Gc4f7] [%csl Rf7]}', use: 'Drawings after a particular move go inside that move’s {comment}, written as on Lichess: [%cal …] for arrows and [%csl …] for circles. Each item is a colour letter — G green, R red, B blue, Y yellow — then the squares: "Gc4f7" is a green arrow from c4 to f7, "Rf7" a red circle on f7. Several items are separated by commas: [%cal Gc4f7,Rd8h4]. The tags are not shown in the note text. PGN exported from a Lichess study already contains them.' },
+      { label: 'In the Studio', use: 'You can also draw after importing: open the step, choose the "Arrows & circles" tab, then right-click a square for a circle or right-drag for an arrow (Shift = red, Alt = blue, Shift+Alt = yellow).' },
     ],
   },
   {
@@ -199,8 +210,10 @@ TITLE: The main line
 MOVES:
 1. e4 e5 2. Nf3 Nc6 {A comment after a move becomes a note on that move.}
 (2... d6 {A variation in brackets is shown as an extra line.})
-3. Bc4 Bc5
+3. Bc4 {[%cal Gc4f7] [%csl Rf7] Tags like these draw on the board after this move: a green arrow c4 to f7 and a red circle on f7.} Bc5
 PLAYER: White
+ARROWS: e2-e4, d2-d4
+CIRCLES: e4, d4, e5, d5
 EXPLANATION:
 The student plays White's moves; Black answers automatically.
 
@@ -254,6 +267,9 @@ This lesson starts from boards you set up, without any moves before them.
 %% A set-up board: only the pieces you list. Kings are optional.
 BOARD: White: Ke1, e4; Black: Ke8
 TITLE: A position you set up yourself
+%% Arrows and circles point at what matters. Colours: green (default), red, blue, yellow.
+ARROWS: e4-e5, e1-d2 blue
+CIRCLES: e5 red
 Explain what the student should see on this board.
 
 %% A single piece on an empty board. The side with no pieces skips its turn.
@@ -330,7 +346,7 @@ Keep **all three** in mind — *none* of them works alone.
 
 TITLE: The main line
 MOVES:
-1. e4 e5 2. Nf3 Nc6 3. Bc4 {The Italian bishop eyes f7, the weakest square in Black's camp.}
+1. e4 e5 2. Nf3 Nc6 3. Bc4 {The Italian bishop eyes f7, the weakest square in Black's camp. [%cal Gc4f7] [%csl Rf7]}
 Bc5 {Black copies White: this is the Giuoco Piano, the "quiet game".}
 (3... Nf6 {The Two Knights Defence is the sharper choice.} 4. Ng5 d5 5. exd5)
 4. c3 {Preparing d4.} Nf6 5. d4 exd4 6. cxd4 Bb4+
@@ -361,6 +377,8 @@ Now let's look at how the position looks after Black's check.
 
 BOARD: After 6...Bb4+
 TITLE: Black gives check
+ARROWS: b4-e1 red, c1-d2
+CIRCLES: d2
 White must answer the check. The calm 7. Bd2 is the most solid choice.
 
 QUIZ:

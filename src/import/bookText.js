@@ -7,6 +7,7 @@
 import { validateExercise } from '../chess/exercise.js';
 import { quizIssues } from '../courses/quiz.js';
 import { looksLikeSetup, parseSetup } from './setup.js';
+import { extractCommentShapes, parseArrowList, parseCircleList, withShapes } from '../lib/shapes.js';
 import { isFinished, makeGame, positionProblem, safeGame, START_FEN, turnOf, uuid } from '../lib/chess.js';
 import {
   BOOK_LABELS, LABEL_ALIASES, LESSON_LABELS, OTHER_LABELS, STEP_LABELS, STRUCTURE_LABELS, TEMPLATE_VERSION,
@@ -15,7 +16,7 @@ import {
 const MAX_STEPS_PER_LESSON = 200;
 const SUB_LABELS = new Set(Object.values(STEP_LABELS).flat());
 const KNOWN = new Set([...STRUCTURE_LABELS, ...BOOK_LABELS, ...LESSON_LABELS, ...OTHER_LABELS, ...Object.keys(STEP_LABELS), ...SUB_LABELS]);
-const SINGLE_LINE = new Set(['TITLE', 'POSITION', 'START', 'PLAYER', 'AUTHOR', 'CATEGORY', 'LEVEL', 'LANGUAGE', 'PRICE', 'HOURS', 'RETRY', 'CORRECT ANSWER', 'IMAGE', 'VIDEO', 'TEMPLATE', 'BOARD', 'BOOK', 'CHAPTER']);
+const SINGLE_LINE = new Set(['TITLE', 'POSITION', 'START', 'PLAYER', 'AUTHOR', 'CATEGORY', 'LEVEL', 'LANGUAGE', 'PRICE', 'HOURS', 'RETRY', 'CORRECT ANSWER', 'IMAGE', 'VIDEO', 'TEMPLATE', 'BOARD', 'BOOK', 'CHAPTER', 'ARROWS', 'CIRCLES']);
 const LABEL_RE = /^\s*(#{1,4})?\s*([A-Z][A-Z ]*[A-Z])\s*:\s?(.*)$/;
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 
@@ -98,13 +99,14 @@ export function parseMovetext(text, startFen, firstLine = 1) {
     const game = makeGame(fen);
     const nodes = [];
     let lead = '';
+    const leadShapes = { arrows: [], circles: [] };
     let expect = null;
     let broken = false;
     while (pos < tokens.length) {
       const tk = tokens[pos];
       if (tk.type === 'close') {
         pos += 1;
-        if (depth > 0) return { nodes, lead };
+        if (depth > 0) return { nodes, lead, leadShapes };
         errors.push({ line: tk.line, message: 'A “)” closes a variation that was never opened.' });
         continue;
       }
@@ -119,7 +121,17 @@ export function parseMovetext(text, startFen, firstLine = 1) {
       }
       pos += 1;
       if (broken) continue;
-      if (tk.type === 'comment') { if (nodes.length) nodes.at(-1).comment = [nodes.at(-1).comment, tk.text].filter(Boolean).join(' '); else lead = [lead, tk.text].filter(Boolean).join(' '); continue; }
+      if (tk.type === 'comment') {
+        // Lichess-style [%cal …] / [%csl …] tags draw on the board after this move (or before the first).
+        const found = extractCommentShapes(tk.text);
+        for (const message of found.errors) errors.push({ line: tk.line, message });
+        const target = nodes.length ? nodes.at(-1) : leadShapes;
+        target.arrows = [...(target.arrows || []), ...found.arrows];
+        target.circles = [...(target.circles || []), ...found.circles];
+        if (nodes.length) nodes.at(-1).comment = [nodes.at(-1).comment, found.text].filter(Boolean).join(' ');
+        else lead = [lead, found.text].filter(Boolean).join(' ');
+        continue;
+      }
       if (tk.type === 'number') { expect = { number: parseInt(tk.raw, 10), color: 'w' }; continue; }
       if (tk.type === 'number-black') { expect = { number: parseInt(tk.raw, 10), color: 'b' }; continue; }
       if (tk.type === 'black-marker') { if (expect) expect.color = 'b'; continue; }
@@ -140,7 +152,7 @@ export function parseMovetext(text, startFen, firstLine = 1) {
       nodes.push({ san: result.move.san, color: result.move.color, number, fenBefore, fenAfter: game.fen(), comment: '', variations: [], line: tk.line });
     }
     if (depth > 0) errors.push({ line: tokens.at(-1)?.line || firstLine, message: 'A variation “(” is never closed with “)”.' });
-    return { nodes, lead };
+    return { nodes, lead, leadShapes };
   }
   function skipVariation() {
     let depth = 1;
@@ -344,6 +356,23 @@ export function parseBookText(text) {
     return fallback;
   }
 
+  /** ARROWS: and CIRCLES: of a step, plus any drawn by [%cal]/[%csl] before the first move. */
+  function shapesOf(f, extra = {}) {
+    const arrows = [...(extra.arrows || [])];
+    const circles = [...(extra.circles || [])];
+    if (f.ARROWS) {
+      const parsed = parseArrowList(valueOf(f.ARROWS));
+      for (const message of parsed.errors) fail(f.ARROWS.line, message);
+      arrows.push(...parsed.arrows);
+    }
+    if (f.CIRCLES) {
+      const parsed = parseCircleList(valueOf(f.CIRCLES));
+      for (const message of parsed.errors) fail(f.CIRCLES.line, message);
+      circles.push(...parsed.circles);
+    }
+    return { arrows, circles };
+  }
+
   function retry(seg) {
     if (!seg) return 0;
     const v = valueOf(seg).toLowerCase();
@@ -359,21 +388,21 @@ export function parseBookText(text) {
     return 0;
   }
 
-  function lineSteps(nodes, lead, fields, start, title, userColor, variationOf) {
+  function lineSteps(nodes, lead, fields, start, title, userColor, variationOf, startShapes = {}) {
     const steps = [];
     const explanation = [lead, valueOf(fields.EXPLANATION), fields._extra].filter(Boolean).join('\n\n');
-    steps.push({
+    steps.push(withShapes({
       id: uuid(), type: 'line', title: title || '', fen: start,
-      moves: nodes.map(n => ({ san: n.san, color: n.color, fen: n.fenBefore, explanation: n.comment })),
+      moves: nodes.map(n => withShapes({ san: n.san, color: n.color, fen: n.fenBefore, explanation: n.comment }, n.arrows, n.circles)),
       userColor, explanation,
-    });
+    }, startShapes.arrows, startShapes.circles));
     register(nodes);
     // Each variation becomes its own playable line, right after the line it branches from.
     nodes.forEach(node => {
       for (const variation of node.variations) {
         const label = `Variation: ${moveRef(variation.nodes[0] || node)} instead of ${moveRef(node)}`;
         if (!variation.nodes.length) continue;
-        steps.push(...lineSteps(variation.nodes, variation.lead, {}, node.fenBefore, label, userColor, node));
+        steps.push(...lineSteps(variation.nodes, variation.lead, {}, node.fenBefore, label, userColor, node, variation.leadShapes));
       }
     });
     void variationOf;
@@ -407,7 +436,7 @@ export function parseBookText(text) {
         return;
       }
       if (!parsed.nodes.length) { fail(s.seg.line, 'MOVES contains no moves.'); return; }
-      for (const block of lineSteps(parsed.nodes, parsed.lead, { EXPLANATION: f.EXPLANATION, _extra: '' }, start, title, player(f.PLAYER, turnOf(start)))) push(block);
+      for (const block of lineSteps(parsed.nodes, parsed.lead, { EXPLANATION: f.EXPLANATION, _extra: '' }, start, title, player(f.PLAYER, turnOf(start)), undefined, shapesOf(f, parsed.leadShapes))) push(block);
       return;
     }
     if (s.key === 'BOARD') {
@@ -416,7 +445,8 @@ export function parseBookText(text) {
       if (!fen) return;
       const explanation = [bodyText(s.seg.body), valueOf(f.EXPLANATION), f._extra].filter(Boolean).join('\n\n');
       if (!explanation) warn(s.seg.line, 'This BOARD has no text. Students will only see the position.');
-      push({ id: uuid(), type: 'position', title, fen, userColor: player(f.PLAYER, turnOf(fen)), explanation });
+      const { arrows, circles } = shapesOf(f);
+      push(withShapes({ id: uuid(), type: 'position', title, fen, userColor: player(f.PLAYER, turnOf(fen)), explanation }, arrows, circles));
       return;
     }
     if (s.key === 'IMAGE' || s.key === 'VIDEO') {

@@ -7,6 +7,7 @@ import { normalizeStepMedia } from '../../src/courses/stepMedia.js';
 import { flattenLessonPages, normalizeLessonPages } from '../../src/courses/pages.js';
 import { validateQuizShape } from '../../src/courses/quiz.js';
 import { parseBookText } from '../../src/import/bookText.js';
+import { shapeProblems } from '../../src/lib/shapes.js';
 import { pagesFromSteps } from '../../src/courses/steps.js';
 import { body } from './http.js';
 
@@ -119,6 +120,11 @@ export function validateLessonContent(content) {
     if (block?.type === 'exercise') validateExercise(block.exercise);
     if (block?.type === 'quiz') validateQuizShape(block);
     if (block?.media !== undefined) block.media = normalizeStepMedia(block.media);
+    const drawings = [block, ...(Array.isArray(block?.moves) ? block.moves : [])];
+    for (const item of drawings) {
+      const problems = item ? shapeProblems(item.arrows, item.circles) : [];
+      if (problems.length) throw new Error(`Board drawings: ${problems[0]}`);
+    }
   }
 }
 export async function persistLessonPages(database, lessonId, pages) {

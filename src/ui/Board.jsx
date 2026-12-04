@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
 import { safeGame } from '../lib/chess.js';
 import { playCaptureSound, playMoveSound } from './sound.js';
 import { t } from '../i18n.js';
 import { customPieces } from './pieces.jsx';
+import { colorForEvent, cssColor, normalizeArrows, normalizeCircles, SHAPE_COLORS, toggleArrow, toggleCircle } from '../lib/shapes.js';
 
 /** The legal move that turns `before` into `after`, if they are exactly one move apart. */
 function singleMoveBetween(before, after) {
@@ -35,11 +36,21 @@ const ring = { background: 'radial-gradient(circle, transparent 66%, var(--sq-do
  * - `marks`: { [square]: 'last' | 'good' | 'bad' | 'hint' | 'selected' }.
  * - `free`: editor mode — pieces move anywhere without chess rules (onMove still called).
  * - `badges`: [{ square, text, className, label }] — small round marks on a square's corner (game review).
+ * - `arrows` / `circles`: shapes shown on the board ([{ from, to, color }] / [{ square, color }]; arrows also as
+ *   [from, to, cssColor] tuples). Like Lichess, anyone can draw their own on top: right-click a square for a circle,
+ *   right-drag for an arrow; Shift = red, Alt/Ctrl = blue, Shift+Alt = yellow; a left click clears them.
+ * - `onShapesChange({ arrows, circles })`: editor mode — drawing edits the given shapes instead.
  */
 export default function Board({
   fen, orientation = 'white', onMove, movable = false, lastMove = null, marks = {}, arrows = [],
   free = false, onSquareClick, onDropOff, id, label, size = 'md', coordinates = true, sound = true, animation = 180, badges = [],
+  circles = [], drawable = true, onShapesChange,
 }) {
+  const wrapper = useRef(null);
+  const markerId = useId().replace(/:/g, '');
+  const [drawn, setDrawn] = useState({ arrows: [], circles: [] });
+  const [drawing, setDrawing] = useState(null); // { from, to, color } while the right button is held
+  useEffect(() => { setDrawn({ arrows: [], circles: [] }); setDrawing(null); }, [fen]);
   const [selected, setSelected] = useState(null);
   const previousFen = useRef(fen);
   const [announcement, setAnnouncement] = useState('');
@@ -86,13 +97,63 @@ export default function Board({
     for (const move of targets) squareStyles[move.to] = { ...(squareStyles[move.to] || {}), ...(move.captured ? ring : dot) };
   }
 
+  const squareAt = event => {
+    const box = wrapper.current?.getBoundingClientRect();
+    if (!box?.width) return null;
+    const col = Math.floor(((event.clientX - box.left) / box.width) * 8);
+    const row = Math.floor(((event.clientY - box.top) / box.height) * 8);
+    if (col < 0 || col > 7 || row < 0 || row > 7) return null;
+    const file = orientation === 'white' ? col : 7 - col;
+    const rank = orientation === 'white' ? 7 - row : row;
+    return `${String.fromCharCode(97 + file)}${rank + 1}`;
+  };
+  const stored = { arrows: normalizeArrows(arrows), circles: normalizeCircles(circles) };
+  const finishDrawing = (shape, to) => {
+    setDrawing(null);
+    if (!shape || !to) return;
+    const base = onShapesChange ? stored : drawn;
+    const next = to === shape.from
+      ? { ...base, circles: toggleCircle(base.circles, to, shape.color) }
+      : { ...base, arrows: toggleArrow(base.arrows, shape.from, to, shape.color) };
+    if (onShapesChange) onShapesChange(next); else setDrawn(next);
+  };
+  const drawHandlers = drawable ? {
+    onPointerDownCapture: event => {
+      if (event.pointerType !== 'mouse') return;
+      if (event.button === 2) {
+        const from = squareAt(event);
+        if (from) setDrawing({ from, to: from, color: colorForEvent(event) });
+      } else if (event.button === 0 && !onShapesChange) {
+        setDrawn(d => (d.arrows.length || d.circles.length ? { arrows: [], circles: [] } : d));
+      }
+    },
+    onPointerMoveCapture: event => {
+      if (!drawing || !(event.buttons & 2)) return;
+      const to = squareAt(event);
+      if (to && to !== drawing.to) setDrawing({ ...drawing, to });
+    },
+    onPointerUpCapture: event => { if (event.button === 2 && drawing) finishDrawing(drawing, squareAt(event)); },
+    onPointerLeave: () => setDrawing(null),
+    onContextMenu: event => event.preventDefault(),
+  } : {};
+  const shown = onShapesChange
+    ? stored
+    : { arrows: [...stored.arrows, ...drawn.arrows], circles: [...stored.circles, ...drawn.circles] };
+  const center = square => {
+    const file = square.charCodeAt(0) - 97, rank = Number(square[1]) - 1;
+    return orientation === 'white' ? [file + 0.5, 7.5 - rank] : [7.5 - file, rank + 0.5];
+  };
+  const preview = drawing && drawing.to !== drawing.from ? drawing : null;
+  const arrowLines = [...shown.arrows, ...(preview ? [{ ...preview, preview: true }] : [])];
+  const named = color => Object.prototype.hasOwnProperty.call(SHAPE_COLORS, color);
+
   const draggable = Boolean(onMove) && (free || Boolean(movable));
   // react-chessboard decides whether each piece can be dragged once, and only looks again when the
   // position or the board id changes. A board that becomes movable without a move (a game starting, the
   // learner's turn coming back) would stay click-only, so the id carries who may move.
   const dndId = `${id ?? 'board'}-${free ? 'free' : draggable ? movable : 'locked'}`;
   return (
-    <div className={`board board-${size}`} aria-label={label || t('Chessboard')} role="group" dir="ltr">
+    <div ref={wrapper} className={`board board-${size}`} aria-label={label || t('Chessboard')} role="group" dir="ltr" {...drawHandlers}>
       <span className="sr-only" aria-live="polite">{announcement}</span>
       <Chessboard
         id={dndId}
@@ -112,17 +173,42 @@ export default function Board({
         dropOffBoardAction={free && onDropOff ? 'trash' : 'snapback'}
         onPieceDropOffBoard={free && onDropOff ? square => onDropOff(square) : undefined}
         customSquareStyles={squareStyles}
-        customArrows={arrows}
-        customArrowColor="rgba(21,120,27,.75)"
         customLightSquareStyle={LIGHT}
         customDarkSquareStyle={DARK}
         customBoardStyle={{ borderRadius: '3px', boxShadow: 'var(--board-shadow)' }}
         customNotationStyle={{ fontSize: '11px', fontWeight: 600 }}
         showBoardNotation={coordinates}
         animationDuration={animation}
-        areArrowsAllowed
+        areArrowsAllowed={false}
         customPieces={customPieces}
       />
+      {(arrowLines.length > 0 || shown.circles.length > 0) && (
+        <svg className="board-shapes" viewBox="0 0 8 8" aria-hidden="true">
+          <defs>
+            {[...new Set(arrowLines.map(a => cssColor(a.color)))].map((color, i) => (
+              <marker key={color} id={`${markerId}-${i}`} orient="auto" markerWidth="4" markerHeight="8" refX="2.05" refY="2.01">
+                <path d="M0,0 V4 L3,2 Z" fill={color} />
+              </marker>
+            ))}
+          </defs>
+          {shown.circles.map((c, i) => {
+            const [x, y] = center(c.square);
+            return <circle key={`c${i}-${c.square}`} cx={x} cy={y} r="0.45" fill="none" stroke={cssColor(c.color)} strokeWidth="0.0625" opacity={named(c.color) ? 0.85 : 1} />;
+          })}
+          {arrowLines.map((a, i) => {
+            const colors = [...new Set(arrowLines.map(l => cssColor(l.color)))];
+            const [x1, y1] = center(a.from);
+            const [x2, y2] = center(a.to);
+            const length = Math.hypot(x2 - x1, y2 - y1);
+            const cut = 0.22 / length; // end before the centre so the head's tip lands on it
+            return (
+              <line key={`a${i}-${a.from}${a.to}`} x1={x1} y1={y1} x2={x2 - (x2 - x1) * cut} y2={y2 - (y2 - y1) * cut}
+                stroke={cssColor(a.color)} strokeWidth="0.156" strokeLinecap="round" opacity={a.preview ? 0.6 : named(a.color) ? 0.8 : 1}
+                markerEnd={`url(#${markerId}-${colors.indexOf(cssColor(a.color))})`} />
+            );
+          })}
+        </svg>
+      )}
       {badges.map(badge => {
         const file = badge.square.charCodeAt(0) - 97, rank = Number(badge.square[1]) - 1;
         const col = orientation === 'white' ? file : 7 - file, row = orientation === 'white' ? 7 - rank : rank;

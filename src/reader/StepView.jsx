@@ -75,9 +75,11 @@ function LineStep({ step, renderLayout }) {
     return false;
   };
 
+  // The author's arrows and circles: the step's at the start, then each move's own.
+  const drawing = ply > 0 ? moves[ply - 1] : step;
   const board = (
     <>
-      <Board fen={fen} orientation={orientation} lastMove={lastMoveSquares(start, moves, ply)} movable={moves.length && ply < moves.length && autoFrom === null && turnOf(fen) === learner ? learner : false} onMove={moves.length ? tryMove : undefined} label={t('Lesson board')} />
+      <Board fen={fen} orientation={orientation} arrows={drawing?.arrows} circles={drawing?.circles} lastMove={lastMoveSquares(start, moves, ply)} movable={moves.length && ply < moves.length && autoFrom === null && turnOf(fen) === learner ? learner : false} onMove={moves.length ? tryMove : undefined} label={t('Lesson board')} />
       <div className="board-bar">
         {moves.length > 0 && (
           <>

@@ -5,6 +5,7 @@ import Board from '../ui/Board.jsx';
 import PositionSetup from './PositionSetup.jsx';
 import { AutoTextarea, BoardTabs } from './fields.jsx';
 import StepTextEditor from './StepTextEditor.jsx';
+import { withShapes } from '../lib/shapes.js';
 
 /** Explanation step: text, optionally with a position and a sequence of moves to play through. */
 export default function ExplainEditor({ step, onChange, previousFen }) {
@@ -21,7 +22,7 @@ export default function ExplainEditor({ step, onChange, previousFen }) {
     const next = { ...step, ...patch };
     next.type = !next.fen ? 'text' : (next.moves || []).length ? 'line' : 'position';
     if (next.type !== 'line') delete next.moves;
-    if (!next.fen) { delete next.userColor; }
+    if (!next.fen) { delete next.userColor; delete next.arrows; delete next.circles; }
     delete next.expectedMove;
     onChange(next);
   };
@@ -45,11 +46,23 @@ export default function ExplainEditor({ step, onChange, previousFen }) {
     try {
       const parsed = parseMoveText(paste, step.fen);
       const notes = moves.map(m => m.explanation);
-      setMoves(lineFromMoves(step.fen, parsed.moves.map(m => m.san), notes));
+      // Each move keeps its note and drawing by position, as before the paste.
+      setMoves(lineFromMoves(step.fen, parsed.moves.map(m => m.san), notes).map((m, i) => withShapes(m, moves[i]?.arrows, moves[i]?.circles)));
       setPly(parsed.moves.length);
       setPaste(null);
       setPasteError('');
     } catch (error) { setPasteError(error.message); }
+  };
+
+  // Arrows and circles belong to the step at the start, then to each move.
+  const drawing = { arrows: (ply > 0 ? moves[ply - 1] : step)?.arrows || [], circles: (ply > 0 ? moves[ply - 1] : step)?.circles || [] };
+  const setDrawing = ({ arrows, circles }) => {
+    if (ply > 0) setMoves(moves.map((m, i) => (i === ply - 1 ? withShapes(m, arrows, circles) : m)));
+    else onChangeShapes(arrows, circles);
+  };
+  const onChangeShapes = (arrows, circles) => {
+    const next = withShapes(step, arrows, circles);
+    update({ arrows: next.arrows, circles: next.circles });
   };
 
   const changeSetup = fen => {
@@ -71,7 +84,7 @@ export default function ExplainEditor({ step, onChange, previousFen }) {
       <BoardTabs
         value={mode}
         onChange={setMode}
-        tabs={[['setup', 'Position'], ['moves', moves.length ? `Moves (${moves.length})` : 'Moves']]}
+        tabs={[['setup', 'Position'], ['moves', moves.length ? `Moves (${moves.length})` : 'Moves'], ['draw', 'Arrows & circles']]}
         aside={<button className="btn btn-quiet btn-sm danger-text" onClick={() => { if (!moves.length || window.confirm('Remove the board and its moves from this step?')) { update({ fen: undefined, moves: [] }); } }}>Remove board</button>}
       />
       {mode === 'setup' && (moves.length ? (
@@ -109,6 +122,26 @@ export default function ExplainEditor({ step, onChange, previousFen }) {
             )}
         </>
       )}
+      {mode === 'draw' && (positionProblem(step.fen)
+        ? <p className="warn-line">Fix the position first: {positionProblem(step.fen)}</p>
+        : (
+          <>
+            <p className="instruction">Right-click a square to circle it. Right-drag from one square to another for an arrow. Hold Shift for red, Alt for blue, Shift+Alt for yellow; green otherwise. Draw the same shape again to remove it.</p>
+            <Board fen={fenAfter(step.fen, moves, ply)} orientation={orientation} lastMove={lastMoveSquares(step.fen, moves, ply)} arrows={drawing.arrows} circles={drawing.circles} onShapesChange={setDrawing} label="Draw arrows and circles" sound={false} />
+            <div className="board-bar">
+              {moves.length > 0 && (
+                <>
+                  <button className="icon-btn" disabled={!ply} onClick={() => setPly(ply - 1)} aria-label="Previous move"><ChevronLeft size={18} /></button>
+                  <span className="ply-count" dir="ltr">{ply ? moveLabel(step.fen, ply - 1, moves[ply - 1].san).text : 'Start'}</span>
+                  <button className="icon-btn" disabled={ply >= moves.length} onClick={() => setPly(ply + 1)} aria-label="Next move"><ChevronRight size={18} /></button>
+                </>
+              )}
+              <span className="board-bar-spacer" />
+              <button className="btn btn-quiet btn-sm" disabled={!drawing.arrows.length && !drawing.circles.length} onClick={() => setDrawing({ arrows: [], circles: [] })}>Clear {ply ? 'after this move' : 'this board'}</button>
+            </div>
+            {moves.length > 0 && <p className="field-hint">{ply ? 'These shapes appear when the student reaches this move.' : 'These shapes appear before the first move.'} Move through the line to draw on other moves.</p>}
+          </>
+        ))}
       <label className="inline-select">Student plays
         <select className="select select-sm" value={orientation} onChange={e => update({ userColor: e.target.value === 'black' ? 'b' : 'w' })}>
           <option value="white">White</option><option value="black">Black</option>
@@ -144,7 +177,7 @@ export default function ExplainEditor({ step, onChange, previousFen }) {
               {moves.map((move, index) => {
                 const label = moveLabel(step.fen, index, move.san);
                 return (
-                  <button key={index} className={`mv ${index === ply - 1 ? 'is-current' : ''} ${move.explanation ? 'has-note' : ''}`} onClick={() => { setPly(index + 1); setMode('moves'); }}>
+                  <button key={index} className={`mv ${index === ply - 1 ? 'is-current' : ''} ${move.explanation ? 'has-note' : ''}`} onClick={() => { setPly(index + 1); setMode(m => (m === 'draw' ? 'draw' : 'moves')); }}>
                     {label.isWhite || index === 0 ? <span className="mv-num">{label.isWhite ? `${label.number}.` : `${label.number}…`}</span> : null}{move.san}
                   </button>
                 );

@@ -1,10 +1,10 @@
 /* Design tokens: "the club room" (see docs/DESIGN.md).
    Warm, low-glare neutrals for long reading; the classic brown board; one restrained accent. */
 :root {
-  --font-ui: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-read: 'Libre Caslon Text', 'Amiri', Georgia, 'Times New Roman', serif;
-  --font-display: 'Libre Caslon Display', 'Amiri', 'Libre Caslon Text', Georgia, serif;
-  --font-hero: 'Libre Baskerville', 'Amiri', 'Libre Caslon Display', Georgia, serif;
+  --font-ui: 'IBM Plex Sans', 'Noto Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-read: 'Libre Caslon Text', 'Noto Sans Arabic', Georgia, 'Times New Roman', serif;
+  --font-display: 'Libre Caslon Display', 'Noto Sans Arabic', 'Libre Caslon Text', Georgia, serif;
+  --font-hero: 'Libre Baskerville', 'Noto Sans Arabic', 'Libre Caslon Display', Georgia, serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
   --bg: #f4f1ea;

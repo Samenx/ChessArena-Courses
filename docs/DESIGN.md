@@ -19,10 +19,10 @@ Status colours (good, bad, warning) stay as they were, and charts keep their own
 
 ## Type
 
-- **Display:** Libre Caslon Display (Latin) and Amiri (Arabic). The typefaces of old chess books. Used only for large headlines (28px and up).
-- **Hero headline:** Libre Baskerville Regular (Amiri Regular in Arabic): the classic book face of old chess books, elegant without weight. Home hero headline only. Admins can pick another headline font (English and Arabic separately) and a size from 60% to 150% in Site settings → Home page → Hero.
-- **Reading:** Libre Caslon Text and Amiri for lesson prose and section headings.
-- **Interface:** IBM Plex Sans and IBM Plex Sans Arabic, one family designed for both scripts, so English and Arabic screens feel the same.
+- **Display:** Libre Caslon Display (Latin) and Noto Sans Arabic (Arabic). Libre Caslon is the typeface of old chess books. Used only for large headlines (28px and up).
+- **Hero headline:** Libre Baskerville Regular (Noto Sans Arabic SemiBold in Arabic): the classic book face of old chess books, elegant without weight. Home hero headline only. Admins can pick another headline font (English and Arabic separately) and a size from 60% to 150% in Site settings → Home page → Hero.
+- **Reading:** Libre Caslon Text and Noto Sans Arabic for lesson prose and section headings.
+- **Interface:** IBM Plex Sans and Noto Sans Arabic. Every Arabic text in the app and in books uses Noto Sans Arabic, a clear sans that reads well at small sizes.
 - Sentence case everywhere. No all-caps labels, no letter-spaced eyebrows.
 - Moves are written in algebraic notation with tabular figures, like a scoresheet.
 

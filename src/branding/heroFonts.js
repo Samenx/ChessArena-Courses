@@ -1,5 +1,5 @@
 // Fonts an admin can pick for the home hero headline (Site settings → Home page → Hero).
-// `google` is the Google Fonts family spec; fonts already in index.html have none and need no extra request.
+// `google` is the Google Fonts family spec; fonts already in index.html (Noto Sans Arabic among them) have none and need no extra request.
 
 export const HERO_FONTS = {
   default: { name: 'Default' },
@@ -17,13 +17,14 @@ export const HERO_FONTS = {
 
 export const HERO_FONTS_AR = {
   default: { name: 'Default' },
-  amiri: { name: 'Amiri', stack: "'Amiri', serif" },
-  naskh: { name: 'Noto Naskh Arabic', stack: "'Noto Naskh Arabic', 'Amiri', serif", google: 'Noto+Naskh+Arabic:wght@400;600' },
-  messiri: { name: 'El Messiri', stack: "'El Messiri', 'Amiri', sans-serif", google: 'El+Messiri:wght@400;500', weight: 500 },
-  reemkufi: { name: 'Reem Kufi', stack: "'Reem Kufi', 'Amiri', sans-serif", google: 'Reem+Kufi:wght@400;500' },
-  ruqaa: { name: 'Aref Ruqaa', stack: "'Aref Ruqaa', 'Amiri', serif", google: 'Aref+Ruqaa' },
-  cairo: { name: 'Cairo', stack: "'Cairo', 'IBM Plex Sans Arabic', sans-serif", google: 'Cairo:wght@400;600' },
-  plexar: { name: 'IBM Plex Sans Arabic', stack: "'IBM Plex Sans Arabic', sans-serif", weight: 500 },
+  notosans: { name: 'Noto Sans Arabic', stack: "'Noto Sans Arabic', sans-serif", weight: 600 },
+  amiri: { name: 'Amiri', stack: "'Amiri', 'Noto Sans Arabic', serif", google: 'Amiri:wght@400;700' },
+  naskh: { name: 'Noto Naskh Arabic', stack: "'Noto Naskh Arabic', 'Noto Sans Arabic', serif", google: 'Noto+Naskh+Arabic:wght@400;600' },
+  messiri: { name: 'El Messiri', stack: "'El Messiri', 'Noto Sans Arabic', sans-serif", google: 'El+Messiri:wght@400;500', weight: 500 },
+  reemkufi: { name: 'Reem Kufi', stack: "'Reem Kufi', 'Noto Sans Arabic', sans-serif", google: 'Reem+Kufi:wght@400;500' },
+  ruqaa: { name: 'Aref Ruqaa', stack: "'Aref Ruqaa', 'Noto Sans Arabic', serif", google: 'Aref+Ruqaa' },
+  cairo: { name: 'Cairo', stack: "'Cairo', 'Noto Sans Arabic', sans-serif", google: 'Cairo:wght@400;600' },
+  plexar: { name: 'IBM Plex Sans Arabic', stack: "'IBM Plex Sans Arabic', 'Noto Sans Arabic', sans-serif", google: 'IBM+Plex+Sans+Arabic:wght@400;500', weight: 500 },
 };
 
 export const HERO_SIZE = { min: 60, max: 150, default: 100 };

@@ -25,7 +25,7 @@ export function BadgeArt({ badge, brandName = 'Chess Arena', accent: brandAccent
   const titleLines = wrap(badge.bookTitle, 26);
   const date = new Date(badge.issuedAt || Date.now()).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
   const serial = String(badge.id || '').slice(0, 8).toUpperCase();
-  const serif = "'Source Serif 4', 'Noto Naskh Arabic', Georgia, 'Times New Roman', serif";
+  const serif = "'Source Serif 4', 'Noto Sans Arabic', Georgia, 'Times New Roman', serif";
   const sans = "'Source Sans 3', 'Noto Sans Arabic', 'Segoe UI', Arial, sans-serif";
   return (
     <svg ref={svgRef} className="badge-art" viewBox={`0 0 ${W} ${H}`} xmlns="http://www.w3.org/2000/svg" role="img" aria-label={`${t('Completion badge')}: ${badge.learnerName}, ${badge.bookTitle}`}>

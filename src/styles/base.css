@@ -277,6 +277,12 @@ button.mv:hover { background: var(--sunken); }
   .show-sm { display: flex !important; align-items: center; }
   .page { padding-top: 22px; }
 }
+@media (max-width: 420px) {
+  /* Small phones: the site name gives way so the top bar's buttons always fit. */
+  .topbar-inner { gap: 4px; }
+  .brand { min-width: 0; flex: 0 1 auto; gap: 7px; }
+  .brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
 .prose > * + * { margin-top: 0.75em; }
 .prose h4 { font: 600 1.05em/1.3 var(--font-read); margin-top: 1.1em; }
 .prose ul, .prose ol { margin: 0; padding-inline-start: 1.4em; }

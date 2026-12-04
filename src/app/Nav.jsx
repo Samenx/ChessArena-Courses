@@ -48,7 +48,7 @@ export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, da
         <button className="icon-btn topbar-menu" onClick={() => setOpen(!open)} aria-label={t('Menu')} aria-expanded={open}>{open ? <X size={20} /> : <Menu size={20} />}</button>
         <a className="brand" href="/" onClick={event => inAppClick(event, () => go('home'))}>
           {brand.logoUrl ? <img src={brand.logoUrl} alt="" /> : <span className="brand-mark" aria-hidden="true">♞</span>}
-          <span>{brand.name}</span>
+          <span className="brand-name">{brand.name}</span>
         </a>
         <nav className={`topnav ${open ? 'is-open' : ''}`} aria-label={t('Main')}>
           {nav('bots', t('Chess bots'))}

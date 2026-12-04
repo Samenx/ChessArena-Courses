@@ -352,7 +352,7 @@
 .order-placed a.btn, .order-pending a.btn { text-decoration: none; }
 
 /* ---- pricing page */
-.pricing { display: grid; gap: 28px; }
+.pricing { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
 .pricing-head { display: grid; gap: 10px; justify-items: center; text-align: center; padding-top: 12px; }
 .pricing-head h1 { margin: 0; }
 .pricing-head .lede { max-width: 56ch; margin: 0; }
@@ -397,6 +397,20 @@
 .pricing-length button { padding: 7px 14px; }
 .pricing-length .plan-save { margin-inline-start: 6px; font-style: normal; }
 .pricing-grid.is-tiers { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+@media (max-width: 600px) {
+  /* Phones: one plan per row, and the length choice fills the width with "Save n%" under each length. */
+  .pricing { gap: 22px; }
+  .pricing-grid.is-tiers { grid-template-columns: minmax(0, 1fr); row-gap: 22px; }
+  .price-card { padding: 20px 16px 16px; }
+  .price-card-price b { font-size: 28px; }
+  .segmented.pricing-length { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; max-width: 420px; }
+  .segmented.pricing-length button { min-width: 0; flex-direction: column; justify-content: center; gap: 3px; padding: 7px 4px; min-height: 44px; white-space: normal; text-align: center; line-height: 1.2; }
+  .segmented.pricing-length .plan-save { margin-inline-start: 0; padding: 1px 5px; font-size: 10.5px; }
+  .pricing-courses { padding: 18px 16px; }
+  .pricing-courses > div { min-width: min(220px, 100%); }
+  .pricing-courses .btn { width: 100%; }
+  .pricing-steps { grid-template-columns: minmax(0, 1fr); }
+}
 .price-card h2 { display: flex; align-items: center; gap: 8px; }
 .price-card.is-free h2 svg { color: var(--good); }
 .price-card.is-pro h2 svg, .price-card.is-premium h2 svg { color: var(--brass); }

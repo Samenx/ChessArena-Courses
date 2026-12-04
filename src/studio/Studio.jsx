@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { moveItem, useDragReorder } from './dragReorder.js';
-import { AlertCircle, ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Eye, FileUp, Loader2, Medal, Plus, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, ChevronUp, Eye, FileUp, Loader2, Medal, Plus, Trash2 } from 'lucide-react';
 import BadgeEditor from './BadgeEditor.jsx';
 import { api, enc } from '../app/api.js';
 import { bookReadiness, lessonStatus } from '../courses/steps.js';
@@ -184,7 +184,7 @@ function Outline({ book, sel, onSelect, onAddChapter, onAddLesson, onMoveChapter
   );
 }
 
-export default function Studio({ books, user, isAdmin, initialBookId = null, refreshBooks, patchBook, removeBook, openBookPage, notify, site }) {
+export default function Studio({ books, user, isAdmin, initialBookId = null, refreshBooks, patchBook, removeBook, openBookPage, readAsStudent, notify, site }) {
   const [area, setArea] = useState('books');
   const [bookId, setBookId] = useState(initialBookId);
   const [sel, setSel] = useState({ type: 'book' });
@@ -323,6 +323,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
 
   const readiness = bookReadiness(book);
   const chapterIndex = chapter ? book.chapterList.indexOf(chapter) : -1;
+  const hasLessons = (book.chapterList || []).some(c => c.lessons?.length);
   return (
     <div className="workspace">
       <Outline book={book} sel={sel} busy={busy} onSelect={select} onAddChapter={addChapter} onAddLesson={addLesson} onMoveChapter={moveChapter} onMoveLesson={moveLesson} onDeleteLesson={deleteLesson} />
@@ -339,6 +340,10 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
           <span className="ws-bar-spacer" />
           <SaveIndicator state={saveState} />
           <StatusBadge status={book.status} />
+          {readAsStudent && (
+            <button className="btn btn-sm" disabled={!hasLessons} title={hasLessons ? 'Open the book in the reader, as a student sees it. Nothing is published.' : 'Add a lesson first.'}
+              onClick={async () => { await flushPending(); readAsStudent(book.id); }}><BookOpen size={14} /> Read as a student</button>
+          )}
           {book.status === 'published'
             ? <button className="btn btn-sm" onClick={() => openBookPage(book.id)}><Eye size={14} /> View live</button>
             : <button className="btn btn-sm btn-primary" onClick={() => setDialog('publish')}>Publish…</button>}

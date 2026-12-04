@@ -539,6 +539,11 @@ export default function App() {
         patchBook={patchBook}
         removeBook={removeBook}
         openBookPage={id => { setActiveId(id); navigate('product', { activeId: id }); }}
+        readAsStudent={async id => {
+          // Fresh from the server so the reader shows every saved edit, drafts included.
+          const fresh = withObjectives(await refreshBooks()).find(b => b.id === id);
+          if (fresh) startBook(fresh, 0, true);
+        }}
         notify={notify}
         site={{ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, appearance, setAppearanceDraft, saveAppearance, footer, saveFooter, currency, saveCurrency, pages, savePages, books, user, progressFor }}
       />

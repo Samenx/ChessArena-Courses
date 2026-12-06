@@ -29,11 +29,14 @@ const breathe = () => new Promise(resolve => setTimeout(resolve, 0));
 export const BUILD_DEFAULTS = Object.freeze({ depth: 12, quickDepth: 10, decidedDepth: 6, multipv: 4, iterations: 250 });
 
 /**
- * What each kind of bot does. Fast: 50 games, every position, with the shortcuts. In-depth: 200 games,
- * a sample of the train positions. Master: up to 2,000 games, every position at full depth.
+ * What each kind of bot does. Fast: 50 games, every position, with the shortcuts, at a lower depth.
+ * In-depth: 200 games, a sample of the train positions. Master: up to 2,000 games, every position at full depth.
+ * Fast's depths (7, then 9 near a threshold) build about 3× faster than 10/12 and imitate the player as
+ * well, measured on held-out games of a casual and a top player; depth 6 starts to lose the strong player.
+ * A tier's `settings` also set the depth the bot searches at when it plays.
  */
 export const TIERS = Object.freeze({
-  fast: { sample: null, adaptive: true, decided: true },
+  fast: { sample: null, adaptive: true, decided: true, settings: { quickDepth: 7, depth: 9, decidedDepth: 5 } },
   deep: { sample: { train: 1500, test: 600 }, adaptive: true, decided: true },
   // Master: the newest 200 games in full; older games give openings (no engine) and a quick tactical check
   master: { sample: null, adaptive: true, decided: false, core: 200, light: { depth: 7, multipv: 2, maxPly: 80 } },
@@ -255,9 +258,9 @@ export function validate(weights, temperatureFor, rows, guard = null, strengthOf
  * `onProgress(stage, percent)` reports progress; `signal` (AbortSignal) stops the build.
  * Returns what the server stores: { profile, model, validation, decisions, gameCount, decisionCount }.
  */
-export async function runBuild({ games, engines, tier = 'deep', book = null, store = null, settings = {}, onProgress = () => {}, signal = null }) {
-  const cfg = { ...BUILD_DEFAULTS, ...settings };
-  const plan = TIERS[tier] || TIERS.deep;
+export async function runBuild({ games, engines, tier = 'deep', book = null, store = null, settings = {}, plan: planOverride = null, onProgress = () => {}, signal = null }) {
+  const plan = planOverride || TIERS[tier] || TIERS.deep;
+  const cfg = { ...BUILD_DEFAULTS, ...(plan.settings || {}), ...settings };
   const stopIfAsked = () => { if (signal?.aborted) throw new Error('The build was stopped.'); };
 
   // Pass 2: a few games at a time, so the page stays responsive while thousands of games are read

@@ -19,7 +19,7 @@ export function minutesLeft(samples = []) {
  * Fast and In-depth use the quick-then-deep search; Master analyses its newest 200 games fully and gives
  * older games a quick tactical check.
  */
-const WORK = { fast: 1300 * 0.22, deep: 2100 * 0.22, master: 8300 * 0.32 + 12500 * 0.011 }; // engine seconds on a laptop core
+const WORK = { fast: 1300 * 0.07, deep: 2100 * 0.22, master: 8300 * 0.32 + 12500 * 0.011 }; // engine seconds on a laptop core
 export function estimateMinutes(tier, { engines = 2, mobile = false } = {}) {
   return Math.max(1, Math.round(((WORK[tier] || WORK.deep) * (mobile ? 2.5 : 1)) / Math.max(1, engines) / 60));
 }

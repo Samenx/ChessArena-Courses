@@ -94,3 +94,12 @@ test('the quick check of a light position grades the played move', async () => {
   assert.equal(missed.find(c => c.uci === 'e1e2').loss, 700, 'a move outside the top two is searched on its own');
   assert.ok(calls.every(o => o.depth === 7));
 });
+
+test('Fast bots search shallower than In-depth and Master bots', async () => {
+  const { BUILD_DEFAULTS } = await import('./build.js');
+  assert.ok(TIERS.fast.settings.quickDepth < BUILD_DEFAULTS.quickDepth);
+  assert.ok(TIERS.fast.settings.depth < BUILD_DEFAULTS.depth);
+  assert.ok(TIERS.fast.settings.depth >= 6, 'the server refuses a model below depth 6');
+  assert.equal(TIERS.deep.settings, undefined, 'In-depth keeps the full depth');
+  assert.equal(TIERS.master.settings, undefined, 'Master keeps the full depth');
+});

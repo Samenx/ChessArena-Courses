@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, BookmarkCheck, Check, ChevronRight, Clock, Crown, Globe, LifeBuoy, Lock, LogOut, Medal, MessageCircle, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Swords, Tag } from 'lucide-react';
+import { ArrowRight, BookOpen, BookmarkCheck, Check, Clock, Crown, Globe, Lock, Medal, MessageCircle, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Tag } from 'lucide-react';
 import { api } from '../app/api.js';
 import Agreement from '../legal/Agreement.jsx';
 import { describePromo } from '../commerce/promo.js';
@@ -13,13 +13,11 @@ import { DEFAULT_HOME } from '../branding/home.js';
 import { BadgeCard } from '../ui/Badge.jsx';
 import { BookCover, EmptyState, Price, Progress } from '../ui/common.jsx';
 import HomeSections from './HomeSections.jsx';
-import { ChangePassword } from './support.jsx';
 import { formatMoney } from '../commerce/money.js';
 import { whatsappLink } from '../commerce/whatsapp.js';
-import Avatar from '../ui/Avatar.jsx';
-import AvatarEditor from '../ui/AvatarEditor.jsx';
 import Reviews, { Stars } from './Reviews.jsx';
 import LearningStats from './LearningStats.jsx';
+export { default as Account } from './AccountSettings.jsx';
 
 export function lessonCount(book) { return book.lessons?.length || 0; }
 
@@ -490,66 +488,6 @@ export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoC
       ) : (
         <EmptyState glyph="♙" title={t('Your cart is empty')} action={<button className="btn btn-primary" onClick={() => go('store')}>{t('Browse the store')}</button>} />
       )}
-    </div>
-  );
-}
-
-export function Account({ user, go, signOut, notify, badges = [], onUser, mailOn = false, language = 'en' }) {
-  const [editing, setEditing] = useState(false);
-  const [resent, setResent] = useState(false);
-  const resend = async () => {
-    try { await api('/api/auth/verify/resend', { method: 'POST', body: { language } }); setResent(true); notify(t('We sent you a new confirmation email.')); } catch (e) { notify(e.message); }
-  };
-  const [saving, setSaving] = useState(false);
-  const saveAvatar = async avatar => {
-    setSaving(true);
-    try { const { user: next } = await api('/api/account/avatar', { method: 'PUT', body: { avatar } }); onUser?.(next); setEditing(false); notify(t('Avatar saved.')); }
-    catch (e) { notify(e.message); } finally { setSaving(false); }
-  };
-  const links = [
-    ['library', BookOpen, t('My library'), badges.length ? `${tn(badges.length, '{n} badge', '{n} badges')} · ${t('Your books and progress')}` : t('Your books and progress')],
-    ['bots', Swords, t('Chess bots'), t('Your bot and bots shared with you')],
-    ['review', PenLine, t('Practice'), t('Lines you saved to drill')],
-    ['cart', ShoppingBag, t('Cart and orders'), t('Your basket and past orders')],
-    ['help', LifeBuoy, t('Help and support'), t('Questions, problems and account recovery')],
-  ];
-  return (
-    <div className="page account-page">
-      <header className="account-head">
-        <button className="account-avatar" onClick={() => setEditing(true)} aria-label={t('Edit avatar')}>
-          <Avatar avatar={user.avatar} seed={user.id} size={96} />
-          <span className="account-avatar-edit"><PenLine size={13} /></span>
-        </button>
-        <div className="account-id">
-          <h1>{user.name}</h1>
-          <p><span dir="ltr">{user.email}</span><span className="badge">{t(user.role === 'admin' ? 'Admin' : 'Student')}</span></p>
-        </div>
-        <div className="account-head-actions">
-          <button className="btn" onClick={() => setEditing(true)}>{t('Edit avatar')}</button>
-          <button className="btn btn-quiet" onClick={signOut}><LogOut size={15} /> {t('Sign out')}</button>
-        </div>
-      </header>
-      {mailOn && user.emailVerified === false && (
-        <p className="callout account-verify" role="status">
-          <span>{t('Confirm your email address so you can always recover your account. Open the link we emailed to {email}.', { email: user.email })}</span>
-          <button className="btn btn-sm" onClick={resend} disabled={resent}>{resent ? t('Email sent') : t('Send the email again')}</button>
-        </p>
-      )}
-      <LearningStats notify={notify} />
-      <div className="account-grid">
-        <ChangePassword notify={notify} />
-        <nav className="panel account-section account-links" aria-label={t('Your account')}>
-          <header><h2>{t('Your account')}</h2></header>
-          {links.map(([target, Icon, title, text]) => (
-            <button key={target} onClick={() => go(target)}>
-              <span className="account-link-icon"><Icon size={17} /></span>
-              <span><b>{title}</b><small>{text}</small></span>
-              <ChevronRight size={16} className="flip-rtl" />
-            </button>
-          ))}
-        </nav>
-      </div>
-      {editing && <AvatarEditor value={user.avatar} seed={user.id} onClose={() => setEditing(false)} onSave={saveAvatar} busy={saving} />}
     </div>
   );
 }

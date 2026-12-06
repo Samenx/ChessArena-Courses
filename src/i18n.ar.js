@@ -96,6 +96,15 @@ export const AR_EXTRA = {
   'Urgent? Contact us': 'أمر عاجل؟ تواصل معنا', 'The two passwords do not match.': 'كلمتا المرور غير متطابقتين.', 'Choose a new password': 'اختر كلمة مرور جديدة',
   'New password': 'كلمة المرور الجديدة', 'Repeat the new password': 'أعد كتابة كلمة المرور الجديدة', 'Save and sign in': 'احفظ وسجّل الدخول', 'Your password was changed.': 'تم تغيير كلمة المرور.',
   'Change password': 'تغيير كلمة المرور', 'Current password': 'كلمة المرور الحالية',
+  'Your name was saved.': 'تم حفظ اسمك.', 'Save': 'حفظ',
+  'Manage your profile, how you sign in and your learning goal.': 'أدِر ملفك الشخصي وطريقة تسجيل دخولك وهدفك في التعلّم.',
+  'Sign-in and security': 'تسجيل الدخول والأمان', 'Learning': 'التعلّم', 'How you appear on Chess Arena.': 'كيف تظهر في Chess Arena.',
+  'Avatar': 'الصورة الرمزية', 'Shown in the top bar and next to your name.': 'تظهر في الشريط العلوي وبجانب اسمك.', 'Change avatar': 'تغيير الصورة الرمزية',
+  'You sign in with this address.': 'تسجّل الدخول بهذا العنوان.', 'Not confirmed': 'غير مؤكَّد', 'Confirmed': 'مؤكَّد', 'Account type': 'نوع الحساب',
+  'Keep your account safe.': 'حافظ على أمان حسابك.', 'Sign out of Chess Arena on this device.': 'سجّل الخروج من Chess Arena على هذا الجهاز.',
+  'Your streak, your weekly goal and everything you have done so far.': 'سلسلة أيامك وهدفك الأسبوعي وكل ما أنجزته حتى الآن.',
+  'Shown on your account and on the completion badges you earn from now on.': 'يظهر في حسابك وفي شارات الإتمام التي تحصل عليها من الآن فصاعدًا.',
+  'Your name must be 2 to 100 characters.': 'يجب أن يتكون اسمك من 2 إلى 100 حرف.',
 
   // ---- help & reports
   'Thank you — your message was sent. We will answer you by email.': 'شكرًا لك — تم إرسال رسالتك. سنرد عليك عبر البريد الإلكتروني.', 'Your email address': 'بريدك الإلكتروني',

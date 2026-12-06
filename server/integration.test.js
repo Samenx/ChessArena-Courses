@@ -82,6 +82,16 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     assert.equal((await call('PUT', '/api/settings', { cookie: student, body: { brand: { name: 'x' } } })).status, 403);
   });
 
+  await t.test('a signed-in user can change their name, within limits', async () => {
+    assert.equal((await call('PUT', '/api/account/name', { body: { name: 'Someone' } })).status, 401);
+    assert.equal((await call('PUT', '/api/account/name', { cookie: student, body: { name: ' x ' } })).status, 400);
+    const changed = await call('PUT', '/api/account/name', { cookie: student, body: { name: '  New   Name ' } });
+    assert.equal(changed.status, 200);
+    assert.equal(changed.data.user.name, 'New Name');
+    assert.equal((await call('GET', '/api/auth/me', { cookie: student })).data.user.name, 'New Name');
+    await call('PUT', '/api/account/name', { cookie: student, body: { name: 'Test Student' } });
+  });
+
   await t.test('signed-out visitors are asked to sign in', async () => {
     assert.equal((await call('POST', '/api/books', { body: { title: 'Nope' } })).status, 401);
     assert.equal((await call('GET', '/api/progress')).status, 401);

@@ -280,11 +280,11 @@ function BuildProgress({ bot, onDelete, onRetry, isOwner, samples = [], waitingF
   const tier = v.tier || 'fast';
   let note;
   if (here?.error) note = <p className="callout callout-bad" role="alert" dir="auto">{here.error} {isOwner && <button className="btn btn-sm" onClick={onRetry}>{t('Try again')}</button>}</p>;
-  else if (here) note = <p className="callout bot-device-note"><Cpu size={15} aria-hidden="true" /> {t('Your device is building this bot using {n} of its processor cores. Keep this page open; you can use other tabs and apps.', { n: here.engines || engineCount() })}</p>;
+  else if (here) note = <p className="callout bot-device-note"><Cpu size={15} aria-hidden="true" /> {t('Your device is building this bot. Keep this page open; you can use other tabs and apps.')}</p>;
   else if (isOwner && interruptedBuild(v.id)) note = (
     <div className="callout bot-device-note" role="alert">
       <RotateCcw size={15} aria-hidden="true" />
-      <div><b>{t('The last build stopped before it finished.')}</b> {t('The page was closed or the device ran short of memory. It continues from where it stopped, using fewer processor cores so the device stays comfortable.')}
+      <div><b>{t('The last build stopped before it finished.')}</b> {t('The page was closed or the device ran short of memory. It continues from where it stopped, at a gentler pace so the device stays comfortable.')}
         <div className="inline-form"><button className="btn btn-sm btn-primary" onClick={onRetry}>{t('Continue building')}</button></div>
       </div>
     </div>

@@ -310,7 +310,16 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
       const signupFree = await call('POST', '/api/auth/signup', { body: { name: 'Free Player', email: `free-${Date.now()}@example.test`, password: 'student-password' } });
       const free = signupFree.cookie;
       const { rows: [freeUser] } = await db.query("SELECT id FROM users WHERE email LIKE 'free-%@example.test' ORDER BY created_at DESC LIMIT 1");
-      const make = (cookie, tier, name = 'Bot') => call('POST', '/api/bots', { cookie, body: { name, platform: 'lichess', username: 'nobody_here_123', tier } });
+      // a PGN file, so creating bots never reaches Lichess or Chess.com
+      const { Chess } = await import('chess.js');
+      const kinds = [];
+      for (let i = 0; i < 25; i++) { const c = new Chess(); for (const m of ['d4', 'd5', 'c4', 'e6']) c.move(m); c.header('White', 'Kinds', 'Black', `K${i}`, 'Result', '1-0', 'TimeControl', '300+0', 'UTCDate', `2026.08.${String(1 + (i % 28)).padStart(2, '0')}`, 'Site', `kinds-${i}`); kinds.push(c.pgn()); }
+      // then marked as a Lichess bot, so switching kinds later rebuilds it the usual way (the fetch fails in the background)
+      const make = async (cookie, tier, name = 'Bot') => {
+        const made = await call('POST', '/api/bots', { cookie, body: { name, platform: 'pgn', pgn: kinds.join('\n\n'), player: 'Kinds', tier } });
+        if (made.status === 201) await db.query("UPDATE bots SET source_platform='lichess',source_username='nobody_here_123' WHERE id=$1", [made.data.id]);
+        return made;
+      };
       // creating a bot fetches its games in the background; wait for that to settle before faking a build
       const settled = async botId => {
         for (let i = 0; i < 300; i++) {

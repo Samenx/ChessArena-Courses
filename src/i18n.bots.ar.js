@@ -229,6 +229,7 @@ export const AR_BOTS = {
   'Subscribe to build {kind}': 'اشترك لبناء بوت {kind}', 'Build Fast bot · free': 'ابنِ بوتًا سريعًا · مجانًا', 'Build {kind} bot': 'ابنِ بوتًا {kind}', 'Build a bot': 'ابنِ بوتًا',
   'Pick a player, choose how well the bot should know them, and your device does the rest.': 'اختر لاعبًا، وحدّد إلى أي حد يعرفه البوت، وجهازك يتولّى الباقي.',
   'Name it': 'سمِّه',
+  '{name} has played only {n} games. A bot needs at least {min} standard games.': 'لعب {name} {n} مباراة فقط. يحتاج البوت إلى {min} مباراة عادية على الأقل.',
   'At least {n} standard games are needed. Your device builds the bot in {time}; keep this page open while it does.': 'يلزم {n} مباراة عادية على الأقل. يبني جهازك البوت خلال {time}؛ أبقِ هذه الصفحة مفتوحة أثناء ذلك.',
   'Your device is building this bot using {n} of its processor cores. Keep this page open; you can use other tabs and apps.': 'يبني جهازك هذا البوت باستخدام {n} من أنوية المعالج. أبقِ هذه الصفحة مفتوحة، ويمكنك استخدام علامات تبويب وتطبيقات أخرى.',
   'Waiting for {name} to finish building, then this one starts.': 'بانتظار انتهاء بناء {name}، ثم يبدأ هذا.',

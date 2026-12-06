@@ -109,7 +109,7 @@ function PlatformTiles({ value, onChange }) {
  * The username, checked against the site as the person types: their avatar and ratings when found,
  * a clear message when not. A network problem never blocks the form.
  */
-function UsernameField({ platform, value, onChange, onChecked }) {
+function UsernameField({ platform, value, onChange, onChecked, minGames = 20 }) {
   const [check, setCheck] = useState({ status: 'idle' });
   const { Icon, name } = PLATFORMS[platform];
   useEffect(() => {
@@ -121,14 +121,18 @@ function UsernameField({ platform, value, onChange, onChecked }) {
     const controller = new AbortController();
     const timer = setTimeout(() => {
       api(`/api/bots/lookup?platform=${platform}&username=${enc(username)}`, { signal: controller.signal })
-        .then(player => { setCheck({ status: 'found', player }); onChecked(true); })
+        .then(player => {
+          // The site's count includes every game; below the minimum there cannot be enough standard ones.
+          const few = player.games != null && player.games < minGames;
+          setCheck({ status: few ? 'few' : 'found', player }); onChecked(!few);
+        })
         .catch(error => {
           if (controller.signal.aborted) return;
           if (error.status === 404) { setCheck({ status: 'missing' }); onChecked(false); } else { setCheck({ status: 'unknown' }); onChecked(true); }
         });
     }, 500);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [platform, value]);
+  }, [platform, value, minGames]);
   const other = platform === 'lichess' ? 'Chess.com' : 'Lichess';
   const p = check.player;
   return (
@@ -144,7 +148,7 @@ function UsernameField({ platform, value, onChange, onChecked }) {
         </span>
       </div>
       <div id="bot-username-status" className="username-status" aria-live="polite">
-        {check.status === 'found' && (
+        {(check.status === 'found' || check.status === 'few') && (
           <div className="player-found">
             {p.avatar ? <img src={p.avatar} alt="" referrerPolicy="no-referrer" loading="lazy" /> : <span className="player-found-mark"><Icon size={22} /></span>}
             <div>
@@ -156,6 +160,7 @@ function UsernameField({ platform, value, onChange, onChecked }) {
             </div>
           </div>
         )}
+        {check.status === 'few' && <p className="field-error">{t('{name} has played only {n} games. A bot needs at least {min} standard games.', { name: p.username, n: p.games, min: minGames })}</p>}
         {check.status === 'missing' && <p className="field-error">{t('No {site} account has this username. Check the spelling, or try {other}.', { site: name, other })}</p>}
         {check.status === 'invalid' && <p className="field-error">{t('Usernames use letters, numbers, - and _ only.')}</p>}
         {check.status === 'unknown' && <p className="field-hint">{t('We could not check this name right now. You can still build the bot.')}</p>}
@@ -233,7 +238,7 @@ function CreateBot({ me, notify, onCreated, onSubscribe, onCancel }) {
           <div className="bot-create-source">
             {platform === 'pgn'
               ? <PgnPicker value={file} onChange={setFile} notify={notify} />
-              : <UsernameField key={platform} platform={platform} value={username} onChange={setUsername} onChecked={setChecked} />}
+              : <UsernameField key={platform} platform={platform} value={username} onChange={setUsername} onChecked={setChecked} minGames={me.minGames} />}
           </div>
         </li>
         <li className={`bot-create-step ${source ? '' : 'is-waiting'}`}>

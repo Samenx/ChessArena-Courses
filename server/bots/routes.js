@@ -13,7 +13,7 @@ import { chargeMove, clockFor, liveClock } from '../../src/bots/clock.js';
 import { Chess } from 'chess.js';
 import { applyUci } from '../../src/botcore/select.js';
 import { analysisProblem, reviewState, storeAnalysis } from './review.js';
-import { USERNAME_RE, gamesFromPgn } from './importers.js';
+import { USERNAME_RE, fetchGames, gamesFromPgn } from './importers.js';
 import { playerNames } from '../../src/botcore/pgn.js';
 import { buildProblem, decisionsProblem, gamesForBuild, ingestGames, settings as analysisSettings, storeBuild, storeDecisions } from './analysis.js';
 import { normalizeCurrency } from '../../src/commerce/money.js';
@@ -154,6 +154,16 @@ async function queueVersion(db, botId, source, uploadPgn = null, tier = 'fast') 
     startIngest(db, v.id);
     return v.id;
   } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
+}
+
+/**
+ * Throws when a Lichess or Chess.com player has fewer standard games than a bot needs. Reads a few
+ * dozen recent games, filtered as the full import filters them; the import checks again with all of them.
+ */
+async function checkEnoughGames(platform, username) {
+  const { minGames } = analysisSettings();
+  const { games } = await fetchGames(platform, username, { limit: minGames * 2 });
+  if (games.length < minGames) throw new Error(`Only ${games.length} standard games were found for this player. At least ${minGames} are needed.`);
 }
 
 function validatePgnSource(data) {
@@ -327,6 +337,10 @@ export async function handleBotRoute(req, res, url, ctx) {
     if (platform === 'pgn') {
       try { ({ pgn, player: username } = validatePgnSource(data)); } catch (error) { send(res, 400, { error: error.message }); return true; }
     } else if (!USERNAME_RE.test(username)) { send(res, 400, { error: 'Enter a valid username.' }); return true; }
+    else {
+      // Enough games before the bot exists: a player below the minimum never gets a bot, a slot or the free pick.
+      try { await checkEnoughGames(platform, username); } catch (error) { send(res, 400, { error: error.message }); return true; }
+    }
     // the account's first bot is the one that keeps playing without a subscription
     // a Chess.com player's bot wears their profile photo (the lookup is usually cached from the form)
     const photo = platform === 'chesscom' ? await lookupPlayer('chesscom', username).then(p => p.avatar).catch(() => null) : null;

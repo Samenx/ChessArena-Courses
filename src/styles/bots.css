@@ -907,7 +907,7 @@ svg.mv-mark { display: inline-block; margin-inline-start: 4px; vertical-align: -
 .username-input { position: relative; display: flex; align-items: center; border: 1px solid var(--border-strong); border-radius: var(--r); background: var(--surface); transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease); }
 .username-input:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px var(--focus); }
 .username-input.is-found { border-color: var(--good); }
-.username-input.is-missing, .username-input.is-invalid { border-color: var(--bad); }
+.username-input.is-missing, .username-input.is-invalid, .username-input.is-few { border-color: var(--bad); }
 .username-input .input { border: 0; box-shadow: none; background: transparent; padding-inline-start: 4px; min-width: 0; flex: 1; }
 .username-input .input:focus { outline: none; box-shadow: none; }
 .username-prefix { display: inline-flex; align-items: center; gap: 6px; padding-inline-start: 12px; color: var(--muted); font-size: 14px; white-space: nowrap; }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { stepKind } from '../courses/steps.js';
 import { fenAfter, lastMoveSquares, makeGame, moveLabel, START_FEN, turnOf } from '../lib/chess.js';
@@ -75,10 +75,38 @@ function LineStep({ step, renderLayout }) {
     return false;
   };
 
+  // On phones the board comes before the text, so the guide and the move's note sit above the board.
+  const guideRef = useRef(null);
+  useEffect(() => {
+    const node = guideRef.current;
+    if (!node || !ply || !window.matchMedia('(max-width: 920px)').matches) return;
+    if (node.getBoundingClientRect().top < 56) node.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [ply]);
+  const nextIcon = <span className="line-guide-key" aria-hidden="true"><ChevronRight size={14} /></span>;
+  const guide = moves.length > 0 && (
+    <div className="line-guide" ref={guideRef} aria-live="polite">
+      {ply === 0 ? (
+        <p className="line-guide-start">
+          {t('Tap')} {nextIcon} {t('under the board to see the moves one by one.')}{' '}
+          <span className="muted">{learner === 'w' ? t('You can also play White’s moves on the board.') : t('You can also play Black’s moves on the board.')}</span>
+        </p>
+      ) : (
+        <div className={`note-card ${current?.explanation ? '' : 'is-bare'}`} key={ply}>
+          <span className="note-move" dir="ltr">{moveLabel(start, ply - 1, current.san).text} <span className="note-count">{ply} / {moves.length}</span></span>
+          {current?.explanation
+            ? <Prose text={current.explanation} />
+            : <p className="muted small">{ply < moves.length ? <>{t('Tap')} {nextIcon} {t('for the next move.')}</> : t('That is the end of the line.')}</p>}
+        </div>
+      )}
+      {nudge && <p className="nudge" role="status">{nudge}</p>}
+    </div>
+  );
+
   // The author's arrows and circles: the step's at the start, then each move's own.
   const drawing = ply > 0 ? moves[ply - 1] : step;
   const board = (
     <>
+      {guide}
       <Board fen={fen} orientation={orientation} arrows={drawing?.arrows} circles={drawing?.circles} lastMove={lastMoveSquares(start, moves, ply)} movable={moves.length && ply < moves.length && autoFrom === null && turnOf(fen) === learner ? learner : false} onMove={moves.length ? tryMove : undefined} label={t('Lesson board')} />
       <div className="board-bar">
         {moves.length > 0 && (
@@ -86,7 +114,7 @@ function LineStep({ step, renderLayout }) {
             <button className="icon-btn" disabled={!ply} onClick={() => go(0)} aria-label={t('First move')}><ChevronsLeft size={18} /></button>
             <button className="icon-btn" disabled={!ply} onClick={() => go(ply - 1)} aria-label={t('Previous move')}><ChevronLeft size={18} /></button>
             <span className="ply-count" dir="ltr">{ply} / {moves.length}</span>
-            <button className="icon-btn icon-btn-strong" disabled={ply >= moves.length} onClick={() => go(ply + 1)} aria-label={t('Next move')}><ChevronRight size={18} /></button>
+            <button className={`icon-btn icon-btn-strong ${ply === 0 ? 'is-cue' : ''}`} disabled={ply >= moves.length} onClick={() => go(ply + 1)} aria-label={t('Next move')}><ChevronRight size={18} /></button>
             <button className="icon-btn" disabled={ply >= moves.length} onClick={() => go(moves.length)} aria-label={t('Last move')}><ChevronsRight size={18} /></button>
           </>
         )}
@@ -114,10 +142,12 @@ function LineStep({ step, renderLayout }) {
               );
             })}
           </div>
+          <div className="wide-only">
           {current?.explanation
             ? <div className="note-card"><span className="note-move" dir="ltr">{moveLabel(start, ply - 1, current.san).text}</span><Prose text={current.explanation} /></div>
             : ply === 0 ? <p className="muted small">{learner === 'w' ? t('Play White’s moves on the board — Black answers automatically. Or press → to watch.') : t('Play Black’s moves on the board — White answers automatically. Or press → to watch.')}</p> : null}
           {nudge && <p className="nudge" role="status">{nudge}</p>}
+          </div>
         </>
       )}
     </>

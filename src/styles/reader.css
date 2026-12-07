@@ -33,6 +33,16 @@
 .note-move { font-weight: 700; font-size: 14px; color: var(--accent); }
 .note-card .prose { font-size: 16.5px; }
 .nudge { font-size: 14px; color: var(--warn); }
+/* Above the board on phones: what to tap, then the note on each move. */
+.line-guide { display: none; }
+.line-guide-start { margin: 0; padding: 10px 12px; border-radius: var(--r); background: var(--accent-soft); font-size: 15px; line-height: 1.5; }
+.line-guide-key { display: inline-grid; place-items: center; width: 22px; height: 22px; vertical-align: -5px; border-radius: 6px; background: var(--accent); color: #fff; }
+.line-guide .note-card { max-height: 32vh; overflow-y: auto; }
+.line-guide .note-card.is-bare { padding-block: 8px; }
+.note-count { font-weight: 500; color: var(--faint); margin-inline-start: 6px; }
+.icon-btn.is-cue { animation: cue 1.6s ease-in-out infinite; }
+@keyframes cue { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); } 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 0%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .icon-btn.is-cue { animation: none; outline: 2px solid var(--accent); } }
 .media-figure { margin: 0; }
 .media { width: 100%; border-radius: var(--r); border: 1px solid var(--border); background: var(--sunken); }
 .media-embed { aspect-ratio: 4 / 3; height: auto; }
@@ -81,6 +91,10 @@
 @media (max-width: 920px) {
   .stage-board { grid-template-columns: minmax(0, 560px); }
   .stage-left { position: static; }
+  .line-guide { display: grid; gap: 6px; align-content: start; min-height: 92px; margin-bottom: 10px; scroll-margin-top: 64px; }
+  .wide-only { display: none; }
+  .stage-left .board-bar .icon-btn { width: 44px; height: 40px; }
+  .stage-left .board-bar .icon-btn-strong:not(:disabled) { background: var(--accent); color: #fff; }
 }
 @media (max-width: 640px) {
   .reader-bar { grid-template-columns: auto minmax(0, 1fr) auto; height: 50px; }

@@ -17,6 +17,7 @@ const SIMPLE = {
   help: '/help',
   review: '/review',
   bots: '/bots',
+  games: '/games',
   pricing: '/pricing',
   terms: '/terms',
   privacy: '/privacy',
@@ -31,6 +32,7 @@ const seg = value => encodeURIComponent(String(value));
 /** Address for a view. Lesson and step numbers are shown 1-based. */
 export function pathFor({ view, activeId = null, lessonNo = 0, stepNo = 0 } = {}) {
   if (view === 'product' && activeId) return `/courses/${seg(activeId)}`;
+  if (view === 'practice' && activeId) return `/practice/${seg(activeId)}`;
   if (view === 'learn' && activeId) {
     const lesson = Math.max(0, Number(lessonNo) || 0) + 1;
     const step = Math.max(0, Number(stepNo) || 0) + 1;
@@ -55,6 +57,7 @@ export function parsePath(pathname = '/') {
   let id;
   try { id = parts[1] ? decodeURIComponent(parts[1]) : ''; } catch { return { view: 'notfound', ...empty }; }
   if (parts[0] === 'courses' && parts.length === 2 && id) return { view: 'product', ...empty, activeId: id };
+  if (parts[0] === 'practice' && parts.length === 2 && id) return { view: 'practice', ...empty, activeId: id };
   if (parts[0] === 'learn' && parts.length >= 2 && parts.length <= 4 && id) {
     return { view: 'learn', activeId: id, lessonNo: positive(parts[2] ?? 1), stepNo: positive(parts[3] ?? 1) };
   }
@@ -64,7 +67,7 @@ export function parsePath(pathname = '/') {
 const TITLES = {
   home: '', store: 'Courses', start: 'Get started', library: 'My library', cart: 'Cart', account: 'Account',
   signin: 'Sign in', signup: 'Sign up', recover: 'Recover your account', reset: 'New password', help: 'Help',
-  review: 'Review', bots: 'Chess bots', pricing: 'Pricing',
+  review: 'Review', bots: 'Chess bots', games: 'My games', pricing: 'Pricing',
   terms: 'Terms of Service', privacy: 'Privacy Policy', refunds: 'Refund Policy', editor: 'Studio', notfound: 'Page not found',
 };
 
@@ -72,6 +75,7 @@ const TITLES = {
 export function titleFor(view, { brandName = 'Chess Arena', bookTitle = '', lessonTitle = '', t = s => s } = {}) {
   let label = TITLES[view] ? t(TITLES[view]) : '';
   if (view === 'product' && bookTitle) label = bookTitle;
+  if (view === 'practice' && bookTitle) label = `${t('Practise the opening')} · ${bookTitle}`;
   if (view === 'learn' && bookTitle) label = lessonTitle ? `${lessonTitle} · ${bookTitle}` : bookTitle;
   return label ? `${label} · ${brandName}` : brandName;
 }

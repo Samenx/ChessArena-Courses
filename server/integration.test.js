@@ -102,6 +102,62 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     assert.equal(result.status, 403);
   });
 
+  await t.test('the opening computer: only owners play, everyone sees it is there', async () => {
+    const enc = encodeURIComponent;
+    const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    const afterE5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2';
+    const moves = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'].map((san, i) => ({ san, color: i % 2 ? 'b' : 'w' }));
+    const line = await call('POST', `/api/books/${enc(id)}/lessons`, { cookie: admin, body: { title: 'Italian line', content: [{ type: 'line', fen: start, moves, userColor: 'w' }] } });
+    assert.equal(line.status, 201, JSON.stringify(line.data));
+    const ask = (cookie, fen) => call('GET', `/api/books/${enc(id)}/practice/moves?fen=${enc(fen)}`, { cookie });
+
+    assert.equal((await ask(admin, start)).status, 200, 'the author can try it before turning it on');
+    assert.equal((await ask(student, start)).status, 404, 'off until the author turns it on');
+    assert.equal((await call('PATCH', `/api/books/${enc(id)}`, { cookie: admin, body: { practice: { enabled: true, minRating: 500, maxRating: 1200 } } })).status, 400);
+    assert.equal((await call('PATCH', `/api/books/${enc(id)}`, { cookie: admin, body: { practice: { enabled: true, minRating: 1000, maxRating: 1200 } } })).status, 200);
+
+    const shelf = await call('GET', '/api/books', { cookie: '' });
+    assert.deepEqual(shelf.data.find(b => b.id === id).practice, { enabled: true, minRating: 1000, maxRating: 1200 }, 'visitors see the feature');
+    for (const cookie of ['', student]) {
+      const locked = await ask(cookie, start);
+      assert.equal(locked.status, 403);
+      assert.equal(locked.data.locked, true);
+    }
+    assert.deepEqual((await ask(admin, start)).data.moves.map(m => m.uci), ['e2e4']);
+    assert.deepEqual((await ask(admin, afterE5)).data.moves.map(m => m.san), ['Nf3']);
+    assert.deepEqual((await ask(admin, '8/8/8/8/8/8/8/K6k w - - 0 1')).data.moves, [], 'positions outside the book have no moves');
+    assert.equal((await call('GET', `/api/books/${enc(id)}/practice/summary`, { cookie: student })).status, 403);
+    const summary = await call('GET', `/api/books/${enc(id)}/practice/summary`, { cookie: admin });
+    assert.equal(summary.data.positions, 5);
+    assert.deepEqual(summary.data.firstMoves, ['e4']);
+  });
+
+  await t.test('practice games are checked, kept in My games, and reviewable; admins see bot games', async () => {
+    const enc = encodeURIComponent;
+    const save = (cookie, game) => call('POST', `/api/books/${enc(id)}/practice/games`, { cookie, body: game });
+    const mate = ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7'];
+    assert.equal((await save('', { userColor: 'w', moves: mate })).status, 401, 'visitors are asked to sign in');
+    assert.equal((await save(student, { userColor: 'w', moves: mate })).status, 403, 'only owners play');
+    assert.equal((await save(admin, { userColor: 'w', moves: ['e2e5'] })).status, 400, 'illegal moves are refused');
+    assert.equal((await save(admin, { userColor: 'w', moves: ['e2e4', 'e7e5'] })).status, 409, 'a game that goes on is not saved');
+    const won = await save(admin, { userColor: 'w', moves: mate, mode: 'drill', rating: 1100, bookPlies: 4, mistakes: 1 });
+    assert.equal(won.status, 201);
+    assert.equal(won.data.result, 'win', 'the server decides the result from the moves');
+    assert.equal(won.data.ending, 'checkmate');
+    const resigned = await save(admin, { userColor: 'b', moves: ['e2e4'], resigned: true, rating: 1000 });
+    assert.equal(resigned.data.result, 'loss');
+
+    const mine = await call('GET', '/api/bot-games', { cookie: admin });
+    const entry = mine.data.find(g => g.id === won.data.id);
+    assert.deepEqual(entry.opponent, { kind: 'book', id, bookId: id, name: 'Integration paid course', avatar: null, rating: 1100 });
+    assert.deepEqual(entry.practice, { mode: 'drill', rating: 1100, bookPlies: 4, mistakes: 1 });
+    assert.equal((await call('GET', '/api/bot-games', { cookie: student })).data.length, 0, 'each player sees only their own games');
+    assert.equal((await call('GET', `/api/bot-games/${won.data.id}/analysis`, { cookie: admin })).status, 200, 'a practice game can be reviewed');
+    assert.equal((await call('GET', `/api/bot-games/${won.data.id}/analysis`, { cookie: student })).status, 404, 'not by someone else');
+    assert.equal((await call('GET', '/api/admin/bots/00000000-0000-4000-8000-000000000000/games', { cookie: student })).status, 403);
+    assert.deepEqual((await call('GET', '/api/admin/bots/00000000-0000-4000-8000-000000000000/games', { cookie: admin })).data, []);
+  });
+
   await t.test('paid checkout does not grant access without a payment provider', async () => {
     const owned = (await call('GET', '/api/books', { cookie: student })).data.find(item => item.id === id).owned;
     assert.notEqual(owned, true);
@@ -248,7 +304,10 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
       assert.equal(saved.data.status, 'done');
       assert.equal((await call('GET', url(done.id), { cookie: student })).data.analysis.positions.length, 3);
       assert.equal((await call('POST', url(live.id), { cookie: student, body: { analysis } })).status, 409, 'an active game cannot be reviewed yet');
-      assert.equal((await call('GET', url(done.id), { cookie: admin })).status, 404, 'someone else’s game is not found, even for an admin');
+      assert.equal((await call('GET', url(done.id), { cookie: admin })).data.analysis.positions.length, 3, 'admins can open anyone’s game review');
+      const listed = await call('GET', `/api/admin/bots/${bot.id}/games`, { cookie: admin });
+      assert.deepEqual(listed.data.map(g => [g.id, g.player.name, g.opponent.name]).sort(), [[done.id, 'Test Student', 'Review bot'], [live.id, 'Test Student', 'Review bot']].sort());
+      assert.equal((await call('GET', `/api/admin/bots/${bot.id}/games`, { cookie: student })).status, 403);
       assert.equal((await call('GET', url(done.id))).status, 401);
       await db.query('DELETE FROM bots WHERE id=$1', [bot.id]);
     } finally { await db.end(); }

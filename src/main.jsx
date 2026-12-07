@@ -9,5 +9,6 @@ import './styles/studio.css';
 import './styles/features.css';
 import './styles/site.css';
 import './styles/bots.css';
+import './styles/openingbot.css';
 
 createRoot(document.getElementById('root')).render(<App />);

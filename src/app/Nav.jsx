@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, Crown, LifeBuoy, LogOut, Menu, Moon, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react';
+import { Bot, Crown, Gamepad2, LifeBuoy, LogOut, Menu, Moon, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react';
 import { t } from '../i18n.js';
 import Avatar from '../ui/Avatar.jsx';
 import { pathFor } from './routes.js';
@@ -56,6 +56,7 @@ export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, da
           {nav('pricing', t('Pricing'))}
           {nav('library', t('My Library'))}
           {user && nav('review', t('Practice'), dueCount)}
+          {user && nav('games', t('My games'))}
           {canAuthor && nav('editor', t('Studio'))}
           {!user && nav('start', t('Get started'))}
           {!user && <button className="topnav-link show-sm" onClick={() => { go('signin'); setOpen(false); }}>{t('Sign in')}</button>}
@@ -81,6 +82,7 @@ export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, da
               <div className="menu" role="menu">
                 <div className="menu-head"><b>{user.name}</b><small>{user.email}</small></div>
                 <button role="menuitem" onClick={() => { setMenu(false); go('account'); }}><UserRound size={15} /> {t('Account settings')}</button>
+                <button role="menuitem" onClick={() => { setMenu(false); go('games'); }}><Gamepad2 size={15} /> {t('My games')}</button>
                 <button role="menuitem" onClick={() => { setMenu(false); go('cart'); }}><ShoppingBag size={15} /> {t('Cart and orders')}</button>
                 <button role="menuitem" onClick={() => { setMenu(false); go('help'); }}><LifeBuoy size={15} /> {t('Help and support')}</button>
                 <button role="menuitem" onClick={() => { setMenu(false); signOut(); }}><LogOut size={15} /> {t('Sign out')}</button>

@@ -14,6 +14,8 @@ test('course and lesson addresses carry the book and 1-based positions', () => {
   assert.equal(pathFor({ view: 'learn', activeId: 'italian-game', lessonNo: 3, stepNo: 2 }), '/learn/italian-game/4/3');
   assert.deepEqual(parsePath('/learn/italian-game/4/3'), { view: 'learn', activeId: 'italian-game', lessonNo: 3, stepNo: 2 });
   assert.deepEqual(parsePath('/courses/italian-game/'), { view: 'product', activeId: 'italian-game', lessonNo: 0, stepNo: 0 });
+  assert.equal(pathFor({ view: 'practice', activeId: 'italian-game' }), '/practice/italian-game');
+  assert.deepEqual(parsePath('/practice/italian-game'), { view: 'practice', activeId: 'italian-game', lessonNo: 0, stepNo: 0 });
 });
 
 test('ids with special characters are encoded', () => {

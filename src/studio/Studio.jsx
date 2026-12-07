@@ -184,7 +184,7 @@ function Outline({ book, sel, onSelect, onAddChapter, onAddLesson, onMoveChapter
   );
 }
 
-export default function Studio({ books, user, isAdmin, initialBookId = null, refreshBooks, patchBook, removeBook, openBookPage, readAsStudent, notify, site }) {
+export default function Studio({ books, user, isAdmin, initialBookId = null, refreshBooks, patchBook, removeBook, openBookPage, openPractice, readAsStudent, notify, site }) {
   const [area, setArea] = useState('books');
   const [bookId, setBookId] = useState(initialBookId);
   const [sel, setSel] = useState({ type: 'book' });
@@ -362,6 +362,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
               onSaved={value => patchBook(book.id, b => ({ ...b, ...value }))}
               onOpenLesson={id => select({ type: 'lesson', id })}
               onViewPage={() => openBookPage(book.id)}
+              onTryPractice={async () => { await flushPending(); openPractice?.(book.id); }}
               onPublish={() => setDialog('publish')}
               onUnpublish={() => setStatus('draft')}
               onDelete={() => { if (window.confirm(`Delete “${book.title}” permanently?`)) removeBook(book.id); }}

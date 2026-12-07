@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { ArrowLeft, Check, X } from 'lucide-react';
 import { api, enc } from '../app/api.js';
 import { formatMoney } from '../commerce/money.js';
 import { planLabel } from '../bots/plans.js';
+import BotGames from '../bots/GameReview.jsx';
 
 const date = v => (v ? new Date(v).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 const STATUS = { queued: 'Queued', analysing: 'Building', ready: 'Ready', failed: 'Failed', archived: 'Archived' };
@@ -12,6 +13,7 @@ export default function BotAdmin({ notify }) {
   const [settings, setSettings] = useState(null);
   const [subs, setSubs] = useState([]);
   const [bots, setBots] = useState([]);
+  const [viewing, setViewing] = useState(null); // a bot whose games the admin is looking at
   const load = () => {
     api('/api/bot-settings').then(setSettings).catch(e => notify(e.message));
     api('/api/admin/bot-subscriptions').then(setSubs).catch(e => notify(e.message));
@@ -44,13 +46,23 @@ export default function BotAdmin({ notify }) {
 
       <p className="callout">Prices, plan lengths and what each plan includes are in <b>Site settings → Pricing</b>.</p>
 
-      <section className="panel">
+      {viewing && (
+        <section className="panel bot-admin-games">
+          <div className="panel-head">
+            <div><h3>Games against {viewing.name}</h3><p className="muted small">Every game played against this bot, with who played it. Open one to replay and review it.</p></div>
+            <button className="btn btn-sm" onClick={() => setViewing(null)}><ArrowLeft size={14} className="flip-rtl" /> All bots</button>
+          </div>
+          <BotGames source={`/api/admin/bots/${enc(viewing.id)}/games`} user={null} notify={notify} title={`${viewing.games} game${viewing.games === 1 ? '' : 's'}`} label={`Games against ${viewing.name}`} />
+        </section>
+      )}
+
+      <section className="panel" hidden={Boolean(viewing)}>
         <div className="panel-head"><div><h3>All bots</h3><p className="muted small">{bots.length} bot{bots.length === 1 ? '' : 's'}. Bots are built on their owners’ devices.</p></div></div>
         <div className="table-wrap"><table className="table">
           <thead><tr><th>Bot</th><th>Owner</th><th>Source</th><th>Status</th><th>Games played</th><th>Created</th></tr></thead>
           <tbody>{bots.map(b => (
             <tr key={b.id}><td><b>{b.name}</b> <small className="muted">v{b.version}</small></td><td>{b.ownerName}</td><td>{b.platform} · <span dir="ltr">{b.username}</span></td>
-              <td>{STATUS[b.status] || b.status}{['queued', 'analysing'].includes(b.status) ? ` · ${b.progress}%` : ''}{b.error && <small className="muted" style={{ display: 'block', maxWidth: '40ch' }}>{b.error}</small>}</td><td>{b.games}</td><td>{date(b.createdAt)}</td></tr>
+              <td>{STATUS[b.status] || b.status}{['queued', 'analysing'].includes(b.status) ? ` · ${b.progress}%` : ''}{b.error && <small className="muted" style={{ display: 'block', maxWidth: '40ch' }}>{b.error}</small>}</td><td>{b.games ? <button className="link" onClick={() => setViewing(b)}>{b.games} game{b.games === 1 ? '' : 's'} — view</button> : 0}</td><td>{date(b.createdAt)}</td></tr>
           ))}</tbody>
         </table></div>
       </section>

@@ -153,7 +153,7 @@ export function LearningProgress({ book, progress, badge, brand }) {
   );
 }
 
-export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange, checkoutOn = false }) {
+export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange, checkoutOn = false, practice = null }) {
   const lessons = book.lessons || [];
   const done = completedLessonIds(progress);
   const canRead = book.owned || book.canManage;
@@ -207,6 +207,7 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
   return (
     <div className={`page product ${mobileAction ? 'has-mobile-bar' : ''}`}>
       {mobileAction && <div className="mobile-buy-bar">{mobileAction}</div>}
+      {practice}
       {book.canManage && book.status === 'draft' && (
         <div className="banner"><span><b>{t('Draft.')}</b> {t('Only you can see this page.')}</span><button className="btn btn-sm" onClick={openStudio}>{t('Back to Studio')}</button></div>
       )}

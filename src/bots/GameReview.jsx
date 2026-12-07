@@ -27,18 +27,28 @@ function downloadPgn(game, bot, user) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/** The Games tab: every game against this bot, and a move-by-move review of any of them. */
-export default function BotGames({ bot, user, notify, onContinue, initialOpenId = null }) {
-  const [games, setGames] = useState(null);
+/**
+ * A list of games with a move-by-move review of any of them. By default the Games tab of one bot (the
+ * viewer's games against it). With `source`, any list whose games carry their own `opponent` (a bot, or a
+ * book's opening computer) and, for admins, their `player`.
+ */
+export default function BotGames({ bot = null, user, notify, onContinue, initialOpenId = null, source = null, title = null, empty = null, label = null, filter = null }) {
+  const [loaded, setGames] = useState(null);
   const [openings, setOpenings] = useState(null);
   const [openId, setOpenId] = useState(initialOpenId);
-  useEffect(() => { api(`/api/bots/${enc(bot.id)}/games`).then(setGames).catch(() => setGames([])); }, [bot.id]);
+  const url = source || `/api/bots/${enc(bot.id)}/games`;
+  useEffect(() => { setGames(null); api(url).then(setGames).catch(() => setGames([])); }, [url]);
+  const opponentOf = g => g.opponent || bot;
+  const playerOf = g => g.player || user;
   useEffect(() => { loadOpenings().then(setOpenings); }, []);
 
-  if (!games) return null;
-  const opened = games.find(g => g.id === openId);
-  if (opened) return <Review key={opened.id} game={opened} bot={bot} user={user} opening={openingOf(opened.moves, openings)} openings={openings} notify={notify} onBack={() => setOpenId(null)} />;
+  if (!loaded) return null;
+  const opened = loaded.find(g => g.id === openId);
+  if (opened) return <Review key={opened.id} othersGame={Boolean(opened.player)} game={opened} bot={opponentOf(opened)} user={playerOf(opened)} opening={openingOf(opened.moves, openings)} openings={openings} notify={notify} onBack={() => setOpenId(null)} />;
+  const games = filter ? loaded.filter(filter) : loaded;
+  if (!loaded.length && empty) return empty;
   if (!games.length) {
+    if (source) return <p className="muted games-none">{t('No games here yet.')}</p>;
     return (
       <EmptyState title={t('No games yet')} action={<button className="btn btn-primary" onClick={onContinue}><Play size={15} /> {t('Play your first game')}</button>}>
         {t('Your games against this bot will appear here. Open any of them to replay it move by move.')}
@@ -50,7 +60,7 @@ export default function BotGames({ bot, user, notify, onContinue, initialOpenId 
   return (
     <section className="games">
       <header className="games-head">
-        <h2>{tn(games.length, '{n} game', '{n} games')}</h2>
+        <h2>{title || tn(games.length, '{n} game', '{n} games')}</h2>
         {done.length > 0 && (
           <p className="games-score">
             <span className="is-win">{t('{n} won', { n: count('win') })}</span>
@@ -59,7 +69,7 @@ export default function BotGames({ bot, user, notify, onContinue, initialOpenId 
           </p>
         )}
       </header>
-      <div className="games-table" role="table" aria-label={t('Your games against {name}', { name: bot.name })}>
+      <div className="games-table" role="table" aria-label={label || t('Your games against {name}', { name: bot?.name })}>
         <div className="games-cols" role="row">
           <span role="columnheader" className="gc-tc"><span className="sr-only">{t('Game type')}</span></span>
           <span role="columnheader">{t('Players')}</span>
@@ -77,11 +87,12 @@ export default function BotGames({ bot, user, notify, onContinue, initialOpenId 
           const name = openingOf(g.moves, openings);
           const userScore = active ? '' : g.result === 'win' ? '1' : g.result === 'loss' ? '0' : '½';
           const botScore = active ? '' : g.result === 'win' ? '0' : g.result === 'loss' ? '1' : '½';
-          const botRating = bot.active?.summary?.ratings?.[g.timeClass]?.latest;
-          const you = { avatar: user?.avatar, seed: user?.id, name: user?.name || t('You'), rating: null, score: userScore, won: g.result === 'win' };
-          const them = { avatar: bot.avatar, seed: bot.id, name: bot.name, rating: botRating, score: botScore, won: g.result === 'loss' };
+          const opp = opponentOf(g), player = playerOf(g);
+          const botRating = opp.rating ?? opp.active?.summary?.ratings?.[g.timeClass]?.latest;
+          const you = { avatar: player?.avatar, seed: player?.id, name: player?.name || t('You'), rating: null, score: userScore, won: g.result === 'win' };
+          const them = { avatar: opp.avatar, seed: opp.id, name: opp.name, rating: botRating, score: botScore, won: g.result === 'loss' };
           const [white, black] = g.userColor === 'w' ? [you, them] : [them, you];
-          const open = () => (active ? onContinue() : setOpenId(g.id));
+          const open = () => (active ? onContinue?.(g) : setOpenId(g.id));
           return (
             <div key={g.id} role="row" className={`games-row is-${key}`} tabIndex={0} onClick={open} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }}
               aria-label={`${statusLabel(g)} · ${name || ''} · ${dateLabel(g.createdAt)}`}>
@@ -114,7 +125,7 @@ export default function BotGames({ bot, user, notify, onContinue, initialOpenId 
               <span role="cell" className="gc-act">
                 <span className="gc-go">{active ? t('Continue') : t('Review')}<ChevronRight size={15} aria-hidden="true" /></span>
                 {g.moves.length > 0 && (
-                  <button type="button" className="games-dl" onClick={e => { e.stopPropagation(); downloadPgn(g, bot, user); }} onKeyDown={e => e.stopPropagation()} title={t('Download PGN')} aria-label={t('Download PGN')}><Download size={16} /></button>
+                  <button type="button" className="games-dl" onClick={e => { e.stopPropagation(); downloadPgn(g, opp, player); }} onKeyDown={e => e.stopPropagation()} title={t('Download PGN')} aria-label={t('Download PGN')}><Download size={16} /></button>
                 )}
               </span>
             </div>
@@ -328,7 +339,7 @@ function useSwipe(onStep) {
 }
 
 /** Replay one game with Stockfish's view: engine lines, move marks, accuracy and the evaluation graph. */
-function Review({ game, bot, user, opening, openings, notify, onBack }) {
+export function Review({ game, bot, user, opening, openings, notify, onBack, othersGame = false }) {
   const positions = useMemo(() => {
     const chess = new Chess();
     const list = [{ fen: chess.fen(), last: null, san: '' }];
@@ -370,7 +381,7 @@ function Review({ game, bot, user, opening, openings, notify, onBack }) {
   const finished = game.status === 'finished';
   const atEnd = ply === total;
   const flippedView = flipped !== (userColor === 'b');
-  const rating = bot.active?.summary?.ratings?.[game.timeClass]?.latest;
+  const rating = bot.rating ?? bot.active?.summary?.ratings?.[game.timeClass]?.latest;
   const best = evals?.[ply]?.lines?.[0]?.pv?.[0];
   const arrows = best ? [[best.slice(0, 2), best.slice(2, 4), 'rgba(95, 156, 124, 0.85)']] : [];
   const userName = user?.name || t('You');
@@ -411,7 +422,7 @@ function Review({ game, bot, user, opening, openings, notify, onBack }) {
               <span><b dir="ltr">{verdict.san}</b> {t(VERDICT[verdict.mark])}</span>
               {verdict.bestSan && <small>{t('Best was')} <b dir="ltr">{verdict.bestSan}</b></small>}
             </span>
-          ) : <span dir="auto">{finished ? resultLine(game) : t('Game in progress')}</span>}
+          ) : <span dir="auto">{finished ? resultLine(game, othersGame ? user?.name : null) : t('Game in progress')}</span>}
         </div>
         {analysis.status !== 'unavailable' && <div className="review-hbar"><EvalBar state={analysis} cp={evals?.[ply]?.cp} layout="horizontal" /></div>}
         <EngineLines state={analysis} position={evals?.[ply]} fen={pos.fen} onRetry={retry} verdict={verdict} place="top" />
@@ -439,10 +450,10 @@ function Review({ game, bot, user, opening, openings, notify, onBack }) {
         <EngineLines state={analysis} position={evals?.[ply]} fen={pos.fen} onRetry={retry} verdict={verdict} place="panel" />
         <header className="play-panel-head review-head">
           <button type="button" className="review-back is-text" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />{t('All games')}</button>
-          <span className="play-panel-title">{finished ? resultLine(game) : t('Game in progress')}</span>
+          <span className="play-panel-title">{finished ? resultLine(game, othersGame ? user?.name : null) : t('Game in progress')}</span>
           <span className="play-opening" dir="ltr" title={opening || undefined}>{opening || t('Starting position')}</span>
           <span className="review-meta">
-            {game.userColor === 'w' ? t('You had White') : t('You had Black')}
+            {othersGame ? t('{name} had {side}', { name: user?.name, side: game.userColor === 'w' ? t('White') : t('Black') }) : game.userColor === 'w' ? t('You had White') : t('You had Black')}
             {game.timeClass && TIME_LABEL[game.timeClass] ? ` · ${t(`${TIME_LABEL[game.timeClass]} games`)}` : ''}
             {` · ${dateLabel(game.createdAt)}`}
           </span>

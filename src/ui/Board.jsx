@@ -52,6 +52,11 @@ export default function Board({
   const [drawing, setDrawing] = useState(null); // { from, to, color } while the right button is held
   useEffect(() => { setDrawn({ arrows: [], circles: [] }); setDrawing(null); }, [fen]);
   const [selected, setSelected] = useState(null);
+  // Dragging a piece is ours, with pointer events, so it works the same with a finger, a mouse or a pen.
+  const drag = useRef(null); // { from, x, y, pointerId, active }
+  const ghost = useRef(null);
+  const [lifted, setLifted] = useState(null);
+  const justDropped = useRef(false);
   const previousFen = useRef(fen);
   const [announcement, setAnnouncement] = useState('');
   useEffect(() => {
@@ -80,6 +85,7 @@ export default function Board({
   };
 
   const handleSquareClick = square => {
+    if (justDropped.current) { justDropped.current = false; return; }
     if (onSquareClick) { onSquareClick(square); return; }
     if (free || !game || !movable) return;
     const target = targets.find(move => move.to === square);
@@ -136,6 +142,62 @@ export default function Board({
     onPointerLeave: () => setDrawing(null),
     onContextMenu: event => event.preventDefault(),
   } : {};
+  const ownDrag = !free && Boolean(onMove) && Boolean(movable) && Boolean(game);
+  const endDrag = () => {
+    drag.current = null;
+    if (ghost.current) { ghost.current.style.display = 'none'; ghost.current.replaceChildren(); }
+    setLifted(null);
+  };
+  const dragHandlers = ownDrag ? {
+    onPointerDown: event => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      justDropped.current = false;
+      const from = squareAt(event);
+      const piece = from && game.get(from);
+      if (!piece || piece.color !== game.turn() || !canMove(piece.color)) return;
+      drag.current = { from, x: event.clientX, y: event.clientY, pointerId: event.pointerId, active: false };
+    },
+    onPointerMove: event => {
+      const d = drag.current;
+      if (!d || d.pointerId !== event.pointerId) return;
+      const box = wrapper.current.getBoundingClientRect();
+      const size = box.width / 8;
+      if (!d.active) {
+        if (Math.hypot(event.clientX - d.x, event.clientY - d.y) < (event.pointerType === 'mouse' ? 3 : 6)) return;
+        const piece = wrapper.current.querySelector(`[data-square="${d.from}"] [data-piece]`);
+        if (!piece || !ghost.current) { drag.current = null; return; }
+        d.active = true;
+        try { wrapper.current.setPointerCapture(event.pointerId); } catch { /* the pointer is gone */ }
+        ghost.current.replaceChildren(piece.cloneNode(true));
+        ghost.current.style.width = ghost.current.style.height = `${size}px`;
+        ghost.current.style.display = 'block';
+        ghost.current.classList.toggle('is-touch', event.pointerType !== 'mouse');
+        setLifted(d.from);
+        setSelected(d.from);
+      }
+      ghost.current.style.transform = `translate(${event.clientX - box.left - size / 2}px, ${event.clientY - box.top - size / 2}px)`;
+    },
+    onPointerUp: event => {
+      const d = drag.current;
+      if (!d || d.pointerId !== event.pointerId) return;
+      if (!d.active) { drag.current = null; return; } // a tap: the square click selects or moves
+      const to = squareAt(event);
+      endDrag();
+      justDropped.current = true;
+      setTimeout(() => { justDropped.current = false; }, 0);
+      if (!to || to === d.from) return; // dropped back: the piece stays selected, as after a tap
+      let target = null;
+      try { target = game.moves({ square: d.from, verbose: true }).find(move => move.to === to); } catch { target = null; }
+      if (target) attempt(d.from, to, target.promotion ? 'q' : undefined);
+      else setSelected(null);
+    },
+    onPointerCancel: () => { if (drag.current) endDrag(); },
+  } : {};
+  const handlers = { ...dragHandlers };
+  for (const [name, fn] of Object.entries(drawHandlers)) {
+    const own = handlers[name];
+    handlers[name] = own ? event => { fn(event); own(event); } : fn;
+  }
   const shown = onShapesChange
     ? stored
     : { arrows: [...stored.arrows, ...drawn.arrows], circles: [...stored.circles, ...drawn.circles] };
@@ -153,13 +215,15 @@ export default function Board({
   // learner's turn coming back) would stay click-only, so the id carries who may move.
   const dndId = `${id ?? 'board'}-${free ? 'free' : draggable ? movable : 'locked'}`;
   return (
-    <div ref={wrapper} className={`board board-${size}`} aria-label={label || t('Chessboard')} role="group" dir="ltr" {...drawHandlers}>
+    <div ref={wrapper} id={`board-${markerId}`} className={`board board-${size} ${ownDrag ? 'can-drag' : ''}`} aria-label={label || t('Chessboard')} role="group" dir="ltr" {...handlers}>
       <span className="sr-only" aria-live="polite">{announcement}</span>
+      {lifted && <style>{`#board-${markerId} [data-square="${lifted}"] [data-piece]{opacity:0 !important}`}</style>}
+      <div ref={ghost} className="board-ghost" aria-hidden="true" />
       <Chessboard
         id={dndId}
         position={fen}
         boardOrientation={orientation}
-        arePiecesDraggable={draggable}
+        arePiecesDraggable={free && draggable}
         isDraggablePiece={({ piece }) => free || (game ? piece[0] === game.turn() && canMove(piece[0]) : false)}
         onPieceDragBegin={(piece, square) => { if (!free && game) setSelected(square); }}
         onPieceDrop={(from, to, piece) => {

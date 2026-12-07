@@ -13,6 +13,45 @@ import { editionsOf, mainEdition } from '../courses/editions.js';
 import { currentCurrency, formatMoney } from '../commerce/money.js';
 
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
+const RATINGS = Array.from({ length: (2600 - 800) / 100 + 1 }, (_, i) => 800 + i * 100);
+
+/** The book's practice computer: on or off, and the strength range readers choose from. */
+function PracticeSettings({ book, value, onChange, onTry }) {
+  const [summary, setSummary] = useState(null);
+  useEffect(() => {
+    let live = true;
+    api(`/api/books/${enc(book.id)}/practice/summary`).then(data => { if (live) setSummary(data); }).catch(() => { if (live) setSummary(null); });
+    return () => { live = false; };
+  }, [book.id]);
+  const setRange = (key, rating) => {
+    const next = { ...value, [key]: rating };
+    if (next.minRating > next.maxRating) { if (key === 'minRating') next.maxRating = rating; else next.minRating = rating; }
+    onChange(next);
+  };
+  return (
+    <div className="field practice-settings">
+      <span className="field-label">Practice computer</span>
+      <label className="check"><input type="checkbox" checked={value.enabled} onChange={e => onChange({ ...value, enabled: e.target.checked })} /> Let readers practise this opening against a computer</label>
+      <span className="field-hint">The computer plays the moves from your lessons for either side, then plays on at a level the reader picks from your range. Only people who own the book can play; others see it locked on the book page.</span>
+      {value.enabled && (
+        <>
+          <div className="practice-range">
+            <label className="field"><span className="field-label">Strength from</span>
+              <select className="select" value={value.minRating} onChange={e => setRange('minRating', Number(e.target.value))}>{RATINGS.map(r => <option key={r} value={r}>{r}</option>)}</select>
+            </label>
+            <label className="field"><span className="field-label">to</span>
+              <select className="select" value={value.maxRating} onChange={e => setRange('maxRating', Number(e.target.value))}>{RATINGS.map(r => <option key={r} value={r}>{r}</option>)}</select>
+            </label>
+            {onTry && <button type="button" className="btn btn-sm" onClick={onTry}>Try it</button>}
+          </div>
+          {summary && (summary.positions
+            ? <p className="practice-summary">The computer knows {summary.positions} positions from your lessons.{summary.firstMoves.length ? <> First moves from the start: <b dir="ltr">{summary.firstMoves.join(', ')}</b>.</> : ' None start from the initial position, so the computer uses them only when a game reaches them.'}</p>
+            : <p className="practice-summary is-empty">Your lessons have no moves yet. Add steps with moves, and the computer learns them automatically.</p>)}
+        </>
+      )}
+    </div>
+  );
+}
 const BASE_CATEGORIES = ['Openings', 'Middlegame', 'Tactics', 'Strategy', 'Endgames'];
 
 export function ReadinessList({ book, onOpenLesson, compact = false }) {
@@ -182,7 +221,7 @@ function PriceField({ form, set }) {
   );
 }
 
-export default function BookSettings({ brandLogo, book, allBooks = [], refreshBooks, onOpenBook, notify, onSaved, onSaveState, onDelete, onViewPage, onOpenLesson, onPublish, onUnpublish }) {
+export default function BookSettings({ brandLogo, book, allBooks = [], refreshBooks, onOpenBook, notify, onSaved, onSaveState, onDelete, onViewPage, onTryPractice, onOpenLesson, onPublish, onUnpublish }) {
   const [form, setForm] = useState(() => ({
     title: book.title || '', author: book.author || '', authorBio: book.authorBio || '', description: book.description || '',
     objectives: (book.objectives || []).join('\n'),
@@ -190,6 +229,7 @@ export default function BookSettings({ brandLogo, book, allBooks = [], refreshBo
     expectedHours: book.expectedHours ?? '',
     level: book.level || 'Beginner',
     language: book.language || 'en', ...pricingForm(book), coverImage: book.coverImage || '', coverType: book.coverType || 'image', coverDesign: book.coverDesign || null,
+    practice: { enabled: book.practice?.enabled === true, minRating: book.practice?.minRating || 1000, maxRating: book.practice?.maxRating || 1200 },
   }));
   const [designing, setDesigning] = useState(false);
   const [categories, setCategories] = useState(BASE_CATEGORIES);
@@ -328,6 +368,7 @@ export default function BookSettings({ brandLogo, book, allBooks = [], refreshBo
           </div>
           <PriceField form={form} set={set} />
           <EditionPanel book={book} allBooks={allBooks} refreshBooks={refreshBooks} notify={notify} onOpenBook={onOpenBook} />
+          <PracticeSettings book={book} value={form.practice} onChange={value => set('practice', value)} onTry={onTryPractice} />
           <div className="field">
             <span className="field-label">Cover</span>
             <div className="cover-field">

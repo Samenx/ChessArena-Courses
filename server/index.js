@@ -51,6 +51,7 @@ import { handleSettingsRoute } from './routes/settings.js';
 import { handleLineRoute } from './routes/lines.js';
 import { handleAuthRoute } from './routes/auth.js';
 import { handleLearningRoute } from './routes/learning.js';
+import { handleOpeningBotRoute } from './routes/openingBot.js';
 import { handleCommerceRoute } from './routes/commerce.js';
 import { handleAuthoringRoute } from './routes/authoring.js';
 import { handleReviewRoute } from './routes/reviews.js';
@@ -103,6 +104,7 @@ async function api(req, res, url) {
     if ((await handleLineRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleAuthRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleLearningRoute(req, res, url)) !== NOT_HANDLED) return;
+    if ((await handleOpeningBotRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleCommerceRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePaymentRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleReviewRoute(req, res, url)) !== NOT_HANDLED) return;

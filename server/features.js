@@ -16,7 +16,7 @@ export const EVENT_NAMES = new Set([
   'visit', 'signup_view', 'signup_complete', 'signin_complete', 'onboarding_pick', 'search',
   'course_view', 'preview_start', 'add_to_cart', 'enroll', 'cart_view', 'checkout_start', 'purchase',
   'lesson_start', 'lesson_complete', 'course_complete', 'badge_earned',
-  'exercise_wrong', 'exercise_skip', 'hint_used', 'help_open', 'problem_report',
+  'exercise_wrong', 'exercise_skip', 'hint_used', 'help_open', 'problem_report', 'practice_open',
 ]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BADGE_COLUMNS = `id,book_id AS "bookId",learner_name AS "learnerName",book_title AS "bookTitle",quiz_score AS "quizScore",issued_at AS "issuedAt",badge_name AS "badgeName",badge_color AS "badgeColor"`;

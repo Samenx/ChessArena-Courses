@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { pool } from '../../db/pool.js';
+import { normalizePractice } from '../../src/openingbot/strength.js';
 import { isExactReorder } from '../../src/courses/order.js';
 import { normalizeCategories, normalizeHours, normalizeObjectives } from '../../src/courses/metadata.js';
 import { normalizePricing } from '../../src/commerce/discount.js';
@@ -398,6 +399,16 @@ export async function handleAuthoringRoute(req, res, url) {
       values.push(design === null ? null : JSON.stringify(design));
       sets.push(`cover_design=$${values.length}::jsonb`);
     }
+    if (data.practice !== undefined) {
+      let practice;
+      try {
+        practice = normalizePractice(data.practice);
+      } catch (error) {
+        return send(res, 400, { error: error.message });
+      }
+      values.push(practice === null ? null : JSON.stringify(practice));
+      sets.push(`practice=$${values.length}::jsonb`);
+    }
     if (data.status !== undefined) {
       if (!['draft', 'published', 'archived'].includes(data.status))
         return send(res, 400, { error: 'Invalid book status.' });
@@ -413,12 +424,12 @@ export async function handleAuthoringRoute(req, res, url) {
     if (!result.rowCount) return send(res, 404, { error: 'Book not found.' });
     // Language editions are one course: keep what the learner pays for and sees on the shelf identical.
     if (
-      ['price', 'was', 'level', 'category', 'categories', 'expectedHours', 'coverImage', 'coverType', 'status'].some(
+      ['price', 'was', 'level', 'category', 'categories', 'expectedHours', 'coverImage', 'coverType', 'status', 'practice'].some(
         key => data[key] !== undefined,
       )
     )
       await pool.query(
-        `UPDATE books o SET price=b.price,list_price=b.list_price,level=b.level,category=b.category,categories=b.categories,expected_hours=b.expected_hours,cover_image=b.cover_image,cover_media_type=b.cover_media_type,status=CASE WHEN b.status='archived' THEN o.status ELSE b.status END,updated_at=NOW() FROM books b WHERE b.id=$1 AND b.edition_group IS NOT NULL AND o.edition_group=b.edition_group AND o.id<>b.id`,
+        `UPDATE books o SET price=b.price,list_price=b.list_price,level=b.level,category=b.category,categories=b.categories,expected_hours=b.expected_hours,cover_image=b.cover_image,cover_media_type=b.cover_media_type,practice=b.practice,status=CASE WHEN b.status='archived' THEN o.status ELSE b.status END,updated_at=NOW() FROM books b WHERE b.id=$1 AND b.edition_group IS NOT NULL AND o.edition_group=b.edition_group AND o.id<>b.id`,
         [bookMatch[1]],
       );
     return send(res, 200, { ok: true });

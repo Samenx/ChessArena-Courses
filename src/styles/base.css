@@ -218,7 +218,13 @@ a.brand { color: var(--ink); }
 .prose strong { font-weight: 700; }
 
 /* ---------- Board ---------- */
-.board { position: relative; width: 100%; max-width: 100%; margin: 0 auto; touch-action: none; user-select: none; }
+.board { position: relative; width: 100%; max-width: 100%; margin: 0 auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+/* The piece being dragged: it follows the pointer; under a finger it is larger and lifted so the finger does not hide it. */
+.board-ghost { position: absolute; left: 0; top: 0; z-index: 30; display: none; pointer-events: none; will-change: transform; }
+.board-ghost > [data-piece] { width: 100%; height: 100%; display: grid; place-items: center; opacity: 1 !important; transform: none !important; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.3)); }
+.board-ghost.is-touch > [data-piece] { transform: translateY(-38%) scale(1.45) !important; }
+.board.can-drag [data-piece] { cursor: grab; }
+.board.can-drag:active [data-piece] { cursor: grabbing; }
 /* review marks on a square's top corner, like chess sites */
 .board-shapes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; overflow: visible; }
 .board-badge { position: absolute; z-index: 6; width: 4.6%; min-width: 18px; aspect-ratio: 1; transform: translate(-62%, -38%); border-radius: 50%; display: grid; place-items: center;
@@ -263,16 +269,25 @@ button.mv:hover { background: var(--sunken); }
 
 /* ---------- Responsive ---------- */
 .show-sm { display: none !important; }
+@media (max-width: 1240px) {
+  .topnav-link { padding: 0 8px; white-space: nowrap; }
+  .brand { margin-inline-end: 10px; }
+  .search { width: 170px; }
+  .search kbd { display: none; }
+}
 @media (max-width: 900px) {
   .search { display: none; }
 }
-@media (max-width: 720px) {
+@media (max-width: 1120px) {
+  /* Below this the links no longer fit beside the site name: they move into the menu. */
   .topbar-menu { display: inline-grid; margin-inline-start: -6px; }
   .brand { margin-inline-end: 0; }
   .topnav { display: none; position: absolute; top: var(--topbar-h); inset-inline: 0; height: auto; flex-direction: column; padding: 8px var(--gutter) 14px; background: var(--surface); border-bottom: 1px solid var(--border); box-shadow: var(--shadow-pop); }
   .topnav.is-open { display: flex; }
   .topnav-link { height: 44px; text-align: start; border: 0; border-inline-start: 3px solid transparent; padding: 0 12px; }
   .topnav-link.is-on { border-inline-start-color: var(--accent); }
+}
+@media (max-width: 720px) {
   .hide-sm { display: none !important; }
   .show-sm { display: flex !important; align-items: center; }
   .page { padding-top: 22px; }

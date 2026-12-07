@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
-import { Download, Flag, SearchCheck, FlipVertical2, Gauge, Hourglass, Lightbulb, Lock, Play, Rocket, RotateCcw, Sparkles, Timer, Undo2, Zap } from 'lucide-react';
+import { Download, Flag, SearchCheck, FlipVertical2, Gauge, Hourglass, Lightbulb, Lock, Play, Rocket, RotateCcw, Sparkles, Timer, Undo2, Zap, BookOpen } from 'lucide-react';
 import { api, enc } from '../app/api.js';
 import Board from '../ui/Board.jsx';
 import { loadOpenings } from './openingBook.js';
@@ -21,8 +21,8 @@ function brainFor(botId) {
   return brains.get(botId);
 }
 
-export const TIME_LABEL = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapid', classical: 'Classical', daily: 'Daily' };
-export const TIME_ICON = { bullet: Rocket, blitz: Zap, rapid: Timer, classical: Hourglass, daily: Gauge };
+export const TIME_LABEL = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapid', classical: 'Classical', daily: 'Daily', practice: 'Opening' };
+export const TIME_ICON = { bullet: Rocket, blitz: Zap, rapid: Timer, classical: Hourglass, daily: Gauge, practice: BookOpen };
 const ENDING = { timeout: 'on time', checkmate: 'by checkmate', resigned: 'by resignation', stalemate: 'by stalemate', repetition: 'by repetition', insufficient: 'insufficient material', fifty: 'by the 50-move rule' };
 const START = new Chess().fen();
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
@@ -477,8 +477,11 @@ export function useBoardSize(reserve = 0) {
   return { layout, width: room.wide && room.max ? current : null, dragging: live != null, handle };
 }
 
-export function resultLine(game) {
+export function resultLine(game, playerName = null) {
   const how = game.ending ? t(ENDING[game.ending] || game.ending) : '';
+  // Someone else's game (an admin looking at it): name the player instead of "you".
+  if (playerName && game.result === 'win') return t('{name} won {how}.', { name: playerName, how });
+  if (playerName && game.result === 'loss') return t('{name} lost {how}.', { name: playerName, how });
   if (game.result === 'win') return t('You won {how}.', { how });
   if (game.result === 'loss') return t('You lost {how}.', { how });
   return t('Draw {how}.', { how });

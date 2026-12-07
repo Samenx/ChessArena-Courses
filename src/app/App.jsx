@@ -19,6 +19,8 @@ const LessonReader = lazy(() => import('../reader/LessonReader.jsx'));
 const Studio = lazy(() => import('../studio/Studio.jsx'));
 const Practice = lazy(() => import('../practice/Practice.jsx'));
 const BotPage = lazy(() => import('../bots/BotPage.jsx'));
+const PracticeGame = lazy(() => import('../openingbot/PracticeGame.jsx'));
+const MyGames = lazy(() => import('../bots/MyGames.jsx'));
 import { BadgeCard } from '../ui/Badge.jsx';
 import { celebrate } from '../ui/celebrate.js';
 import { Dialog, EmptyState } from '../ui/common.jsx';
@@ -28,6 +30,7 @@ import { pageKeyFor, pageSections } from '../branding/pages.js';
 import HomeSections from '../store/HomeSections.jsx';
 import { parsePath, pathFor, titleFor } from './routes.js';
 import { KingGlyph } from '../ui/pieces.jsx';
+import PracticeButton from '../openingbot/PracticeButton.jsx';
 
 function readStore(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function writeStore(key, value) { try { localStorage.setItem(key, value); } catch { /* private mode */ } }
@@ -250,9 +253,10 @@ export default function App() {
   // An address opened directly may point at something this visitor cannot see yet.
   useEffect(() => {
     if (loadState !== 'ready') return;
-    if (['library', 'review', 'account'].includes(view) && !user) { setReturnAfterAuth(view); navigate('signin', {}, true); return; }
+    if (['library', 'review', 'account', 'games'].includes(view) && !user) { setReturnAfterAuth(view); navigate('signin', {}, true); return; }
     if (view === 'editor' && user?.role !== 'admin') { navigate(user ? 'notfound' : 'signin', {}, true); if (!user) setReturnAfterAuth('editor'); return; }
-    if ((view === 'product' || view === 'learn') && !books.some(b => b.id === activeId)) { navigate('notfound', {}, true); return; }
+    if ((view === 'product' || view === 'learn' || view === 'practice') && !books.some(b => b.id === activeId)) { navigate('notfound', {}, true); return; }
+    if (view === 'practice' && !books.find(b => b.id === activeId)?.practice?.enabled) { navigate('product', {}, true); return; }
     if (view === 'learn') {
       const target = books.find(b => b.id === activeId);
       const lesson = target?.lessons?.[lessonNo];
@@ -266,7 +270,7 @@ export default function App() {
   }, [view, activeId, lessonNo, books, brand.name, language]);
   const go = next => {
     if (next === 'editor' && !canAuthor) { notify('Admin access required.'); return; }
-    if ((next === 'review' || next === 'library') && !user) { setReturnAfterAuth(next); navigate('signin'); return; }
+    if ((next === 'review' || next === 'library' || next === 'games') && !user) { setReturnAfterAuth(next); navigate('signin'); return; }
     if (next === 'signin' || next === 'signup') { setAuthError(''); if (!['signin', 'signup', 'recover'].includes(view)) setReturnAfterAuth(view === 'product' ? 'product' : view === 'start' ? 'start' : view === 'bots' ? 'bots' : view === 'pricing' ? 'pricing' : 'home'); }
     if (next === 'signup') track('signup_view');
     if (next === 'cart') track('cart_view');
@@ -274,6 +278,16 @@ export default function App() {
     navigate(next);
   };
   const openBook = b => { setActiveId(b.id); track('course_view', { bookId: b.id }); navigate('product', { activeId: b.id }); };
+  // The opening computer of a book: opened from the book page or a lesson, Back returns there.
+  const [practiceFromApp, setPracticeFromApp] = useState(false);
+  const openPractice = b => { setActiveId(b.id); setPracticeFromApp(true); track('practice_open', { bookId: b.id }); navigate('practice', { activeId: b.id, stepNo }); };
+  const unlockFor = b => {
+    const price = Number(b.price) || 0;
+    return {
+      unlockLabel: price ? (cart.includes(b.id) ? t('Go to your cart') : `${t('Add the course to my cart')} — ${formatMoney(price)}`) : t('Add the full course to my library — free'),
+      onUnlock: async () => { if (price && cart.includes(b.id)) { go('cart'); return; } const ok = await addToLibrary(b); if (ok && price > 0) go('cart'); },
+    };
+  };
 
   // ---- progress ----
   const saveProgress = (target, index, { stepIndex = 0, completed = false, exerciseId = null } = {}) => {
@@ -488,8 +502,11 @@ export default function App() {
         book={book} books={books} progress={progressFor(book.id)} inCart={cart.includes(book.id)} go={go} startBook={startBook} addToLibrary={addToLibrary}
         openStudio={() => { setStudioBook(book.id); go('editor'); }} openBook={openBook}
         notes={notes[book.id] || []} openLessonAt={(index, step) => openLessonAt(index, step)} badge={badgeFor(book.id)} brand={brand} notify={notify} checkoutOn={Boolean(payments.whatsapp)} onReviewsChange={() => refreshBooks().catch(() => {})}
+        practice={<PracticeButton book={book} onOpen={() => openPractice(book)} {...unlockFor(book)} />}
       />
     );
+  } else if (view === 'practice' && book) {
+    page = <PracticeGame key={book.id} book={book} clientId={clientId} user={user} notify={notify} onSignIn={() => { setReturnAfterAuth('product'); navigate('signin'); }} onBack={() => (practiceFromApp ? window.history.back() : openBook(book))} {...unlockFor(book)} />;
   } else if (view === 'learn' && book?.lessons?.length) {
     const ownedHere = Boolean(book.owned && user);
     const price = Number(book.price) || 0;
@@ -515,6 +532,7 @@ export default function App() {
         onTrack={(name, extra) => track(name, { bookId: book.id, ...extra })}
         onEnroll={book.owned || book.canManage ? null : async () => { const ok = await addToLibrary(book); if (ok && price > 0) go('cart'); }}
         enrollLabel={price ? `${t('Add the course to my cart')} — ${formatMoney(price)}` : t('Add the full course to my library — free')}
+        practice={<PracticeButton book={book} placement="reader" onOpen={() => openPractice(book)} {...unlockFor(book)} />}
       />
     );
   } else if (view === 'library' && user) page = <Library owned={owned} progressFor={progressFor} orders={orders} startBook={startBook} go={go} openBook={openBook} badges={badges} brand={brand} payments={payments} user={user} />;
@@ -527,6 +545,7 @@ export default function App() {
   else if (view === 'review' && user) page = <Practice notify={notify} onDueChange={setDueCount} onOpenBook={id => { const found = books.find(item => item.id === id); if (found) openBook(found); }} />;
   else if (view === 'pricing') page = <Pricing user={user} go={go} notify={notify} />;
   else if (view === 'terms' || view === 'privacy' || view === 'refunds') page = <LegalPage view={view} language={language} brand={brand} support={support} footer={footer} go={go} />;
+  else if (view === 'games' && user) page = <MyGames user={user} notify={notify} go={go} />;
   else if (view === 'bots') page = <BotPage copy={pageCopy} user={user} go={go} notify={notify} shareToken={botShare} clearShareToken={() => setBotShare('')} />;
   else if (view === 'editor' && canAuthor) {
     page = (
@@ -539,6 +558,7 @@ export default function App() {
         patchBook={patchBook}
         removeBook={removeBook}
         openBookPage={id => { setActiveId(id); navigate('product', { activeId: id }); }}
+        openPractice={id => { const target = books.find(b => b.id === id); if (target) openPractice(target); }}
         readAsStudent={async id => {
           // Fresh from the server so the reader shows every saved edit, drafts included.
           const fresh = withObjectives(await refreshBooks()).find(b => b.id === id);

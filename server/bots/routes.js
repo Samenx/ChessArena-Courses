@@ -179,7 +179,7 @@ function validatePgnSource(data) {
 }
 
 /** Replay a stored game into its current state. */
-function gameState(row) {
+export function gameState(row) {
   const chess = new Chess();
   const sans = [];
   for (const uci of row.moves) sans.push(applyUci(chess, uci)?.san);
@@ -237,7 +237,7 @@ async function flagIfExpired(client, row) {
 }
 
 /** How the game ended, from the user's side, or null if it goes on. */
-function ending(chess, userColor) {
+export function ending(chess, userColor) {
   if (chess.isCheckmate()) return { result: chess.turn() === userColor ? 'loss' : 'win', ending: 'checkmate' };
   if (chess.isStalemate()) return { result: 'draw', ending: 'stalemate' };
   if (chess.isThreefoldRepetition()) return { result: 'draw', ending: 'repetition' };
@@ -255,6 +255,19 @@ function cleanReason(r = {}) {
     seen: int(r.seen) ?? 0, similar: int(r.similar) ?? 0, trap: r.trap === true,
     engineRank: int(r.engineRank), motifs: Array.isArray(r.motifs) ? r.motifs.slice(0, 10).map(v => str(v, 30)).filter(Boolean) : [],
     probability: Math.max(0, Math.min(100, int(r.probability) ?? 0)), candidates: int(r.candidates) ?? 0, obvious: r.obvious === true, rating: int(r.rating),
+  };
+}
+
+/** A stored game for a history list: the game, and who the opponent was (a bot, or a book's computer). */
+const HISTORY_SQL = `SELECT g.*,v.tier,b.name AS bot_name,b.avatar AS bot_avatar,b.photo AS bot_photo,bk.title AS book_title,u.display_name AS player_name,u.avatar AS player_avatar
+  FROM bot_games g LEFT JOIN bot_versions v ON v.id=g.version_id LEFT JOIN bots b ON b.id=g.bot_id LEFT JOIN books bk ON bk.id=g.book_id JOIN users u ON u.id=g.user_id`;
+function historyEntry(row, { withPlayer = false } = {}) {
+  const opponent = row.book_id
+    ? { kind: 'book', id: row.book_id, bookId: row.book_id, name: row.book_title || 'Opening computer', avatar: null, rating: row.practice?.rating ?? null }
+    : { kind: 'bot', id: row.bot_id, name: row.bot_name || 'Bot', avatar: row.bot_avatar || (row.bot_photo ? { photo: row.bot_photo } : null) };
+  return {
+    ...gameState(row), opponent, practice: row.practice || null,
+    ...(withPlayer ? { player: { id: row.user_id, name: row.player_name, avatar: row.player_avatar } } : {}),
   };
 }
 
@@ -565,10 +578,18 @@ export async function handleBotRoute(req, res, url, ctx) {
     return false;
   }
 
+  // Everything the player has played: against bots and against books' opening computers.
+  if (method === 'GET' && pathname === '/api/bot-games') {
+    const user = await requireUser(req, res); if (!user) return true;
+    const { rows } = await db.query(`${HISTORY_SQL} WHERE g.user_id=$1 ORDER BY g.created_at DESC LIMIT 300`, [user.id]);
+    send(res, 200, rows.map(row => historyEntry(row))); return true;
+  }
+
   // Game review: the player's browser analyses a finished game and stores the result here once.
+  // Admins may open (and analyse) any game.
   if ((m = pathname.match(/^\/api\/bot-games\/([0-9a-f-]{36})\/analysis$/i)) && (method === 'GET' || method === 'POST')) {
     const user = await requireUser(req, res); if (!user) return true;
-    const { rows: [game] } = await db.query('SELECT id,status,moves FROM bot_games WHERE id=$1 AND user_id=$2', [m[1], user.id]);
+    const { rows: [game] } = await db.query('SELECT id,status,moves FROM bot_games WHERE id=$1 AND (user_id=$2 OR $3::boolean)', [m[1], user.id, user.role === 'admin']);
     if (!game) { send(res, 404, { error: 'Game not found.' }); return true; }
     if (method === 'POST') {
       if (game.status !== 'finished') { send(res, 409, { error: 'Finish the game to review it.' }); return true; }
@@ -682,6 +703,13 @@ export async function handleBotRoute(req, res, url, ctx) {
       await client.query('COMMIT');
     } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
     send(res, 200, { ok: true }); return true;
+  }
+
+  // Admin: every game played against one bot, with who played it.
+  if (method === 'GET' && (m = pathname.match(/^\/api\/admin\/bots\/([0-9a-f-]{36})\/games$/i))) {
+    if (!await requireAdmin(req, res)) return true;
+    const { rows } = await db.query(`${HISTORY_SQL} WHERE g.bot_id=$1 ORDER BY g.created_at DESC LIMIT 500`, [m[1]]);
+    send(res, 200, rows.map(row => historyEntry(row, { withPlayer: true }))); return true;
   }
 
   if (method === 'GET' && pathname === '/api/admin/bots') {

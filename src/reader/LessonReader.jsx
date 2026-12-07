@@ -124,7 +124,7 @@ function useKeys(ref) {
 
 export default function LessonReader({
   book, lessonIndex, initialStep = 0, progress, canSave, onExit, onOpenLesson, onOpenAt, onStepChange, onExerciseSolved, onFinishLesson,
-  preview = false, notes = null, onSaveNote, onDeleteNote, onReport, onTrack, onEnroll, enrollLabel,
+  preview = false, notes = null, onSaveNote, onDeleteNote, onReport, onTrack, onEnroll, enrollLabel, practice = null,
 }) {
   const lesson = book.lessons?.[lessonIndex];
   const steps = useMemo(() => stepsFromLesson(lesson), [lesson]);
@@ -287,6 +287,7 @@ export default function LessonReader({
           <b>{lesson.title}</b>
         </div>
         <span className="reader-tools">
+          {practice}
           {bookNotes && !finished && (
             <button className={`icon-btn ${bookmark ? 'is-on' : ''}`} onClick={toggleBookmark} title={bookmark ? t('Remove bookmark') : t('Bookmark this step')} aria-label={bookmark ? t('Remove bookmark') : t('Bookmark this step')} aria-pressed={Boolean(bookmark)}>{bookmark ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}</button>
           )}

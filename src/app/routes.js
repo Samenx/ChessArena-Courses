@@ -30,9 +30,9 @@ const BY_PATH = Object.fromEntries(Object.entries(SIMPLE).map(([view, path]) => 
 const seg = value => encodeURIComponent(String(value));
 
 /** Address for a view. Lesson and step numbers are shown 1-based. */
-export function pathFor({ view, activeId = null, lessonNo = 0, stepNo = 0 } = {}) {
+export function pathFor({ view, activeId = null, lessonNo = 0, stepNo = 0, line = false } = {}) {
   if (view === 'product' && activeId) return `/courses/${seg(activeId)}`;
-  if (view === 'practice' && activeId) return `/practice/${seg(activeId)}`;
+  if (view === 'practice' && activeId) return line ? `/practice/${seg(activeId)}/${Math.max(0, Number(lessonNo) || 0) + 1}` : `/practice/${seg(activeId)}`;
   if (view === 'learn' && activeId) {
     const lesson = Math.max(0, Number(lessonNo) || 0) + 1;
     const step = Math.max(0, Number(stepNo) || 0) + 1;
@@ -46,7 +46,10 @@ function positive(value) {
   return Number.isInteger(n) && n >= 1 ? n - 1 : 0;
 }
 
-/** Reads an address into { view, activeId, lessonNo, stepNo }. Unknown addresses give the not-found view. */
+/**
+ * Reads an address into { view, activeId, lessonNo, stepNo }. Unknown addresses give the not-found view.
+ * A practice address with a lesson number (`line: true`) plays that lesson's line.
+ */
 export function parsePath(pathname = '/') {
   let path = String(pathname || '/').replace(/\/{2,}/g, '/');
   if (path.length > 1) path = path.replace(/\/$/, '');
@@ -58,6 +61,7 @@ export function parsePath(pathname = '/') {
   try { id = parts[1] ? decodeURIComponent(parts[1]) : ''; } catch { return { view: 'notfound', ...empty }; }
   if (parts[0] === 'courses' && parts.length === 2 && id) return { view: 'product', ...empty, activeId: id };
   if (parts[0] === 'practice' && parts.length === 2 && id) return { view: 'practice', ...empty, activeId: id };
+  if (parts[0] === 'practice' && parts.length === 3 && id && positive(parts[2]) + 1 === Number(parts[2])) return { view: 'practice', ...empty, activeId: id, lessonNo: positive(parts[2]), line: true };
   if (parts[0] === 'learn' && parts.length >= 2 && parts.length <= 4 && id) {
     return { view: 'learn', activeId: id, lessonNo: positive(parts[2] ?? 1), stepNo: positive(parts[3] ?? 1) };
   }

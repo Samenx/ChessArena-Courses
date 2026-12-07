@@ -86,7 +86,7 @@ export async function booksList(includeDrafts = false, clientKey = '', userId = 
       coverImage: b.cover_image,
       coverType: b.cover_media_type || 'image',
       coverDesign: b.cover_design || null,
-      practice: b.practice ? { enabled: b.practice.enabled === true, minRating: b.practice.minRating, maxRating: b.practice.maxRating } : null,
+      practice: b.practice ? { enabled: b.practice.enabled === true, minRating: b.practice.minRating, maxRating: b.practice.maxRating, name: b.practice.name || '' } : null,
       duration: b.duration,
       authorBio: b.author_bio || '',
       rating: ratings.get(b.id)?.average ?? null,

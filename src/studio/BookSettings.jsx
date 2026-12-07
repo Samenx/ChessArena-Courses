@@ -11,18 +11,23 @@ import { useAutosave } from './useAutosave.js';
 import { parseBookText } from '../import/bookText.js';
 import { editionsOf, mainEdition } from '../courses/editions.js';
 import { currentCurrency, formatMoney } from '../commerce/money.js';
+import { loadOpenings } from '../bots/openingBook.js';
+import { openingFamily } from '../openingbot/identity.jsx';
 
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
-const RATINGS = Array.from({ length: (2600 - 800) / 100 + 1 }, (_, i) => 800 + i * 100);
+const RATINGS = Array.from({ length: (2600 - 400) / 100 + 1 }, (_, i) => 400 + i * 100);
 
 /** The book's practice computer: on or off, and the strength range readers choose from. */
 function PracticeSettings({ book, value, onChange, onTry }) {
   const [summary, setSummary] = useState(null);
   useEffect(() => {
     let live = true;
-    api(`/api/books/${enc(book.id)}/practice/summary`).then(data => { if (live) setSummary(data); }).catch(() => { if (live) setSummary(null); });
+    Promise.all([api(`/api/books/${enc(book.id)}/practice/summary`), loadOpenings()])
+      .then(([data, openings]) => { if (live) setSummary({ ...data, opening: openingFamily(data.main, openings) }); })
+      .catch(() => { if (live) setSummary(null); });
     return () => { live = false; };
   }, [book.id]);
+  const autoName = summary?.opening ? `${summary.opening} Bot` : "The book's bot";
   const setRange = (key, rating) => {
     const next = { ...value, [key]: rating };
     if (next.minRating > next.maxRating) { if (key === 'minRating') next.maxRating = rating; else next.minRating = rating; }
@@ -31,10 +36,14 @@ function PracticeSettings({ book, value, onChange, onTry }) {
   return (
     <div className="field practice-settings">
       <span className="field-label">Practice computer</span>
-      <label className="check"><input type="checkbox" checked={value.enabled} onChange={e => onChange({ ...value, enabled: e.target.checked })} /> Let readers practise this opening against a computer</label>
-      <span className="field-hint">The computer plays the moves from your lessons for either side, then plays on at a level the reader picks from your range. Only people who own the book can play; others see it locked on the book page.</span>
+      <label className="check"><input type="checkbox" checked={value.enabled} onChange={e => onChange({ ...value, enabled: e.target.checked })} /> Give this book its own bot, trained on your lessons</label>
+      <span className="field-hint">The bot plays the moves from your lessons for either side, then plays on at a level the reader picks from your range. Readers can play the whole book against it, and each lesson's line right after finishing the lesson. Only people who own the book can play; others see it locked.</span>
       {value.enabled && (
         <>
+          <label className="field practice-name"><span className="field-label">Bot's name</span>
+            <input className="input" maxLength={40} value={value.name || ''} placeholder={autoName} onChange={e => onChange({ ...value, name: e.target.value })} />
+            <span className="field-hint">Leave empty to call it “{autoName}”.</span>
+          </label>
           <div className="practice-range">
             <label className="field"><span className="field-label">Strength from</span>
               <select className="select" value={value.minRating} onChange={e => setRange('minRating', Number(e.target.value))}>{RATINGS.map(r => <option key={r} value={r}>{r}</option>)}</select>
@@ -45,7 +54,7 @@ function PracticeSettings({ book, value, onChange, onTry }) {
             {onTry && <button type="button" className="btn btn-sm" onClick={onTry}>Try it</button>}
           </div>
           {summary && (summary.positions
-            ? <p className="practice-summary">The computer knows {summary.positions} positions from your lessons.{summary.firstMoves.length ? <> First moves from the start: <b dir="ltr">{summary.firstMoves.join(', ')}</b>.</> : ' None start from the initial position, so the computer uses them only when a game reaches them.'}</p>
+            ? <p className="practice-summary">The bot knows {summary.positions} positions from your lessons{summary.lines ? <>, and {summary.lines === 1 ? 'one lesson has a line' : `${summary.lines} lessons have a line`} readers can play after finishing it</> : null}.{summary.firstMoves.length ? <> First moves from the start: <b dir="ltr">{summary.firstMoves.join(', ')}</b>.</> : ' None start from the initial position, so the computer uses them only when a game reaches them.'}</p>
             : <p className="practice-summary is-empty">Your lessons have no moves yet. Add steps with moves, and the computer learns them automatically.</p>)}
         </>
       )}
@@ -229,7 +238,7 @@ export default function BookSettings({ brandLogo, book, allBooks = [], refreshBo
     expectedHours: book.expectedHours ?? '',
     level: book.level || 'Beginner',
     language: book.language || 'en', ...pricingForm(book), coverImage: book.coverImage || '', coverType: book.coverType || 'image', coverDesign: book.coverDesign || null,
-    practice: { enabled: book.practice?.enabled === true, minRating: book.practice?.minRating || 1000, maxRating: book.practice?.maxRating || 1200 },
+    practice: { enabled: book.practice?.enabled === true, minRating: book.practice?.minRating || 1000, maxRating: book.practice?.maxRating || 1200, name: book.practice?.name || '' },
   }));
   const [designing, setDesigning] = useState(false);
   const [categories, setCategories] = useState(BASE_CATEGORIES);

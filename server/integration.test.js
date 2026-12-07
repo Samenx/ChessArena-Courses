@@ -113,11 +113,11 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
 
     assert.equal((await ask(admin, start)).status, 200, 'the author can try it before turning it on');
     assert.equal((await ask(student, start)).status, 404, 'off until the author turns it on');
-    assert.equal((await call('PATCH', `/api/books/${enc(id)}`, { cookie: admin, body: { practice: { enabled: true, minRating: 500, maxRating: 1200 } } })).status, 400);
+    assert.equal((await call('PATCH', `/api/books/${enc(id)}`, { cookie: admin, body: { practice: { enabled: true, minRating: 300, maxRating: 1200 } } })).status, 400);
     assert.equal((await call('PATCH', `/api/books/${enc(id)}`, { cookie: admin, body: { practice: { enabled: true, minRating: 1000, maxRating: 1200 } } })).status, 200);
 
     const shelf = await call('GET', '/api/books', { cookie: '' });
-    assert.deepEqual(shelf.data.find(b => b.id === id).practice, { enabled: true, minRating: 1000, maxRating: 1200 }, 'visitors see the feature');
+    assert.deepEqual(shelf.data.find(b => b.id === id).practice, { enabled: true, minRating: 1000, maxRating: 1200, name: '' }, 'visitors see the feature');
     for (const cookie of ['', student]) {
       const locked = await ask(cookie, start);
       assert.equal(locked.status, 403);
@@ -149,13 +149,59 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
 
     const mine = await call('GET', '/api/bot-games', { cookie: admin });
     const entry = mine.data.find(g => g.id === won.data.id);
-    assert.deepEqual(entry.opponent, { kind: 'book', id, bookId: id, name: 'Integration paid course', avatar: null, rating: 1100 });
+    assert.deepEqual(entry.opponent, { kind: 'book', id, bookId: id, name: 'Integration paid course', book: 'Integration paid course', line: '', avatar: null, rating: 1100 });
     assert.deepEqual(entry.practice, { mode: 'drill', rating: 1100, bookPlies: 4, mistakes: 1 });
     assert.equal((await call('GET', '/api/bot-games', { cookie: student })).data.length, 0, 'each player sees only their own games');
     assert.equal((await call('GET', `/api/bot-games/${won.data.id}/analysis`, { cookie: admin })).status, 200, 'a practice game can be reviewed');
     assert.equal((await call('GET', `/api/bot-games/${won.data.id}/analysis`, { cookie: student })).status, 404, 'not by someone else');
     assert.equal((await call('GET', '/api/admin/bots/00000000-0000-4000-8000-000000000000/games', { cookie: student })).status, 403);
     assert.deepEqual((await call('GET', '/api/admin/bots/00000000-0000-4000-8000-000000000000/games', { cookie: admin })).data, []);
+  });
+
+  await t.test('the book bot: each lesson’s line, played and mastered', async () => {
+    const enc = encodeURIComponent;
+    const afterBc4 = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3';
+    const moves = ['Nf6', 'Ng5', 'd5'].map((san, i) => ({ san, color: i % 2 ? 'w' : 'b' }));
+    const made = await call('POST', `/api/books/${enc(id)}/lessons`, { cookie: admin, body: { title: 'Two Knights', content: [{ type: 'line', fen: afterBc4, moves, userColor: 'b' }] } });
+    assert.equal(made.status, 201, JSON.stringify(made.data));
+    const twoKnights = String(made.data.id);
+    assert.equal((await call('PATCH', `/api/books/${enc(id)}`, { cookie: admin, body: { practice: { enabled: true, minRating: 1000, maxRating: 1200, name: 'x'.repeat(41) } } })).status, 400, 'names are short');
+    assert.equal((await call('PATCH', `/api/books/${enc(id)}`, { cookie: admin, body: { practice: { enabled: true, minRating: 1000, maxRating: 1200, name: '  Professor  Giuoco ' } } })).status, 200);
+
+    const lines = (await call('GET', `/api/books/${enc(id)}/practice/lines`, { cookie: admin })).data;
+    assert.equal(lines.bot.name, 'Professor Giuoco');
+    const line = lines.lines.find(l => l.lessonId === twoKnights);
+    assert.deepEqual(line.main, ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'd5'], 'a lesson that starts later is reached through the book');
+    assert.equal(line.side, 'b');
+    assert.equal(line.mastered, false);
+    const locked = (await call('GET', `/api/books/${enc(id)}/practice/lines`, { cookie: student })).data;
+    assert.ok(locked.lines.some(l => l.lessonId === twoKnights));
+    assert.ok(locked.lines.every(l => !l.main && !l.uci), 'people without the book do not get the lines');
+
+    const ask = (fen, lineId) => call('GET', `/api/books/${enc(id)}/practice/moves?fen=${enc(fen)}${lineId ? `&line=${enc(lineId)}` : ''}`, { cookie: admin });
+    assert.deepEqual((await ask(afterBc4, twoKnights)).data.moves.map(m => m.san), ['Nf6']);
+    const italian = lines.lines.find(l => l.lessonId !== twoKnights).lessonId;
+    assert.deepEqual((await ask(afterBc4, italian)).data.moves, [], "a lesson's line has only its own moves");
+    assert.equal((await ask(afterBc4, 'no-such-lesson')).status, 404);
+
+    const save = body => call('POST', `/api/books/${enc(id)}/practice/games`, { cookie: admin, body: { userColor: 'b', resigned: true, mode: 'drill', rating: 1000, lessonId: twoKnights, lessonTitle: 'Two Knights', botName: 'Professor Giuoco', ...body } });
+    const short = await save({ moves: line.uci.slice(0, 6), mistakes: 0 });
+    assert.equal(short.data.ending, 'resigned', 'stopping early is resigning');
+    assert.equal(short.data.practice.mastered, false, 'stopping before the end of the line is not mastery');
+    const sloppy = await save({ moves: line.uci, mistakes: 2 });
+    assert.equal(sloppy.data.practice.mastered, false);
+    const clean = await save({ moves: line.uci, mistakes: 0 });
+    assert.equal(clean.data.practice.mastered, true);
+    const stopped = await save({ moves: line.uci, mistakes: 0, resigned: false, stopped: true });
+    assert.deepEqual([stopped.data.result, stopped.data.ending], ['draw', 'line'], 'after the whole line the student may stop');
+    assert.equal((await save({ moves: line.uci.slice(0, 6), resigned: false, stopped: true })).status, 409, 'but not before');
+    assert.equal(clean.data.opponent.name, 'Professor Giuoco');
+    assert.equal(clean.data.opponent.line, 'Two Knights');
+    assert.equal((await save({ moves: line.uci, lessonId: 'no-such-lesson' })).status, 400);
+    const after = (await call('GET', `/api/books/${enc(id)}/practice/lines`, { cookie: admin })).data;
+    assert.equal(after.lines.find(l => l.lessonId === twoKnights).mastered, true);
+    const history = (await call('GET', '/api/bot-games', { cookie: admin })).data.find(g => g.id === clean.data.id);
+    assert.equal(history.opponent.line, 'Two Knights');
   });
 
   await t.test('paid checkout does not grant access without a payment provider', async () => {

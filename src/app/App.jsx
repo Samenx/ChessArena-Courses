@@ -31,6 +31,7 @@ import HomeSections from '../store/HomeSections.jsx';
 import { parsePath, pathFor, titleFor } from './routes.js';
 import { KingGlyph } from '../ui/pieces.jsx';
 import PracticeButton from '../openingbot/PracticeButton.jsx';
+import LineCard from '../openingbot/LineCard.jsx';
 
 function readStore(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function writeStore(key, value) { try { localStorage.setItem(key, value); } catch { /* private mode */ } }
@@ -103,6 +104,8 @@ export default function App() {
   const [activeId, setActiveId] = useState(() => launch.route?.activeId || null);
   const [lessonNo, setLessonNo] = useState(() => launch.route?.lessonNo || 0);
   const [stepNo, setStepNo] = useState(() => launch.route?.stepNo || 0);
+  const [practiceLine, setPracticeLine] = useState(() => Boolean(launch.route?.line)); // practising one lesson's line
+  const [practiceStart, setPracticeStart] = useState(null); // 'free' | 'drill': start that game at once
   const [studioBook, setStudioBook] = useState(null);
   const [returnAfterAuth, setReturnAfterAuth] = useState('home');
 
@@ -226,19 +229,22 @@ export default function App() {
 
   // ---- navigation (with browser history) ----
   const navigate = (next, extra = {}, replace = false) => {
-    const state = { view: next, activeId: extra.activeId ?? activeId, lessonNo: extra.lessonNo ?? lessonNo, stepNo: extra.stepNo ?? 0 };
+    const state = { view: next, activeId: extra.activeId ?? activeId, lessonNo: extra.lessonNo ?? lessonNo, stepNo: extra.stepNo ?? 0, line: next === 'practice' && Boolean(extra.line) };
+    setPracticeLine(state.line);
     const url = next === 'notfound' ? window.location.pathname : pathFor(state);
     if (replace) window.history.replaceState(state, '', url); else window.history.pushState(state, '', url);
     setView(next);
     window.scrollTo({ top: 0 });
   };
   useEffect(() => {
-    window.history.replaceState({ view, activeId, lessonNo, stepNo }, '', view === 'reset' || view === 'notfound' ? window.location.pathname : pathFor({ view, activeId, lessonNo, stepNo }));
+    window.history.replaceState({ view, activeId, lessonNo, stepNo, line: practiceLine }, '', view === 'reset' || view === 'notfound' ? window.location.pathname : pathFor({ view, activeId, lessonNo, stepNo, line: practiceLine }));
     const onPop = event => {
       const s = event.state?.view ? event.state : parsePath(window.location.pathname);
       setActiveId(s.activeId ?? null);
       setLessonNo(s.lessonNo || 0);
       setStepNo(s.stepNo || 0);
+      setPracticeLine(Boolean(s.line));
+      setPracticeStart(null);
       setView(s.view);
     };
     window.addEventListener('popstate', onPop);
@@ -247,9 +253,9 @@ export default function App() {
   // Keep the address in step with what is on screen (step changes, edition swaps) without adding history entries.
   useEffect(() => {
     if (view === 'reset' || view === 'notfound') return;
-    const url = pathFor({ view, activeId, lessonNo, stepNo });
-    if (window.location.pathname !== url) window.history.replaceState({ view, activeId, lessonNo, stepNo }, '', url);
-  }, [view, activeId, lessonNo, stepNo]);
+    const url = pathFor({ view, activeId, lessonNo, stepNo, line: practiceLine });
+    if (window.location.pathname !== url) window.history.replaceState({ view, activeId, lessonNo, stepNo, line: practiceLine }, '', url);
+  }, [view, activeId, lessonNo, stepNo, practiceLine]);
   // An address opened directly may point at something this visitor cannot see yet.
   useEffect(() => {
     if (loadState !== 'ready') return;
@@ -280,7 +286,13 @@ export default function App() {
   const openBook = b => { setActiveId(b.id); track('course_view', { bookId: b.id }); navigate('product', { activeId: b.id }); };
   // The opening computer of a book: opened from the book page or a lesson, Back returns there.
   const [practiceFromApp, setPracticeFromApp] = useState(false);
-  const openPractice = b => { setActiveId(b.id); setPracticeFromApp(true); track('practice_open', { bookId: b.id }); navigate('practice', { activeId: b.id, stepNo }); };
+  const openPractice = b => { setActiveId(b.id); setPracticeFromApp(true); setPracticeStart(null); track('practice_open', { bookId: b.id }); navigate('practice', { activeId: b.id, stepNo }); };
+  // One lesson's line, started at once in the chosen mode. `replace` swaps one line for the next.
+  const openLine = (b, index, mode, replace = false) => {
+    setActiveId(b.id); setLessonNo(index); setPracticeStart(mode); if (!replace) setPracticeFromApp(true);
+    track('practice_open', { bookId: b.id, lesson: index + 1, mode });
+    navigate('practice', { activeId: b.id, lessonNo: index, stepNo, line: true }, replace);
+  };
   const unlockFor = b => {
     const price = Number(b.price) || 0;
     return {
@@ -502,11 +514,14 @@ export default function App() {
         book={book} books={books} progress={progressFor(book.id)} inCart={cart.includes(book.id)} go={go} startBook={startBook} addToLibrary={addToLibrary}
         openStudio={() => { setStudioBook(book.id); go('editor'); }} openBook={openBook}
         notes={notes[book.id] || []} openLessonAt={(index, step) => openLessonAt(index, step)} badge={badgeFor(book.id)} brand={brand} notify={notify} checkoutOn={Boolean(payments.whatsapp)} onReviewsChange={() => refreshBooks().catch(() => {})}
-        practice={<PracticeButton book={book} onOpen={() => openPractice(book)} {...unlockFor(book)} />}
+        practice={<PracticeButton book={book} clientId={clientId} onOpen={() => openPractice(book)} {...unlockFor(book)} />}
       />
     );
   } else if (view === 'practice' && book) {
-    page = <PracticeGame key={book.id} book={book} clientId={clientId} user={user} notify={notify} onSignIn={() => { setReturnAfterAuth('product'); navigate('signin'); }} onBack={() => (practiceFromApp ? window.history.back() : openBook(book))} {...unlockFor(book)} />;
+    const lineLesson = practiceLine ? book.lessons?.[lessonNo] : null;
+    page = <PracticeGame key={`${book.id}-${lineLesson?.id || 'book'}`} book={book} clientId={clientId} user={user} notify={notify}
+      lessonId={lineLesson?.id ?? null} autostart={practiceStart}
+      onOpenLine={(id, mode) => { const index = book.lessons.findIndex(l => l.id === id); if (index >= 0) openLine(book, index, mode, true); }} onSignIn={() => { setReturnAfterAuth('product'); navigate('signin'); }} onBack={() => (practiceFromApp ? window.history.back() : openBook(book))} {...unlockFor(book)} />;
   } else if (view === 'learn' && book?.lessons?.length) {
     const ownedHere = Boolean(book.owned && user);
     const price = Number(book.price) || 0;
@@ -532,7 +547,8 @@ export default function App() {
         onTrack={(name, extra) => track(name, { bookId: book.id, ...extra })}
         onEnroll={book.owned || book.canManage ? null : async () => { const ok = await addToLibrary(book); if (ok && price > 0) go('cart'); }}
         enrollLabel={price ? `${t('Add the course to my cart')} — ${formatMoney(price)}` : t('Add the full course to my library — free')}
-        practice={<PracticeButton book={book} placement="reader" onOpen={() => openPractice(book)} {...unlockFor(book)} />}
+        practice={<PracticeButton book={book} clientId={clientId} placement="reader" onOpen={() => openPractice(book)} {...unlockFor(book)} />}
+        lineCard={lesson => <LineCard book={book} lesson={lesson} clientId={clientId} onPlay={mode => openLine(book, book.lessons.indexOf(lesson), mode)} {...unlockFor(book)} />}
       />
     );
   } else if (view === 'library' && user) page = <Library owned={owned} progressFor={progressFor} orders={orders} startBook={startBook} go={go} openBook={openBook} badges={badges} brand={brand} payments={payments} user={user} />;

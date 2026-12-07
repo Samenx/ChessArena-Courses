@@ -263,7 +263,7 @@ const HISTORY_SQL = `SELECT g.*,v.tier,b.name AS bot_name,b.avatar AS bot_avatar
   FROM bot_games g LEFT JOIN bot_versions v ON v.id=g.version_id LEFT JOIN bots b ON b.id=g.bot_id LEFT JOIN books bk ON bk.id=g.book_id JOIN users u ON u.id=g.user_id`;
 function historyEntry(row, { withPlayer = false } = {}) {
   const opponent = row.book_id
-    ? { kind: 'book', id: row.book_id, bookId: row.book_id, name: row.book_title || 'Opening computer', avatar: null, rating: row.practice?.rating ?? null }
+    ? { kind: 'book', id: row.book_id, bookId: row.book_id, name: row.practice?.botName || row.book_title || 'Opening computer', book: row.book_title || '', line: row.practice?.lessonTitle || '', avatar: null, rating: row.practice?.rating ?? null }
     : { kind: 'bot', id: row.bot_id, name: row.bot_name || 'Bot', avatar: row.bot_avatar || (row.bot_photo ? { photo: row.bot_photo } : null) };
   return {
     ...gameState(row), opponent, practice: row.practice || null,

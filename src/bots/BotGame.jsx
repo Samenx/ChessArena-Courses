@@ -478,6 +478,7 @@ export function useBoardSize(reserve = 0) {
 }
 
 export function resultLine(game, playerName = null) {
+  if (game.ending === 'line') return t('The whole line was played.');
   const how = game.ending ? t(ENDING[game.ending] || game.ending) : '';
   // Someone else's game (an admin looking at it): name the player instead of "you".
   if (playerName && game.result === 'win') return t('{name} won {how}.', { name: playerName, how });

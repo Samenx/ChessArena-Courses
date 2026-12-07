@@ -1,46 +1,104 @@
 /*
- * Out of the book, the practice computer plays at a chosen rating. Stockfish's own Elo limit does not
- * go below 1320, so the engine searches normally and the move is then chosen among its lines: moves
- * that lose more win chance than the rating allows are never played, better moves are more likely,
- * and an obvious move (mate, a free piece) is missed only as often as players of that rating miss it.
+ * Out of the book, the practice computer plays like a player of the chosen rating. Stockfish's own Elo
+ * limit does not go below 1320, so the engine scores every legal move and the computer then decides,
+ * move by move, what kind of move a player of that rating would make: the best move, a good one, an
+ * inaccuracy, a mistake or a blunder, with the frequencies players of that rating have.
+ *
+ * It still plays like a person, not a random move generator:
+ * - in the opening it plays the known opening moves players use, while they are sound;
+ * - it reacts to the obvious (a mate, a recapture, a piece to save) almost always from 600 up;
+ * - its mistakes are natural moves: it does not move a piece back where it just came from, shuffle
+ *   one piece again and again, or walk its king for no reason;
+ * - no move loses more than the rating's limit (an 800 player drops a piece, not the queen).
  */
-import { ratingLimits } from '../botcore/strength.js';
+import { Chess } from 'chess.js';
 import { winPct } from '../botcore/model.js';
+import { BANDS, KINDS, naturalness, profileFor, roll } from '../botcore/humanize.js';
 
-export const PRACTICE_MIN = 800;
+const keyOf = fen => fen.split(' ').slice(0, 4).join(' ');
+
+export const PRACTICE_MIN = 400;
 export const PRACTICE_MAX = 2600;
 
 /** Search depth: weaker levels look less far ahead. */
 export function depthFor(rating) {
-  if (rating < 1300) return 6;
+  if (rating < 800) return 5;
+  if (rating < 1300) return 7;
   if (rating < 1700) return 8;
-  if (rating < 2100) return 11;
-  return 14;
+  if (rating < 2100) return 10;
+  return 13;
 }
 
-/** Engine lines to compare: more choices for weaker levels. */
-export const linesFor = rating => (rating < 1700 ? 6 : 4);
+/** Engine lines to compare: every legal move below master level, so the mistakes are real moves. */
+export const linesFor = rating => (rating < 2200 ? 40 : 12);
+
+export { KINDS, BANDS, profileFor, naturalness } from '../botcore/humanize.js';
 
 /**
- * `lines` are engine lines best first: [{ move, cp }], cp for the side to move after nothing is
- * played (the score of the line). Returns the chosen line.
+ * `lines` are engine lines best first: [{ move, cp }], cp for the side to move. `context` may give
+ * the position (`fen`), the game's moves so far (`history`, uci) and `openings` (a lookup of known
+ * opening positions by FEN key); `context.trace.path`, when given, is set to the rule that chose.
+ * Returns the chosen line.
  */
-export function pickAtStrength(lines, rating, random = Math.random) {
+export function pickAtStrength(lines, rating, random = Math.random, context = {}) {
   const usable = (lines || []).filter(l => l?.move);
   if (usable.length <= 1) return usable[0] || null;
-  const { maxDrop, obviousMiss } = ratingLimits(rating);
+  const { kinds, maxDrop, obviousMiss } = profileFor(rating);
   const best = winPct(usable[0].cp);
-  const scored = usable.map(l => ({ line: l, drop: Math.max(0, best - winPct(l.cp)) })).filter(c => c.drop <= maxDrop);
-  if (scored.length <= 1) return usable[0];
-  // An obvious move: every other move is far worse. Players of this level find it most of the time.
-  const obvious = scored.slice(1).every(c => c.drop >= 20);
-  if (obvious && random() >= obviousMiss) return usable[0];
-  const temperature = Math.max(2, maxDrop / 3);
-  const weights = scored.map(c => Math.exp(-c.drop / temperature));
-  const total = weights.reduce((a, b) => a + b, 0);
-  let roll = random() * total;
-  for (let i = 0; i < scored.length; i += 1) { roll -= weights[i]; if (roll < 0) return scored[i].line; }
-  return scored[scored.length - 1].line;
+  // Without the position every move counts as visible: the engine's ranking alone decides.
+  let scored = usable.map((l, rank) => ({ line: l, rank, drop: Math.max(0, best - winPct(l.cp)), natural: 1, theory: false, visible: !context.fen }));
+
+  // What each move looks like on the board, when we know the position.
+  if (context.fen) {
+    let game = null;
+    try { game = new Chess(context.fen); } catch { game = null; }
+    if (game) {
+      const color = game.turn();
+      const moveNumber = Number(context.fen.split(' ')[5]) || 1;
+      const history = context.history || [];
+      // The side's own moves: every other move from the end, the last one being the opponent's.
+      const own = history.filter((_, i) => (history.length - 1 - i) % 2 === 1);
+      const byUci = new Map(game.moves({ verbose: true }).map(m => [m.from + m.to + (m.promotion || ''), m]));
+      scored = scored.map(c => {
+        const move = byUci.get(c.line.move);
+        if (!move || move.color !== color) return c;
+        let theory = false;
+        if (context.openings && moveNumber <= 15) {
+          game.move(move);
+          theory = Boolean(context.openings[keyOf(game.fen())]);
+          game.undo();
+        }
+        // A move anyone sees: a capture, a check, or moving a piece that is attacked.
+        const visible = Boolean(move.captured) || /[+#]/.test(move.san) || game.isAttacked(move.from, color === 'w' ? 'b' : 'w');
+        return { ...c, natural: naturalness(move, { moveNumber, own }), theory, visible };
+      });
+    }
+  }
+
+  // The obvious: one to three sound moves and everything else far worse (mate, a recapture, a piece
+  // to save). Players find one of them nearly always.
+  const sound = scored.filter(c => c.drop <= 6);
+  if (sound.length <= 3 && sound.some(c => c.visible) && scored.every(c => c.drop <= 6 || c.drop >= 20) && random() >= obviousMiss) {
+    if (context.trace) context.trace.path = 'obvious';
+    return sound[roll(sound.map(c => 1 / (1 + c.rank)), random)].line;
+  }
+
+  // The opening: players play the moves they know, as long as they are sound.
+  const known = scored.filter(c => c.theory && c.drop <= 8 && c.natural > 0);
+  if (known.length && random() < 0.85) {
+    if (context.trace) context.trace.path = 'theory';
+    return known[roll(known.map(c => 1 / (1 + c.rank)), random)].line;
+  }
+
+  scored = scored.filter(c => c.drop <= maxDrop);
+  // What kind of move this one is; when the position has no natural move of that kind, the next better kind.
+  for (let kind = roll(kinds, random); kind >= 0; kind -= 1) {
+    const [lo, hi] = BANDS[kind];
+    const band = scored.filter(c => (kind === 0 ? c.drop <= hi : c.drop > lo && c.drop <= hi) && c.natural >= (kind === 0 ? 0.01 : 0.3));
+    // Natural moves, and moves the engine ranks higher, are likelier: a winning position is still won.
+    if (band.length) { if (context.trace) context.trace.path = KINDS[kind]; return band[roll(band.map(c => c.natural / (1 + c.rank / 3)), random)].line; }
+  }
+  return usable[0];
 }
 
 /** Author's range, made safe: whole steps of 50 inside PRACTICE_MIN..PRACTICE_MAX, min ≤ max. */
@@ -52,7 +110,9 @@ export function normalizePractice(input) {
   if (!Number.isFinite(min) || !Number.isFinite(max) || min < PRACTICE_MIN || max > PRACTICE_MAX)
     throw new Error(`The computer's strength must be between ${PRACTICE_MIN} and ${PRACTICE_MAX}.`);
   if (min > max) throw new Error('The lowest strength must not be above the highest.');
-  return { enabled: input.enabled === true, minRating: min, maxRating: max };
+  const name = typeof input.name === 'string' ? input.name.replace(/\s+/g, ' ').trim() : '';
+  if (name.length > 40) throw new Error("The bot's name must be at most 40 characters.");
+  return { enabled: input.enabled === true, minRating: min, maxRating: max, ...(name ? { name } : {}) };
 }
 
 /** Levels the student can choose, in steps of 100 (or 50 for narrow ranges), always both ends. */

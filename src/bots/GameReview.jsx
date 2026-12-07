@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
-import { ArrowLeft, BookOpen, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ClipboardCopy, Cpu, Download, Equal, Fish, FlipVertical2, Minus, Play, Plus, RotateCcw, Timer } from 'lucide-react';
+import { ArrowLeft, Award, BookOpen, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ClipboardCopy, Cpu, Download, Equal, Fish, FlipVertical2, Minus, Play, Plus, RotateCcw, Timer } from 'lucide-react';
 import Avatar from '../ui/Avatar.jsx';
+import { BotCrest } from '../openingbot/identity.jsx';
 import { api, enc } from '../app/api.js';
 import Board from '../ui/Board.jsx';
 import { EmptyState } from '../ui/common.jsx';
@@ -12,7 +13,7 @@ import { analyseMoves } from '../botcore/gameAnalysis.js';
 import { downloadEngine, engineDownloaded, isMobileDevice, REVIEW_ENGINES, reviewPool } from '../engine/pool.js';
 import { loadOpenings, material, openingOf, pgnOf, PlayerBar, resultLine, TIME_ICON, TIME_LABEL, useBoardSize } from './BotGame.jsx';
 
-const ENDED = { checkmate: 'Checkmate', resigned: 'Resignation', stalemate: 'Stalemate', repetition: 'Repetition', insufficient: 'Insufficient material', fifty: '50-move rule' };
+const ENDED = { line: 'Line complete', checkmate: 'Checkmate', resigned: 'Resignation', stalemate: 'Stalemate', repetition: 'Repetition', insufficient: 'Insufficient material', fifty: '50-move rule' };
 const RESULT_ICON = { win: Plus, loss: Minus, draw: Equal };
 
 const statusLabel = g => (g.status === 'active' ? t('In progress') : g.result === 'win' ? t('Win') : g.result === 'loss' ? t('Loss') : t('Draw'));
@@ -90,7 +91,7 @@ export default function BotGames({ bot = null, user, notify, onContinue, initial
           const opp = opponentOf(g), player = playerOf(g);
           const botRating = opp.rating ?? opp.active?.summary?.ratings?.[g.timeClass]?.latest;
           const you = { avatar: player?.avatar, seed: player?.id, name: player?.name || t('You'), rating: null, score: userScore, won: g.result === 'win' };
-          const them = { avatar: opp.avatar, seed: opp.id, name: opp.name, rating: botRating, score: botScore, won: g.result === 'loss' };
+          const them = { avatar: opp.avatar, seed: opp.id, name: opp.name, rating: botRating, score: botScore, won: g.result === 'loss', crest: opp.kind === 'book' };
           const [white, black] = g.userColor === 'w' ? [you, them] : [them, you];
           const open = () => (active ? onContinue?.(g) : setOpenId(g.id));
           return (
@@ -103,7 +104,7 @@ export default function BotGames({ bot = null, user, notify, onContinue, initial
               <span role="cell" className="gc-players">
                 {[['w', white], ['b', black]].map(([side, p]) => (
                   <span key={side} className={`gc-player ${p.won ? 'is-winner' : ''}`}>
-                    <Avatar avatar={p.avatar} seed={p.seed} size={22} />
+                    {p.crest ? <BotCrest size={22} seal={false} /> : <Avatar avatar={p.avatar} seed={p.seed} size={22} />}
                     <i className={`gc-side is-${side}`} aria-label={side === 'w' ? t('White') : t('Black')} />
                     <b dir="auto">{p.name}</b>
                     {p.rating ? <span className="gc-rating">{p.rating}</span> : null}
@@ -117,7 +118,7 @@ export default function BotGames({ bot = null, user, notify, onContinue, initial
                   : <span className={`gc-badge is-${g.result}`} title={statusLabel(g)} aria-label={statusLabel(g)}>{ResultIcon && <ResultIcon size={13} strokeWidth={3} />}</span>}
               </span>
               <span role="cell" className="gc-open">
-                <b dir="ltr">{name || (g.moves.length ? t('Opening') : t('Starting position'))}</b>
+                {opp.line ? <b dir="auto">{opp.line}{g.practice?.mastered ? <Award size={13} className="gc-mastered" aria-label={t('Line mastered')} /> : null}</b> : <b dir="ltr">{name || (g.moves.length ? t('Opening') : t('Starting position'))}</b>}
                 <small>{active ? t('In progress') : g.ending ? t(ENDED[g.ending] || g.ending) : statusLabel(g)}{g.tier ? <em className={`tier-chip is-${g.tier}`}>{t(TIER_LABEL[g.tier] || 'Fast')}</em> : null}</small>
               </span>
               <span role="cell" className="gc-moves">{Math.ceil(g.moves.length / 2)}</span>

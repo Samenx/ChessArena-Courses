@@ -8,6 +8,7 @@ import { formatHours } from '../courses/metadata.js';
 import Prose from '../ui/Prose.jsx';
 import { KingGlyph } from '../ui/pieces.jsx';
 import StepView from './StepView.jsx';
+import { useBookBot } from '../openingbot/identity.jsx';
 
 function locate(book, lessonId) {
   const chapters = book.chapterList || [];
@@ -19,6 +20,7 @@ function locate(book, lessonId) {
 }
 
 export function ContentsDrawer({ book, currentId, progress, onOpen, onClose, canOpen = () => true }) {
+  const bot = useBookBot(book);
   return (
     <div className="drawer-layer" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
       <aside className="drawer" aria-label={t('Contents')}>
@@ -41,6 +43,7 @@ export function ContentsDrawer({ book, currentId, progress, onOpen, onClose, can
                       <button className={`toc-lesson ${current ? 'is-current' : ''}`} aria-current={current ? 'step' : undefined} disabled={!open} onClick={() => onOpen(index)}>
                         <span className={`toc-state ${done ? 'is-done' : ''}`}>{done ? <Check size={12} strokeWidth={3} /> : open ? null : <Lock size={11} />}</span>
                         <span>{lesson.title}</span>
+                        {bot?.line(lesson.id)?.mastered && <span className="toc-mastered" title={t('Line mastered')} aria-label={t('Line mastered')}>♞</span>}
                         {lesson.isPreview && !book.owned && <span className="tag tag-free">{t('Free preview')}</span>}
                       </button>
                     </li>
@@ -124,7 +127,7 @@ function useKeys(ref) {
 
 export default function LessonReader({
   book, lessonIndex, initialStep = 0, progress, canSave, onExit, onOpenLesson, onOpenAt, onStepChange, onExerciseSolved, onFinishLesson,
-  preview = false, notes = null, onSaveNote, onDeleteNote, onReport, onTrack, onEnroll, enrollLabel, practice = null,
+  preview = false, notes = null, onSaveNote, onDeleteNote, onReport, onTrack, onEnroll, enrollLabel, practice = null, lineCard = null,
 }) {
   const lesson = book.lessons?.[lessonIndex];
   const steps = useMemo(() => stepsFromLesson(lesson), [lesson]);
@@ -237,6 +240,7 @@ export default function LessonReader({
           {nextOpenable && <button className="btn btn-lg" onClick={() => onOpenLesson(lessonIndex + 1)}>{t('Next free lesson')}: {nextLesson.title}</button>}
           <button className="btn btn-lg btn-quiet" onClick={onExit}>{t('Back to the book')}</button>
         </div>
+        {lineCard?.(lesson)}
       </section>
     ) : (
       <section className="finish">
@@ -250,6 +254,7 @@ export default function LessonReader({
           {!preview && <div><dt>{t('Course progress')}</dt><dd>{Math.round(Math.min(total, book.lessons.length) / book.lessons.length * 100)}%</dd></div>}
         </dl>
         {!canSave && !preview && <p className="muted small">{t('Progress is not saved for this book.')}</p>}
+        {lineCard?.(lesson)}
         <div className="finish-actions">
           {nextLesson && !courseDone
             ? <button className="btn btn-primary btn-lg" onClick={() => onOpenLesson(lessonIndex + 1)}>{t('Next lesson')}: {nextLesson.title} <ArrowRight size={17} className="flip-rtl" /></button>

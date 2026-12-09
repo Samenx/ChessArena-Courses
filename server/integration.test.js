@@ -769,6 +769,19 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     assert.equal((await join(bob, 'bob')).status, 409, 'no sign-up form in contact mode');
     assert.equal((await addPerson({ name: 'Messaged on WhatsApp' })).status, 201, 'the organizer still adds people');
 
+    // Each event may name its own organizer; the profile and the other events keep theirs.
+    const profileName = (await call('GET', '/api/organizers/me', { cookie: organizer })).data.name;
+    const other = await call('POST', '/api/chess-events', { cookie: organizer, body: { ...event, title: 'Integration Other Event' } });
+    assert.equal((await call('PATCH', `/api/chess-events/${eid}`, { cookie: organizer, body: { ...contactEvent, joinContact: { whatsapp: '+962 79 123 4567' }, organizerName: 'Jordan Chess Company', contactPhone: '+962 6 555 0000' } })).status, 200);
+    const named = await call('GET', `/api/chess-events/${eid}`);
+    assert.equal(named.data.organizer.name, 'Jordan Chess Company');
+    assert.equal(named.data.organizer.verified, false);
+    assert.equal(named.data.contactPhone, '+962 6 555 0000');
+    assert.equal((await call('GET', `/api/chess-events/${other.data.id}`, { cookie: organizer })).data.organizer.name, profileName, 'other events keep the profile name');
+    assert.equal((await call('GET', '/api/organizers/me', { cookie: organizer })).data.name, profileName, 'the profile is unchanged');
+    assert.ok((await call('GET', '/api/chess-events?q=Jordan%20Chess')).data.events.some(e => e.id === eid), 'searchable by its organizer name');
+    await call('DELETE', `/api/chess-events/${other.data.id}`, { cookie: organizer });
+
     // Organizer profile, verification and suspension.
     const me = await call('GET', '/api/organizers/me', { cookie: organizer });
     assert.equal((await call('PUT', '/api/organizers/me', { cookie: organizer, body: { ...me.data, name: 'Integration Club', handle: 'admin' } })).status, 400, 'reserved handle');

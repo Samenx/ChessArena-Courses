@@ -166,6 +166,8 @@ function clean(input, { complete = false, now = Date.now(), confirmed = 0 } = {}
   e.title = text(input.title, 'title', 'Title', 90, { required: true });
   if (e.title.length < 4) fail('title', 'The title needs at least 4 characters.');
   e.summary = text(input.summary, 'summary', 'Short summary', 160);
+  // This event's own organizer name; empty shows the organizer profile's name.
+  e.organizerName = text(input.organizerName, 'organizerName', 'Organizer name', 200);
   e.description = text(input.description, 'description', 'Description', 20000);
   e.rules = text(input.rules, 'rules', 'Rules', 20000);
   e.language = input.language === 'ar' ? 'ar' : 'en';
@@ -284,12 +286,12 @@ export function eventProblem(input, options) {
 
 /** Which form step each field lives on, so a step with a problem can be marked. */
 export const FIELD_STEP = {
-  title: 'basics', summary: 'basics', kind: 'basics', language: 'basics', timeControl: 'basics', rated: 'basics', pairing: 'basics', rounds: 'basics', roundsNote: 'basics',
+  title: 'basics', summary: 'basics', organizerName: 'basics', contactEmail: 'basics', contactPhone: 'basics', kind: 'basics', language: 'basics', timeControl: 'basics', rated: 'basics', pairing: 'basics', rounds: 'basics', roundsNote: 'basics',
   startsAt: 'when', endsAt: 'when', timeZone: 'when', mode: 'when', country: 'when', city: 'when', venue: 'when', address: 'when', mapUrl: 'when', onlinePlatform: 'when', onlineUrl: 'when',
   joinMode: 'join', externalUrl: 'join', joinContact: 'join', maxParticipants: 'join', formFields: 'join', eligibility: 'join', registrationClosesAt: 'join',
   price: 'money', currency: 'money', paymentInfo: 'money', prizes: 'money',
   description: 'details', rules: 'details', schedule: 'details', status: 'details',
-  coverImage: 'media', gallery: 'media', socials: 'media', contactEmail: 'media', contactPhone: 'media',
+  coverImage: 'media', gallery: 'media', socials: 'media',
 };
 
 /**

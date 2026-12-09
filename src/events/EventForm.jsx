@@ -55,7 +55,7 @@ function todayStamp() {
 }
 
 const blank = zone => ({
-  title: '', summary: '', kind: 'tournament', timeControl: '', timeControlDetail: '', rated: '', pairing: '', rounds: '', roundsNote: '',
+  title: '', summary: '', organizerName: '', kind: 'tournament', timeControl: '', timeControlDetail: '', rated: '', pairing: '', rounds: '', roundsNote: '',
   joinContact: {}, showRegistered: true, language: document.documentElement.lang === 'ar' ? 'ar' : 'en',
   start: '', end: '', closes: '', timeZone: zone, mode: 'in_person', country: '', city: '', venue: '', address: '', mapUrl: '', mapQuery: '',
   onlinePlatform: '', onlineUrl: '', joinMode: 'register', externalUrl: '', maxParticipants: '', waitlist: true, formFields: [], eligibility: '',
@@ -79,7 +79,7 @@ function toForm(event) {
 function toPayload(form) {
   const zone = form.timeZone;
   return {
-    title: form.title, summary: form.summary, kind: form.kind, timeControl: form.timeControl, timeControlDetail: form.timeControlDetail, rated: form.rated,
+    title: form.title, summary: form.summary, organizerName: form.organizerName, kind: form.kind, timeControl: form.timeControl, timeControlDetail: form.timeControlDetail, rated: form.rated,
     ...(ROUND_KINDS.has(form.kind)
       ? { pairing: form.pairing, rounds: form.rounds === '' ? null : Number(form.rounds), roundsNote: form.roundsNote }
       : { pairing: '', rounds: null, roundsNote: '' }),
@@ -139,40 +139,6 @@ function Rows({ rows, onChange, max, empty, addLabel, render }) {
         </div>
       ))}
       {rows.length < max && <button type="button" className="btn btn-sm" onClick={() => onChange([...rows, {}])}><Plus size={14} /> {addLabel}</button>}
-    </div>
-  );
-}
-
-/**
- * Who the event is "Organized by": the organizer profile's name, editable right here, so someone who
- * signed up under their own name can show their club or company instead. It saves to the profile
- * (shared by all their events) when the field loses focus.
- */
-function OrganizerName({ organizer, onSaved, onMore }) {
-  const [name, setName] = useState(organizer.name);
-  const [state, setState] = useState('');
-  const [error, setError] = useState('');
-  useEffect(() => { setName(organizer.name); }, [organizer.name]);
-  const save = async () => {
-    const next = name.trim();
-    if (!next) { setName(organizer.name); return; }
-    if (next === organizer.name) return;
-    setState('saving'); setError('');
-    try {
-      // Only the name changes here: an empty handle keeps the current profile address.
-      const saved = await api('/api/organizers/me', { method: 'PUT', body: { ...organizer, name: next, handle: '' } });
-      onSaved(saved); setState('saved');
-    } catch (e) { setError(e.message); setState(''); }
-  };
-  return (
-    <div className="ev-organizer-field">
-      <Field label={t('Organizer name')} error={error}
-        hint={state === 'saving' ? t('Saving…') : state === 'saved' ? t('Saved. All your events show this name.') : t('Shown as “Organized by” on your events. Use your club, academy or company name if you organize for one.')}>
-        <input className="input" dir="auto" maxLength={200} value={name} onChange={e => { setName(e.target.value); setState(''); }} onBlur={save}
-          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
-      </Field>
-      <button className="link" type="button" onClick={onMore}>{t('Logo, phone and other contact details')}</button>
-      {organizer.verified && <span className="ev-tag-verified">✓ {t('Verified')}</span>}
     </div>
   );
 }
@@ -287,7 +253,7 @@ export default function EventForm({ slug, go, notify, openEvent, onSlug }) {
   };
 
   const statusText = live ? '' : { saved: event?.id ? t('Draft saved') : '', dirty: t('Unsaved changes'), saving: t('Saving…'), error: autosave.error }[autosave.status];
-  const preview = { ...payload, id: event?.id || 'preview', slug: event?.slug || '', confirmed: event?.confirmed || 0, organizer: organizer && { name: organizer.name, verified: organizer.verified } };
+  const preview = { ...payload, id: event?.id || 'preview', slug: event?.slug || '', confirmed: event?.confirmed || 0, organizer: organizer && (form.organizerName.trim() ? { name: form.organizerName.trim(), verified: false } : { name: organizer.name, verified: organizer.verified }) };
   preview.phase = payload.startsAt ? eventPhase(preview) : 'upcoming';
 
   return (
@@ -320,7 +286,20 @@ export default function EventForm({ slug, go, notify, openEvent, onSlug }) {
           {step === 'basics' && (
             <section>
               <h2>{t('The basics')}</h2>
-              {organizer && <OrganizerName organizer={organizer} onSaved={setOrganizer} onMore={() => setProfileOpen(true)} />}
+              <fieldset className="ev-fieldset ev-organizer-box">
+                <legend>{t('Organizer')}</legend>
+                <p className="field-hint">{t('Only for this event: your other events keep their own. Leave empty to use your profile.')}</p>
+                <Field label={t('Organizer name')} optional error={err('organizerName')} hint={t('For example your club, academy or company.')}>
+                  <input className="input" dir="auto" maxLength={200} placeholder={organizer?.name || ''} value={form.organizerName} onChange={e => set('organizerName', e.target.value)} />
+                </Field>
+                <div className="field-row">
+                  <Field label={t('Contact phone')} optional error={err('contactPhone')}><input className="input" type="tel" dir="ltr" placeholder={organizer?.contactPhone || '+962 7…'} value={form.contactPhone} onChange={e => set('contactPhone', e.target.value)} /></Field>
+                  <Field label={t('Contact email')} optional error={err('contactEmail')}><input className="input" type="email" dir="ltr" placeholder={organizer?.contactEmail || ''} value={form.contactEmail} onChange={e => set('contactEmail', e.target.value)} /></Field>
+                </div>
+                <p className="field-hint">{t('Facebook, Instagram and website for this event are in “Photos and links”.')}{' '}
+                  <button className="link" type="button" onClick={() => setProfileOpen(true)}>{t('Edit your profile (logo and default details)')}</button>
+                </p>
+              </fieldset>
               <Field label={t('Event name')} error={err('title')} hint={t('For example: Amman Rapid Open 2026')}>
                 <input className="input ev-title-input" dir="auto" maxLength={90} value={form.title} onChange={e => set('title', e.target.value)} autoFocus={!slug} />
               </Field>
@@ -612,10 +591,6 @@ export default function EventForm({ slug, go, notify, openEvent, onSlug }) {
                 ))}
               </div>
               {err('socials') && <span className="field-error">{err('socials')}</span>}
-              <div className="field-row">
-                <Field label={t('Contact email')} optional error={err('contactEmail')}><input className="input" type="email" dir="ltr" placeholder={organizer?.contactEmail || ''} value={form.contactEmail} onChange={e => set('contactEmail', e.target.value)} /></Field>
-                <Field label={t('Contact phone')} optional error={err('contactPhone')}><input className="input" type="tel" dir="ltr" placeholder={organizer?.contactPhone || ''} value={form.contactPhone} onChange={e => set('contactPhone', e.target.value)} /></Field>
-              </div>
             </section>
           )}
 

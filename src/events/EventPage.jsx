@@ -268,6 +268,22 @@ export function OrganizerCard({ organizer, event, openOrganizer }) {
   const phone = event?.contactPhone || organizer.contactPhone;
   const socials = { ...(organizer.socials || {}), ...(organizer.website ? { website: organizer.website } : {}), ...(event?.socials || {}) };
   const whatsapp = phone ? `https://wa.me/${phone.replace(/[^\d]/g, '')}` : '';
+  // A name typed for this one event: the profile's logo, type, history and page belong to another name.
+  const ownName = Boolean(organizer.profileName);
+  if (ownName) return (
+    <div className="ev-org">
+      <div className="ev-org-head">
+        <span className="ev-org-logo"><span aria-hidden="true">{organizer.name.slice(0, 1)}</span></span>
+        <span><b dir="auto">{organizer.name}</b></span>
+      </div>
+      <div className="ev-org-contact">
+        {email && <a className="btn btn-sm btn-quiet" href={`mailto:${email}`}><Mail size={14} /> {t('Email')}</a>}
+        {phone && <a className="btn btn-sm btn-quiet" href={`tel:${phone.replace(/[^\d+]/g, '')}`} dir="ltr"><Phone size={14} /> {phone}</a>}
+        {phone && <a className="btn btn-sm btn-quiet" href={whatsapp} target="_blank" rel="noreferrer"><Send size={14} /> {t('WhatsApp')}</a>}
+        <SocialLinks socials={socials} />
+      </div>
+    </div>
+  );
   return (
     <div className="ev-org">
       <a className="ev-org-head" href={pathFor({ view: 'organizer', activeId: organizer.handle })} onClick={e => inAppClick(e, () => openOrganizer(organizer.handle))}>
@@ -384,7 +400,8 @@ export default function EventPage({ slug, user, go, notify, openEvent, openOrgan
           {event.summary && <p className="ev-summary" dir="auto">{event.summary}</p>}
           <p className="byline">
             {t('Organized by')}{' '}
-            <a className="link" href={pathFor({ view: 'organizer', activeId: event.organizer.handle })} onClick={e => inAppClick(e, () => openOrganizer(event.organizer.handle))}>{event.organizer.name}</a>
+            {event.organizer.profileName ? <b dir="auto">{event.organizer.name}</b>
+              : <a className="link" href={pathFor({ view: 'organizer', activeId: event.organizer.handle })} onClick={e => inAppClick(e, () => openOrganizer(event.organizer.handle))}>{event.organizer.name}</a>}
             {event.organizer.verified && <VerifiedMark size={15} />}
           </p>
           <ul className="product-facts ev-facts">

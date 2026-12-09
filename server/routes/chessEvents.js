@@ -45,7 +45,10 @@ function toEvent(row, { full = true, manage = false } = {}) {
     maxParticipants: row.max_participants, waitlist: row.waitlist,
     price: Number(row.price), currency: row.currency.trim(), coverImage: row.cover_image,
     status: row.status, confirmed: row.confirmed ?? 0, waitlisted: row.waitlisted ?? 0,
-    organizer: row.organizer, reviewStatus: row.review_status,
+    // An event with its own organizer name shows that name. The verified badge belongs to the
+    // profile's name, so it is not lent to a name the organizer typed for one event.
+    organizer: row.organizer_name ? { ...row.organizer, name: row.organizer_name, verified: false, profileName: row.organizer?.name } : row.organizer,
+    organizerName: row.organizer_name || '', reviewStatus: row.review_status,
   };
   event.phase = eventPhase(event);
   if (full) Object.assign(event, {
@@ -154,7 +157,7 @@ const COLUMNS = {
   eligibility: 'eligibility', price: 'price', currency: 'currency', paymentInfo: 'payment_info', prizes: 'prizes', prizeNote: 'prize_note',
   schedule: 'schedule', coverImage: 'cover_image', gallery: 'gallery', socials: 'socials', contactEmail: 'contact_email',
   contactPhone: 'contact_phone', status: 'status', pairing: 'pairing', rounds: 'rounds', roundsNote: 'rounds_note',
-  joinContact: 'join_contact', showRegistered: 'show_registered',
+  joinContact: 'join_contact', showRegistered: 'show_registered', organizerName: 'organizer_name',
 };
 const JSON_FIELDS = new Set(['formFields', 'prizes', 'schedule', 'gallery', 'socials', 'joinContact']);
 const DATE_FIELDS = new Set(['startsAt', 'endsAt', 'registrationClosesAt']);
@@ -308,7 +311,7 @@ export async function handleChessEventRoute(req, res, url) {
     if (q) {
       values.push(`%${q.replace(/[\\%_]/g, m => `\\${m}`)}%`);
       const n = `$${values.length}`;
-      where.push(`(e.title ILIKE ${n} OR e.city ILIKE ${n} OR e.summary ILIKE ${n} OR o.name ILIKE ${n})`);
+      where.push(`(e.title ILIKE ${n} OR e.city ILIKE ${n} OR e.summary ILIKE ${n} OR o.name ILIKE ${n} OR e.organizer_name ILIKE ${n})`);
     }
     const SORTS = {
       soon: `e.starts_at ${past ? 'DESC' : 'ASC'}`,

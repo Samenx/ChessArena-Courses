@@ -196,6 +196,22 @@ function ExternalLink() {
   );
 }
 
+/** Two speech bubbles: someone asks, the organizer is typing back. */
+function Contact() {
+  return (
+    <>
+      <g className="a-bounce" style={{ transformOrigin: '24px 40px' }}>
+        <path fill="var(--ill-sky)" d="M8 14 H36 C39 14 41 16 41 19 V31 C41 34 39 36 36 36 H18 L11 42 V36 H8 C5 36 3 34 3 31 V19 C3 16 5 14 8 14 Z" />
+        <Face x={22} y={24} />
+      </g>
+      <path fill="var(--ill-green)" d="M30 30 H56 C59 30 61 32 61 35 V47 C61 50 59 52 56 52 H54 V58 L47 52 H30 C27 52 25 50 25 47 V35 C25 32 27 30 30 30 Z" />
+      <circle className="a-signal" cx="35" cy="41" r="2.2" fill="#fff" strokeWidth="1.4" />
+      <circle className="a-signal a-late" cx="43" cy="41" r="2.2" fill="#fff" strokeWidth="1.4" />
+      <circle className="a-signal a-slow" cx="51" cy="41" r="2.2" fill="#fff" strokeWidth="1.4" />
+    </>
+  );
+}
+
 function OpenDoor() {
   return (
     <>
@@ -266,13 +282,13 @@ function NothingFound() {
 const ART = {
   tournament: Tournament, simul: Simul, workshop: Workshop, camp: Camp, meetup: Meetup, 'online-arena': OnlineArena,
   in_person: InPerson, online: OnlineArena, hybrid: Hybrid,
-  register: () => <Ticket check={false} />, external: ExternalLink, none: OpenDoor,
+  register: () => <Ticket check={false} />, external: ExternalLink, contact: Contact, none: OpenDoor,
   registered: Registered, waitlisted: Waitlist, review: Review, empty: NothingFound,
 };
 
 /**
  * A sticker. `name`: a kind of event, a format (in_person, online, hybrid), a way of joining
- * (register, external, none) or a moment (registered, waitlisted, review, empty).
+ * (register, external, contact, none) or a moment (registered, waitlisted, review, empty).
  * `play`: 'hover' (moves while its card is hovered or chosen), 'once' (plays when it appears) or 'loop'.
  */
 export default function Sticker({ name, size = 56, play = 'hover', label, className = '', tilt = true }) {

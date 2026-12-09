@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft, CalendarDays, CalendarPlus, Check, ChevronDown, Clock, Copy, ExternalLink, Facebook, Globe, Instagram, Languages, Mail,
-  MapPin, Medal, Monitor, Navigation, PencilLine, Phone, Send, Share2, ShieldCheck, Ticket, Trophy, Users, Youtube,
+  ArrowLeft, CalendarDays, CalendarPlus, Check, ChevronDown, Clock, Copy, ExternalLink, Facebook, Globe, Instagram, Languages, ListOrdered, Mail,
+  MapPin, Medal, MessageCircle, Monitor, Navigation, PencilLine, Phone, Send, Share2, ShieldCheck, Ticket, Trophy, Users, Youtube,
 } from 'lucide-react';
 import { api, enc } from '../app/api.js';
 import { t, tn } from '../i18n.js';
@@ -11,13 +11,14 @@ import useConfirm from '../ui/useConfirm.jsx';
 import { inAppClick } from '../app/Nav.jsx';
 import { pathFor } from '../app/routes.js';
 import { JOINABLE, spotsLeft } from './status.js';
-import { AGE_GROUPS, FORM_FIELD_LABEL, PLATFORM_LABEL, RATED_LABEL, youtubeId } from './validate.js';
+import { PLATFORM_LABEL, RATED_LABEL, youtubeId } from './validate.js';
 import { ORGANIZER_TYPE_LABEL } from './organizer.js';
 import { mapEmbedUrl, directionsUrl } from './maps.js';
 import { googleCalendarUrl, icsFile } from './calendar.js';
-import { countryName, dateRange, differentZone, flag, kindLine, money, placeLine, sameDay, timeOf, viewerZone, zoneCity } from './format.js';
+import { countryName, dateRange, differentZone, flag, kindLine, money, placeLine, roundsLine, sameDay, timeOf, viewerZone, zoneCity } from './format.js';
 import { PhaseBadge, Poster, VerifiedMark } from './EventCard.jsx';
 import Sticker from './Illustrations.jsx';
+import AnswerFields from './AnswerFields.jsx';
 
 const REVIEW_BANNER = {
   draft: ['Draft', 'Only you can see this event. Send it for review when it is ready.'],
@@ -144,25 +145,7 @@ function RegisterDialog({ event, user, onClose, onDone }) {
           <label className="field"><span className="field-label">{t('Email')}</span><input className="input" type="email" dir="ltr" required autoComplete="email" value={form.email} onChange={e => set('email', e.target.value)} />{fieldError('email')}</label>
           <label className="field"><span className="field-label">{t('Phone')}</span><input className="input" type="tel" dir="ltr" required autoComplete="tel" placeholder="+962 7…" value={form.phone} onChange={e => set('phone', e.target.value)} />{fieldError('phone')}</label>
         </div>
-        {(event.formFields || []).length > 0 && (
-          <div className="field-row">
-            {event.formFields.map(field => (
-              <label key={field} className={`field ${field === 'note' ? 'is-wide' : ''}`}>
-                <span className="field-label">{t(FORM_FIELD_LABEL[field])} <i>{t('optional')}</i></span>
-                {field === 'ageGroup' ? (
-                  <select className="select" value={form.answers.ageGroup || ''} onChange={e => answer('ageGroup', e.target.value)}>
-                    <option value="">—</option>{AGE_GROUPS.map(g => <option key={g} value={g}>{t(g)}</option>)}
-                  </select>
-                ) : field === 'note' ? (
-                  <textarea className="input" rows={3} value={form.answers.note || ''} onChange={e => answer('note', e.target.value)} />
-                ) : (
-                  <input className="input" dir={field === 'club' ? 'auto' : 'ltr'} inputMode={field === 'rating' || field === 'fideId' ? 'numeric' : undefined} value={form.answers[field] || ''} onChange={e => answer(field, e.target.value)} />
-                )}
-                {fieldError(field)}
-              </label>
-            ))}
-          </div>
-        )}
+        <AnswerFields fields={event.formFields} answers={form.answers} onAnswer={answer} fieldError={fieldError} />
         {error && !['name', 'email', 'phone', ...(event.formFields || [])].includes(error.field) && <p className="field-error" role="alert">{error.message}</p>}
         <p className="field-hint">{t('Only the organizer sees your details. They are never shown on the page.')}</p>
       </form>
@@ -172,8 +155,9 @@ function RegisterDialog({ event, user, onClose, onDone }) {
 
 /** The box beside the poster: price, places, and the one thing to do next. */
 function JoinBox({ event, user, onRegister, onLeave, onSignIn, pageUrl }) {
+  const counted = event.showRegistered !== false && event.confirmed != null;
   const left = spotsLeft(event);
-  const max = Number(event.maxParticipants) || 0;
+  const max = counted ? Number(event.maxParticipants) || 0 : 0;
   const mine = event.mine;
   const ended = event.phase === 'finished' || event.phase === 'cancelled';
   const platform = PLATFORM_LABEL[event.onlinePlatform];
@@ -208,6 +192,16 @@ function JoinBox({ event, user, onRegister, onLeave, onSignIn, pageUrl }) {
         {platform && event.mode !== 'in_person' ? t('Join on {platform}', { platform: t(platform) }) : t('Sign up on the organizer’s page')} <ExternalLink size={15} />
       </a>
     );
+  } else if (event.joinMode === 'contact') {
+    const links = contactLinks(event);
+    action = ended ? <p className="ev-closed">{t(event.phase === 'cancelled' ? 'This event was cancelled.' : 'This event has finished.')}</p> : (
+      <div className="ev-contact-join">
+        <span className="field-hint">{t('To join, message the organizer:')}</span>
+        {links.map(({ key, href, Icon, label }, i) => (
+          <a key={key} className={`btn ${i === 0 ? 'btn-primary btn-lg' : ''} btn-block`} href={href} target="_blank" rel="noreferrer noopener"><Icon size={17} /> {label}</a>
+        ))}
+      </div>
+    );
   } else {
     action = <p className="ev-closed">{ended ? t('This event has finished.') : t('No sign-up needed: just come along.')}</p>;
   }
@@ -224,6 +218,9 @@ function JoinBox({ event, user, onRegister, onLeave, onSignIn, pageUrl }) {
           {event.waitlisted > 0 && <small>{tn(event.waitlisted, '{n} person on the waitlist', '{n} people on the waitlist')}</small>}
         </div>
       )}
+      {event.joinMode !== 'register' && counted && event.confirmed > 0 && (
+        <p className="ev-join-count"><Users size={14} /> {tn(event.confirmed, '{n} person registered', '{n} people registered')}</p>
+      )}
       {action}
       {event.joinMode === 'register' && JOINABLE.has(event.phase) && (event.registrationClosesAt || event.startsAt) && !mine && (
         <p className="ev-deadline"><Clock size={13} /> {t('Registration closes {when}', { when: relative(event.registrationClosesAt || event.startsAt) })}</p>
@@ -237,6 +234,17 @@ function JoinBox({ event, user, onRegister, onLeave, onSignIn, pageUrl }) {
       {!user && event.joinMode === 'register' && JOINABLE.has(event.phase) && <p className="field-hint">{t('Sign in first: it takes a minute, and your place is saved to your account.')}</p>}
     </aside>
   );
+}
+
+/** The buttons of the "contact me" way of joining: WhatsApp first, with a message ready to send. */
+function contactLinks(event) {
+  const c = event.joinContact || {};
+  const hello = t('Hello, I would like to join {title}.', { title: event.title });
+  return [
+    c.whatsapp && { key: 'whatsapp', href: `https://wa.me/${c.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(hello)}`, Icon: MessageCircle, label: t('Message on WhatsApp') },
+    c.facebook && { key: 'facebook', href: c.facebook, Icon: Facebook, label: t('Message on Facebook') },
+    c.instagram && { key: 'instagram', href: c.instagram, Icon: Instagram, label: t('Message on Instagram') },
+  ].filter(Boolean);
 }
 
 const SOCIAL_ICON = { facebook: Facebook, instagram: Instagram, youtube: Youtube, website: Globe };
@@ -321,17 +329,20 @@ export default function EventPage({ slug, user, go, notify, openEvent, openOrgan
   const hasPlace = event.mode !== 'online';
   const sections = [
     event.description && ['about', t('About')],
+    event.roundsNote && ['rounds', t('Rounds')],
     event.schedule?.length > 0 && ['schedule', t('Schedule')],
     (event.prizes?.length > 0 || event.prizeNote) && ['prizes', t('Prizes')],
     event.rules && ['rules', t('Rules')],
     ['location', hasPlace ? t('Location') : t('Where to play')],
     ['organizer', t('Organizer')],
   ].filter(Boolean);
+  const firstContact = event.joinMode === 'contact' ? contactLinks(event)[0] : null;
   const podium = (event.prizes || []).slice(0, 3);
   const morePrizes = (event.prizes || []).slice(3);
   const facts = [
     [CalendarDays, <>{dateRange(event)} <span className="muted">({zoneCity(event.timeZone)})</span>{differentZone(event) && <small className="ev-yourtime">{t('Your time')}: {dateRange(event, viewerZone())}</small>}</>],
     [event.mode === 'online' ? Monitor : MapPin, <>{event.mode !== 'online' && flag(event.country)} {placeLine(event)}{event.venue && event.mode !== 'online' ? <span className="muted"> · {event.venue}</span> : null}</>],
+    roundsLine(event) && [ListOrdered, roundsLine(event)],
     event.rated && [Medal, t(RATED_LABEL[event.rated])],
     event.eligibility && [Users, <span dir="auto">{event.eligibility}</span>],
     [Languages, event.language === 'ar' ? t('Arabic') : t('English')],
@@ -397,6 +408,13 @@ export default function EventPage({ slug, user, go, notify, openEvent, openOrgan
         {event.description && (
           <section id="ev-about" className="ev-section"><h2>{t('About')}</h2><Prose text={event.description} /></section>
         )}
+        {event.roundsNote && (
+          <section id="ev-rounds" className="ev-section">
+            <h2>{t('How the rounds are played')}</h2>
+            {roundsLine(event) && <p className="ev-rounds-line"><ListOrdered size={16} /> {roundsLine(event)}</p>}
+            <Prose text={event.roundsNote} />
+          </section>
+        )}
         {event.schedule?.length > 0 && (
           <section id="ev-schedule" className="ev-section">
             <h2>{t('Schedule')}</h2>
@@ -458,7 +476,9 @@ export default function EventPage({ slug, user, go, notify, openEvent, openOrgan
           : event.mine ? <span className="ev-joined-mark"><Check size={16} /> {event.mine.state === 'waitlisted' ? t('On the waitlist') : t('Registered')}</span>
             : event.joinMode === 'external' && event.externalUrl && !['finished', 'cancelled'].includes(event.phase)
               ? <a className="btn btn-primary" href={event.externalUrl} target="_blank" rel="noreferrer noopener">{t('Sign up')} <ExternalLink size={14} /></a>
-              : <PhaseBadge phase={event.phase} />}
+              : firstContact && !['finished', 'cancelled'].includes(event.phase)
+                ? <a className="btn btn-primary" href={firstContact.href} target="_blank" rel="noreferrer noopener"><firstContact.Icon size={15} /> {t('Contact to join')}</a>
+                : <PhaseBadge phase={event.phase} />}
       </div>
 
       {registering && (

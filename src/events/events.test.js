@@ -162,3 +162,32 @@ test('date shortcuts on the events page are whole days on the visitor calendar',
   assert.deepEqual(presetRange('weekend', new Date(2026, 11, 12, 9)), ['2026-12-12', '2026-12-13']); // on Saturday: from today
   assert.deepEqual(presetRange('', wed), ['', '']);
 });
+
+test('how the rounds are played', () => {
+  const e = normalizeEvent({ ...base, pairing: 'swiss', rounds: '7', roundsNote: ' Rounds 1-4 on Friday. ' }, complete);
+  assert.equal(e.pairing, 'swiss');
+  assert.equal(e.rounds, 7);
+  assert.equal(e.roundsNote, 'Rounds 1-4 on Friday.');
+  assert.equal(normalizeEvent(base, complete).rounds, null);
+  assert.throws(() => normalizeEvent({ ...base, rounds: 0 }), /1 to 99/);
+  assert.throws(() => normalizeEvent({ ...base, rounds: 2.5 }), /1 to 99/);
+  assert.throws(() => normalizeEvent({ ...base, pairing: 'lottery' }), /pairing/i);
+});
+
+test('joining by contacting the organizer', () => {
+  const contact = { ...base, joinMode: 'contact' };
+  assert.throws(() => normalizeEvent(contact, complete), /WhatsApp number, or a Facebook or Instagram/);
+  const e = normalizeEvent({ ...contact, joinContact: { whatsapp: '+962 79 123 4567', facebook: 'facebook.com/ammanchess', instagram: '@amman.chess' } }, complete);
+  assert.deepEqual(e.joinContact, { whatsapp: '+962 79 123 4567', facebook: 'https://facebook.com/ammanchess', instagram: 'https://www.instagram.com/amman.chess/' });
+  assert.throws(() => normalizeEvent({ ...contact, joinContact: { whatsapp: '0791234' } }), /country code/);
+  assert.throws(() => normalizeEvent({ ...contact, joinContact: { facebook: 'https://example.com/x' } }), /Facebook/);
+  assert.equal(normalizeEvent(base).showRegistered, true);
+  assert.equal(normalizeEvent({ ...base, showRegistered: false }).showRegistered, false);
+});
+
+test('people the organizer adds by hand need only a name', () => {
+  assert.throws(() => normalizeRegistration({ name: 'Sami' }), /email/);
+  assert.deepEqual(normalizeRegistration({ name: 'Sami' }, [], { manual: true }), { name: 'Sami', email: '', phone: '', answers: {} });
+  assert.throws(() => normalizeRegistration({ name: '' }, [], { manual: true }), /name/i);
+  assert.throws(() => normalizeRegistration({ name: 'Sami', email: 'nope' }, [], { manual: true }), /valid email/);
+});

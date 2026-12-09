@@ -1,7 +1,7 @@
 /** How events read on screen: dates in the event's own time zone, money in its own currency, countries by name. */
 import { CURRENCIES } from '../commerce/money.js';
-import { t } from '../i18n.js';
-import { KIND_LABEL, TIME_CONTROL_LABEL, PLATFORM_LABEL } from './validate.js';
+import { t, tn } from '../i18n.js';
+import { KIND_LABEL, PAIRING_LABEL, TIME_CONTROL_LABEL, PLATFORM_LABEL } from './validate.js';
 import { localTimeZone } from './time.js';
 
 const lang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'ar' ? 'ar' : 'en-GB');
@@ -94,6 +94,13 @@ export function kindLine(event) {
   const kind = t(KIND_LABEL[event.kind] || 'Event');
   const control = event.timeControl ? t(TIME_CONTROL_LABEL[event.timeControl]) : '';
   return [kind, [control, event.timeControlDetail].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+}
+
+/** "Swiss system · 7 rounds", or '' when the organizer said neither. */
+export function roundsLine(event) {
+  const pairing = event.pairing ? t(PAIRING_LABEL[event.pairing] || '') : '';
+  const rounds = Number(event.rounds) ? tn(Number(event.rounds), '{n} round', '{n} rounds') : '';
+  return [pairing, rounds].filter(Boolean).join(' · ');
 }
 
 /** The chess piece that stands for each kind of event on posters without a picture. */

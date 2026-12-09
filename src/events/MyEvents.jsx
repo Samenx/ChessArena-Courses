@@ -138,7 +138,7 @@ export default function MyEvents({ go, notify, openEvent, openEdit, openManage, 
               <span className="ev-mine-actions">
                 <a className="btn btn-sm btn-quiet" {...link('event', event.slug, openEvent)}><Eye size={14} /> {t('View')}</a>
                 <a className="btn btn-sm" {...link('eventEdit', event.slug, openEdit)}><PencilLine size={14} /> {t('Edit')}</a>
-                {event.reviewStatus === 'approved' && event.joinMode === 'register' && <a className="btn btn-sm btn-primary" {...link('eventManage', event.slug, openManage)}><Users size={14} /> {t('Registrations')}</a>}
+                {event.reviewStatus === 'approved' && (event.joinMode === 'register' || event.joinMode === 'contact') && <a className="btn btn-sm btn-primary" {...link('eventManage', event.slug, openManage)}><Users size={14} /> {t('Registrations')}</a>}
               </span>
             </li>
           ))}

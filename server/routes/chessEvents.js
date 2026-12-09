@@ -38,6 +38,7 @@ function toEvent(row, { full = true, manage = false } = {}) {
   const event = {
     id: row.id, slug: row.slug, title: row.title, summary: row.summary, language: row.language, kind: row.kind,
     timeControl: row.time_control, timeControlDetail: row.time_control_detail, rated: row.rated,
+    pairing: row.pairing || '', rounds: row.rounds ?? null, showRegistered: row.show_registered !== false,
     startsAt: iso(row.starts_at), endsAt: iso(row.ends_at), timeZone: row.time_zone, registrationClosesAt: iso(row.registration_closes_at),
     mode: row.mode, country: row.country, city: row.city, venue: row.venue,
     onlinePlatform: row.online_platform, joinMode: row.join_mode,
@@ -49,6 +50,7 @@ function toEvent(row, { full = true, manage = false } = {}) {
   event.phase = eventPhase(event);
   if (full) Object.assign(event, {
     description: row.description, rules: row.rules, address: row.address, mapUrl: row.map_url, mapQuery: row.map_query,
+    roundsNote: row.rounds_note || '', joinContact: row.join_contact || {},
     onlineUrl: row.online_url, externalUrl: row.external_url, formFields: row.form_fields, eligibility: row.eligibility,
     paymentInfo: row.payment_info, prizes: row.prizes, prizeNote: row.prize_note, schedule: row.schedule, gallery: row.gallery,
     socials: row.socials, contactEmail: row.contact_email, contactPhone: row.contact_phone,
@@ -57,6 +59,8 @@ function toEvent(row, { full = true, manage = false } = {}) {
     reviewNote: row.review_note, reviewedAt: iso(row.reviewed_at), submittedAt: iso(row.submitted_at), autoApproved: row.auto_approved,
     createdAt: iso(row.created_at), updatedAt: iso(row.updated_at),
   });
+  // The organizer chose not to show how many registered: the phase (full, few left) still shows.
+  if (!manage && !event.showRegistered) { event.confirmed = null; event.waitlisted = null; }
   return event;
 }
 
@@ -149,9 +153,10 @@ const COLUMNS = {
   joinMode: 'join_mode', externalUrl: 'external_url', maxParticipants: 'max_participants', waitlist: 'waitlist', formFields: 'form_fields',
   eligibility: 'eligibility', price: 'price', currency: 'currency', paymentInfo: 'payment_info', prizes: 'prizes', prizeNote: 'prize_note',
   schedule: 'schedule', coverImage: 'cover_image', gallery: 'gallery', socials: 'socials', contactEmail: 'contact_email',
-  contactPhone: 'contact_phone', status: 'status',
+  contactPhone: 'contact_phone', status: 'status', pairing: 'pairing', rounds: 'rounds', roundsNote: 'rounds_note',
+  joinContact: 'join_contact', showRegistered: 'show_registered',
 };
-const JSON_FIELDS = new Set(['formFields', 'prizes', 'schedule', 'gallery', 'socials']);
+const JSON_FIELDS = new Set(['formFields', 'prizes', 'schedule', 'gallery', 'socials', 'joinContact']);
 const DATE_FIELDS = new Set(['startsAt', 'endsAt', 'registrationClosesAt']);
 const dbValue = (key, value) => (JSON_FIELDS.has(key) ? JSON.stringify(value) : DATE_FIELDS.has(key) ? value || null : value);
 
@@ -185,6 +190,8 @@ async function waitlistPosition(eventId, registrationId) {
   );
   return r.ahead;
 }
+
+const REGISTRATION_COLS = `id,name,email,phone,answers,state,paid,checked_in AS "checkedIn",created_at AS "createdAt",added_by IS NOT NULL AS manual`;
 
 /** A CSV cell: quoted, and a leading = + - @ neutralised so spreadsheets don't run it as a formula. */
 const csvCell = value => {
@@ -221,7 +228,7 @@ async function digestOwner(eventId) {
 
 async function emailPeople(kind, row, people) {
   const b = await brand();
-  for (const person of people) sendEventEmail(kind, person, { event: toEvent(row), brand: b, link: eventLink(row) });
+  for (const person of people.filter(p => p.email)) sendEventEmail(kind, person, { event: toEvent(row), brand: b, link: eventLink(row) });
 }
 
 /**
@@ -250,7 +257,7 @@ export async function emailCancelled(notices) {
 export async function sendEventReminders() {
   const { rows } = await pool.query(
     `UPDATE chess_event_registrations r SET reminded_at=NOW()
-     FROM chess_events e WHERE e.id=r.event_id AND r.state='confirmed' AND r.reminded_at IS NULL AND e.review_status='approved'
+     FROM chess_events e WHERE e.id=r.event_id AND r.state='confirmed' AND r.reminded_at IS NULL AND r.email<>'' AND e.review_status='approved'
        AND e.status='scheduled' AND e.starts_at > NOW() AND e.starts_at <= NOW() + INTERVAL '24 hours'
      RETURNING r.email, r.name, e.id AS event_id`,
   );
@@ -503,15 +510,15 @@ export async function handleChessEventRoute(req, res, url) {
   if (action === 'registrations' && method === 'GET') {
     if (!manager) return send(res, user ? 403 : 401, { error: user ? 'Only the organizer can see registrations.' : 'Sign in required.' });
     const { rows } = await pool.query(
-      `SELECT id,name,email,phone,answers,state,paid,checked_in AS "checkedIn",created_at AS "createdAt" FROM chess_event_registrations
+      `SELECT ${REGISTRATION_COLS} FROM chess_event_registrations
        WHERE event_id=$1 ORDER BY CASE state WHEN 'confirmed' THEN 0 WHEN 'waitlisted' THEN 1 ELSE 2 END, created_at`,
       [row.id],
     );
     if (url.searchParams.get('format') === 'csv') {
       const extra = row.form_fields || [];
-      const head = ['Name', 'Email', 'Phone', 'Status', 'Paid', 'Checked in', 'Registered', ...extra];
+      const head = ['Name', 'Email', 'Phone', 'Status', 'Paid', 'Checked in', 'Registered', 'Added by organizer', ...extra];
       const lines = [head, ...rows.filter(r => r.state !== 'cancelled').map(r => [
-        r.name, r.email, r.phone, r.state, r.paid ? 'yes' : 'no', r.checkedIn ? 'yes' : 'no', new Date(r.createdAt).toISOString(), ...extra.map(f => r.answers?.[f] ?? ''),
+        r.name, r.email, r.phone, r.state, r.paid ? 'yes' : 'no', r.checkedIn ? 'yes' : 'no', new Date(r.createdAt).toISOString(), r.manual ? 'yes' : 'no', ...extra.map(f => r.answers?.[f] ?? ''),
       ])].map(cols => cols.map(csvCell).join(','));
       res.writeHead(200, {
         'content-type': 'text/csv; charset=utf-8', 'cache-control': 'no-store',
@@ -520,6 +527,44 @@ export async function handleChessEventRoute(req, res, url) {
       return res.end(`﻿${lines.join('\r\n')}\r\n`);
     }
     return send(res, 200, { registrations: rows });
+  }
+
+  // The organizer adds someone by hand: a player who signed up by phone, WhatsApp or at the club.
+  if (action === 'registrations' && method === 'POST' && !subId) {
+    if (!manager) return send(res, user ? 403 : 401, { error: user ? 'Only the organizer can add people.' : 'Sign in required.' });
+    const data = await body(req);
+    let entry;
+    try { entry = normalizeRegistration(data, row.form_fields, { manual: true }); } catch (error) { return invalid(res, error); }
+    const wanted = data.state === 'waitlisted' ? 'waitlisted' : 'confirmed';
+    const client = await pool.connect();
+    let saved;
+    try {
+      await client.query('BEGIN');
+      const locked = await loadEventForUpdate(client, row.id);
+      if (entry.email) {
+        const { rowCount } = await client.query("SELECT 1 FROM chess_event_registrations WHERE event_id=$1 AND lower(email)=lower($2) AND state<>'cancelled'", [row.id, entry.email]);
+        if (rowCount) { await client.query('ROLLBACK'); return send(res, 409, { error: 'Someone with this email is already on the list.', field: 'email' }); }
+      }
+      if (wanted === 'confirmed' && locked.max_participants && locked.confirmed >= locked.max_participants) {
+        await client.query('ROLLBACK');
+        return send(res, 409, { error: 'All places are taken. Add them to the waitlist, or raise the maximum in the event settings.', field: 'state' });
+      }
+      ({ rows: [saved] } = await client.query(
+        `INSERT INTO chess_event_registrations(event_id,user_id,name,email,phone,answers,state,paid,added_by) VALUES($1,NULL,$2,$3,$4,$5,$6,$7,$8)
+         RETURNING ${REGISTRATION_COLS}`,
+        [row.id, entry.name, entry.email, entry.phone, JSON.stringify(entry.answers), wanted, wanted === 'confirmed' && data.paid === true, user.id],
+      ));
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally { client.release(); }
+    if (data.notify === true && entry.email && isPublic(row)) {
+      const fresh = await loadEvent(row.id);
+      const position = wanted === 'waitlisted' ? await waitlistPosition(row.id, saved.id) : null;
+      sendEventEmail(wanted === 'waitlisted' ? 'waitlisted' : 'registered', { email: entry.email, name: entry.name }, { event: toEvent(fresh), brand: await brand(), link: eventLink(fresh), position });
+    }
+    return send(res, 201, saved);
   }
 
   if (action === 'registrations' && method === 'PATCH' && subId) {
@@ -535,7 +580,7 @@ export async function handleChessEventRoute(req, res, url) {
     if (!before) return send(res, 404, { error: 'Registration not found.' });
     const { rows: [updated] } = await pool.query(
       `UPDATE chess_event_registrations SET ${sets.join(',')},updated_at=NOW() WHERE id=$1 AND event_id=$2
-       RETURNING id,name,email,phone,answers,state,paid,checked_in AS "checkedIn",created_at AS "createdAt"`,
+       RETURNING ${REGISTRATION_COLS}`,
       values,
     );
     const fresh = await loadEvent(row.id);

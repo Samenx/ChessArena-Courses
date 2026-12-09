@@ -22,7 +22,17 @@ export const RATED_LABEL = { fide: 'FIDE rated', national: 'Nationally rated', o
 export const MODES = ['in_person', 'online', 'hybrid'];
 export const PLATFORMS = ['lichess', 'chesscom', 'zoom', 'meet', 'other'];
 export const PLATFORM_LABEL = { lichess: 'Lichess', chesscom: 'Chess.com', zoom: 'Zoom', meet: 'Google Meet', other: 'Online' };
-export const JOIN_MODES = ['register', 'external', 'none'];
+export const JOIN_MODES = ['register', 'external', 'contact', 'none'];
+/** Ways to contact the organizer to join ("contact" join mode). */
+export const JOIN_CONTACTS = ['whatsapp', 'facebook', 'instagram'];
+/** How the rounds are paired. */
+export const PAIRINGS = ['swiss', 'round_robin', 'double_round_robin', 'knockout', 'arena', 'team', 'other'];
+export const PAIRING_LABEL = {
+  swiss: 'Swiss system', round_robin: 'Round robin', double_round_robin: 'Double round robin', knockout: 'Knockout',
+  arena: 'Arena', team: 'Team matches', other: 'Other',
+};
+/** Kinds of event that are played in rounds. */
+export const ROUND_KINDS = new Set(['tournament', 'online-arena']);
 /** Questions the organizer may add to the sign-up form (name, email and phone are always asked). */
 export const FORM_FIELDS = ['fideId', 'lichess', 'chesscom', 'rating', 'ageGroup', 'club', 'note'];
 export const FORM_FIELD_LABEL = {
@@ -120,6 +130,25 @@ function socials(input) {
   return out;
 }
 
+/** WhatsApp, Facebook and Instagram to contact the organizer: a phone number or the page links. */
+function joinContact(input) {
+  const source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+  const out = {};
+  const number = phone(source.whatsapp, 'joinContact', 'WhatsApp number');
+  if (number) {
+    if (number.replace(/\D/g, '').length < 8) fail('joinContact', 'Write the WhatsApp number with the country code, for example +962 79 123 4567.');
+    out.whatsapp = number;
+  }
+  for (const key of ['facebook', 'instagram']) {
+    if (!source[key]) continue;
+    let value = String(source[key]).trim();
+    if (key === 'instagram' && /^@?[\w.]{1,30}$/.test(value)) value = `https://www.instagram.com/${value.replace(/^@/, '')}/`;
+    if (value && !/^https?:\/\//i.test(value)) value = `https://${value}`;
+    try { if (value) out[key] = socialUrl(key, value); } catch (error) { fail('joinContact', error.message); }
+  }
+  return out;
+}
+
 function email(value, field, label) {
   const out = text(value, field, label, 254);
   if (out && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out)) fail(field, `Enter a valid ${label.toLowerCase()}.`);
@@ -144,6 +173,11 @@ function clean(input, { complete = false, now = Date.now(), confirmed = 0 } = {}
   e.timeControl = oneOf(input.timeControl, TIME_CONTROLS, 'timeControl', 'Time control', '');
   e.timeControlDetail = text(input.timeControlDetail, 'timeControl', 'Time control detail', 40);
   e.rated = oneOf(input.rated, RATED, 'rated', 'Rating type', '');
+  e.pairing = oneOf(input.pairing, PAIRINGS, 'pairing', 'Pairing system', '');
+  const rounds = input.rounds === '' || input.rounds == null ? null : Number(input.rounds);
+  if (rounds !== null && (!Number.isInteger(rounds) || rounds < 1 || rounds > 99)) fail('rounds', 'The number of rounds must be a whole number from 1 to 99.');
+  e.rounds = rounds;
+  e.roundsNote = text(input.roundsNote, 'roundsNote', 'How the rounds are played', 2000);
 
   e.timeZone = text(input.timeZone, 'timeZone', 'Time zone', 64) || 'UTC';
   if (!validTimeZone(e.timeZone)) fail('timeZone', 'Choose a time zone from the list.');
@@ -169,6 +203,8 @@ function clean(input, { complete = false, now = Date.now(), confirmed = 0 } = {}
 
   e.joinMode = oneOf(input.joinMode, JOIN_MODES, 'joinMode', 'Way to join', 'register');
   e.externalUrl = httpsUrl(input.externalUrl, 'externalUrl', 'Sign-up link');
+  e.joinContact = joinContact(input.joinContact);
+  e.showRegistered = input.showRegistered !== false;
   const max = input.maxParticipants === '' || input.maxParticipants == null ? null : Number(input.maxParticipants);
   if (max !== null && (!Number.isInteger(max) || max < 2 || max > 100000)) fail('maxParticipants', 'Max participants must be a whole number from 2 to 100,000.');
   if (max !== null && max < confirmed) fail('maxParticipants', `${confirmed} people are already registered: the limit can't be lower than that.`);
@@ -230,6 +266,7 @@ function clean(input, { complete = false, now = Date.now(), confirmed = 0 } = {}
       if (!e.onlineUrl && e.joinMode !== 'external') fail('onlineUrl', 'Add the link players use to join online.');
     }
     if (e.joinMode === 'external' && !e.externalUrl) fail('externalUrl', 'Add the link where people sign up.');
+    if (e.joinMode === 'contact' && !Object.keys(e.joinContact).length) fail('joinContact', 'Add a WhatsApp number, or a Facebook or Instagram link, so people can reach you.');
     if (e.price > 0 && !e.paymentInfo) fail('paymentInfo', 'Explain how players pay the entry fee.');
     if (!e.summary) fail('summary', 'Add a one-line summary for the event card.');
   }
@@ -247,16 +284,19 @@ export function eventProblem(input, options) {
 
 /** Which form step each field lives on, so a step with a problem can be marked. */
 export const FIELD_STEP = {
-  title: 'basics', summary: 'basics', kind: 'basics', language: 'basics', timeControl: 'basics', rated: 'basics',
+  title: 'basics', summary: 'basics', kind: 'basics', language: 'basics', timeControl: 'basics', rated: 'basics', pairing: 'basics', rounds: 'basics', roundsNote: 'basics',
   startsAt: 'when', endsAt: 'when', timeZone: 'when', mode: 'when', country: 'when', city: 'when', venue: 'when', address: 'when', mapUrl: 'when', onlinePlatform: 'when', onlineUrl: 'when',
-  joinMode: 'join', externalUrl: 'join', maxParticipants: 'join', formFields: 'join', eligibility: 'join', registrationClosesAt: 'join',
+  joinMode: 'join', externalUrl: 'join', joinContact: 'join', maxParticipants: 'join', formFields: 'join', eligibility: 'join', registrationClosesAt: 'join',
   price: 'money', currency: 'money', paymentInfo: 'money', prizes: 'money',
   description: 'details', rules: 'details', schedule: 'details', status: 'details',
   coverImage: 'media', gallery: 'media', socials: 'media', contactEmail: 'media', contactPhone: 'media',
 };
 
-/** A sign-up: name, email and phone always; the organizer's extra questions as asked. */
-export function normalizeRegistration(input, formFields = []) {
+/**
+ * A sign-up: name, email and phone always; the organizer's extra questions as asked.
+ * `manual`: someone the organizer adds by hand, where only the name is needed.
+ */
+export function normalizeRegistration(input, formFields = [], { manual = false } = {}) {
   const src = input && typeof input === 'object' ? input : {};
   const out = {
     name: text(src.name, 'name', 'Name', 100, { required: true }),
@@ -264,8 +304,8 @@ export function normalizeRegistration(input, formFields = []) {
     phone: phone(src.phone, 'phone', 'Phone'),
     answers: {},
   };
-  if (!out.email) fail('email', 'Add your email.');
-  if (!out.phone) fail('phone', 'Add your phone number.');
+  if (!out.email && !manual) fail('email', 'Add your email.');
+  if (!out.phone && !manual) fail('phone', 'Add your phone number.');
   const answers = src.answers && typeof src.answers === 'object' ? src.answers : {};
   for (const field of formFields) {
     if (field === 'rating') {

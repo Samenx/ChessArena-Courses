@@ -730,6 +730,45 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     assert.equal((await call('PATCH', `/api/chess-events/${eid}/registrations/${bobRow.id}`, { cookie: organizer, body: { paid: true } })).data.paid, true);
     assert.equal((await call('DELETE', `/api/chess-events/${eid}`, { cookie: organizer })).status, 409, 'people are registered: cancel instead');
 
+    // The organizer adds people by hand; only the name is needed, and the limit still holds.
+    const addPerson = body => call('POST', `/api/chess-events/${eid}/registrations`, { cookie: organizer, body });
+    assert.equal((await call('POST', `/api/chess-events/${eid}/registrations`, { cookie: alice, body: { name: 'Mallory' } })).status, 403);
+    const full = await addPerson({ name: 'Walk-in Wafa' });
+    assert.equal(full.status, 409, 'both places are taken');
+    assert.equal(full.data.field, 'state');
+    const queued = await addPerson({ name: 'Walk-in Wafa', phone: '+962 79 000 0001', state: 'waitlisted' });
+    assert.equal(queued.status, 201, JSON.stringify(queued.data));
+    assert.equal(queued.data.state, 'waitlisted');
+    assert.equal(queued.data.manual, true);
+    assert.equal((await addPerson({ name: 'Copy', email: 'BOB@example.test', state: 'waitlisted' })).status, 409, 'same email twice');
+    await call('PATCH', `/api/chess-events/${eid}`, { cookie: organizer, body: { ...event, maxParticipants: 5 } });
+    const placed = await addPerson({ name: 'Rami', answers: { rating: '1720' }, paid: true });
+    assert.equal(placed.data.state, 'confirmed');
+    assert.equal(placed.data.paid, true);
+    assert.equal(placed.data.answers.rating, 1720);
+    const csvAgain = await (await fetch(`${base}/api/chess-events/${eid}/registrations?format=csv`, { headers: { cookie: organizer } })).text();
+    assert.match(csvAgain, /"Rami","","","confirmed","yes"/);
+
+    // Hiding the count: visitors see the phase, not the number; the organizer still sees it.
+    await call('PATCH', `/api/chess-events/${eid}`, { cookie: organizer, body: { ...event, maxParticipants: 5, showRegistered: false, pairing: 'swiss', rounds: 5, roundsNote: 'Two rounds on Friday, three on Saturday.' } });
+    const hidden = await call('GET', `/api/chess-events/${eid}`);
+    assert.equal(hidden.data.confirmed, null);
+    assert.equal(hidden.data.showRegistered, false);
+    assert.equal(hidden.data.rounds, 5);
+    assert.equal(hidden.data.roundsNote, 'Two rounds on Friday, three on Saturday.');
+    assert.equal((await call('GET', '/api/chess-events')).data.events.find(e => e.id === eid).confirmed, null);
+    assert.ok((await call('GET', `/api/chess-events/${eid}`, { cookie: organizer })).data.confirmed >= 3);
+
+    // Joining by contacting the organizer: no sign-up form here, the links show on the page.
+    const contactEvent = { ...event, joinMode: 'contact', maxParticipants: 5, showRegistered: false };
+    assert.equal((await call('PATCH', `/api/chess-events/${eid}`, { cookie: organizer, body: contactEvent })).status, 400, 'a public event needs a way to reach the organizer');
+    assert.equal((await call('PATCH', `/api/chess-events/${eid}`, { cookie: organizer, body: { ...contactEvent, joinContact: { whatsapp: '+962 79 123 4567', instagram: '@ammanchess' } } })).status, 200);
+    const contactPage = await call('GET', `/api/chess-events/${eid}`);
+    assert.equal(contactPage.data.joinMode, 'contact');
+    assert.deepEqual(contactPage.data.joinContact, { whatsapp: '+962 79 123 4567', instagram: 'https://www.instagram.com/ammanchess/' });
+    assert.equal((await join(bob, 'bob')).status, 409, 'no sign-up form in contact mode');
+    assert.equal((await addPerson({ name: 'Messaged on WhatsApp' })).status, 201, 'the organizer still adds people');
+
     // Organizer profile, verification and suspension.
     const me = await call('GET', '/api/organizers/me', { cookie: organizer });
     assert.equal((await call('PUT', '/api/organizers/me', { cookie: organizer, body: { ...me.data, name: 'Integration Club', handle: 'admin' } })).status, 400, 'reserved handle');

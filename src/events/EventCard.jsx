@@ -35,12 +35,14 @@ const LOUD_PHASES = new Set(['few', 'waitlist', 'live', 'closed', 'postponed', '
 export default function EventCard({ event, onOpen, href }) {
   const date = dateBlock(event);
   const left = spotsLeft(event);
-  const max = Number(event.maxParticipants) || 0;
+  // Hidden counts: no "n going" and no places left, only the phase badge.
+  const max = event.showRegistered !== false && event.confirmed != null ? Number(event.maxParticipants) || 0 : 0;
   const muted = event.phase === 'finished' || event.phase === 'cancelled';
   const clock = [event.timeControl && t(TIME_CONTROL_LABEL[event.timeControl]), event.timeControlDetail].filter(Boolean).join(' ');
   const tags = [
     event.rated === 'fide' || event.rated === 'national' ? t(RATED_LABEL[event.rated]) : '',
     clock,
+    Number(event.rounds) ? tn(Number(event.rounds), '{n} round', '{n} rounds') : '',
   ].filter(Boolean);
   const free = !Number(event.price);
   return (

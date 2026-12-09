@@ -8,8 +8,8 @@ import { CURRENCIES } from '../commerce/money.js';
 import { SOCIAL_NETWORKS } from '../branding/site.js';
 import { useAutosave } from '../studio/useAutosave.js';
 import {
-  eventProblem, FIELD_STEP, FORM_FIELDS, FORM_FIELD_LABEL, KINDS, KIND_LABEL, LIMITS, PLATFORMS, PLATFORM_LABEL, RATED, RATED_LABEL,
-  TIME_CONTROLS, TIME_CONTROL_LABEL, youtubeId,
+  eventProblem, FIELD_STEP, FORM_FIELDS, FORM_FIELD_LABEL, KINDS, KIND_LABEL, LIMITS, PAIRINGS, PAIRING_LABEL, PLATFORMS, PLATFORM_LABEL, RATED, RATED_LABEL,
+  ROUND_KINDS, TIME_CONTROLS, TIME_CONTROL_LABEL, youtubeId,
 } from './validate.js';
 import { COMMON_ZONES, isoToZoned, localTimeZone, zonedToIso } from './time.js';
 import { mapEmbedUrl, mapQuery, isShortMapLink } from './maps.js';
@@ -37,6 +37,7 @@ const MODE = { in_person: [MapPin, 'Over the board', 'At a venue'], online: [Mon
 const JOIN = {
   register: ['Register here', 'People sign up on Chess Arena. You see the list, take payments your way, and get a waitlist when full.'],
   external: ['Link to another page', 'A Lichess tournament, Chess.com club, Google Form or your own site.'],
+  contact: ['Contact me', 'People message you on WhatsApp, Facebook or Instagram. You add them to your list yourself.'],
   none: ['No sign-up', 'An open event: people just turn up.'],
 };
 
@@ -54,7 +55,8 @@ function todayStamp() {
 }
 
 const blank = zone => ({
-  title: '', summary: '', kind: 'tournament', timeControl: '', timeControlDetail: '', rated: '', language: document.documentElement.lang === 'ar' ? 'ar' : 'en',
+  title: '', summary: '', kind: 'tournament', timeControl: '', timeControlDetail: '', rated: '', pairing: '', rounds: '', roundsNote: '',
+  joinContact: {}, showRegistered: true, language: document.documentElement.lang === 'ar' ? 'ar' : 'en',
   start: '', end: '', closes: '', timeZone: zone, mode: 'in_person', country: '', city: '', venue: '', address: '', mapUrl: '', mapQuery: '',
   onlinePlatform: '', onlineUrl: '', joinMode: 'register', externalUrl: '', maxParticipants: '', waitlist: true, formFields: [], eligibility: '',
   paid: false, price: '', currency: 'JOD', paymentInfo: '', prizes: [], prizeNote: '', description: '', rules: '', schedule: [], status: 'scheduled',
@@ -67,7 +69,7 @@ function toForm(event) {
   return {
     ...blank(zone), ...event,
     start: isoToZoned(event.startsAt, zone), end: isoToZoned(event.endsAt, zone), closes: isoToZoned(event.registrationClosesAt, zone),
-    maxParticipants: event.maxParticipants ?? '', paid: Number(event.price) > 0, price: Number(event.price) ? String(event.price) : '',
+    maxParticipants: event.maxParticipants ?? '', rounds: event.rounds ?? '', joinContact: event.joinContact || {}, paid: Number(event.price) > 0, price: Number(event.price) ? String(event.price) : '',
     schedule: (event.schedule || []).map(row => ({ ...row, at: isoToZoned(row.at, zone) })),
     socials: event.socials || {}, prizes: event.prizes || [], gallery: event.gallery || [], formFields: event.formFields || [],
   };
@@ -78,6 +80,10 @@ function toPayload(form) {
   const zone = form.timeZone;
   return {
     title: form.title, summary: form.summary, kind: form.kind, timeControl: form.timeControl, timeControlDetail: form.timeControlDetail, rated: form.rated,
+    ...(ROUND_KINDS.has(form.kind)
+      ? { pairing: form.pairing, rounds: form.rounds === '' ? null : Number(form.rounds), roundsNote: form.roundsNote }
+      : { pairing: '', rounds: null, roundsNote: '' }),
+    joinContact: form.joinMode === 'contact' ? form.joinContact : {}, showRegistered: form.showRegistered,
     language: form.language, timeZone: zone, startsAt: zonedToIso(form.start, zone), endsAt: zonedToIso(form.end, zone),
     registrationClosesAt: form.joinMode === 'register' ? zonedToIso(form.closes, zone) : '',
     mode: form.mode, country: form.mode === 'online' ? '' : form.country, city: form.mode === 'online' ? '' : form.city,
@@ -133,6 +139,39 @@ function Rows({ rows, onChange, max, empty, addLabel, render }) {
         </div>
       ))}
       {rows.length < max && <button type="button" className="btn btn-sm" onClick={() => onChange([...rows, {}])}><Plus size={14} /> {addLabel}</button>}
+    </div>
+  );
+}
+
+/**
+ * Who the event is "Organized by": the organizer profile's name, editable right here, so someone who
+ * signed up under their own name can show their club or company instead. It saves to the profile
+ * (shared by all their events) when the field loses focus.
+ */
+function OrganizerName({ organizer, onSaved, onMore }) {
+  const [name, setName] = useState(organizer.name);
+  const [state, setState] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => { setName(organizer.name); }, [organizer.name]);
+  const save = async () => {
+    const next = name.trim();
+    if (next === organizer.name) return;
+    if (next.length < 2) { setError(t('The organizer name needs at least 2 characters.')); return; }
+    setState('saving'); setError('');
+    try {
+      const saved = await api('/api/organizers/me', { method: 'PUT', body: { ...organizer, name: next } });
+      onSaved(saved); setState('saved');
+    } catch (e) { setError(e.message); setState(''); }
+  };
+  return (
+    <div className="ev-organizer-field">
+      <Field label={t('Organizer name')} error={error}
+        hint={state === 'saving' ? t('Saving…') : state === 'saved' ? t('Saved. All your events show this name.') : t('Shown as “Organized by” on your events. Use your club, academy or company name if you organize for one.')}>
+        <input className="input" dir="auto" maxLength={80} value={name} onChange={e => { setName(e.target.value); setState(''); }} onBlur={save}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
+      </Field>
+      <button className="link" type="button" onClick={onMore}>{t('Logo, phone and other contact details')}</button>
+      {organizer.verified && <span className="ev-tag-verified">✓ {t('Verified')}</span>}
     </div>
   );
 }
@@ -280,12 +319,7 @@ export default function EventForm({ slug, go, notify, openEvent, onSlug }) {
           {step === 'basics' && (
             <section>
               <h2>{t('The basics')}</h2>
-              {organizer && (
-                <div className="ev-organizer-line">
-                  <span>{t('Organized by')} <b dir="auto">{organizer.name}</b>{organizer.verified && <span className="ev-tag-verified"> ✓ {t('Verified')}</span>}</span>
-                  <button className="link" type="button" onClick={() => setProfileOpen(true)}>{t('Edit organizer profile')}</button>
-                </div>
-              )}
+              {organizer && <OrganizerName organizer={organizer} onSaved={setOrganizer} onMore={() => setProfileOpen(true)} />}
               <Field label={t('Event name')} error={err('title')} hint={t('For example: Amman Rapid Open 2026')}>
                 <input className="input ev-title-input" dir="auto" maxLength={90} value={form.title} onChange={e => set('title', e.target.value)} autoFocus={!slug} />
               </Field>
@@ -315,6 +349,24 @@ export default function EventForm({ slug, go, notify, openEvent, onSlug }) {
                   </select>
                 </Field>
               </div>
+              {ROUND_KINDS.has(form.kind) && (
+                <fieldset className="ev-fieldset">
+                  <legend>{t('How the rounds are played')}</legend>
+                  <div className="field-row">
+                    <Field label={t('Pairing system')} optional error={err('pairing')}>
+                      <select className="select" value={form.pairing} onChange={e => set('pairing', e.target.value)}>
+                        <option value="">—</option>{PAIRINGS.map(p => <option key={p} value={p}>{t(PAIRING_LABEL[p])}</option>)}
+                      </select>
+                    </Field>
+                    <Field label={t('Number of rounds')} optional error={err('rounds')}>
+                      <input className="input" type="number" min={1} max={99} inputMode="numeric" dir="ltr" value={form.rounds} onChange={e => set('rounds', e.target.value)} />
+                    </Field>
+                  </div>
+                  <Field label={t('Round details')} optional error={err('roundsNote')} hint={t('For example: rounds 1 to 4 on Friday, 5 to 7 on Saturday, 15 minutes between rounds, 30 minutes late and you lose the game.')}>
+                    <textarea className="input" dir="auto" rows={3} maxLength={2000} value={form.roundsNote} onChange={e => set('roundsNote', e.target.value)} />
+                  </Field>
+                </fieldset>
+              )}
             </section>
           )}
 
@@ -418,6 +470,31 @@ export default function EventForm({ slug, go, notify, openEvent, onSlug }) {
                 <Field label={t('Sign-up link')} error={err('externalUrl')} hint={t('Where people sign up: a Lichess tournament, a form, your website.')}>
                   <input className="input" dir="ltr" placeholder="https://lichess.org/tournament/…" value={form.externalUrl} onChange={e => set('externalUrl', e.target.value)} />
                 </Field>
+              )}
+              {form.joinMode === 'contact' && (
+                <fieldset className="ev-fieldset">
+                  <legend>{t('How people reach you')}</legend>
+                  <p className="field-hint">{t('Fill in one or more. Each one becomes a button on the event page.')}</p>
+                  <div className="field-row">
+                    <Field label={t('WhatsApp number')} optional hint={t('With the country code, for example +962 79 123 4567.')}>
+                      <input className="input" type="tel" dir="ltr" maxLength={40} placeholder="+962 7…" value={form.joinContact.whatsapp || ''} onChange={e => set('joinContact', { ...form.joinContact, whatsapp: e.target.value })} />
+                    </Field>
+                    <Field label={t('Facebook page')} optional>
+                      <input className="input" dir="ltr" maxLength={500} placeholder="https://facebook.com/…" value={form.joinContact.facebook || ''} onChange={e => set('joinContact', { ...form.joinContact, facebook: e.target.value })} />
+                    </Field>
+                    <Field label={t('Instagram')} optional>
+                      <input className="input" dir="ltr" maxLength={500} placeholder="https://instagram.com/…" value={form.joinContact.instagram || ''} onChange={e => set('joinContact', { ...form.joinContact, instagram: e.target.value })} />
+                    </Field>
+                  </div>
+                  {err('joinContact') && <span className="field-error">{err('joinContact')}</span>}
+                  <p className="field-hint">{t('When someone confirms, add them in Manage registrations so your list stays in one place.')}</p>
+                </fieldset>
+              )}
+              {(form.joinMode === 'register' || form.joinMode === 'contact') && (
+                <label className="check ev-check">
+                  <input type="checkbox" checked={form.showRegistered} onChange={e => set('showRegistered', e.target.checked)} />
+                  <span><b>{t('Show how many people registered')}</b><small>{form.showRegistered ? t('Visitors see the number and the places left.') : t('Hidden: visitors only see “Few spots left” or “Full”. You still see everyone.')}</small></span>
+                </label>
               )}
               <Field label={t('Who can play')} optional hint={t('For example: under 1600, juniors under 18, women only.')}>
                 <input className="input" dir="auto" maxLength={200} value={form.eligibility} onChange={e => set('eligibility', e.target.value)} />

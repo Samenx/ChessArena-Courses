@@ -1,13 +1,82 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowUp, Copy, Download, PencilLine, Search, UserX } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Copy, Download, PencilLine, Search, UserPlus, UserX } from 'lucide-react';
 import { api, enc } from '../app/api.js';
 import { t, tn } from '../i18n.js';
-import { EmptyState } from '../ui/common.jsx';
+import { Dialog, EmptyState } from '../ui/common.jsx';
 import useConfirm from '../ui/useConfirm.jsx';
 import { FORM_FIELD_LABEL } from './validate.js';
 import { dateRange, money } from './format.js';
 import { PhaseBadge } from './EventCard.jsx';
 import Sticker from './Illustrations.jsx';
+import AnswerFields from './AnswerFields.jsx';
+
+const emptyPerson = () => ({ name: '', phone: '', email: '', answers: {} });
+
+/**
+ * Add someone by hand: a player who signed up by WhatsApp, phone or at the club. Only the name is
+ * needed. The dialog stays open after each person, so a list can be typed in one go.
+ */
+function AddPersonDialog({ event, full, onAdded, onClose, notify }) {
+  const [form, setForm] = useState(emptyPerson);
+  const [place, setPlace] = useState(full && event.waitlist ? 'waitlisted' : 'confirmed');
+  const [paid, setPaid] = useState(false);
+  const [tell, setTell] = useState(true);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [added, setAdded] = useState(0);
+  const set = (key, value) => setForm(f => ({ ...f, [key]: value }));
+  const paidEvent = Number(event.price) > 0;
+  const canEmail = event.reviewStatus === 'approved' && form.email.trim();
+  const submit = async e => {
+    e.preventDefault();
+    setBusy(true); setError(null);
+    try {
+      const row = await api(`/api/chess-events/${enc(event.id)}/registrations`, {
+        method: 'POST', body: { ...form, state: place, paid: place === 'confirmed' && paid, notify: Boolean(canEmail && tell) },
+      });
+      onAdded(row);
+      notify(t('{name} added.', { name: row.name }));
+      setAdded(n => n + 1);
+      setForm(emptyPerson()); setPaid(false);
+      e.target.querySelector('input')?.focus();
+    } catch (err) {
+      setError({ field: err.data?.field, message: err.message });
+    } finally { setBusy(false); }
+  };
+  const fieldError = name => (error?.field === name ? <span className="field-error">{error.message}</span> : null);
+  return (
+    <Dialog title={t('Add a person')} onClose={onClose}
+      footer={<><button className="btn btn-quiet" type="button" onClick={onClose}>{added ? t('Done') : t('Cancel')}</button><button className="btn btn-primary" form="ev-add-person" disabled={busy || !form.name.trim()}><UserPlus size={15} /> {busy ? t('Adding…') : t('Add to the list')}</button></>}>
+      <form id="ev-add-person" className="ev-register" onSubmit={submit}>
+        <p className="field-hint">{t('For people who signed up by WhatsApp, phone or in person. Only the name is needed.')}</p>
+        <label className="field"><span className="field-label">{t('Full name')}</span><input className="input" dir="auto" required maxLength={100} value={form.name} onChange={e => set('name', e.target.value)} />{fieldError('name')}</label>
+        <div className="field-row">
+          <label className="field"><span className="field-label">{t('Phone')} <i>{t('optional')}</i></span><input className="input" type="tel" dir="ltr" maxLength={40} placeholder="+962 7…" value={form.phone} onChange={e => set('phone', e.target.value)} />{fieldError('phone')}</label>
+          <label className="field"><span className="field-label">{t('Email')} <i>{t('optional')}</i></span><input className="input" type="email" dir="ltr" maxLength={254} value={form.email} onChange={e => set('email', e.target.value)} />{fieldError('email')}</label>
+        </div>
+        <AnswerFields fields={event.formFields} answers={form.answers} onAnswer={(key, value) => setForm(f => ({ ...f, answers: { ...f.answers, [key]: value } }))} fieldError={fieldError} />
+        {event.maxParticipants ? (
+          <div className="field">
+            <span className="field-label">{t('Place')}</span>
+            <div className="segmented" role="radiogroup" aria-label={t('Place')}>
+              <button type="button" role="radio" aria-checked={place === 'confirmed'} className={place === 'confirmed' ? 'is-on' : ''} onClick={() => setPlace('confirmed')}>{t('Registered')}</button>
+              <button type="button" role="radio" aria-checked={place === 'waitlisted'} className={place === 'waitlisted' ? 'is-on' : ''} onClick={() => setPlace('waitlisted')}>{t('Waitlist')}</button>
+            </div>
+            {full && place === 'confirmed' && <span className="field-hint">{t('All places are taken: raise the maximum in the event settings first, or add them to the waitlist.')}</span>}
+            {fieldError('state')}
+          </div>
+        ) : null}
+        {paidEvent && place === 'confirmed' && (
+          <label className="check"><input type="checkbox" checked={paid} onChange={e => setPaid(e.target.checked)} /> {t('Already paid the entry fee')}</label>
+        )}
+        {canEmail && (
+          <label className="check"><input type="checkbox" checked={tell} onChange={e => setTell(e.target.checked)} /> {t('Email them a confirmation')}</label>
+        )}
+        {error && !['name', 'email', 'phone', 'state', ...(event.formFields || [])].includes(error.field) && <p className="field-error" role="alert">{error.message}</p>}
+      </form>
+    </Dialog>
+  );
+}
 
 /** The organizer's desk: who is coming, who paid, who arrived, and the waitlist. */
 export default function EventManage({ slug, go, notify, openEvent, openEdit, setTitle }) {
@@ -16,6 +85,7 @@ export default function EventManage({ slug, go, notify, openEvent, openEdit, set
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [show, setShow] = useState('all');
+  const [adding, setAdding] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
   const load = async () => {
     try {
@@ -55,13 +125,17 @@ export default function EventManage({ slug, go, notify, openEvent, openEdit, set
     if (ok) change(row, { state: 'cancelled' }, t('Removed.'));
   };
   const copyEmails = async () => {
-    try { await navigator.clipboard.writeText(confirmed.map(r => r.email).join(', ')); notify(t('Emails copied.')); } catch { notify(t('Could not copy.')); }
+    try { await navigator.clipboard.writeText(confirmed.map(r => r.email).filter(Boolean).join(', ')); notify(t('Emails copied.')); } catch { notify(t('Could not copy.')); }
   };
   const extra = event.formFields || [];
 
   return (
     <div className="page ev-manage">
       {confirmDialog}
+      {adding && (
+        <AddPersonDialog event={event} notify={notify} full={Boolean(event.maxParticipants) && confirmed.length >= event.maxParticipants}
+          onClose={() => setAdding(false)} onAdded={row => setRows(list => [...list, row])} />
+      )}
       <header className="ev-form-head">
         <button className="link-quiet" onClick={() => openEvent(event.slug)}><ArrowLeft size={14} className="flip-rtl" /> {t('Back to the event')}</button>
         <h1 dir="auto">{event.title}</h1>
@@ -85,13 +159,17 @@ export default function EventManage({ slug, go, notify, openEvent, openEdit, set
         </div>
         <label className="ev-search"><Search size={15} aria-hidden="true" /><input className="input" type="search" placeholder={t('Search names, emails, phones')} aria-label={t('Search registrations')} value={query} onChange={e => setQuery(e.target.value)} /></label>
         <span className="ev-manage-tools">
+          <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}><UserPlus size={14} /> {t('Add a person')}</button>
           <button className="btn btn-sm btn-quiet" onClick={copyEmails} disabled={!confirmed.length}><Copy size={14} /> {t('Copy emails')}</button>
           <a className="btn btn-sm" href={`/api/chess-events/${enc(event.id)}/registrations?format=csv`} download><Download size={14} /> {t('Export CSV')}</a>
         </span>
       </div>
 
       {active.length === 0 ? (
-        <EmptyState glyph={<Sticker name="register" size={96} play="loop" />} title={t('No registrations yet')}>{t('Share the event page: people who register show up here.')}</EmptyState>
+        <EmptyState glyph={<Sticker name="register" size={96} play="loop" />} title={t('No registrations yet')}
+          action={<button className="btn btn-primary" onClick={() => setAdding(true)}><UserPlus size={15} /> {t('Add a person')}</button>}>
+          {event.joinMode === 'register' ? t('Share the event page: people who register show up here. You can also add people yourself.') : t('Add the people who contact you, so your list stays in one place.')}
+        </EmptyState>
       ) : (
         <div className="ev-table-wrap">
           <table className="ev-table">
@@ -106,8 +184,8 @@ export default function EventManage({ slug, go, notify, openEvent, openEdit, set
               {shown.map(row => (
                 <tr key={row.id} className={row.state === 'waitlisted' ? 'is-waiting' : ''}>
                   <td className="muted">{row.state === 'waitlisted' ? <span className="ev-review is-pending">{t('Waiting #{n}', { n: waiting.indexOf(row) + 1 })}</span> : confirmed.indexOf(row) + 1}</td>
-                  <td><b dir="auto">{row.name}</b><small className="muted">{new Date(row.createdAt).toLocaleDateString(document.documentElement.lang || 'en', { day: 'numeric', month: 'short' })}</small></td>
-                  <td dir="ltr"><a href={`mailto:${row.email}`}>{row.email}</a><small><a href={`tel:${row.phone.replace(/[^\d+]/g, '')}`}>{row.phone}</a></small></td>
+                  <td><b dir="auto">{row.name}</b><small className="muted">{new Date(row.createdAt).toLocaleDateString(document.documentElement.lang || 'en', { day: 'numeric', month: 'short' })}{row.manual ? ` · ${t('added by you')}` : ''}</small></td>
+                  <td dir="ltr">{row.email && <a href={`mailto:${row.email}`}>{row.email}</a>}{row.phone && <small><a href={`tel:${row.phone.replace(/[^\d+]/g, '')}`}>{row.phone}</a></small>}{!row.email && !row.phone && <span className="muted">—</span>}</td>
                   {extra.map(f => <td key={f} dir="auto" data-label={t(FORM_FIELD_LABEL[f])} className={row.answers?.[f] ? '' : 'is-blank'}>{row.answers?.[f] ?? ''}</td>)}
                   {paidEvent && <td className="ev-cell-check" data-label={t('Paid')}><input type="checkbox" aria-label={t('Paid')} disabled={row.state !== 'confirmed'} checked={row.paid} onChange={e => change(row, { paid: e.target.checked })} /></td>}
                   <td className="ev-cell-check" data-label={t('Arrived')}><input type="checkbox" aria-label={t('Arrived')} disabled={row.state !== 'confirmed'} checked={row.checkedIn} onChange={e => change(row, { checkedIn: e.target.checked })} /></td>

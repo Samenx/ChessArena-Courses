@@ -18,7 +18,8 @@ import { materialKey, moveFacts, positionContext, posKey, structKey } from './ch
 import { replayGame } from './pgn.js';
 import { cachedAnalyse, evaluateCandidates, hashBytes } from './candidates.js';
 import { HistoryIndex } from './history.js';
-import { calibrateTemperature, choiceProbs, features, guardLimits, qualify, train, weightsByName } from './model.js';
+import { calibrateTemperature, choiceProbs, features, guardLimits, qualify, severityOf, train, weightsByName } from './model.js';
+import { personalKinds } from './humanize.js';
 import { buildProfile } from './profile.js';
 import { obviousIndex, personalObviousMiss, ratingsFromGames, strengthFor } from './strength.js';
 
@@ -30,16 +31,17 @@ export const BUILD_DEFAULTS = Object.freeze({ depth: 12, quickDepth: 10, decided
 
 /**
  * What each kind of bot does. Fast: 50 games, every position, with the shortcuts, at a lower depth.
- * In-depth: 200 games, a sample of the train positions. Master: up to 2,000 games, every position at full depth.
+ * In-depth: 200 games, a sample of the train positions, deeper. Master: up to 2,000 games, the newest 200 in full at the greatest depth.
  * Fast's depths (7, then 9 near a threshold) build about 3× faster than 10/12 and imitate the player as
  * well, measured on held-out games of a casual and a top player; depth 6 starts to lose the strong player.
  * A tier's `settings` also set the depth the bot searches at when it plays.
  */
 export const TIERS = Object.freeze({
   fast: { sample: null, adaptive: true, decided: true, settings: { quickDepth: 7, depth: 9, decidedDepth: 5 } },
-  deep: { sample: { train: 1500, test: 600 }, adaptive: true, decided: true },
-  // Master: the newest 200 games in full; older games give openings (no engine) and a quick tactical check
-  master: { sample: null, adaptive: true, decided: false, core: 200, light: { depth: 7, multipv: 2, maxPly: 80 } },
+  // In-depth: a deeper look than Fast (12, then 14 near a threshold), so its moves are judged as a strong engine sees them
+  deep: { sample: { train: 1500, test: 600 }, adaptive: true, decided: true, settings: { quickDepth: 12, depth: 14 } },
+  // Master: the newest 200 games in full and deepest (13, then 16); older games give openings (no engine) and a tactical check
+  master: { sample: null, adaptive: true, decided: false, core: 200, settings: { quickDepth: 13, depth: 16 }, light: { depth: 9, multipv: 2, maxPly: 80 } },
 });
 /** Opening theory: a named opening position in the first moves needs no engine (the move still counts). */
 export const BOOK_MAX_PLY = 30;
@@ -370,6 +372,8 @@ export async function runBuild({ games, engines, tier = 'deep', book = null, sto
   // Strength: never below the player's rating; their own obvious-move miss rate when it is lower.
   const ratings = ratingsFromGames(games);
   const obviousMiss = { all: personalObviousMiss(trainRows) };
+  // how often the player plays the best move, a good one, an inaccuracy, a mistake or a blunder (all their analysed games)
+  const kinds = personalKinds(designRows(analysed, index, { leaveOut: false }).map(r => ({ phase: r.d.phase, severity: severityOf(r.cands[r.y]) })));
   for (const [cls, rows] of Object.entries(byClass)) { const rate = personalObviousMiss(rows); if (rate !== null) obviousMiss[cls] = rate; }
   const strengthOf = d => strengthFor(ratings, d.timeClass, obviousMiss[d.timeClass] ?? obviousMiss.all);
   const temperatures = { all: calibrateTemperature(fit.weights, trainRows, guard, strengthOf) };
@@ -383,7 +387,7 @@ export async function runBuild({ games, engines, tier = 'deep', book = null, sto
   validation.trainDecisions = trainRows.length;
 
   const profile = buildProfile({ games, decisions: analysed, gameById });
-  const model = { weights: weightsByName(fit.weights), temperatures, guard, strength: { ratings, obviousMiss }, depth: cfg.depth, multipv: cfg.multipv, analysis: plan.adaptive ? `adaptive-${cfg.quickDepth}/${cfg.depth}` : `full-${cfg.depth}`, tier, trainLogLoss: fit.logLoss, timeClasses: Object.keys(byClass).sort((a, b) => byClass[b].length - byClass[a].length), version: 3 };
+  const model = { weights: weightsByName(fit.weights), temperatures, guard, strength: { ratings, obviousMiss, ...(kinds ? { kinds } : {}) }, depth: cfg.depth, multipv: cfg.multipv, analysis: plan.adaptive ? `adaptive-${cfg.quickDepth}/${cfg.depth}` : `full-${cfg.depth}`, tier, trainLogLoss: fit.logLoss, timeClasses: Object.keys(byClass).sort((a, b) => byClass[b].length - byClass[a].length), version: 3 };
 
   // What live play needs from each decision (the server stores these; full candidate lists stay here)
   const rows = analysed.map(d => {

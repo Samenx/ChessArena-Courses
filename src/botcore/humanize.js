@@ -71,3 +71,44 @@ export function naturalness(move, { moveNumber, own = [] }) {
   return score;
 }
 
+
+/** The kind (index into KINDS) of a move that gives away `severity` points. */
+export const kindOf = severity => Math.max(0, BANDS.findIndex(([lo, hi]) => severity <= hi && (lo === 0 || severity > lo)));
+
+/** Fewest decisions before a player's own mix of move kinds is trusted (overall, per game stage). */
+export const MIN_KIND_DECISIONS = 100, MIN_PHASE_DECISIONS = 60;
+
+/**
+ * The player's own mix of move kinds, from their analysed moves: { all, opening?, middlegame?, endgame? },
+ * each five shares (best … blunder), or null with too few moves. `rows` are { phase, severity }.
+ */
+export function personalKinds(rows) {
+  const mix = list => {
+    const counts = [0, 0, 0, 0, 0];
+    for (const r of list) counts[kindOf(r.severity)] += 1;
+    return counts.map(n => Math.round((n / list.length) * 10000) / 10000);
+  };
+  if (rows.length < MIN_KIND_DECISIONS) return null;
+  const out = { all: mix(rows) };
+  for (const phase of ['opening', 'middlegame', 'endgame']) {
+    const list = rows.filter(r => r.phase === phase);
+    if (list.length >= MIN_PHASE_DECISIONS) out[phase] = mix(list);
+  }
+  return out;
+}
+
+/**
+ * The chances the bot plays each kind of move: the player's own mix, but never more errors
+ * (inaccuracies, mistakes, blunders together) than players of their rating make. A quick analysis
+ * can call a sound move an error; the player is never imitated as weaker than their rating.
+ */
+export function blendKinds(personal, table) {
+  if (!personal) return table;
+  const errors = k => k[2] + k[3] + k[4];
+  const e = Math.min(errors(personal), errors(table));
+  const pe = errors(personal), pg = personal[0] + personal[1];
+  const share = (k, i, total) => (total > 0 ? k[i] / total : null);
+  const out = [0, 1].map(i => (1 - e) * (share(personal, i, pg) ?? share(table, i, table[0] + table[1]) ?? (i ? 0 : 1)));
+  for (const i of [2, 3, 4]) out.push(e * (share(personal, i, pe) ?? share(table, i, errors(table)) ?? 0));
+  return out;
+}

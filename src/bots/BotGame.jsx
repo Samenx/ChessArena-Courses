@@ -209,7 +209,7 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
     const started = Date.now();
     (async () => {
       const brain = await brainFor(bot.id);
-      const reply = await chooseMove({ engines: playEngines(), version: { model: brain.model, ratings: brain.ratings }, history: brain.index, moves: game.moves, timeClass: game.timeClass });
+      const reply = await chooseMove({ engines: playEngines(), version: { model: brain.model, ratings: brain.ratings }, history: brain.index, moves: game.moves, timeClass: game.timeClass, openings: game.moves.length < 30 ? await loadOpenings().catch(() => null) : null });
       if (!reply) return;
       const botSide = game.userColor === 'w' ? 'black' : 'white';
       const remaining = game.clock ? liveClock(game.clock, game.userColor === 'w' ? 'b' : 'w', Date.now() + skew)[botSide] : null;

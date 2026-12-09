@@ -40,12 +40,20 @@ export const winPct = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * clampCp(c
  */
 export function qualify(candidates) {
   const best = Math.max(...candidates.map(c => c.cp));
-  return candidates.map(c => ({
-    ...c,
-    loss: Math.max(0, Math.min(1000, clampCp(best) - clampCp(c.cp))),
-    winDrop: Math.max(0, winPct(best) - winPct(c.cp)),
-  }));
+  return candidates.map(c => {
+    const q = { ...c, loss: Math.max(0, Math.min(1000, clampCp(best) - clampCp(c.cp))), winDrop: Math.max(0, winPct(best) - winPct(c.cp)) };
+    q.severity = severityOf(q);
+    return q;
+  });
 }
+
+/**
+ * How bad a move is for a person, in win-chance points as if the position were level. Win chance
+ * alone says that leaving a piece hanging costs nothing when one side is already far ahead (99% →
+ * 98%); a player still recaptures. Near equality the two agree: 100 centipawns ≈ 9 points.
+ */
+export const SEVERITY_CP = 11;
+export const severityOf = c => c.severity ?? Math.max(c.winDrop ?? 0, (c.loss ?? 0) / SEVERITY_CP);
 
 const has = (facts, ...names) => names.some(n => facts.motifs?.includes(n));
 
@@ -168,7 +176,7 @@ export function guardLimits(rows) {
  */
 export function choiceProbs(weights, xs, cands, temperature = 1, limit = 40, strength = null) {
   const cap = strength ? Math.min(limit, strength.maxDrop) : limit;
-  const allowed = cands.map(c => !((c.cp <= MATE_LOSS || c.winDrop > cap) && !((c.hist?.exact || 0) >= 2)));
+  const allowed = cands.map(c => !((c.cp <= MATE_LOSS || severityOf(c) > cap) && !((c.hist?.exact || 0) >= 2)));
   if (!allowed.some(Boolean)) allowed[cands.reduce((bi, c, i) => (c.cp > cands[bi].cp ? i : bi), 0)] = true;
   const raw = probabilities(weights, xs, temperature).map((p, i) => (allowed[i] ? p : 0));
   let z = raw.reduce((a, b) => a + b, 0);

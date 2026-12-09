@@ -4,7 +4,7 @@
  * worst moves are smaller than a beginner's. These limits sit on top of the player's personal
  * model; repeated habits in the exact position (their traps) stay allowed.
  */
-import { winPct } from './model.js';
+import { severityOf } from './model.js';
 
 /** [rating, largest win-chance drop allowed (percentage points), chance of missing an obvious move]. */
 const TABLE = [
@@ -53,25 +53,43 @@ export function strengthFor(ratings, timeClass, personalMiss = null) {
 }
 
 /**
- * Index of the move any player of a decent level would find, or -1. It must be the best evaluated
- * move, and either mate in one, or a capture / recapture / check / promotion that every other move
- * falls 20+ points of win chance behind, or the only move that keeps the position (others 35+ behind).
+ * The moves any player of a decent level would find, or [] when the position has none. The obvious
+ * moves are the one to three sound ones (within 5 points of the best) when every other move is far
+ * worse: 20+ points behind with something forcing among them (a capture, a recapture, a check, a
+ * promotion: two ways to take back are both obvious), or 35+ behind whatever they are (the only move
+ * that saves the position). Mate in one is always obvious. Points are severity (see model.js), so a
+ * hanging piece is as obvious when far ahead as in a level game.
  */
-export function obviousIndex(cands) {
-  if (!cands?.length) return -1;
+export function obviousSet(cands) {
+  if (!cands?.length) return [];
   let best = 0;
   for (let i = 1; i < cands.length; i++) if (cands[i].cp > cands[best].cp) best = i;
-  const top = cands[best];
-  if (String(top.san || '').endsWith('#')) return best;
-  if (cands.length < 2) return -1;
-  const bestPct = winPct(top.cp);
-  const gap = Math.min(...cands.filter((_, i) => i !== best).map(c => bestPct - winPct(c.cp)));
-  if (gap < 5) return -1;
-  const f = top.facts || {};
-  const forcing = Boolean(f.capture || f.recapture || f.check || f.promotion || String(top.san || '').includes('+'));
-  if (gap >= 35) return best;
-  if (gap >= 20 && forcing) return best;
-  return -1;
+  if (String(cands[best].san || '').endsWith('#')) return [best];
+  if (cands.length < 2) return [];
+  const sev = cands.map(c => relative(c, cands[best]));
+  const sound = sev.map((x, i) => (x <= 5 ? i : -1)).filter(i => i >= 0);
+  if (sound.length > 3 || sound.length === cands.length) return [];
+  const gap = Math.min(...sev.filter((x, i) => !sound.includes(i)));
+  if (gap >= 35) return sound;
+  const forcing = i => { const f = cands[i].facts || {}; return Boolean(f.capture || f.recapture || f.check || f.promotion || String(cands[i].san || '').includes('+')); };
+  if (gap >= 20 && sound.some(forcing)) return sound;
+  return [];
+}
+
+/** Severity of `c` against `best` (both scored for the mover), from their evaluations. */
+function relative(c, best) {
+  if (c === best) return 0;
+  const cp = x => Math.max(-1500, Math.min(1500, x));
+  const loss = Math.max(0, cp(best.cp) - cp(c.cp));
+  const win = x => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp(x))) - 1);
+  return severityOf({ winDrop: Math.max(0, win(best.cp) - win(c.cp)), loss: Math.min(1000, loss) });
+}
+
+/** The best of the obvious moves, or -1 (see obviousSet). */
+export function obviousIndex(cands) {
+  const set = obviousSet(cands);
+  if (!set.length) return -1;
+  return set.reduce((b, i) => (cands[i].cp > cands[b].cp ? i : b), set[0]);
 }
 
 /** Share of positions with an obvious move where the player did not play it, or null with too few. */

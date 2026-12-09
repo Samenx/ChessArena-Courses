@@ -12,7 +12,7 @@
  * - no move loses more than the rating's limit (an 800 player drops a piece, not the queen).
  */
 import { Chess } from 'chess.js';
-import { winPct } from '../botcore/model.js';
+import { qualify, severityOf } from '../botcore/model.js';
 import { BANDS, KINDS, naturalness, profileFor, roll } from '../botcore/humanize.js';
 
 const keyOf = fen => fen.split(' ').slice(0, 4).join(' ');
@@ -49,9 +49,11 @@ export function pickAtStrength(lines, rating, random = Math.random, context = {}
   const usable = (lines || []).filter(l => l?.move);
   if (usable.length <= 1) return usable[0] || null;
   const { kinds, maxDrop, obviousMiss } = profileFor(rating);
-  const best = winPct(usable[0].cp);
+  // How bad each move is, as if the position were level: a hanging piece is a hanging piece even when far ahead.
+  const [q0, ...rest] = qualify(usable.map(l => ({ cp: l.cp })));
+  const quality = [q0, ...rest];
   // Without the position every move counts as visible: the engine's ranking alone decides.
-  let scored = usable.map((l, rank) => ({ line: l, rank, drop: Math.max(0, best - winPct(l.cp)), natural: 1, theory: false, visible: !context.fen }));
+  let scored = usable.map((l, rank) => ({ line: l, rank, drop: severityOf(quality[rank]), natural: 1, theory: false, visible: !context.fen }));
 
   // What each move looks like on the board, when we know the position.
   if (context.fen) {

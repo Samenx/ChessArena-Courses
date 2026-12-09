@@ -100,6 +100,7 @@ test('Fast bots search shallower than In-depth and Master bots', async () => {
   assert.ok(TIERS.fast.settings.quickDepth < BUILD_DEFAULTS.quickDepth);
   assert.ok(TIERS.fast.settings.depth < BUILD_DEFAULTS.depth);
   assert.ok(TIERS.fast.settings.depth >= 6, 'the server refuses a model below depth 6');
-  assert.equal(TIERS.deep.settings, undefined, 'In-depth keeps the full depth');
-  assert.equal(TIERS.master.settings, undefined, 'Master keeps the full depth');
+  assert.ok(TIERS.deep.settings.depth > BUILD_DEFAULTS.depth, 'In-depth looks deeper than the defaults');
+  assert.ok(TIERS.master.settings.depth > TIERS.deep.settings.depth, 'Master looks deepest');
+  assert.ok(TIERS.master.settings.depth <= 22, 'the server refuses a model above depth 22');
 });

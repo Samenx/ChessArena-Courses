@@ -201,7 +201,7 @@ test('position keys ignore move counters', () => {
 });
 
 // ---- strength by rating
-import { obviousIndex, personalObviousMiss, ratingFor, ratingLimits, ratingsFromGames, strengthFor } from './strength.js';
+import { obviousIndex, obviousSet, personalObviousMiss, ratingFor, ratingLimits, ratingsFromGames, strengthFor } from './strength.js';
 
 const cand = (san, cp, facts = {}, exact = 0) => ({ uci: san, san, cp, facts, hist: { exact } });
 const withDrops = cands => qualify(cands);
@@ -214,8 +214,14 @@ test('obvious moves: mate in one, free material, the only saving move; not when 
   // saving an attacked queen is a quiet move, so it needs the larger gap
   assert.equal(obviousIndex(withDrops([cand('Qd2', 20), cand('Nf3', -880), cand('a3', -900)])), 0);
   assert.equal(obviousIndex(withDrops([cand('Qd2', 20), cand('Nf3', -250)])), -1);
-  // two good moves: nothing is obvious
-  assert.equal(obviousIndex(withDrops([cand('Bxd8', 900, { capture: true }), cand('Rxd8', 880, { capture: true }), cand('a3', 0)])), -1);
+  // two ways to take a free queen: both obvious, the better one first
+  assert.deepEqual(obviousSet(withDrops([cand('Bxd8', 900, { capture: true }), cand('Rxd8', 880, { capture: true }), cand('a3', 0)])), [0, 1]);
+  // two good quiet moves and nothing forcing: nothing is obvious
+  assert.equal(obviousIndex(withDrops([cand('Nf3', 30), cand('d4', 25), cand('a3', -200)])), -1);
+  // far ahead, a recapture is still obvious: not taking back gives up a piece
+  const ahead = withDrops([cand('Nxd5', 1300, { capture: true, recapture: true }), cand('Bxd5', 1290, { capture: true, recapture: true }), cand('h3', 1000), cand('a3', 990)]);
+  assert.ok(ahead[2].winDrop < 5, 'win chance hardly moves');
+  assert.deepEqual(obviousSet(ahead), [0, 1]);
 });
 
 test('rating limits tighten as rating rises and fall back sensibly', () => {
@@ -329,4 +335,48 @@ test('opening: a free piece in a new position comes before the setup', () => {
   const history = new HistoryIndex([{ gameId: 'g1', ply: 4, posKey: 'x w KQkq -', structKey: 's', materialKey: 'm', uci: 'c1f4', cpLoss: 0 }]);
   const cands = withDrops([cand('Bxd8', 900, { capture: true }), cand('c1f4', 0), cand('e4', -10)]);
   assert.equal(openingIndex({ candidates: cands, history, fen: START, moves: ['d2d4', 'g8f6'], random: () => 0.3 }), -1);
+});
+
+import { humanIndex, theoryIndex } from './select.js';
+import { blendKinds, kindOf, personalKinds, profileFor } from './humanize.js';
+
+test('far ahead, the bot still takes back: a hanging piece is not a "best" move', () => {
+  // +13 and the opponent just took a knight on d5: recapturing keeps +13, anything else drops to +10
+  const fen = 'r1bqkbnr/pppp1ppp/8/3n4/8/2N5/PPPP1PPP/R1BQKBNR w KQkq - 0 5';
+  const cands = withDrops([cand('c3d5', 1300, { capture: true, recapture: true }), cand('h2h3', 1000), cand('a2a3', 990), cand('g2g3', 995)]);
+  const random = counter();
+  for (let rating of [800, 1500, 2200]) {
+    let took = 0;
+    for (let i = 0; i < 400; i++) if (humanIndex({ candidates: cands, probs: [0.25, 0.25, 0.25, 0.25], raw: null, rating, fen, random }) === 0) took++;
+    assert.ok(took / 400 > 0.9, `${rating}: took back ${took}/400`);
+  }
+});
+
+test('the player’s own mix of moves, never more errors than their rating', () => {
+  assert.equal(kindOf(0), 0); assert.equal(kindOf(1.5), 0); assert.equal(kindOf(3), 1); assert.equal(kindOf(10), 2); assert.equal(kindOf(20), 3); assert.equal(kindOf(40), 4);
+  const rows = [...Array(70).fill({ phase: 'middlegame', severity: 0 }), ...Array(20).fill({ phase: 'middlegame', severity: 3 }), ...Array(10).fill({ phase: 'opening', severity: 10 })];
+  const mine = personalKinds(rows);
+  assert.deepEqual(mine.all, [0.7, 0.2, 0.1, 0, 0]);
+  assert.ok(mine.middlegame && !mine.opening, 'a stage needs enough moves of its own');
+  assert.equal(personalKinds(rows.slice(0, 50)), null);
+  const table = profileFor(1500).kinds;
+  // a cleaner player than the table: their own mix
+  const clean = blendKinds(mine.all, table);
+  assert.ok(Math.abs(clean[2] - 0.1) < 1e-9 && Math.abs(clean.reduce((a, b) => a + b) - 1) < 1e-9);
+  // a player measured as error-prone: no more errors than the rating's
+  const messy = blendKinds([0.2, 0.2, 0.3, 0.2, 0.1], table);
+  assert.ok(Math.abs(messy[2] + messy[3] + messy[4] - (table[2] + table[3] + table[4])) < 1e-9);
+  assert.equal(blendKinds(null, table), table);
+});
+
+test('out of the player’s lines, the opening follows known theory', () => {
+  const fen = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+  const after = (uci) => { const c = new Chess(fen); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4) }); return posKey(c.fen()); };
+  const openings = { [after('g1f3')]: "King's Knight Opening" };
+  const cands = withDrops([cand('d2d4', 40), cand('g1f3', 35), cand('a2a3', 0)]);
+  assert.equal(cands[theoryIndex({ candidates: cands, fen, openings, random: () => 0.1 })].uci, 'g1f3');
+  assert.equal(theoryIndex({ candidates: cands, fen, openings: null, random: () => 0.1 }), -1);
+  // unsound theory is not played
+  const bad = withDrops([cand('d2d4', 300), cand('g1f3', 0)]);
+  assert.equal(theoryIndex({ candidates: bad, fen, openings, random: () => 0.1 }), -1);
 });

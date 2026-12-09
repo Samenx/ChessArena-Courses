@@ -41,3 +41,15 @@ test('build time estimates', () => {
   assert.ok(estimateMinutes('master', { engines: 7 }) <= 8, 'Master on a laptop: about 7 minutes');
   assert.ok(estimateMinutes('master', { engines: 4, mobile: true }) <= 32, 'Master on a phone: about half an hour');
 });
+
+import { decisionsProblem } from './analysis.js';
+
+test('positions from long games are valid: classical and daily clocks run past 17 minutes', () => {
+  const d = clockMs => ({ gameId: 'g1', ply: 0, fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', posKey: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -', structKey: 's', materialKey: 'm', uci: 'e2e4', san: 'e4', phase: 'opening', split: 'train', timeClass: 'daily', clockMs, context: {}, tags: [] });
+  const ids = new Set(['g1']);
+  assert.equal(decisionsProblem([d(1_800_000)], ids), null, 'a 30-minute rapid clock');
+  assert.equal(decisionsProblem([d(259_200_000)], ids), null, 'a 3-day daily clock');
+  assert.equal(decisionsProblem([d(null)], ids), null);
+  assert.equal(decisionsProblem([d(-5)], ids), 'A position is not valid.');
+  assert.equal(decisionsProblem([d(1.5)], ids), 'A position is not valid.');
+});

@@ -80,6 +80,8 @@ const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const finite = v => typeof v === 'number' && Number.isFinite(v);
 const text = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
 const optionalInt = v => v === null || v === undefined || (Number.isInteger(v) && Math.abs(v) <= 1e6);
+/** A clock reading: classical and daily games run to days (a daily move may take 14), within the INT column. */
+const optionalClock = v => v === null || v === undefined || (Number.isInteger(v) && v >= 0 && v <= 2e9);
 
 /** Checks analysed positions sent by a browser (all at once, or one part of them). */
 export function decisionsProblem(decisions, gameIds, max = 80000) {
@@ -90,7 +92,7 @@ export function decisionsProblem(decisions, gameIds, max = 80000) {
     if (!text(d.fen, 100) || !text(d.posKey, 120) || !text(d.structKey, 200) || !text(d.materialKey, 60)) return 'A position is not valid.';
     if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(d.uci) || !text(d.san, 12)) return 'A move is not valid.';
     if (!['opening', 'middlegame', 'endgame'].includes(d.phase) || !['train', 'test'].includes(d.split) || !text(d.timeClass, 20)) return 'A position is not valid.';
-    if (!optionalInt(d.clockMs) || !optionalInt(d.playedEval) || !optionalInt(d.bestEval) || !optionalInt(d.cpLoss)) return 'A position is not valid.';
+    if (!optionalClock(d.clockMs) || !optionalInt(d.playedEval) || !optionalInt(d.bestEval) || !optionalInt(d.cpLoss)) return 'A position is not valid.';
     if (!isObject(d.context) || !Array.isArray(d.tags) || d.tags.length > 40 || !d.tags.every(t => text(t, 60))) return 'A position is not valid.';
   }
   return null;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clientIp, createLimiter, ruleFor } from './security.js';
+import { clientIp, createLimiter, ruleFor, SECURITY_HEADERS } from './security.js';
 
 test('limiter blocks after the limit and resets after the window', () => {
   let time = 0;
@@ -96,4 +96,8 @@ test('other names of the site redirect to APP_URL; probes and form posts do not'
   assert.equal(canonicalRedirect(req('chessarena-courses.azurewebsites.net', '/api/live'), env), null, 'health probe');
   assert.equal(canonicalRedirect(req('www.chessarenas.games', '/api/auth/signin', 'POST'), env), null, 'posts are not redirected');
   assert.equal(canonicalRedirect(req('localhost:3001'), { APP_URL: 'https://chessarenas.games' }), null, 'never outside production');
+});
+
+test('the site may ask for payment itself (Google Play in the Android app), frames may not', () => {
+  assert.match(SECURITY_HEADERS['Permissions-Policy'], /payment=\(self\)/);
 });

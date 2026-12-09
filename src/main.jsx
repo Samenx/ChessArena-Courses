@@ -13,3 +13,8 @@ import './styles/openingbot.css';
 import './styles/events.css';
 
 createRoot(document.getElementById('root')).render(<App />);
+
+// Installable app and offline opening: only for the built site, so development is never cached.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}

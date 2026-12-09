@@ -13,7 +13,7 @@ import { courseCompletionPercent, completedLessonIds, recordExerciseCompletion, 
 import { Account, Auth, BookCard, Cart, Catalog, Home, Library, Product } from '../store/pages.jsx';
 import GetStarted from '../store/GetStarted.jsx';
 import Pricing from '../store/Pricing.jsx';
-import { HelpPage, RecoverPage, ReportDialog, ResetPage } from '../store/support.jsx';
+import { DeleteAccountPage, HelpPage, RecoverPage, ReportDialog, ResetPage } from '../store/support.jsx';
 // Large areas load on first visit, so the store and home page stay light.
 const LessonReader = lazy(() => import('../reader/LessonReader.jsx'));
 const Studio = lazy(() => import('../studio/Studio.jsx'));
@@ -34,6 +34,7 @@ import { celebrate } from '../ui/celebrate.js';
 import { Dialog, EmptyState } from '../ui/common.jsx';
 import { editionFor, localizeBooks } from '../courses/editions.js';
 import { DEFAULT_CURRENCY, formatMoney, setCurrency } from '../commerce/money.js';
+import { buyWithPlay, coursePlayOffer, playPriceLabel, restorePlayPurchases, startPlayBilling, usePlay } from '../commerce/playBilling.js';
 import { pageKeyFor, pageSections } from '../branding/pages.js';
 import HomeSections from '../store/HomeSections.jsx';
 import { parsePath, pathFor, titleFor } from './routes.js';
@@ -131,6 +132,7 @@ export default function App() {
   const [authBusy, setAuthBusy] = useState(false);
 
   const notify = useCallback(message => setToast(message), []);
+  const play = usePlay();
   const book = books.find(b => b.id === activeId) || null;
   const canAuthor = user?.role === 'admin';
   const setPrefs = next => { setPrefsState(next); writeStore('chessarena-prefs', JSON.stringify(next)); };
@@ -315,8 +317,8 @@ export default function App() {
   const unlockFor = b => {
     const price = Number(b.price) || 0;
     return {
-      unlockLabel: price ? (cart.includes(b.id) ? t('Go to your cart') : `${t('Add the course to my cart')} — ${formatMoney(price)}`) : t('Add the full course to my library — free'),
-      onUnlock: async () => { if (price && cart.includes(b.id)) { go('cart'); return; } const ok = await addToLibrary(b); if (ok && price > 0) go('cart'); },
+      unlockLabel: price ? buyLabel(b) : t('Add the full course to my library — free'),
+      onUnlock: async () => { if (price) { await buyCourse(b); return; } await addToLibrary(b); },
     };
   };
 
@@ -389,7 +391,38 @@ export default function App() {
     try { await api(`/api/notes/${enc(id)}`, { method: 'DELETE' }); setNotes(old => ({ ...old, [bookId]: (old[bookId] || []).filter(item => item.id !== id) })); } catch (e) { notify(e.message); }
   };
 
+  // ---- Google Play (only inside the Android app) ----
+  useEffect(() => { startPlayBilling(); }, []);
+  useEffect(() => {
+    // a purchase paid for but never confirmed (the app closed mid-way) is granted on the next open
+    if (!user || !play.inApp || !play.enabled) return;
+    restorePlayPurchases().then(n => { if (n) refreshBooks().catch(() => {}); }).catch(() => {});
+  }, [user?.id, play.inApp, play.enabled, refreshBooks]);
+
   // ---- commerce ----
+  /**
+   * Buying a paid course. On the website it goes into the cart (paid on WhatsApp); in the Android app
+   * Google Play's rules apply, so it is bought on the spot through Google Play.
+   */
+  const buyCourse = async b => {
+    if (!play.inApp) { if (cart.includes(b.id)) { go('cart'); return; } const ok = await addToLibrary(b); if (ok) go('cart'); return; }
+    if (!user) { setReturnAfterAuth('product'); navigate('signin'); notify(t('Sign in to buy this course.')); return; }
+    const offer = coursePlayOffer(b.id, play);
+    if (!offer) { notify(t('This course is not sold in the app.')); return; }
+    try {
+      await buyWithPlay(offer);
+      await refreshBooks();
+      track('purchase', { bookId: b.id });
+      celebrate();
+      notify(t('The course is yours. Enjoy!'));
+    } catch (e) { if (!e.cancelled) notify(e.message); }
+  };
+  /** What the buy buttons say: the price, in Google Play's currency inside the app. */
+  const buyLabel = b => {
+    if (!play.inApp) return cart.includes(b.id) ? t('Go to your cart') : `${t('Add the course to my cart')} — ${formatMoney(Number(b.price) || 0)}`;
+    const offer = coursePlayOffer(b.id, play);
+    return offer ? `${t('Buy the course')} — ${playPriceLabel(offer.price, language)}` : t('Not sold in the app');
+  };
   const addToLibrary = async b => {
     if (Number(b.price) === 0) {
       if (!user) { setReturnAfterAuth('product'); navigate('signin'); notify('Sign in to add this free course to your library.'); return false; }
@@ -531,6 +564,7 @@ export default function App() {
     page = (
       <Product
         book={book} books={books} progress={progressFor(book.id)} inCart={cart.includes(book.id)} go={go} startBook={startBook} addToLibrary={addToLibrary}
+        playBuy={play.inApp ? { offer: coursePlayOffer(book.id, play), checked: play.checked, buy: () => buyCourse(book) } : null}
         openStudio={() => { setStudioBook(book.id); go('editor'); }} openBook={openBook}
         notes={notes[book.id] || []} openLessonAt={(index, step) => openLessonAt(index, step)} badge={badgeFor(book.id)} brand={brand} notify={notify} checkoutOn={Boolean(payments.whatsapp)} onReviewsChange={() => refreshBooks().catch(() => {})}
         practice={<PracticeButton book={book} clientId={clientId} onOpen={() => openPractice(book)} {...unlockFor(book)} />}
@@ -564,19 +598,20 @@ export default function App() {
         onDeleteNote={id => deleteNote(book.id, id)}
         onReport={({ lesson, stepIndex }) => setReport({ bookId: book.id, context: `${book.title} › ${lesson.title} › ${t('Step')} ${stepIndex + 1}` })}
         onTrack={(name, extra) => track(name, { bookId: book.id, ...extra })}
-        onEnroll={book.owned || book.canManage ? null : async () => { const ok = await addToLibrary(book); if (ok && price > 0) go('cart'); }}
-        enrollLabel={price ? `${t('Add the course to my cart')} — ${formatMoney(price)}` : t('Add the full course to my library — free')}
+        onEnroll={book.owned || book.canManage ? null : async () => { if (price > 0) await buyCourse(book); else await addToLibrary(book); }}
+        enrollLabel={price ? buyLabel(book) : t('Add the full course to my library — free')}
         practice={<PracticeButton book={book} clientId={clientId} placement="reader" onOpen={() => openPractice(book)} {...unlockFor(book)} />}
         lineCard={lesson => <LineCard book={book} lesson={lesson} clientId={clientId} onPlay={mode => openLine(book, book.lessons.indexOf(lesson), mode)} {...unlockFor(book)} />}
       />
     );
-  } else if (view === 'library' && user) page = <Library owned={owned} progressFor={progressFor} orders={orders} startBook={startBook} go={go} openBook={openBook} badges={badges} brand={brand} payments={payments} user={user} />;
-  else if (view === 'cart') page = <Cart items={cartBooks} removeItem={removeCart} go={go} openBook={openBook} clientId={clientId} user={user} onPromoCheckout={promoCheckout} payments={payments} onCheckout={checkout} />;
+  } else if (view === 'library' && user) page = <Library owned={owned} progressFor={progressFor} orders={orders} startBook={startBook} go={go} openBook={openBook} badges={badges} brand={brand} payments={payments} user={user} inApp={play.inApp} />;
+  else if (view === 'cart') page = <Cart items={cartBooks} removeItem={removeCart} go={go} openBook={openBook} clientId={clientId} user={user} onPromoCheckout={promoCheckout} payments={payments} onCheckout={checkout} inApp={play.inApp} />;
   else if (view === 'account' && user) page = <Account user={user} go={go} signOut={signOut} notify={notify} badges={badges} onUser={setUser} mailOn={mailOn} language={language} />;
   else if (view === 'signin' || view === 'signup') page = <Auth mode={view} form={authForm} setForm={setAuthForm} error={authError} busy={authBusy} onSubmit={submitAuth} go={go} googleAuth={googleAuth} />;
   else if (view === 'recover') page = <RecoverPage go={go} support={support} language={language} />;
   else if (view === 'reset') page = <ResetPage token={launch.reset} onDone={async next => { setUser(next); await refreshBooks(); navigate('library', {}, true); notify(t('Your new password is saved. Welcome back.')); }} />;
   else if (view === 'help') page = <HelpPage support={support} user={user} clientId={clientId} go={go} />;
+  else if (view === 'deleteAccount') page = <DeleteAccountPage user={user} go={go} />;
   else if (view === 'review' && user) page = <Practice notify={notify} onDueChange={setDueCount} onOpenBook={id => { const found = books.find(item => item.id === id); if (found) openBook(found); }} />;
   else if (view === 'pricing') page = <Pricing user={user} go={go} notify={notify} />;
   else if (view === 'terms' || view === 'privacy' || view === 'refunds') page = <LegalPage view={view} language={language} brand={brand} support={support} footer={footer} go={go} />;
@@ -638,7 +673,7 @@ export default function App() {
     <div className={`app ${immersive ? 'is-immersive' : ''} ${shownAppearance.page.backgroundImage ? 'has-app-image' : ''} ${shownAppearance.page.fixed ? 'is-bg-fixed' : ''}`} style={{ '--brand': brand.primary, '--brand-strong': darkenHex(brand.primary), ...appearanceVars(shownAppearance, dark) }}>
       <a className="skip" href="#main">{t('Skip to content')}</a>
       <Nav
-        brand={brand} view={view} go={go} user={user} cartCount={cart.length} dueCount={dueCount} canAuthor={canAuthor}
+        brand={brand} view={view} go={go} user={user} cartCount={play.inApp ? 0 : cart.length} inApp={play.inApp} dueCount={dueCount} canAuthor={canAuthor}
         dark={dark} toggleTheme={() => { const next = !dark; writeStore('chessarena-theme', next ? 'dark' : 'light'); setDark(next); }}
         language={language} setLanguage={setLanguage} query={query} setQuery={setQuery} signOut={signOut}
       />

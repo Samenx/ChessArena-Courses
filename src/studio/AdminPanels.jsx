@@ -371,6 +371,43 @@ export function PaymentsPanel({ notify }) {
           </ul>
         ) : <EmptyState glyph={<KingGlyph />} title={status === 'pending_payment' ? 'No orders waiting' : 'No orders here'}>{status === 'pending_payment' ? 'Orders appear here when a buyer checks out on WhatsApp.' : 'Nothing matches.'}</EmptyState>}
       </section>
+
+      <PlayPurchases money={money} notify={notify} />
     </div>
+  );
+}
+
+/** Purchases made in the Android app through Google Play. Granted at once; a refund takes access back. */
+function PlayPurchases({ money, notify }) {
+  const [data, setData] = useState(null);
+  const load = () => api('/api/admin/play-purchases').then(setData).catch(e => notify(e.message));
+  useEffect(() => { load(); }, []);
+  if (!data) return null;
+  if (!data.enabled && !data.purchases.length) return (
+    <section className="panel">
+      <header className="panel-head"><div><h3>Google Play</h3><p className="muted small">Purchases in the Android app are off until the Google Play service account is set on the server (GOOGLE_PLAY_SERVICE_ACCOUNT). The steps are in docs/android-app.md.</p></div><span className="badge badge-draft">Off</span></header>
+    </section>
+  );
+  return (
+    <section className="panel">
+      <header className="panel-head"><div><h3>Google Play</h3><p className="muted small">Bought in the Android app. Google takes the payment and access is given right away; a purchase Google refunds is taken back within the hour.</p></div>
+        <button className="btn btn-sm btn-quiet" onClick={load}><RefreshCw size={14} /> Refresh</button></header>
+      {data.purchases.length ? (
+        <ul className="payment-list">
+          {data.purchases.map(p => (
+            <li key={p.id} className="payment-row">
+              <div className="payment-main">
+                <b dir="ltr">{p.googleOrderId || p.productId}</b>
+                <span>{p.userName || 'Deleted account'}{p.userEmail ? <> · <span dir="ltr">{p.userEmail}</span></> : null}</span>
+                <small dir="auto">{p.kind === 'course' ? (p.bookTitle || p.productId) : `Pass ${p.productId}`}</small>
+                <small className="muted">{when(p.createdAt)}{p.state === 'revoked' ? ` · refunded ${p.revokedAt ? when(p.revokedAt) : ''}` : p.settled ? '' : ' · not yet confirmed with Google, retried hourly'}</small>
+              </div>
+              <b className="payment-total">{p.amount ? money(p.amount, p.currency) : '—'}</b>
+              {p.state === 'revoked' && <span className="badge badge-draft">Refunded</span>}
+            </li>
+          ))}
+        </ul>
+      ) : <EmptyState glyph={<KingGlyph />} title="No Google Play purchases yet">They appear here as soon as someone buys in the Android app.</EmptyState>}
+    </section>
   );
 }

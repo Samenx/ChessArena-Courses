@@ -69,6 +69,36 @@ export function HelpPage({ support, user, clientId, go }) {
   );
 }
 
+/**
+ * How to delete an account: a public page, so it can be linked from the Google Play listing and
+ * read by people who can no longer sign in.
+ */
+export function DeleteAccountPage({ user, go }) {
+  return (
+    <div className="page page-narrow help-page">
+      <header className="page-head"><div><h1>{t('Delete your account')}</h1><p className="lede">{t('You can delete your account yourself at any time, in the app or on the website.')}</p></div></header>
+      <section className="panel stack-sm">
+        <h2>{t('How to delete it')}</h2>
+        <ol className="delete-steps">
+          <li>{t('Sign in.')}</li>
+          <li>{t('Open Account settings, then Sign-in and security.')}</li>
+          <li>{t('Choose Delete my account and confirm with your password. If you sign in with Google, type your email address instead.')}</li>
+        </ol>
+        <div><button className="btn btn-primary" onClick={() => go(user ? 'account' : 'signin')}>{user ? t('Open account settings') : t('Sign in')}</button></div>
+      </section>
+      <section className="panel stack-sm">
+        <h2>{t('What is deleted')}</h2>
+        <p>{t('Your profile, the courses you bought, your progress, notes and badges, your bots and games, your subscription days and your event registrations. Events you organize are cancelled and their players are told. Payment records are kept for our accounts, without your name.')}</p>
+      </section>
+      <section className="panel stack-sm">
+        <h2>{t('Cannot sign in?')}</h2>
+        <p>{t('Send us a message from the email address of the account and we will delete it for you.')}</p>
+        <div><button className="btn" onClick={() => go('help')}>{t('Help and support')}</button></div>
+      </section>
+    </div>
+  );
+}
+
 export function RecoverPage({ go, support, language = 'en' }) {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');

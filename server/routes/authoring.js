@@ -1,3 +1,4 @@
+import { normalizePlayProductId } from '../../src/commerce/playProducts.js';
 import { randomUUID } from 'node:crypto';
 import { pool } from '../../db/pool.js';
 import { normalizePractice } from '../../src/openingbot/strength.js';
@@ -305,8 +306,16 @@ export async function handleAuthoringRoute(req, res, url) {
       : send(res, 409, { error: 'Book not found or attached to an order.' });
   }
   if (req.method === 'PATCH' && bookMatch) {
-    if (!(await requireBookManager(req, res, bookMatch[1]))) return;
+    const manager = await requireBookManager(req, res, bookMatch[1]);
+    if (!manager) return;
     const data = await body(req);
+    // the Google Play product: set by an admin, since it must match the Play Console
+    if (data.playProductId !== undefined) {
+      if (manager.role !== 'admin') return send(res, 403, { error: 'Only an admin can link a course to Google Play.' });
+      try { data.playProductId = normalizePlayProductId(data.playProductId) || null; } catch (error) { return send(res, 400, { error: error.message }); }
+      if (data.playProductId && (await pool.query('SELECT 1 FROM books WHERE play_product_id=$1 AND id<>$2', [data.playProductId, bookMatch[1]])).rowCount)
+        return send(res, 409, { error: 'Another course already uses that Google Play product ID.' });
+    }
     if (data.title !== undefined && !validBookInput(data)) return send(res, 400, { error: 'Book title is required.' });
     if (data.language !== undefined && !['en', 'ar'].includes(data.language))
       return send(res, 400, { error: 'Course language must be en or ar.' });
@@ -344,6 +353,7 @@ export async function handleAuthoringRoute(req, res, url) {
       coverImage: 'cover_image',
       coverType: 'cover_media_type',
       objectives: 'objectives',
+      playProductId: 'play_product_id',
     };
     const sets = [],
       values = [];

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, CalendarDays, Crown, Gamepad2, LifeBuoy, LogOut, Menu, Moon, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react';
+import { Bot, ChevronDown, Crown, LifeBuoy, LogOut, Menu, Moon, PenLine, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react';
 import { t } from '../i18n.js';
 import Avatar from '../ui/Avatar.jsx';
 import { pathFor } from './routes.js';
@@ -11,16 +11,101 @@ export function inAppClick(event, action) {
   action();
 }
 
-export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, dark, toggleTheme, language, setLanguage, query, setQuery, signOut, canAuthor }) {
-  const [open, setOpen] = useState(false);
-  const [menu, setMenu] = useState(false);
-  const menuRef = useRef(null);
+/**
+ * The main menu, grouped by what people come to do. Desktop shows each group as a button that opens
+ * a short list; the phone menu shows the same groups as headed sections. `who`: 'in' only for
+ * signed-in people, 'out' only for visitors. `also`: other views that count as this item's page.
+ */
+const GROUPS = [
+  { key: 'play', label: 'Play', items: [
+    { view: 'bots', label: 'Chess bots', hint: 'Play bots built from real players’ games' },
+    { view: 'games', label: 'My games', hint: 'Your games and their reviews', who: 'in' },
+    { view: 'start', label: 'Get started', hint: 'How Chess Arena works', who: 'out' },
+  ] },
+  { key: 'learn', label: 'Learn', items: [
+    { view: 'store', label: 'Courses', hint: 'Interactive chess books', also: ['product'] },
+    { view: 'library', label: 'My Library', hint: 'The courses you own', also: ['learn', 'practice'] },
+    { view: 'review', label: 'Practice', hint: 'Positions due for review', who: 'in', due: true },
+  ] },
+  { key: 'events', label: 'Events', items: [
+    { view: 'events', label: 'Find events', hint: 'Tournaments, simuls and camps near you or online', also: ['event', 'organizer'] },
+    { view: 'myEvents', label: 'My events', hint: 'Events you organize or joined', who: 'in', also: ['eventEdit', 'eventManage'] },
+    { view: 'eventNew', label: 'Create an event', hint: 'Put your tournament or club night on the map' },
+  ] },
+];
+const itemOn = (item, view) => view === item.view || Boolean(item.also?.includes(view));
+const visibleItems = (group, user) => group.items.filter(item => !item.who || (item.who === 'in') === Boolean(user));
+
+/** Closes something open on Escape or on a click outside `ref`. */
+function useDismiss(ref, open, close) {
   useEffect(() => {
-    if (!menu) return undefined;
-    const close = event => { if (!menuRef.current?.contains(event.target)) setMenu(false); };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [menu]);
+    if (!open) return undefined;
+    const onDown = event => { if (!ref.current?.contains(event.target)) close(false); };
+    const onKey = event => { if (event.key === 'Escape') close(true); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+}
+
+const canHover = () => typeof window !== 'undefined' && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
+
+function NavItem({ item, view, go, onDone, dueCount }) {
+  const on = itemOn(item, view);
+  return (
+    <a href={pathFor({ view: item.view })} className={`nav-item ${on ? 'is-on' : ''}`} aria-current={on ? 'page' : undefined}
+      onClick={event => inAppClick(event, () => { go(item.view); onDone(); })}>
+      <span className="nav-item-title">{t(item.label)}{item.due && dueCount > 0 && <span className="nav-count" aria-label={t('{n} due', { n: dueCount })}>{dueCount}</span>}</span>
+      <span className="nav-item-hint">{t(item.hint)}</span>
+    </a>
+  );
+}
+
+/** One desktop group: a button that opens its list on click, and on hover where a mouse is used. */
+function NavGroup({ group, items, view, go, open, setOpen, dueCount }) {
+  const ref = useRef(null), trigger = useRef(null), timer = useRef(0);
+  const on = items.some(item => itemOn(item, view)) || group.items.some(item => itemOn(item, view));
+  useDismiss(ref, open, refocus => { setOpen(null); if (refocus) trigger.current?.focus(); });
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const hover = next => {
+    if (!canHover()) return;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setOpen(current => (next ? group.key : current === group.key ? null : current)), next ? 120 : 200);
+  };
+  const id = `nav-panel-${group.key}`;
+  const count = group.key === 'learn' ? dueCount : 0;
+  return (
+    <div className={`nav-group ${open ? 'is-open' : ''}`} ref={ref} onMouseEnter={() => hover(true)} onMouseLeave={() => hover(false)}
+      onBlur={event => { if (open && !ref.current?.contains(event.relatedTarget)) setOpen(null); }}>
+      <button ref={trigger} type="button" className={`topnav-link nav-trigger is-${group.key} ${on ? 'is-on' : ''}`} aria-expanded={open} aria-controls={id}
+        onClick={() => { clearTimeout(timer.current); setOpen(open ? null : group.key); }}>
+        {t(group.label)}
+        {group.key === 'play' && <span className="bot-sticker" aria-hidden="true"><Bot size={13} strokeWidth={2.4} /></span>}
+        {count > 0 && <span className="nav-count" aria-label={t('{n} due', { n: count })}>{count}</span>}
+        <ChevronDown className="nav-chevron" size={15} aria-hidden="true" />
+      </button>
+      <div className="nav-panel" id={id} hidden={!open}>
+        {items.map(item => <NavItem key={item.view} item={item} view={view} go={go} dueCount={dueCount} onDone={() => setOpen(null)} />)}
+      </div>
+    </div>
+  );
+}
+
+export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, dark, toggleTheme, language, setLanguage, query, setQuery, signOut, canAuthor, inApp = false }) {
+  const [open, setOpen] = useState(false);
+  const [group, setGroup] = useState(null);
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef(null), headerRef = useRef(null), menuButton = useRef(null);
+  useDismiss(menuRef, menu, () => setMenu(false));
+  // the phone menu: Escape or a tap outside the bar closes it, and the page behind does not scroll
+  useDismiss(headerRef, open, refocus => { setOpen(false); if (refocus) menuButton.current?.focus(); });
+  useEffect(() => {
+    if (!open) return undefined;
+    const before = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = before; };
+  }, [open]);
+  useEffect(() => { setGroup(null); }, [view]);
   useEffect(() => {
     const onKey = event => {
       if (event.key === '/' && !event.target.closest?.('input,textarea,select,[contenteditable]')) {
@@ -32,36 +117,52 @@ export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, da
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const nav = (target, label, count = 0) => {
-    const on = view === target || (target === 'store' && view === 'product') || (target === 'events' && ['event', 'eventNew', 'eventEdit', 'eventManage', 'organizer', 'myEvents'].includes(view));
-    return (
-      <a href={pathFor({ view: target })} className={`topnav-link is-${target} ${on ? 'is-on' : ''}`} aria-current={on ? 'page' : undefined} onClick={event => inAppClick(event, () => { go(target); setOpen(false); })}>
-        {target === 'pricing' ? <span className="pricing-pill"><Crown size={14} aria-hidden="true" />{label}</span> : label}
-        {target === 'bots' && <span className="bot-sticker" aria-hidden="true"><Bot size={13} strokeWidth={2.4} /></span>}
-        {count > 0 && <span className="nav-count" aria-label={t('{n} due', { n: count })}>{count}</span>}
-      </a>
-    );
-  };
+  const pricingOn = view === 'pricing';
+  const pricing = (
+    <a href={pathFor({ view: 'pricing' })} className={`topnav-link is-pricing ${pricingOn ? 'is-on' : ''}`} aria-current={pricingOn ? 'page' : undefined} onClick={event => inAppClick(event, () => { go('pricing'); setOpen(false); })}>
+      <span className="pricing-pill"><Crown size={14} aria-hidden="true" />{t('Pricing')}</span>
+    </a>
+  );
+  const closeAll = () => { setOpen(false); setGroup(null); };
+  const account = [
+    ['account', UserRound, 'Account settings'],
+    ...(canAuthor ? [['editor', PenLine, 'Studio']] : []),
+  ];
   return (
-    <header className="topbar">
+    <header className="topbar" ref={headerRef}>
       <div className="topbar-inner">
-        <button className="icon-btn topbar-menu" onClick={() => setOpen(!open)} aria-label={t('Menu')} aria-expanded={open}>{open ? <X size={20} /> : <Menu size={20} />}</button>
-        <a className="brand" href="/" onClick={event => inAppClick(event, () => go('home'))}>
+        <button ref={menuButton} className="icon-btn topbar-menu" onClick={() => setOpen(!open)} aria-label={t('Menu')} aria-expanded={open} aria-controls="phone-menu">{open ? <X size={20} /> : <Menu size={20} />}</button>
+        <a className="brand" href="/" onClick={event => inAppClick(event, () => { go('home'); closeAll(); })}>
           {brand.logoUrl ? <img src={brand.logoUrl} alt="" /> : <span className="brand-mark" aria-hidden="true">♞</span>}
           <span className="brand-name">{brand.name}</span>
         </a>
-        <nav className={`topnav ${open ? 'is-open' : ''}`} aria-label={t('Main')}>
-          {nav('bots', t('Chess bots'))}
-          {nav('store', t('Courses'))}
-          {nav('events', t('Events'))}
-          {nav('pricing', t('Pricing'))}
-          {nav('library', t('My Library'))}
-          {user && nav('review', t('Practice'), dueCount)}
-          {user && nav('games', t('My games'))}
-          {canAuthor && nav('editor', t('Studio'))}
-          {!user && nav('start', t('Get started'))}
-          {!user && <button className="topnav-link show-sm" onClick={() => { go('signin'); setOpen(false); }}>{t('Sign in')}</button>}
+        <nav className="topnav" aria-label={t('Main')}>
+          {GROUPS.map(g => <NavGroup key={g.key} group={g} items={visibleItems(g, user)} view={view} go={go} dueCount={dueCount}
+            open={group === g.key} setOpen={setGroup} />)}
+          {pricing}
         </nav>
+        {open && (
+          <nav className="phone-menu" id="phone-menu" aria-label={t('Main')}>
+            {GROUPS.map(g => (
+              <section key={g.key} className="phone-menu-section" aria-labelledby={`phone-${g.key}`}>
+                <h2 className="nav-section-title" id={`phone-${g.key}`}>{t(g.label)}</h2>
+                {visibleItems(g, user).map(item => <NavItem key={item.view} item={item} view={view} go={go} dueCount={dueCount} onDone={closeAll} />)}
+              </section>
+            ))}
+            <div className="phone-menu-section phone-menu-pricing">{pricing}</div>
+            {user ? (
+              <section className="phone-menu-section" aria-labelledby="phone-account">
+                <h2 className="nav-section-title" id="phone-account">{t('Account')}</h2>
+                {[...account, ['help', LifeBuoy, 'Help and support']].map(([target, Icon, label]) => (
+                  <a key={target} href={pathFor({ view: target })} className={`nav-item is-compact ${view === target ? 'is-on' : ''}`} aria-current={view === target ? 'page' : undefined}
+                    onClick={event => inAppClick(event, () => { go(target); closeAll(); })}><span className="nav-item-title"><Icon size={15} aria-hidden="true" /> {t(label)}</span></a>
+                ))}
+              </section>
+            ) : (
+              <div className="phone-menu-section"><button className="btn btn-quiet btn-block" onClick={() => { go('signin'); closeAll(); }}>{t('Sign in')}</button></div>
+            )}
+          </nav>
+        )}
         <span className="topbar-spacer" />
         <label className="search">
           <Search size={15} />
@@ -82,10 +183,8 @@ export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, da
             {menu && (
               <div className="menu" role="menu">
                 <div className="menu-head"><b>{user.name}</b><small>{user.email}</small></div>
-                <button role="menuitem" onClick={() => { setMenu(false); go('account'); }}><UserRound size={15} /> {t('Account settings')}</button>
-                <button role="menuitem" onClick={() => { setMenu(false); go('games'); }}><Gamepad2 size={15} /> {t('My games')}</button>
-                <button role="menuitem" onClick={() => { setMenu(false); go('myEvents'); }}><CalendarDays size={15} /> {t('My events')}</button>
-                <button role="menuitem" onClick={() => { setMenu(false); go('cart'); }}><ShoppingBag size={15} /> {t('Cart and orders')}</button>
+                {account.map(([target, Icon, label]) => <button key={target} role="menuitem" onClick={() => { setMenu(false); go(target); }}><Icon size={15} /> {t(label)}</button>)}
+                {!inApp && <button role="menuitem" onClick={() => { setMenu(false); go('cart'); }}><ShoppingBag size={15} /> {t('Cart and orders')}</button>}
                 <button role="menuitem" onClick={() => { setMenu(false); go('help'); }}><LifeBuoy size={15} /> {t('Help and support')}</button>
                 <button role="menuitem" onClick={() => { setMenu(false); signOut(); }}><LogOut size={15} /> {t('Sign out')}</button>
               </div>

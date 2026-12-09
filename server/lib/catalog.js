@@ -82,6 +82,7 @@ export async function booksList(includeDrafts = false, clientKey = '', userId = 
       level: b.level,
       price: Number(b.price),
       was: b.list_price == null ? null : Number(b.list_price),
+      playProductId: b.play_product_id || '',
       cover: b.cover,
       coverImage: b.cover_image,
       coverType: b.cover_media_type || 'image',

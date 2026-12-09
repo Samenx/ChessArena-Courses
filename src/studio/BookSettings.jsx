@@ -230,7 +230,7 @@ function PriceField({ form, set }) {
   );
 }
 
-export default function BookSettings({ brandLogo, book, allBooks = [], refreshBooks, onOpenBook, notify, onSaved, onSaveState, onDelete, onViewPage, onTryPractice, onOpenLesson, onPublish, onUnpublish }) {
+export default function BookSettings({ brandLogo, isAdmin = false, book, allBooks = [], refreshBooks, onOpenBook, notify, onSaved, onSaveState, onDelete, onViewPage, onTryPractice, onOpenLesson, onPublish, onUnpublish }) {
   const [form, setForm] = useState(() => ({
     title: book.title || '', author: book.author || '', authorBio: book.authorBio || '', description: book.description || '',
     objectives: (book.objectives || []).join('\n'),
@@ -238,6 +238,7 @@ export default function BookSettings({ brandLogo, book, allBooks = [], refreshBo
     expectedHours: book.expectedHours ?? '',
     level: book.level || 'Beginner',
     language: book.language || 'en', ...pricingForm(book), coverImage: book.coverImage || '', coverType: book.coverType || 'image', coverDesign: book.coverDesign || null,
+    playProductId: book.playProductId || '',
     practice: { enabled: book.practice?.enabled === true, minRating: book.practice?.minRating || 1000, maxRating: book.practice?.maxRating || 1200, name: book.practice?.name || '' },
   }));
   const [designing, setDesigning] = useState(false);
@@ -257,7 +258,8 @@ export default function BookSettings({ brandLogo, book, allBooks = [], refreshBo
   const autosave = useAutosave(payload, async value => {
     if (!value.title) throw new Error('A book needs a title.');
     if (!value.categories.length) throw new Error('Choose at least one category.');
-    const { category, regular, discountMode, discountValue, ...changes } = value;
+    const { category, regular, discountMode, discountValue, playProductId, ...changes } = value;
+    if (isAdmin) changes.playProductId = playProductId;
     await api(`/api/books/${enc(book.id)}`, { method: 'PATCH', body: changes });
     onSaved(value);
   });
@@ -376,6 +378,14 @@ export default function BookSettings({ brandLogo, book, allBooks = [], refreshBo
             </label>
           </div>
           <PriceField form={form} set={set} />
+          {isAdmin && Number(form.regular) > 0 && (
+            <label className="field">
+              <span className="field-label">Google Play product ID <i>Android app · empty = not sold in the app</i></span>
+              <input className="input" dir="ltr" maxLength={99} value={form.playProductId} placeholder={`course_${book.id.replace(/[^a-z0-9]+/gi, '_').toLowerCase().slice(0, 40)}`}
+                onChange={e => set('playProductId', e.target.value.toLowerCase().replace(/[^a-z0-9_.]/g, ''))} />
+              <span className="field-hint">Create a one-time product with this ID in the Google Play Console and set its price there. In the app people pay through Google Play; on the website nothing changes. Both language editions use the same product.</span>
+            </label>
+          )}
           <EditionPanel book={book} allBooks={allBooks} refreshBooks={refreshBooks} notify={notify} onOpenBook={onOpenBook} />
           <PracticeSettings book={book} value={form.practice} onChange={value => set('practice', value)} onTry={onTryPractice} />
           <div className="field">

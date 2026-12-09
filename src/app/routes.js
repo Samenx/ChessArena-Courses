@@ -10,6 +10,7 @@ const SIMPLE = {
   library: '/library',
   cart: '/cart',
   account: '/account',
+  deleteAccount: '/account/delete',
   signin: '/signin',
   signup: '/signup',
   recover: '/recover',
@@ -80,7 +81,7 @@ export function parsePath(pathname = '/') {
 }
 
 const TITLES = {
-  home: '', store: 'Courses', start: 'Get started', library: 'My library', cart: 'Cart', account: 'Account',
+  home: '', store: 'Courses', start: 'Get started', library: 'My library', cart: 'Cart', account: 'Account', deleteAccount: 'Delete your account',
   signin: 'Sign in', signup: 'Sign up', recover: 'Recover your account', reset: 'New password', help: 'Help',
   review: 'Review', bots: 'Chess bots', games: 'My games', pricing: 'Pricing',
   events: 'Chess events', eventNew: 'Create an event', myEvents: 'My events', event: 'Chess events', eventEdit: 'Edit event', eventManage: 'Manage event', organizer: 'Organizer',

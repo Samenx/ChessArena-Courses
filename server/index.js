@@ -12,6 +12,7 @@ import { ensureInitialAdmin, ADMIN_MESSAGES } from '../db/admin.js';
 import { handleFeatureRoute } from './features.js';
 import { handleBotRoute } from './bots/routes.js';
 import { mime, send, body, NOT_HANDLED, listenAddress } from './lib/http.js';
+import { assetLinks, serviceWorker, webManifest } from './lib/webApp.js';
 import { canonicalRedirect, guardRequest, productionProblems, securityHeaders } from './lib/security.js';
 import { injectMeta, metaFor, robotsTxt, sitemapXml } from './lib/seo.js';
 import { cachedBrandName } from './lib/brandCache.js';
@@ -63,6 +64,8 @@ import { handleLineRoute } from './routes/lines.js';
 import { handleAuthRoute } from './routes/auth.js';
 import { handleLearningRoute } from './routes/learning.js';
 import { handleOpeningBotRoute } from './routes/openingBot.js';
+import { handleAccountRoute } from './routes/account.js';
+import { handlePlayBillingRoute, playMaintenance } from './routes/playBilling.js';
 import { handleCommerceRoute } from './routes/commerce.js';
 import { handleAuthoringRoute } from './routes/authoring.js';
 import { handleReviewRoute } from './routes/reviews.js';
@@ -131,6 +134,8 @@ async function api(req, res, url) {
     if ((await handleCommerceRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePaymentRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleChessEventRoute(req, res, url)) !== NOT_HANDLED) return;
+    if ((await handleAccountRoute(req, res, url)) !== NOT_HANDLED) return;
+    if ((await handlePlayBillingRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleReviewRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleStatsRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePgnImportRoute(req, res, url)) !== NOT_HANDLED) return;
@@ -239,6 +244,27 @@ async function handleRequest(req, res) {
       return res.end('Media not found');
     }
   }
+  // the installable app: manifest (named after the site), service worker (versioned per build), Android link file
+  if (req.method === 'GET' && url.pathname === '/manifest.webmanifest') {
+    res.writeHead(200, { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=3600' });
+    return res.end(JSON.stringify(webManifest(await seoLookup.brandName().catch(() => ''))));
+  }
+  if (req.method === 'GET' && url.pathname === '/sw.js') {
+    try {
+      const [source, html] = await Promise.all([fs.readFile(path.join(root, 'dist/sw.js'), 'utf8'), fs.readFile(path.join(root, 'dist/index.html'), 'utf8')]);
+      res.writeHead(200, { 'content-type': mime['.js'], 'cache-control': 'no-cache', 'service-worker-allowed': '/' });
+      return res.end(serviceWorker(source, html));
+    } catch {
+      res.writeHead(404);
+      return res.end('Not found');
+    }
+  }
+  if (req.method === 'GET' && url.pathname === '/.well-known/assetlinks.json') {
+    const links = assetLinks();
+    if (!links) { res.writeHead(404, { 'content-type': 'application/json' }); return res.end('[]'); }
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' });
+    return res.end(JSON.stringify(links));
+  }
   if (req.method === 'GET' && url.pathname === '/robots.txt') {
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
     return res.end(robotsTxt(siteOrigin(req)));
@@ -324,6 +350,10 @@ server.listen(port, host, () => console.log(`Chess Arena API listening on http:/
 const remind = () => sendEventReminders().catch(error => console.error('Event reminders failed:', error.message));
 setTimeout(remind, 60_000).unref();
 setInterval(remind, 3_600_000).unref();
+// Google Play purchases: finish deliveries and take back refunds, every hour (only when configured).
+const playJobs = () => playMaintenance().catch(error => console.error('Google Play upkeep failed:', error.message));
+setTimeout(playJobs, 90_000).unref();
+setInterval(playJobs, 3_600_000).unref();
 for (const sig of ['SIGINT', 'SIGTERM'])
   process.on(sig, async () => {
     server.close();

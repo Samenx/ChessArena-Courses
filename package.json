@@ -14,7 +14,7 @@
     "start:prod": "node server/index.js",
     "db:setup": "node db/setup.js",
     "bots:selftest": "node server/bots/selftest.js",
-    "test:integration": "node --test server/integration.test.js",
+    "test:integration": "node --test --test-concurrency=1 server/integration.test.js server/playBilling.integration.test.js",
     "db:backup": "node scripts/backup.js"
   },
   "dependencies": {

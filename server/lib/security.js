@@ -13,6 +13,8 @@ export const RULES = [
   { method: 'POST', path: '/api/auth/recover', limit: 6, windowMs: HOUR, max: 10_000 },
   { method: 'POST', path: '/api/auth/reset', limit: 10, windowMs: HOUR, max: 10_000 },
   { method: 'POST', path: '/api/auth/password', limit: 10, windowMs: HOUR, max: 10_000 },
+  { method: 'DELETE', path: '/api/account', limit: 10, windowMs: HOUR, max: 10_000 },
+  { method: 'POST', path: '/api/play/verify', limit: 60, windowMs: 10 * MINUTE, max: 10_000 },
   { method: 'POST', path: '/api/support', limit: 6, windowMs: HOUR, max: 50_000 },
   { method: 'POST', path: '/api/promo/check', limit: 30, windowMs: 10 * MINUTE, max: 10_000 },
   // Subscribing with a code checks it too, so both routes are limited like the cart's check: no guessing codes.
@@ -81,12 +83,13 @@ export function withoutPort(address) {
   return v4 ? v4[1] : address;
 }
 
-/** Headers sent with every response. The page itself embeds YouTube and Lichess frames, so only framing *of* the site is restricted. */
+/** Headers sent with every response. The page itself embeds YouTube and Lichess frames, so only framing *of* the site is restricted.
+ * payment=(self): the Android app pays through Google Play with the Payment Request API, which payment=() would block. */
 export const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'SAMEORIGIN',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(self)',
   'Content-Security-Policy': "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com",
 };
 

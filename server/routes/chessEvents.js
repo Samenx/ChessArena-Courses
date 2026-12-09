@@ -224,6 +224,28 @@ async function emailPeople(kind, row, people) {
   for (const person of people) sendEventEmail(kind, person, { event: toEvent(row), brand: b, link: eventLink(row) });
 }
 
+/**
+ * Before an organizer's account is deleted (which deletes their events): their upcoming public
+ * events and the people registered, so they can be told the event is cancelled.
+ */
+export async function eventsToCancel(userId, client = pool) {
+  const { rows } = await client.query(`${SELECT_EVENT} WHERE e.owner_id=$1 AND e.status<>'cancelled' AND e.ends_at>=NOW()`, [userId]);
+  const notices = [];
+  for (const row of rows.filter(isPublic)) {
+    const { rows: people } = await client.query("SELECT email,name FROM chess_event_registrations WHERE event_id=$1 AND state IN ('confirmed','waitlisted')", [row.id]);
+    if (people.length) notices.push({ row: { ...row, status: 'cancelled' }, people });
+  }
+  return notices;
+}
+
+/** Emails those people. The event page is gone, so the button opens the events list. */
+export async function emailCancelled(notices) {
+  if (!notices.length) return;
+  const b = await brand();
+  for (const { row, people } of notices)
+    for (const person of people) sendEventEmail('cancelled', person, { event: toEvent(row), brand: b, link: `${appUrl()}/events` });
+}
+
 /** Hourly: a reminder to everyone confirmed for an event starting in the next 24 hours. */
 export async function sendEventReminders() {
   const { rows } = await pool.query(

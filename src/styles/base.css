@@ -154,6 +154,44 @@ main { flex: 1; }
 .topnav-link:hover { color: var(--ink); }
 .topnav-link.is-on { color: var(--ink); border-bottom-color: var(--accent); }
 a.topnav-link, a.brand { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+
+/* Menu groups (Play, Learn, Events): a button that opens a short list of pages with a line on each. */
+.nav-group { position: relative; display: flex; height: 100%; }
+.nav-trigger { display: inline-flex; align-items: center; gap: 6px; }
+.nav-trigger[aria-expanded='true'] { color: var(--ink); }
+.nav-trigger:focus-visible, .nav-item:focus-visible { outline: 0; box-shadow: var(--focus); border-radius: var(--r); }
+.nav-chevron { color: var(--faint); margin-inline-start: -2px; transition: transform 0.16s var(--ease); }
+.nav-group.is-open .nav-chevron { transform: rotate(180deg); }
+.nav-panel {
+  position: absolute; top: calc(100% - 3px); inset-inline-start: -4px; z-index: 50; width: max-content; min-width: 260px; max-width: 340px;
+  display: grid; gap: 2px; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-pop);
+  animation: nav-in 0.14s cubic-bezier(0.25, 1, 0.5, 1);
+}
+.nav-panel[hidden] { display: none; }
+@keyframes nav-in { from { opacity: 0; transform: translateY(-4px); } }
+.nav-item { display: grid; gap: 1px; align-content: center; min-height: 44px; padding: 8px 12px; border-radius: var(--r); color: var(--ink); text-decoration: none; }
+.nav-item:hover { background: var(--surface-2); }
+.nav-item.is-on { background: var(--accent-soft); }
+.nav-item.is-on .nav-item-title { color: color-mix(in srgb, var(--accent-strong) 65%, var(--ink)); }
+.nav-item-title { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: 14.5px; }
+.nav-item-hint { font-size: 13px; line-height: 1.35; color: var(--muted); }
+
+/* Phone menu: the same groups as headed sections under the bar. */
+.phone-menu {
+  position: absolute; top: var(--topbar-h); inset-inline: 0; max-height: calc(100dvh - var(--topbar-h)); overflow-y: auto; overscroll-behavior: contain;
+  display: grid; padding: 4px var(--gutter) 16px; background: var(--surface); border-bottom: 1px solid var(--border); box-shadow: var(--shadow-pop);
+  animation: nav-in 0.14s cubic-bezier(0.25, 1, 0.5, 1);
+}
+.phone-menu-section { display: grid; padding: 8px 0; border-top: 1px solid var(--border); }
+.phone-menu-section:first-child { border-top: 0; }
+.nav-section-title { margin: 4px 12px 2px; font: 600 12.5px var(--font-ui); color: var(--muted); }
+.phone-menu .nav-item { padding-block: 7px; border-radius: 0; border-inline-start: 3px solid transparent; }
+.phone-menu .nav-item:hover { background: none; }
+.phone-menu .nav-item.is-on { background: none; border-inline-start-color: var(--accent); }
+.phone-menu .nav-item.is-compact .nav-item-title { font-weight: 500; }
+.phone-menu .topnav-link.is-pricing { height: 44px; padding: 0 12px; }
+@media (min-width: 901px) { .phone-menu { display: none; } }
+@media (prefers-reduced-motion: reduce) { .nav-panel, .phone-menu { animation: none; } .nav-chevron { transition: none; } }
 a.brand { color: var(--ink); }
 .nav-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; }
 .topbar-spacer { flex: 1; }
@@ -275,27 +313,18 @@ button.mv:hover { background: var(--sunken); }
 
 /* ---------- Responsive ---------- */
 .show-sm { display: none !important; }
-@media (max-width: 1400px) {
-  .topnav-link { padding: 0 8px; }
+@media (max-width: 1100px) {
+  .topnav-link { padding: 0 9px; }
   .brand { margin-inline-end: 10px; }
   .search { width: 170px; }
   .search kbd { display: none; }
 }
-@media (max-width: 1240px) {
-  .topnav-link { padding: 0 6px; font-size: 14px; }
-  .search { width: 130px; }
-}
 @media (max-width: 900px) {
+  /* Below this the groups move into the ☰ menu as headed sections. */
   .search { display: none; }
-}
-@media (max-width: 1120px) {
-  /* Below this the links no longer fit beside the site name: they move into the menu. */
   .topbar-menu { display: inline-grid; margin-inline-start: -6px; }
   .brand { margin-inline-end: 0; }
-  .topnav { display: none; position: absolute; top: var(--topbar-h); inset-inline: 0; height: auto; flex-direction: column; padding: 8px var(--gutter) 14px; background: var(--surface); border-bottom: 1px solid var(--border); box-shadow: var(--shadow-pop); }
-  .topnav.is-open { display: flex; }
-  .topnav-link { height: 44px; text-align: start; border: 0; border-inline-start: 3px solid transparent; padding: 0 12px; }
-  .topnav-link.is-on { border-inline-start-color: var(--accent); }
+  .topnav { display: none; }
 }
 @media (max-width: 720px) {
   .hide-sm { display: none !important; }
@@ -351,14 +380,14 @@ button.mv:hover { background: var(--sunken); }
 .topnav-link.is-pricing.is-on { border-bottom-color: transparent; }
 @keyframes pill-shine { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
 
-.topnav-link.is-bots { position: relative; }
+.topnav-link.is-bots, .nav-trigger.is-play { position: relative; }
 .bot-sticker {
   display: inline-grid; place-items: center; width: 21px; height: 21px; border-radius: 7px; margin-inline-start: 1px;
   color: #fff; background: linear-gradient(140deg, #4fb3a9, #2f7a6f);
   border: 2px solid var(--surface); box-shadow: 0 2px 6px rgba(20, 70, 60, 0.35);
   transform: rotate(-12deg); animation: sticker-wobble 6s ease-in-out 2s infinite;
 }
-.topnav-link.is-bots:hover .bot-sticker { animation: sticker-wobble 0.7s ease-in-out; }
+.topnav-link.is-bots:hover .bot-sticker, .nav-trigger.is-play:hover .bot-sticker { animation: sticker-wobble 0.7s ease-in-out; }
 @keyframes sticker-wobble {
   0%, 86%, 100% { transform: rotate(-12deg) scale(1); }
   89% { transform: rotate(8deg) scale(1.12); }
@@ -366,7 +395,7 @@ button.mv:hover { background: var(--sunken); }
   95% { transform: rotate(4deg) scale(1.04); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pricing-pill::after, .bot-sticker, .topnav-link.is-bots:hover .bot-sticker { animation: none; }
+  .pricing-pill::after, .bot-sticker, .topnav-link.is-bots:hover .bot-sticker, .nav-trigger.is-play:hover .bot-sticker { animation: none; }
   .pricing-pill.is-button:hover, .topnav-link.is-pricing:hover .pricing-pill { transform: none; }
 }
 @media (max-width: 900px) {
@@ -374,6 +403,8 @@ button.mv:hover { background: var(--sunken); }
 }
 .btn-danger { background: var(--bad); border-color: var(--bad); color: #fff; }
 .btn-danger:hover:not(:disabled) { filter: brightness(1.08); }
+.btn-danger-quiet { border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); color: var(--bad); background: transparent; }
+.btn-danger-quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--bad) 8%, transparent); }
 
 /* A book that comes with its own practice bot: a silk bookmark ribbon in the cover's own colours. */
 .cover-badged { position: relative; display: block; container-type: inline-size; }

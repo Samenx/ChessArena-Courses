@@ -356,6 +356,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
             <BookSettings
               key={book.id}
               brandLogo={site.brand?.logoUrl}
+              isAdmin={isAdmin}
               book={book}
               allBooks={books}
               onOpenBook={async id => { await flushPending(); setSaveState(null); setBookId(id); setSel({ type: 'book' }); window.scrollTo({ top: 0 }); }}

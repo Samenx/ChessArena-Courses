@@ -1,3 +1,4 @@
+import { coursePlayOffer, playPriceLabel, usePlay } from '../commerce/playBilling.js';
 import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { defaultCoverDesign, resolveCoverText } from '../courses/cover.js';
@@ -153,6 +154,15 @@ export function Dialog({ title, onClose, children, footer, wide = false }) {
 
 export function Price({ book }) {
   const price = Number(book?.price) || 0;
+  const play = usePlay();
+  // in the Android app a paid course shows Google Play's price, the one people are charged
+  if (play.inApp && price > 0) {
+    const offer = coursePlayOffer(book.id, play);
+    if (!play.checked) return <span className="price" aria-busy="true" />;
+    return offer
+      ? <span className="price">{playPriceLabel(offer.price, document.documentElement.lang)}</span>
+      : <span className="price muted">{t('Not sold in the app')}</span>;
+  }
   const off = percentOff(book);
   if (!off) return <span className="price">{price ? formatMoney(price) : t('Free')}</span>;
   const was = formatMoney(book.was);

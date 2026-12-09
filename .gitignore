@@ -5,3 +5,12 @@ dist/
 *.log
 uploads/
 backups/
+
+# Android app (bubblewrap). The signing key never goes in the repository: keep it and its backup elsewhere.
+*.keystore
+*.jks
+*.aab
+*.apk
+*.idx
+android/*
+!android/twa-manifest.json

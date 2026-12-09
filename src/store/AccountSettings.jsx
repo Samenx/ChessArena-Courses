@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Flame, LifeBuoy, LogOut, Shield, ShoppingBag, UserRound } from 'lucide-react';
+import { Flame, LifeBuoy, LogOut, Shield, ShoppingBag, Trash2, UserRound } from 'lucide-react';
 import { api } from '../app/api.js';
 import { t } from '../i18n.js';
 import Avatar from '../ui/Avatar.jsx';
+import { Dialog } from '../ui/common.jsx';
 import AvatarEditor from '../ui/AvatarEditor.jsx';
 import LearningStats from './LearningStats.jsx';
+import { usePlay } from '../commerce/playBilling.js';
 
 const SECTIONS = [
   ['profile', UserRound, 'Profile'],
@@ -80,12 +82,47 @@ function PasswordForm({ notify }) {
   );
 }
 
+/** Deleting the account for good, after the password (or, for Google sign-in, the email address). */
+function DeleteAccount({ user, onDeleted, onClose, notify }) {
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const remove = async event => {
+    event.preventDefault();
+    setBusy(true); setError('');
+    try { await api('/api/account', { method: 'DELETE', body: { confirm } }); onDeleted(); }
+    catch (e) { setError(e.message); setBusy(false); }
+  };
+  return (
+    <Dialog title={t('Delete your account?')} onClose={onClose} footer={<>
+      <button className="btn btn-quiet" type="button" onClick={onClose}>{t('Keep my account')}</button>
+      <button className="btn btn-danger" type="submit" form="delete-account" disabled={busy || !confirm}><Trash2 size={15} aria-hidden="true" /> {busy ? t('Deleting…') : t('Delete my account')}</button>
+    </>}>
+      <form id="delete-account" className="stack-sm" onSubmit={remove}>
+        <p>{t('This deletes {email} and everything in it. It cannot be undone.', { email: user.email })}</p>
+        <ul className="acct-loss">
+          <li>{t('The courses you bought, your progress, notes and badges')}</li>
+          <li>{t('Your bots, your games and your subscription days')}</li>
+          <li>{t('Your event registrations. Events you organize are cancelled and their players are told.')}</li>
+        </ul>
+        <label className="field"><span className="field-label">{t('Your password')}</span>
+          <input className="input" type="password" autoComplete="current-password" dir="ltr" value={confirm} onChange={e => { setConfirm(e.target.value); setError(''); }} aria-invalid={Boolean(error)} aria-describedby="delete-account-hint" />
+          <span className="field-hint" id="delete-account-hint">{t('Signed in with Google? Type your email address instead.')}</span>
+          {error && <span className="field-error" role="alert">{t(error)}</span>}
+        </label>
+      </form>
+    </Dialog>
+  );
+}
+
 /** Account settings: profile, sign-in and learning, one section under another with a menu beside them. */
 export default function AccountSettings({ user, go, signOut, notify, onUser, mailOn = false, language = 'en' }) {
+  const { inApp } = usePlay(); // the Android app has no cart
   const [editingAvatar, setEditingAvatar] = useState(false);
   const [savingAvatar, setSavingAvatar] = useState(false);
   const [resent, setResent] = useState(false);
   const [current, setCurrent] = useState('profile');
+  const [deleting, setDeleting] = useState(false);
 
   // The menu follows the section being read.
   useEffect(() => {
@@ -133,7 +170,7 @@ export default function AccountSettings({ user, go, signOut, notify, onUser, mai
             </button>
           ))}
           <span className="acct-nav-sep" role="separator" />
-          <button type="button" className="acct-nav-extra" onClick={() => go('cart')}><ShoppingBag size={16} aria-hidden="true" /> {t('Cart and orders')}</button>
+          {!inApp && <button type="button" className="acct-nav-extra" onClick={() => go('cart')}><ShoppingBag size={16} aria-hidden="true" /> {t('Cart and orders')}</button>}
           <button type="button" className="acct-nav-extra" onClick={() => go('help')}><LifeBuoy size={16} aria-hidden="true" /> {t('Help and support')}</button>
         </nav>
 
@@ -175,6 +212,11 @@ export default function AccountSettings({ user, go, signOut, notify, onUser, mai
               <Row label={t('Sign out')} hint={t('Sign out of Chess Arena on this device.')}>
                 <button className="btn" type="button" onClick={signOut}><LogOut size={15} className="flip-rtl" /> {t('Sign out')}</button>
               </Row>
+              {user.role !== 'admin' && (
+                <Row label={t('Delete account')} hint={t('Deletes your account and everything in it. This cannot be undone.')}>
+                  <button className="btn btn-danger-quiet" type="button" onClick={() => setDeleting(true)}><Trash2 size={15} aria-hidden="true" /> {t('Delete my account')}</button>
+                </Row>
+              )}
             </div>
           </Section>
 
@@ -183,6 +225,7 @@ export default function AccountSettings({ user, go, signOut, notify, onUser, mai
           </Section>
         </div>
       </div>
+      {deleting && <DeleteAccount user={user} notify={notify} onClose={() => setDeleting(false)} onDeleted={async () => { setDeleting(false); await signOut(); notify(t('Your account was deleted.')); }} />}
       {editingAvatar && <AvatarEditor value={user.avatar} seed={user.id} onClose={() => setEditingAvatar(false)} onSave={saveAvatar} busy={savingAvatar} />}
     </div>
   );

@@ -182,6 +182,7 @@
 .acct-pill.is-good { background: var(--good-soft); color: var(--good); }
 .acct-pill.is-warn { background: var(--warn-soft); color: var(--warn); }
 .acct-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.acct-loss { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; color: var(--ink-2); font-size: 14px; }
 .acct-section .learning-stats { margin: 0; border-radius: var(--r-lg); }
 @media (max-width: 860px) {
   .acct-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
@@ -297,3 +298,5 @@ html[lang='ar'] .hero[style*='--hero-font-ar:'] .hero-copy h1 { font-family: var
   .mobile-buy-bar .price { font-size: 18px; }
   .mobile-buy-bar .btn { min-height: 44px; }
 }
+
+.delete-steps { margin: 0; padding-inline-start: 22px; display: grid; gap: 6px; }

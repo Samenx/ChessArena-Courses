@@ -48,7 +48,7 @@ export function normalizeBotSettings(input = {}) {
   return { enabled: input.enabled !== false, plans, premiumPlans, price: plans[0].price, days: plans[0].days, premiumPrice: premiumPlans[0].price, instructions, limits, maxBots: limits.maxBots, copy };
 }
 
-async function botSettings(db) {
+export async function botSettings(db) {
   const { rows } = await db.query("SELECT key,value FROM app_settings WHERE key IN ('bots','currency')");
   const map = Object.fromEntries(rows.map(r => [r.key, r.value]));
   let s = DEFAULT_SETTINGS; try { s = normalizeBotSettings(map.bots || {}); } catch { /* keep defaults */ }

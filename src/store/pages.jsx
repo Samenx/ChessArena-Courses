@@ -154,7 +154,7 @@ export function LearningProgress({ book, progress, badge, brand }) {
   );
 }
 
-export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange, checkoutOn = false, practice = null }) {
+export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange, checkoutOn = false, practice = null, playBuy = null }) {
   const lessons = book.lessons || [];
   const done = completedLessonIds(progress);
   const canRead = book.owned || book.canManage;
@@ -187,6 +187,17 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
     action = <p className="muted">{t('This course is being prepared.')}</p>;
   } else if (!price) {
     action = <>{book.was > 0 && <Price book={book} />}<button className="btn btn-primary btn-lg btn-block" onClick={() => addToLibrary(book)}>{t('Add to my library — free')}</button></>;
+  } else if (playBuy) {
+    // the Android app: Google Play's rules allow only Google Play checkout, and no pointing elsewhere
+    action = playBuy.offer ? (
+      <>
+        <Price book={book} />
+        <button className="btn btn-primary btn-lg btn-block" onClick={playBuy.buy}><ShoppingBag size={17} /> {t('Buy with Google Play')}</button>
+        <p className="muted small"><Shield size={13} /> {t('Paid once through Google Play. The course stays in your library.')}</p>
+      </>
+    ) : playBuy.checked
+      ? <p className="muted">{t('This course is not sold in the app.')}</p>
+      : <button className="btn btn-primary btn-lg btn-block" disabled aria-busy="true">{t('Loading…')}</button>;
   } else {
     action = (
       <>
@@ -200,6 +211,7 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
   let mobileAction = null;
   if (book.owned) mobileAction = <button className="btn btn-primary btn-block" onClick={() => startBook(book)}>{resumeLesson ? t('Continue') : t('Start learning')} <ArrowRight size={16} className="flip-rtl" /></button>;
   else if (!book.canManage && lessons.length && !price) mobileAction = <button className="btn btn-primary btn-block" onClick={() => addToLibrary(book)}>{t('Add to my library — free')}</button>;
+  else if (!book.canManage && lessons.length && playBuy) mobileAction = playBuy.offer ? <><Price book={book} /><button className="btn btn-primary" onClick={playBuy.buy}><ShoppingBag size={16} /> {t('Buy')}</button></> : null;
   else if (!book.canManage && lessons.length) mobileAction = <><Price book={book} /><button className="btn btn-primary" onClick={() => (inCart ? go('cart') : addToLibrary(book))}><ShoppingBag size={16} /> {inCart ? t('In your cart') : t('Add to cart')}</button></>;
   const sampleAction = !book.owned && !book.canManage && samples.length > 0 && (
     <button className="btn btn-block" onClick={() => startBook(book, lessons.indexOf(samples[0]), true)}><PlayCircle size={16} /> {t('Try a free lesson')}</button>
@@ -307,10 +319,11 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
   );
 }
 
-export function Library({ owned, progressFor, orders, startBook, go, openBook, badges = [], brand, payments = {}, user }) {
+export function Library({ owned, progressFor, orders, startBook, go, openBook, badges = [], brand, payments = {}, user, inApp = false }) {
   const skills = useMemo(() => skillSummary(owned, progressFor), [owned, progressFor]);
   const language = typeof document !== 'undefined' && document.documentElement.lang === 'ar' ? 'ar' : 'en';
-  const pending = orders.filter(o => o.status === 'pending_payment' && o.reference);
+  // the Android app must not point to paying outside Google Play
+  const pending = inApp ? [] : orders.filter(o => o.status === 'pending_payment' && o.reference);
   const chatFor = o => whatsappLink(payments.whatsapp, { reference: o.reference, items: o.items, discount: Number(o.discount) || 0, total: o.amount, name: user?.name, email: user?.email }, undefined, language);
   return (
     <div className="page">
@@ -392,7 +405,7 @@ export function Library({ owned, progressFor, orders, startBook, go, openBook, b
   );
 }
 
-export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoCheckout, payments = {}, onCheckout }) {
+export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoCheckout, payments = {}, onCheckout, inApp = false }) {
   const total = items.reduce((n, b) => n + Number(b.price), 0);
   const [code, setCode] = useState('');
   const [promo, setPromo] = useState(null);
@@ -451,6 +464,12 @@ export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoC
               </li>
             ))}
           </ul>
+          {inApp ? (
+            <aside className="cart-total">
+              <p className="muted small">{t('In the app, each course is bought on its own page with Google Play.')}</p>
+              <button className="btn btn-primary btn-block" onClick={() => openBook(items[0])}>{t('Open {title}', { title: items[0].title })}</button>
+            </aside>
+          ) : (
           <aside className="cart-total">
             <form className="promo-form" onSubmit={apply}>
               <label className="field">
@@ -487,6 +506,7 @@ export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoC
               )
             )}
           </aside>
+          )}
         </div>
       ) : (
         <EmptyState glyph="♙" title={t('Your cart is empty')} action={<button className="btn btn-primary" onClick={() => go('store')}>{t('Browse the store')}</button>} />

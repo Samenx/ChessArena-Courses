@@ -12,6 +12,7 @@ import BotGames from './GameReview.jsx';
 import { dateLabel } from './format.js';
 import BotLanding from './BotLanding.jsx';
 import SubscribeDialog, { SubscribeButton } from './SubscribeDialog.jsx';
+import { cheapestPass, playPriceLabel, usePlay } from '../commerce/playBilling.js';
 import Avatar from '../ui/Avatar.jsx';
 import AvatarEditor from '../ui/AvatarEditor.jsx';
 import useConfirm from '../ui/useConfirm.jsx';
@@ -172,11 +173,17 @@ function UsernameField({ platform, value, onChange, onChecked, minGames = 20 }) 
 /** Fast · In-depth · Master: what each learns from, how long it takes here, and what it costs. */
 function TierCards({ value, onChange, me }) {
   const sub = me.subscription;
-  const money = price => formatMoney(price, me.settings.currency);
+  const play = usePlay();
+  // in the Android app the starting price is Google Play's
+  const from = (tier, price) => {
+    if (!play.inApp) return formatMoney(price, me.settings.currency);
+    const cheapest = cheapestPass(tier, play);
+    return cheapest ? playPriceLabel(cheapest, document.documentElement.lang) : '';
+  };
   const cards = [
     { key: 'fast', icon: <Zap size={18} />, title: 'Fast', price: t('Free · unlimited games'), lines: [t('Latest {n} games', { n: me.games?.fast ?? 50 }), t('Good for quick practice')] },
-    { key: 'deep', icon: <Sparkles size={18} />, title: 'In-depth', badge: 'Most accurate', price: tierAtLeast(sub, 'pro') ? t('Included in your plan') : t('{tier} · from {price}', { tier: t('Pro'), price: money(me.settings.price) }), lines: [t('Latest {n} games', { n: me.games?.deep ?? 200 }), t('Closest to how they really play: opening traps, typical mistakes, time-trouble habits')] },
-    { key: 'master', icon: <Crown size={18} />, title: 'Master', price: tierAtLeast(sub, 'premium') ? t('Included in your plan') : t('{tier} · from {price}', { tier: t('Premium'), price: money(me.settings.premiumPrice) }), lines: [t('Up to {n} games analysed', { n: (me.games?.master ?? 2000).toLocaleString() }), t('Our most detailed bot')] },
+    { key: 'deep', icon: <Sparkles size={18} />, title: 'In-depth', badge: 'Most accurate', price: tierAtLeast(sub, 'pro') ? t('Included in your plan') : (from('pro', me.settings.price) ? t('{tier} · from {price}', { tier: t('Pro'), price: from('pro', me.settings.price) }) : t('Pro')), lines: [t('Latest {n} games', { n: me.games?.deep ?? 200 }), t('Closest to how they really play: opening traps, typical mistakes, time-trouble habits')] },
+    { key: 'master', icon: <Crown size={18} />, title: 'Master', price: tierAtLeast(sub, 'premium') ? t('Included in your plan') : (from('premium', me.settings.premiumPrice) ? t('{tier} · from {price}', { tier: t('Premium'), price: from('premium', me.settings.premiumPrice) }) : t('Premium')), lines: [t('Up to {n} games analysed', { n: (me.games?.master ?? 2000).toLocaleString() }), t('Our most detailed bot')] },
   ];
   return (
     <div className="tier-cards" role="radiogroup" aria-label={t('How well should it know them?')}>

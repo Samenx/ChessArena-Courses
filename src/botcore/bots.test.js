@@ -222,15 +222,15 @@ test('rating limits tighten as rating rises and fall back sensibly', () => {
   const low = ratingLimits(800), mid = ratingLimits(1700), high = ratingLimits(2600);
   assert.ok(low.maxDrop > mid.maxDrop && mid.maxDrop > high.maxDrop);
   assert.ok(low.obviousMiss > mid.obviousMiss && mid.obviousMiss > high.obviousMiss);
-  assert.deepEqual([mid.maxDrop, mid.obviousMiss], [18, 0.035]);
-  assert.equal(ratingLimits(1600).maxDrop, 20);
-  assert.equal(ratingLimits(400).maxDrop, 35);
+  assert.deepEqual([mid.maxDrop, mid.obviousMiss], [12, 0.012]);
+  assert.equal(ratingLimits(1600).maxDrop, 13.5);
+  assert.equal(ratingLimits(400).maxDrop, 26);
   const ratings = { blitz: { latest: 1700, games: 50 }, rapid: { latest: 1850, games: 10 } };
   assert.equal(ratingFor(ratings, 'rapid'), 1850);
   assert.equal(ratingFor(ratings, 'bullet'), 1700);
   assert.equal(ratingFor({}, 'blitz'), 1500);
   assert.equal(strengthFor(ratings, 'blitz', 0.01).obviousMiss, 0.01, 'a careful player stays careful');
-  assert.equal(strengthFor(ratings, 'blitz', 0.2).obviousMiss, 0.035, 'never worse than the rating');
+  assert.equal(strengthFor(ratings, 'blitz', 0.2).obviousMiss, 0.012, 'never worse than the rating');
 });
 
 test('a rated bot plays the obvious move, stays within its rating’s mistake limit, and keeps repeated habits', () => {
@@ -239,11 +239,13 @@ test('a rated bot plays the obvious move, stays within its rating’s mistake li
   const piece = withDrops([cand('Bxd8', 350, { capture: true }), cand('Nc3', 0), cand('e4', -10)]);
   assert.ok(choiceProbs([1], xs, piece, 1, 40)[0] < 0.1, 'without strength the model would usually miss it');
   assert.equal(choiceProbs([1], xs, piece, 1, 40, strengthFor({ blitz: { latest: 1700 } }, 'blitz'))[0], 1);
-  // 1200: the others (~21 points behind) are within a 1200 limit, but the obvious capture still gets 88%
+  // 800: the others (~22 points behind) are within an 800 limit, but the obvious capture still gets 92%
   const smaller = withDrops([cand('Bxd8', 250, { capture: true }), cand('Nc3', 0), cand('e4', -10)]);
-  const p1200 = choiceProbs([1], xs, smaller, 1, 40, strengthFor({ blitz: { latest: 1200 } }, 'blitz'));
-  assert.ok(Math.abs(p1200[0] - 0.88) < 1e-9);
-  assert.ok(Math.abs(p1200.reduce((a, b) => a + b, 0) - 1) < 1e-9);
+  const p800 = choiceProbs([1], xs, smaller, 1, 40, strengthFor({ blitz: { latest: 800 } }, 'blitz'));
+  assert.ok(Math.abs(p800[0] - 0.92) < 1e-9);
+  assert.ok(Math.abs(p800.reduce((a, b) => a + b, 0) - 1) < 1e-9);
+  // 1200: the same moves are past a 1200 limit, so the capture is certain
+  assert.equal(choiceProbs([1], xs, smaller, 1, 40, strengthFor({ blitz: { latest: 1200 } }, 'blitz'))[0], 1);
   // a 25-point drop is past the 1700 limit even though the player's own limit is 40
   const strength = strengthFor({ blitz: { latest: 1700 } }, 'blitz');
   const close = withDrops([cand('Nf3', 50), cand('d4', 40), cand('Qh5', -230)]);
@@ -281,4 +283,50 @@ test('the bot thinks at a human pace: quicker in the opening, for obvious moves 
   assert.equal(thinkMs({ timeClass: 'blitz', ply: 20, remainingMs: 9000, random: () => 0.99 }), 300);
   assert.ok(thinkMs({ timeClass: 'classical', ply: 40, random: () => 0.999 }) <= MAX_THINK);
   assert.ok(thinkMs({ ply: 0, obvious: true, random: () => 0 }) >= 150);
+});
+
+import { openingIndex } from './select.js';
+
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const counter = () => { let i = 0; return () => ((i++ * 0.618034) % 1); };
+
+test('opening: in a position the player had, the bot plays their moves as often as they did', () => {
+  const cands = withDrops([cand('d2d4', 40, {}, 0), cand('e2e4', 35, {}, 9), cand('c2c4', 30, {}, 1)]);
+  const random = counter(), seen = { e2e4: 0, c2c4: 0, d2d4: 0 };
+  for (let i = 0; i < 1000; i++) seen[cands[openingIndex({ candidates: cands, fen: START, moves: [], random })].uci]++;
+  assert.equal(seen.d2d4, 0, 'never a move the player does not play here');
+  assert.ok(seen.e2e4 > 850 && seen.c2c4 > 50, JSON.stringify(seen));
+});
+
+test('opening: a slip the player made once is not repeated, a habit is', () => {
+  const once = withDrops([cand('a', 60), cand('b', -400, {}, 1)]);
+  assert.equal(openingIndex({ candidates: once, fen: START, moves: [], random: () => 0.5 }), -1);
+  const habit = withDrops([cand('a', 60), cand('b', -400, {}, 3)]);
+  assert.equal(openingIndex({ candidates: habit, fen: START, moves: [], random: () => 0.5 }), 1);
+});
+
+test('opening: out of the player’s lines it plays their usual setup moves while they are sound', () => {
+  const history = new HistoryIndex([
+    { gameId: 'g1', ply: 4, posKey: 'x w KQkq -', structKey: 's', materialKey: 'm', uci: 'c1f4', cpLoss: 0 },
+    { gameId: 'g2', ply: 6, posKey: 'y w KQkq -', structKey: 's', materialKey: 'm', uci: 'c1f4', cpLoss: 0 },
+    { gameId: 'g1', ply: 5, posKey: 'z b KQkq -', structKey: 's', materialKey: 'm', uci: 'g8f6', cpLoss: 0 },
+    { gameId: 'g3', ply: 40, posKey: 'late w - -', structKey: 's', materialKey: 'm', uci: 'h2h4', cpLoss: 0 },
+  ]);
+  assert.equal(history.habit('w', 'c1f4'), 2);
+  assert.equal(history.habit('b', 'c1f4'), 0, 'per colour');
+  assert.equal(history.habit('w', 'h2h4'), 0, 'only opening moves');
+  const fen = 'rnbqkb1r/pppppppp/5n2/8/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 1 2';
+  const sound = withDrops([cand('g1f3', 40), cand('c1f4', 35), cand('h2h4', -10)]);
+  assert.equal(sound[openingIndex({ candidates: sound, history, fen, moves: ['d2d4', 'g8f6'], random: () => 0.3 })].uci, 'c1f4');
+  // the setup move loses material here: not played
+  const unsound = withDrops([cand('g1f3', 40), cand('c1f4', -250)]);
+  assert.equal(openingIndex({ candidates: unsound, history, fen, moves: ['d2d4', 'g8f6'], random: () => 0.3 }), -1);
+  // after move 15 the repertoire rule is over
+  assert.equal(openingIndex({ candidates: sound, history, fen, moves: new Array(30).fill('e2e4'), random: () => 0.3 }), -1);
+});
+
+test('opening: a free piece in a new position comes before the setup', () => {
+  const history = new HistoryIndex([{ gameId: 'g1', ply: 4, posKey: 'x w KQkq -', structKey: 's', materialKey: 'm', uci: 'c1f4', cpLoss: 0 }]);
+  const cands = withDrops([cand('Bxd8', 900, { capture: true }), cand('c1f4', 0), cand('e4', -10)]);
+  assert.equal(openingIndex({ candidates: cands, history, fen: START, moves: ['d2d4', 'g8f6'], random: () => 0.3 }), -1);
 });

@@ -87,7 +87,7 @@ function kinds(rating, n = 4000) {
 test('strength: an 800 makes mistakes and blunders, but never gives the queen away', () => {
   const low = kinds(800);
   assert.ok(low.mistake + low.blunder > 0.15, JSON.stringify(low));
-  assert.ok(low.blunder > 0.04, JSON.stringify(low));
+  assert.ok(low.blunder > 0.02, JSON.stringify(low));
   assert.equal(low.queen, 0);
   assert.ok(low.best < 0.6, JSON.stringify(low));
 });
@@ -95,7 +95,8 @@ test('strength: an 800 makes mistakes and blunders, but never gives the queen aw
 test('strength: errors become rarer as the rating goes up', () => {
   const rates = [400, 800, 1200, 1600, 2000, 2600].map(r => kinds(r));
   for (let i = 1; i < rates.length; i += 1) {
-    assert.ok(rates[i].mistake + rates[i].blunder < rates[i - 1].mistake + rates[i - 1].blunder, `${i}: ${JSON.stringify(rates)}`);
+    const err = x => x.mistake + x.blunder;
+    assert.ok(err(rates[i - 1]) === 0 ? err(rates[i]) === 0 : err(rates[i]) < err(rates[i - 1]), `${i}: ${JSON.stringify(rates)}`);
   }
   assert.equal(rates[5].blunder, 0, 'a 2600 does not blunder');
 });

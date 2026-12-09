@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Check, MessageCircle, Tag, X } from 'lucide-react';
-import { api } from '../app/api.js';
+import { api, PLAN_CHANGED } from '../app/api.js';
 import { Dialog } from '../ui/common.jsx';
 import { formatMoney } from '../commerce/money.js';
 import { whatsappLink } from '../commerce/whatsapp.js';
@@ -55,7 +55,9 @@ const plansFor = (settings, tier, play = null) => {
   return sold.length ? sold : all;
 };
 
-export default function SubscribeDialog({ settings, initialPlan, initialTier = 'pro', onClose, onSent, notify }) {
+export default function SubscribeDialog({ settings, initialPlan, initialTier = 'pro', onClose, onSent: sent, notify }) {
+  // a plan that starts now changes what the whole site unlocks (Premium includes every course)
+  const onSent = data => { if (data?.activated) window.dispatchEvent(new Event(PLAN_CHANGED)); sent(data); };
   const play = usePlay();
   const inApp = play.inApp;
   const [tier, setTier] = useState(initialTier === 'premium' ? 'premium' : 'pro');

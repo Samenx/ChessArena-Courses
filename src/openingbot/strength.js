@@ -20,17 +20,22 @@ const keyOf = fen => fen.split(' ').slice(0, 4).join(' ');
 export const PRACTICE_MIN = 400;
 export const PRACTICE_MAX = 2600;
 
-/** Search depth: weaker levels look less far ahead. */
+/**
+ * Search depth. Deep enough at every level that the moves it scores as good are good: a weak level
+ * comes from choosing worse moves on purpose, never from not seeing a simple tactic.
+ */
 export function depthFor(rating) {
-  if (rating < 800) return 5;
-  if (rating < 1300) return 7;
-  if (rating < 1700) return 8;
-  if (rating < 2100) return 10;
-  return 13;
+  if (rating < 1200) return 10;
+  if (rating < 1800) return 12;
+  if (rating < 2200) return 13;
+  return 14;
 }
 
-/** Engine lines to compare: every legal move below master level, so the mistakes are real moves. */
-export const linesFor = rating => (rating < 2200 ? 40 : 12);
+/** Engine lines to compare: enough below master level that its rare mistakes are moves people play. */
+export const linesFor = rating => (rating < 1200 ? 16 : rating < 2200 ? 12 : 8);
+
+/** The first moves out of the book: no mistakes beyond an inaccuracy (good moves only from 1000 up). */
+export const EARLY_MOVES = 12;
 
 export { KINDS, BANDS, profileFor, naturalness } from '../botcore/humanize.js';
 
@@ -84,15 +89,17 @@ export function pickAtStrength(lines, rating, random = Math.random, context = {}
   }
 
   // The opening: players play the moves they know, as long as they are sound.
-  const known = scored.filter(c => c.theory && c.drop <= 8 && c.natural > 0);
-  if (known.length && random() < 0.85) {
+  const known = scored.filter(c => c.theory && c.drop <= 5 && c.natural > 0);
+  if (known.length && random() < 0.95) {
     if (context.trace) context.trace.path = 'theory';
     return known[roll(known.map(c => 1 / (1 + c.rank)), random)].line;
   }
 
   scored = scored.filter(c => c.drop <= maxDrop);
   // What kind of move this one is; when the position has no natural move of that kind, the next better kind.
-  for (let kind = roll(kinds, random); kind >= 0; kind -= 1) {
+  const moveNo = context.fen ? Number(context.fen.split(' ')[5]) || 1 : 99;
+  const maxKind = moveNo <= EARLY_MOVES ? (rating < 1000 ? 2 : 1) : 4;
+  for (let kind = Math.min(roll(kinds, random), maxKind); kind >= 0; kind -= 1) {
     const [lo, hi] = BANDS[kind];
     const band = scored.filter(c => (kind === 0 ? c.drop <= hi : c.drop > lo && c.drop <= hi) && c.natural >= (kind === 0 ? 0.01 : 0.3));
     // Natural moves, and moves the engine ranks higher, are likelier: a winning position is still won.

@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
-import { api, enc } from './api.js';
+import { api, enc, PLAN_CHANGED } from './api.js';
 import Nav from './Nav.jsx';
 import { DEFAULT_BRAND, darkenHex, normalizeBrand } from '../branding/brand.js';
 import { DEFAULT_HOME, normalizeHome } from '../branding/home.js';
@@ -194,6 +194,15 @@ export default function App() {
     try { if (!sessionStorage.getItem('ca-visit')) { sessionStorage.setItem('ca-visit', '1'); track('visit'); } } catch { track('visit'); }
     return () => { live = false; };
   }, [clientId]);
+
+  useEffect(() => {
+    const onPlan = () => {
+      refreshBooks().catch(() => {});
+      api(`/api/cart?clientId=${enc(clientId)}`).then(setCart).catch(() => {});
+    };
+    window.addEventListener(PLAN_CHANGED, onPlan);
+    return () => window.removeEventListener(PLAN_CHANGED, onPlan);
+  }, [clientId, refreshBooks]);
 
   useEffect(() => {
     let live = true;
@@ -440,7 +449,12 @@ export default function App() {
       track('add_to_cart', { bookId: b.id });
       notify('Added to your cart.');
       return true;
-    } catch (e) { notify(e.message); return false; }
+    } catch (e) {
+      notify(e.message);
+      // the page was out of date (a redeemed plan, a purchase in another tab): show the truth
+      if (e.status === 409) refreshBooks().catch(() => {});
+      return false;
+    }
   };
   const removeCart = async id => {
     try { const data = await api(`/api/cart/${enc(id)}?clientId=${enc(clientId)}`, { method: 'DELETE' }); setCart(data.items); } catch (e) { notify(e.message); }

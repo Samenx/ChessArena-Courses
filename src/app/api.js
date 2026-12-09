@@ -3,6 +3,9 @@ import { t } from '../i18n.js';
 /** JSON request helper: throws an Error carrying the server's message on failure. */
 const timeZone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } })();
 
+/** Fired on window when a subscription starts now: course access and the cart change with it. */
+export const PLAN_CHANGED = 'chessarena:plan-changed';
+
 export async function api(url, { method = 'GET', body, signal } = {}) {
   const headers = { ...(timeZone ? { 'x-time-zone': timeZone } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }) };
   const response = await fetch(url, {

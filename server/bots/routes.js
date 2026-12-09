@@ -407,7 +407,7 @@ export async function handleBotRoute(req, res, url, ctx) {
     if (method === 'GET' && action === 'brain') {
       if (!bot.active_version_id) { send(res, 409, { error: 'This bot is not ready yet.' }); return true; }
       const { rows: [v] } = await db.query("SELECT id,model,profile->'summary'->'ratings' AS ratings FROM bot_versions WHERE id=$1", [bot.active_version_id]);
-      const { rows: history } = await db.query('SELECT game_id AS "gameId",pos_key AS "posKey",struct_key AS "structKey",material_key AS "materialKey",move_uci AS uci,cp_loss AS "cpLoss" FROM bot_decisions WHERE version_id=$1', [v.id]);
+      const { rows: history } = await db.query('SELECT game_id AS "gameId",ply,pos_key AS "posKey",struct_key AS "structKey",material_key AS "materialKey",move_uci AS uci,cp_loss AS "cpLoss" FROM bot_decisions WHERE version_id=$1', [v.id]);
       send(res, 200, { versionId: v.id, model: v.model, ratings: v.ratings || null, history }, { 'cache-control': 'private, max-age=86400' }); return true;
     }
 

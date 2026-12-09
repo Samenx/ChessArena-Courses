@@ -8,13 +8,13 @@ import { winPct } from './model.js';
 
 /** [rating, largest win-chance drop allowed (percentage points), chance of missing an obvious move]. */
 const TABLE = [
-  [800, 35, 0.25],
-  [1200, 28, 0.12],
-  [1500, 22, 0.06],
-  [1700, 18, 0.035],
-  [2000, 13, 0.015],
-  [2300, 9, 0.006],
-  [2600, 6, 0.002],
+  [800, 26, 0.08],
+  [1200, 20, 0.04],
+  [1500, 15, 0.02],
+  [1700, 12, 0.012],
+  [2000, 9, 0.005],
+  [2300, 6, 0.002],
+  [2600, 4, 0.001],
 ];
 export const DEFAULT_RATING = 1500;
 

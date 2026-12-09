@@ -16,7 +16,7 @@ import { playEngines } from '../engine/pool.js';
 const brains = new Map();
 function brainFor(botId) {
   if (!brains.has(botId)) {
-    brains.set(botId, api(`/api/bots/${enc(botId)}/brain`).then(b => ({ ...b, index: historyIndex(b.history) })).catch(error => { brains.delete(botId); throw error; }));
+    brains.set(botId, api(`/api/bots/${enc(botId)}/brain?v=2`).then(b => ({ ...b, index: historyIndex(b.history) })).catch(error => { brains.delete(botId); throw error; }));
   }
   return brains.get(botId);
 }

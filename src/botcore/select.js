@@ -7,7 +7,7 @@
 import { Chess } from 'chess.js';
 import { positionContext, uciOf } from './chessFeatures.js';
 import { evaluateCandidates } from './candidates.js';
-import { HistoryIndex } from './history.js';
+import { HistoryIndex, OPENING_PLY } from './history.js';
 import { choiceProbs, features, MATE_LOSS, probabilities, sample, weightsFromNames } from './model.js';
 import { obviousIndex, strengthFor } from './strength.js';
 import { BANDS, naturalness, profileFor, roll } from './humanize.js';
@@ -19,8 +19,9 @@ import { BANDS, naturalness, profileFor, roll } from './humanize.js';
  * picks one of that kind the player's model likes and that looks natural. An obvious move is found
  * almost always, and no move loses more than the rating allows.
  */
-export function humanIndex({ candidates, probs, raw, rating, fen, moves = [], random = Math.random }) {
-  if (candidates.some(c => (c.hist?.exact || 0) >= 1)) return sample(probs, random);
+export function humanIndex({ candidates, probs, raw, rating, fen, moves = [], random = Math.random, maxKind = 4 }) {
+  // (the opening's history is openingIndex's: what reaches here there is out of the player's lines)
+  if (maxKind >= 4 && candidates.some(c => (c.hist?.exact || 0) >= 1)) return sample(probs, random);
   const human = profileFor(rating);
   const obvious = obviousIndex(candidates);
   if (obvious >= 0 && random() >= human.obviousMiss) return obvious;
@@ -36,12 +37,42 @@ export function humanIndex({ candidates, probs, raw, rating, fen, moves = [], ra
     const move = byUci.get(c.uci);
     return { i, drop: c.winDrop ?? 0, ok: c.cp > MATE_LOSS && (c.winDrop ?? 0) <= human.maxDrop, natural: move && move.color === color ? naturalness(move, { moveNumber, own }) : 1 };
   });
-  for (let kind = roll(human.kinds, random); kind >= 0; kind -= 1) {
+  for (let kind = Math.min(roll(human.kinds, random), maxKind); kind >= 0; kind -= 1) {
     const [lo, hi] = BANDS[kind];
     const band = info.filter(x => x.ok && (kind === 0 ? x.drop <= hi : x.drop > lo && x.drop <= hi) && x.natural >= (kind === 0 ? 0.01 : 0.3));
     if (band.length) return band[roll(band.map(x => ((raw?.[x.i] ?? 0) + 0.02) * x.natural), random)].i;
   }
   return sample(probs, random);
+}
+
+/** A move the player played once that loses this much win chance is not repeated; a habit (2+ games) is. */
+const OPENING_SLIP = 20;
+/**
+ * The player's setup moves are played while they stay sound: at most this much win chance given away
+ * (about a pawn near equality; an engine's favourite and a player's system often differ by half that).
+ */
+const SETUP_DROP = 10;
+
+/**
+ * The opening (the first 15 moves each), played as the player plays it. Returns a candidate index or -1.
+ * 1. A position the player has had: one of their moves there, as often as they chose each.
+ * 2. A new position (the opponent left their lines): their usual early moves with this colour (their
+ *    setup) and their moves in similar positions, while sound.
+ */
+export function openingIndex({ candidates, history, fen, moves = [], random = Math.random }) {
+  if (moves.length >= OPENING_PLY || !candidates?.length) return -1;
+  const live = candidates.map((c, i) => ({ c, i })).filter(({ c }) => c.cp > MATE_LOSS);
+  const known = live.filter(({ c }) => (c.hist?.exact || 0) > 0 && ((c.winDrop ?? 0) <= OPENING_SLIP || c.hist.exact >= 2));
+  if (known.length) return known[roll(known.map(({ c }) => c.hist.exact), random)].i;
+  // a new position with something to take or a mate: that comes before the setup
+  if (obviousIndex(candidates) >= 0) return -1;
+  const side = String(fen).split(' ')[1];
+  const ownSoFar = new Set(moves.filter((_, i) => (moves.length - 1 - i) % 2 === 1));
+  const setup = live
+    .map(x => ({ ...x, n: (history?.habit?.(side, x.c.uci, moves.length) || 0) + (x.c.hist?.similar || 0) }))
+    .filter(({ c, n }) => n > 0 && (c.winDrop ?? 0) <= SETUP_DROP && !ownSoFar.has(c.uci));
+  if (setup.length) return setup[roll(setup.map(({ c, n }) => (n * n) / (1 + (c.winDrop ?? 0) / 10)), random)].i;
+  return -1;
 }
 
 /**
@@ -55,6 +86,9 @@ export const historyIndex = rows => new HistoryIndex(rows);
  * historyIndex for the bot's version. Returns { uci, san, reason } or null when the game is over.
  * Pure apart from the engine: runs on the player's device.
  */
+/** The least search depth for a bot's move while playing. */
+export const PLAY_DEPTH = 12;
+
 export async function chooseMove({ engines, version, history, moves, timeClass, random = Math.random }) {
   const chess = new Chess();
   let previous = null;
@@ -67,16 +101,25 @@ export async function chooseMove({ engines, version, history, moves, timeClass, 
   const ratings = version.ratings || model.strength?.ratings || {};
   const personal = model.strength?.obviousMiss?.[timeClass] ?? model.strength?.obviousMiss?.all ?? null;
   const strength = strengthFor(ratings, timeClass, personal);
-  // Below master level, look at many moves: a player's mistakes are rarely among the engine's best few.
-  const multipv = strength.rating < 2200 ? Math.max(model.multipv || 4, 20) : model.multipv;
-  const { candidates } = await evaluateCandidates({ fen, ply, previous, engines, history, depth: model.depth, multipv });
+  // Deep enough that a move it calls good is good: a shallow search makes blunders look sound.
+  // Below master level, look at more moves, so its rare mistakes are moves people play.
+  const depth = Math.max(model.depth || PLAY_DEPTH, PLAY_DEPTH);
+  const multipv = strength.rating < 2200 ? Math.max(model.multipv || 4, 12) : Math.max(model.multipv || 4, 6);
+  const habits = ply < OPENING_PLY && history?.topHabits
+    ? history.topHabits(chess.turn(), new Set(chess.moves({ verbose: true }).map(m => m.from + m.to + (m.promotion || ''))), ply)
+    : [];
+  const { candidates } = await evaluateCandidates({ fen, ply, previous, engines, history, habits, depth, multipv });
   const ctx = positionContext(new Chess(fen), ply);
   const weights = weightsFromNames(model.weights);
   const temperature = model.temperatures?.[timeClass] || model.temperatures?.all || 1;
   const xs = candidates.map(c => features(c, ctx));
   const probs = choiceProbs(weights, xs, candidates, temperature, model.guard?.[ctx.phase] ?? 40, strength);
   const raw = probabilities(weights, xs, temperature);
-  const index = humanIndex({ candidates, probs, raw, rating: strength.rating, fen, moves, random });
+  const opening = ply < OPENING_PLY;
+  const fromRepertoire = opening ? openingIndex({ candidates, history, fen, moves, random }) : -1;
+  // out of the player's lines in the opening: sound moves only (an obvious capture is still taken first)
+  const index = fromRepertoire >= 0 ? fromRepertoire
+    : humanIndex({ candidates, probs, raw, rating: strength.rating, fen, moves, random, maxKind: opening ? (strength.rating < 1000 ? 2 : 1) : 4 });
   const pick = candidates[index];
   const allowed = candidates.filter((_, i) => probs[i] > 0);
   return {
@@ -93,6 +136,7 @@ export async function chooseMove({ engines, version, history, moves, timeClass, 
       candidates: allowed.length,
       obvious: obviousIndex(candidates) === index,
       rating: strength.rating,
+      repertoire: fromRepertoire >= 0,
     },
   };
 }

@@ -52,8 +52,9 @@ const compact = f => ({ ...f, motifs: f.motifs });
  * Evaluate the candidates for one position.
  * - `history` + `excludeGame`: the player's history (excluding one game while training)
  * - `include`: moves that must be evaluated (the played move during analysis)
+ * - `habits`: the player's usual opening moves, evaluated too so their setup can be played
  */
-export async function evaluateCandidates({ fen, ply = 0, previous = null, engines, history = null, excludeGame = null, include = [], depth = 12, multipv = 4, tacticalExtras = 2, randomExtras = 3, store = null }) {
+export async function evaluateCandidates({ fen, ply = 0, previous = null, engines, history = null, excludeGame = null, include = [], habits = [], depth = 12, multipv = 4, tacticalExtras = 2, randomExtras = 3, store = null }) {
   const { chess, moves } = legalMoves(fen);
   if (!moves.length) return { candidates: [], found: null };
   const byUci = new Map(moves.map(m => [uciOf(m), m]));
@@ -67,6 +68,7 @@ export async function evaluateCandidates({ fen, ply = 0, previous = null, engine
 
   const extras = new Set();
   for (const uci of include) if (byUci.has(uci)) { extras.add(uci); tag(uci, 'played'); }
+  for (const uci of habits) if (byUci.has(uci)) { extras.add(uci); tag(uci, 'habit'); }
   let found = null;
   if (history) {
     found = history.lookup(posKey(fen), `${structKey(chess)}#${materialKey(chess)}`, excludeGame);

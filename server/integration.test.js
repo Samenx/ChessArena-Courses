@@ -342,8 +342,22 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     assert.equal(queued.promoCode, premiumCode.code);
     assert.equal(queued.listPrice, premiumPrice);
     assert.equal(await usedCount(premiumCode.code), 0);
+    // a paid course in the cart before Premium starts
+    const paid = await call('POST', '/api/books', { cookie: admin, body: { title: 'Premium cart course', price: 12, status: 'draft' } });
+    const paidId = encodeURIComponent(paid.data.id);
+    await call('POST', `/api/books/${paidId}/lessons`, { cookie: admin, body: { title: 'L', body: 'Paid', content: [{ type: 'text', text: 'Paid' }] } });
+    await call('PATCH', `/api/books/${paidId}`, { cookie: admin, body: { status: 'published' } });
+    const cartId = `client-premium-${stamp}`;
+    assert.equal((await call('POST', '/api/cart', { cookie: buyer, body: { clientId: cartId, bookId: paid.data.id } })).status, 200);
     assert.equal((await call('PATCH', `/api/admin/bot-subscriptions/${req.data.pending.id}`, { cookie: admin, body: { action: 'confirm' } })).status, 200);
     assert.equal(await usedCount(premiumCode.code), 1);
+    // Premium includes the course: it leaves the cart, and adding it again says why
+    assert.deepEqual((await call('GET', `/api/cart?clientId=${cartId}`, { cookie: buyer })).data, []);
+    const refused = await call('POST', '/api/cart', { cookie: buyer, body: { clientId: cartId, bookId: paid.data.id } });
+    assert.equal(refused.status, 409);
+    assert.equal(refused.data.reason, 'premium');
+    assert.match(refused.data.error, /included in your Premium plan/);
+    assert.equal((await call('GET', '/api/books', { cookie: buyer })).data.find(b => b.id === paid.data.id).owned, true);
     const again = await call('POST', '/api/bot-subscription/promo', { cookie: buyer, body: { code: premiumCode.code } });
     assert.equal(again.status, 409);
     assert.match(again.data.error, /already used/);

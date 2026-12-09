@@ -49,7 +49,7 @@ export function OrganizerDialog({ onClose, onSaved, notify }) {
             {form.verified && <span className="ev-tag-verified"><BadgeCheck size={14} /> {t('Verified')}</span>}
           </div>
           <div className="field-row">
-            <label className="field"><span className="field-label">{t('Name')}</span><input className="input" dir="auto" maxLength={80} required value={form.name} onChange={e => set('name', e.target.value)} />{fieldError('name')}</label>
+            <label className="field"><span className="field-label">{t('Name')}</span><input className="input" dir="auto" maxLength={200} required value={form.name} onChange={e => set('name', e.target.value)} />{fieldError('name')}</label>
             <label className="field"><span className="field-label">{t('Who you are')}</span>
               <select className="select" value={form.type} onChange={e => set('type', e.target.value)}>{ORGANIZER_TYPES.map(k => <option key={k} value={k}>{t(ORGANIZER_TYPE_LABEL[k])}</option>)}</select>
             </label>

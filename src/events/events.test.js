@@ -139,7 +139,8 @@ test('organizer profiles', () => {
   const o = normalizeOrganizer({ name: 'Amman Chess Club', type: 'club', socials: { facebook: 'https://facebook.com/acc' }, website: 'https://acc.jo' });
   assert.equal(o.type, 'club');
   assert.equal(o.socials.facebook, 'https://facebook.com/acc');
-  assert.throws(() => normalizeOrganizer({ name: 'X' }), /2 characters/);
+  assert.equal(normalizeOrganizer({ name: 'X' }).name, 'X', 'any name, even one letter');
+  assert.throws(() => normalizeOrganizer({ name: '  ' }), /organizer name/i);
   assert.throws(() => normalizeOrganizer({ name: 'Club', handle: 'Bad Handle' }), /profile address/);
 });
 

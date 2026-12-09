@@ -155,11 +155,12 @@ function OrganizerName({ organizer, onSaved, onMore }) {
   useEffect(() => { setName(organizer.name); }, [organizer.name]);
   const save = async () => {
     const next = name.trim();
+    if (!next) { setName(organizer.name); return; }
     if (next === organizer.name) return;
-    if (next.length < 2) { setError(t('The organizer name needs at least 2 characters.')); return; }
     setState('saving'); setError('');
     try {
-      const saved = await api('/api/organizers/me', { method: 'PUT', body: { ...organizer, name: next } });
+      // Only the name changes here: an empty handle keeps the current profile address.
+      const saved = await api('/api/organizers/me', { method: 'PUT', body: { ...organizer, name: next, handle: '' } });
       onSaved(saved); setState('saved');
     } catch (e) { setError(e.message); setState(''); }
   };
@@ -167,7 +168,7 @@ function OrganizerName({ organizer, onSaved, onMore }) {
     <div className="ev-organizer-field">
       <Field label={t('Organizer name')} error={error}
         hint={state === 'saving' ? t('Saving…') : state === 'saved' ? t('Saved. All your events show this name.') : t('Shown as “Organized by” on your events. Use your club, academy or company name if you organize for one.')}>
-        <input className="input" dir="auto" maxLength={80} value={name} onChange={e => { setName(e.target.value); setState(''); }} onBlur={save}
+        <input className="input" dir="auto" maxLength={200} value={name} onChange={e => { setName(e.target.value); setState(''); }} onBlur={save}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
       </Field>
       <button className="link" type="button" onClick={onMore}>{t('Logo, phone and other contact details')}</button>

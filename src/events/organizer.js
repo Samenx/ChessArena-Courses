@@ -31,8 +31,8 @@ export function validHandle(handle) {
 export function normalizeOrganizer(input) {
   const src = input && typeof input === 'object' ? input : {};
   const out = {};
-  out.name = text(src.name, 'name', 'Organizer name', 80, true);
-  if (out.name.length < 2) fail('name', 'The organizer name needs at least 2 characters.');
+  // Any name the organizer likes: a person, a club, a company. Only empty is refused.
+  out.name = text(src.name, 'name', 'Organizer name', 200, true);
   out.handle = text(src.handle, 'handle', 'Profile address', 30).toLowerCase();
   if (out.handle && !validHandle(out.handle)) fail('handle', 'The profile address may use 3–30 lowercase letters, digits and single hyphens, and some words are reserved.');
   out.type = ORGANIZER_TYPES.includes(src.type) ? src.type : 'person';

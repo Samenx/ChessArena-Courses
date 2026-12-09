@@ -37,7 +37,7 @@ export default function BotAdmin({ notify }) {
           <div className="table-wrap"><table className="table">
             <thead><tr><th>Person</th><th>Amount</th><th>Reference</th><th>Sent</th><th /></tr></thead>
             <tbody>{pending.map(s => (
-              <tr key={s.id}><td><b>{s.userName}</b><br /><small className="muted">{s.userEmail}</small></td><td><b>{s.tier === 'premium' ? 'Premium' : 'Pro'}</b> · {formatMoney(s.amount, settings.currency)} · {planLabel(s.days)}</td><td dir="auto">{s.reference || <span className="muted">—</span>}</td><td>{date(s.createdAt)}</td>
+              <tr key={s.id}><td><b>{s.userName}</b><br /><small className="muted">{s.userEmail}</small></td><td><b>{s.tier === 'premium' ? 'Premium' : 'Pro'}</b> · {formatMoney(s.amount, settings.currency)} · {planLabel(s.days)}{s.promoCode && <><br /><small className="muted">Code <code>{s.promoCode}</code>: {formatMoney(s.discount, settings.currency)} off {formatMoney(s.listPrice, settings.currency)}</small></>}</td><td dir="auto">{s.reference || <span className="muted">—</span>}</td><td>{date(s.createdAt)}</td>
                 <td><div className="row-actions"><button className="btn btn-sm btn-primary" onClick={() => review(s, 'confirm')}><Check size={14} /> Confirm</button><button className="btn btn-sm btn-quiet" onClick={() => review(s, 'reject')}><X size={14} /> Reject</button></div></td></tr>
             ))}</tbody>
           </table></div>

@@ -83,7 +83,7 @@ export const SOCIAL_NETWORKS = {
 };
 
 export const FOOTER_LINKS = {
-  store: 'All courses', pricing: 'Pricing', start: 'Getting started', library: 'My library', review: 'Practice',
+  store: 'All courses', events: 'Chess events', pricing: 'Pricing', start: 'Getting started', library: 'My library', review: 'Practice',
   help: 'Help and support', report: 'Report a problem', signup: 'Create an account', signin: 'Sign in',
 };
 
@@ -98,13 +98,13 @@ export const DEFAULT_FOOTER = Object.freeze({
     youtube: '', tiktok: '', x: '', whatsapp: '',
   },
   columns: [
-    { title: 'Learn', links: ['store', 'pricing', 'start', 'library', 'review'] },
+    { title: 'Learn', links: ['store', 'events', 'pricing', 'start', 'library', 'review'] },
     { title: 'Help', links: ['help', 'report'] },
   ],
   copyright: '',
 });
 
-function socialUrl(key, value) {
+export function socialUrl(key, value) {
   const url = text(value, `${SOCIAL_NETWORKS[key].label} link`, 500);
   if (!url) return '';
   let parsed;

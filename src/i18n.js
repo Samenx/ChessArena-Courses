@@ -1,5 +1,6 @@
 import { AR_EXTRA, AR_PATTERNS } from './i18n.ar.js';
 import { AR_BOTS, AR_BOTS_PATTERNS } from './i18n.bots.ar.js';
+import { AR_EVENTS, AR_EVENTS_PATTERNS } from './i18n.events.ar.js';
 
 const ar = {
   'Course store':'متجر الدورات','Inside the course':'محتويات الدورة','Interactive lesson':'درس تفاعلي','Study at your pace':'تعلّم بإيقاعك','Chapter contents':'محتويات الفصل','This course has no lesson content yet.':'لا يحتوي هذا الدرس على محتوى بعد.','Position':'الموقف','White to move':'الأبيض يلعب','Black to move':'الأسود يلعب','Chess exercise':'تمرين شطرنج','Line complete':'اكتمل الخط','Play the move you think is best':'العب النقلة الأفضل في رأيك','Choose a move on the board.':'اختر نقلة على الرقعة.','Exercise complete.':'اكتمل التمرين.','Exercise completed earlier.':'أكملت التمرين سابقًا.','Completed':'مكتمل','move played':'نقلة لُعبت','moves played':'نقلات لُعبت','One correct move:':'إحدى النقلات الصحيحة:','COMPLETE':'مكتمل','YOUR TURN':'دورك','Previous decision':'القرار السابق','Restart exercise':'أعد التمرين','Try the position':'جرّب الوضعية','What you’ll learn':'ما ستتعلمه','Lifetime access · Digital course':'وصول دائم · دورة رقمية','Course overview':'نظرة عامة على الدورة','Study each page in order, or choose a page below.':'ادرس الصفحات بالترتيب أو اختر صفحة أدناه.','POSITION IDEA':'فكرة الوضعية','MAIN LINE':'الخط الرئيسي','Replay main line':'أعد تشغيل الخط الرئيسي','Recall this line':'تذكّر هذا الخط','Start line training':'ابدأ التدريب على الخط','Next lesson':'الدرس التالي','Finish course':'إنهاء الدورة','Previous':'السابق','Free':'مجانًا','Enroll free':'التحق مجانًا','New course':'دورة جديدة','Course contents':'محتويات الدورة','About this course':'عن هذه الدورة','Course language':'لغة الدورة','guided lessons':'دروس إرشادية','chapters':'فصول','level':'المستوى',
@@ -28,7 +29,8 @@ const ar = {
 Object.assign(ar, AR_EXTRA);
 // bot phrases never replace an existing translation used elsewhere
 for (const [key, value] of Object.entries(AR_BOTS)) if (!(key in ar)) ar[key] = value;
-const PATTERNS = [...AR_PATTERNS, ...AR_BOTS_PATTERNS];
+for (const [key, value] of Object.entries(AR_EVENTS)) if (!(key in ar)) ar[key] = value;
+const PATTERNS = [...AR_PATTERNS, ...AR_BOTS_PATTERNS, ...AR_EVENTS_PATTERNS];
 
 /** Fill {name} placeholders. */
 const fill = (text, params) => (params ? String(text).replace(/\{(\w+)\}/g, (m, key) => (params[key] ?? m)) : text);

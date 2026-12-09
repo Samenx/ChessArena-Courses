@@ -23,6 +23,8 @@ p { margin: 0; }
 .eyebrow { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
 .lede { color: var(--ink-2); font-size: 16px; margin-top: 6px; max-width: 60ch; }
 .stack { display: grid; gap: 16px; }
+/* a wide table or row inside scrolls in its own box instead of widening the page */
+.stack > *, .stack-sm > * { min-width: 0; }
 .stack-sm { display: grid; gap: 8px; }
 .skip { position: absolute; inset-inline-start: 8px; top: -60px; z-index: 100; background: var(--surface); padding: 8px 12px; }
 .skip:focus { top: 8px; }
@@ -68,6 +70,8 @@ p { margin: 0; }
 .field-hint { font-size: 12.5px; color: var(--muted); }
 .field-error { font-size: 13px; color: var(--bad); }
 .field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
+/* a field never pushes its row wider than the screen (inputs keep their own minimum widths otherwise) */
+.field-row > * { min-width: 0; }
 .input, .select {
   width: 100%; min-height: 38px; padding: 7px 11px; border: 1px solid var(--border-strong); border-radius: var(--r);
   background: var(--surface); color: var(--ink); transition: border-color 0.15s, box-shadow 0.15s;
@@ -86,7 +90,7 @@ p { margin: 0; }
 .inline-select { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
 .inline-select .select { width: auto; }
 
-.segmented { display: inline-flex; padding: 2px; border-radius: var(--r); background: var(--sunken); gap: 2px; }
+.segmented { display: inline-flex; padding: 2px; border-radius: var(--r); background: var(--sunken); gap: 2px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .segmented button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: var(--r-sm); font-size: 13px; font-weight: 600; color: var(--muted); }
 .segmented button.is-on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
 .segmented button.is-on.is-good { color: var(--good); }
@@ -123,7 +127,9 @@ main { flex: 1; }
 .loading { display: grid; place-items: center; min-height: 50vh; }
 .spinner { width: 26px; height: 26px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
 .site-foot { display: flex; gap: 12px; justify-content: center; padding: 24px; border-top: 1px solid var(--border); font-size: 13px; color: var(--ink-2); }
-.subnav { display: flex; gap: 20px; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+.subnav { display: flex; gap: 20px; border-bottom: 1px solid var(--border); margin-bottom: 24px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.subnav::-webkit-scrollbar { display: none; }
+.subnav button { flex: none; white-space: nowrap; }
 .subnav button { padding: 8px 0; margin-bottom: -1px; border-bottom: 2px solid transparent; font-weight: 600; color: var(--muted); }
 .subnav button.is-on { color: var(--ink); border-color: var(--ink); }
 .crumbs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13.5px; color: var(--muted); min-width: 0; }
@@ -144,7 +150,7 @@ main { flex: 1; }
 .brand img { width: 28px; height: 28px; object-fit: contain; }
 .brand-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-sm); background: var(--ink); color: var(--bg); font-size: 19px; line-height: 1; }
 .topnav { display: flex; height: 100%; gap: 2px; }
-.topnav-link { height: 100%; padding: 0 12px; font-weight: 600; font-size: 14.5px; color: var(--muted); border-bottom: 2px solid transparent; border-top: 2px solid transparent; }
+.topnav-link { height: 100%; padding: 0 12px; white-space: nowrap; font-weight: 600; font-size: 14.5px; color: var(--muted); border-bottom: 2px solid transparent; border-top: 2px solid transparent; }
 .topnav-link:hover { color: var(--ink); }
 .topnav-link.is-on { color: var(--ink); border-bottom-color: var(--accent); }
 a.topnav-link, a.brand { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
@@ -269,11 +275,15 @@ button.mv:hover { background: var(--sunken); }
 
 /* ---------- Responsive ---------- */
 .show-sm { display: none !important; }
-@media (max-width: 1240px) {
-  .topnav-link { padding: 0 8px; white-space: nowrap; }
+@media (max-width: 1400px) {
+  .topnav-link { padding: 0 8px; }
   .brand { margin-inline-end: 10px; }
   .search { width: 170px; }
   .search kbd { display: none; }
+}
+@media (max-width: 1240px) {
+  .topnav-link { padding: 0 6px; font-size: 14px; }
+  .search { width: 130px; }
 }
 @media (max-width: 900px) {
   .search { display: none; }
@@ -364,3 +374,13 @@ button.mv:hover { background: var(--sunken); }
 }
 .btn-danger { background: var(--bad); border-color: var(--bad); color: #fff; }
 .btn-danger:hover:not(:disabled) { filter: brightness(1.08); }
+
+/* A book that comes with its own practice bot: a silk bookmark ribbon in the cover's own colours. */
+.cover-badged { position: relative; display: block; container-type: inline-size; }
+.cover-ribbon { position: absolute; top: 0; right: 6.5%; z-index: 1; width: 11cqw; height: 21cqw; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3)) drop-shadow(0 5px 7px rgba(0, 0, 0, 0.16)); transition: transform 0.35s var(--ease); pointer-events: none; }
+.cover-ribbon-band { position: absolute; inset: 0; display: grid; place-items: end center; padding-bottom: 6cqw; background: linear-gradient(100deg, rgba(0, 0, 0, 0.16), rgba(255, 255, 255, 0.14) 42%, rgba(0, 0, 0, 0.04) 58%, rgba(0, 0, 0, 0.18)), var(--ribbon); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); }
+.cover-ribbon-band::before { content: ''; position: absolute; inset: 0 0.9cqw; border-inline: 1px dashed color-mix(in srgb, var(--ribbon-ink) 35%, transparent); }
+.cover-ribbon-band::after { content: ''; position: absolute; inset: 0 0 auto; height: 1.6cqw; background: linear-gradient(rgba(0, 0, 0, 0.25), transparent); }
+.cover-ribbon-knight { position: relative; font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans', serif; font-size: 7cqw; line-height: 1; color: var(--ribbon-ink); }
+.book-card:hover .cover-ribbon { transform: translateY(3%); }
+@media (prefers-reduced-motion: reduce) { .cover-ribbon { transition: none; } }

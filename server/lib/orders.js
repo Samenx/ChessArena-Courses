@@ -5,6 +5,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { newReference, normalizeWhatsapp } from '../../src/commerce/whatsapp.js';
+import { redeemPromo } from './promos.js';
 
 export const PENDING_DAYS = 7;
 
@@ -51,8 +52,7 @@ export async function fulfilOrder(client, orderId, adminId = null) {
   for (const item of items)
     await client.query('INSERT INTO purchases(client_key,user_id,book_id,order_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING', [order.client_key, order.user_id, item.book_id, order.id]);
   if (order.promo_id && order.user_id) {
-    const used = await client.query('INSERT INTO promo_redemptions(promo_id,user_id,order_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [order.promo_id, order.user_id, order.id]);
-    if (used.rowCount) await client.query('UPDATE promo_codes SET used_count=used_count+1 WHERE id=$1', [order.promo_id]);
+    await redeemPromo(client, order.promo_id, order.user_id, { orderId: order.id });
   }
   return { order, bookIds: items.map(item => item.book_id) };
 }

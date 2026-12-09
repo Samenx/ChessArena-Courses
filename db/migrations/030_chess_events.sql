@@ -1,0 +1,105 @@
+-- Chess events: anyone signed in can organize one. An event shows publicly once an admin approves it,
+-- or straight away when its organizer is verified. People register here, follow an external link, or
+-- just read about it.
+
+CREATE TABLE IF NOT EXISTS event_organizers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  handle TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL DEFAULT 'person',
+  bio TEXT NOT NULL DEFAULT '',
+  logo TEXT NOT NULL DEFAULT '',
+  country TEXT NOT NULL DEFAULT '',
+  city TEXT NOT NULL DEFAULT '',
+  contact_email TEXT NOT NULL DEFAULT '',
+  contact_phone TEXT NOT NULL DEFAULT '',
+  website TEXT NOT NULL DEFAULT '',
+  socials JSONB NOT NULL DEFAULT '{}'::jsonb,
+  verified BOOLEAN NOT NULL DEFAULT FALSE,
+  verified_at TIMESTAMPTZ,
+  verified_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  verified_note TEXT NOT NULL DEFAULT '',
+  suspended BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS chess_events (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT NOT NULL UNIQUE,
+  owner_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  organizer_id UUID NOT NULL REFERENCES event_organizers(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  summary TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  rules TEXT NOT NULL DEFAULT '',
+  language TEXT NOT NULL DEFAULT 'en',
+  kind TEXT NOT NULL DEFAULT 'tournament',
+  time_control TEXT NOT NULL DEFAULT '',
+  time_control_detail TEXT NOT NULL DEFAULT '',
+  rated TEXT NOT NULL DEFAULT '',
+  starts_at TIMESTAMPTZ,
+  ends_at TIMESTAMPTZ,
+  time_zone TEXT NOT NULL DEFAULT 'UTC',
+  registration_closes_at TIMESTAMPTZ,
+  mode TEXT NOT NULL DEFAULT 'in_person' CHECK (mode IN ('in_person','online','hybrid')),
+  country TEXT NOT NULL DEFAULT '',
+  city TEXT NOT NULL DEFAULT '',
+  venue TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '',
+  map_url TEXT NOT NULL DEFAULT '',
+  map_query TEXT NOT NULL DEFAULT '',
+  online_platform TEXT NOT NULL DEFAULT '',
+  online_url TEXT NOT NULL DEFAULT '',
+  join_mode TEXT NOT NULL DEFAULT 'register' CHECK (join_mode IN ('register','external','none')),
+  external_url TEXT NOT NULL DEFAULT '',
+  max_participants INTEGER CHECK (max_participants IS NULL OR max_participants > 0),
+  waitlist BOOLEAN NOT NULL DEFAULT FALSE,
+  form_fields JSONB NOT NULL DEFAULT '[]'::jsonb,
+  eligibility TEXT NOT NULL DEFAULT '',
+  price NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (price >= 0),
+  currency CHAR(3) NOT NULL DEFAULT 'USD',
+  payment_info TEXT NOT NULL DEFAULT '',
+  prizes JSONB NOT NULL DEFAULT '[]'::jsonb,
+  prize_note TEXT NOT NULL DEFAULT '',
+  schedule JSONB NOT NULL DEFAULT '[]'::jsonb,
+  cover_image TEXT NOT NULL DEFAULT '',
+  gallery JSONB NOT NULL DEFAULT '[]'::jsonb,
+  socials JSONB NOT NULL DEFAULT '{}'::jsonb,
+  contact_email TEXT NOT NULL DEFAULT '',
+  contact_phone TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled','postponed','cancelled','finished')),
+  review_status TEXT NOT NULL DEFAULT 'draft' CHECK (review_status IN ('draft','pending','approved','rejected')),
+  review_note TEXT NOT NULL DEFAULT '',
+  reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at TIMESTAMPTZ,
+  auto_approved BOOLEAN NOT NULL DEFAULT FALSE,
+  submitted_at TIMESTAMPTZ,
+  last_digest_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS chess_events_public ON chess_events(starts_at) WHERE review_status='approved';
+CREATE INDEX IF NOT EXISTS chess_events_owner ON chess_events(owner_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS chess_events_organizer ON chess_events(organizer_id, starts_at DESC);
+CREATE INDEX IF NOT EXISTS chess_events_review ON chess_events(submitted_at) WHERE review_status='pending';
+
+CREATE TABLE IF NOT EXISTS chess_event_registrations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id UUID NOT NULL REFERENCES chess_events(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT NOT NULL DEFAULT '',
+  answers JSONB NOT NULL DEFAULT '{}'::jsonb,
+  state TEXT NOT NULL CHECK (state IN ('confirmed','waitlisted','cancelled')),
+  paid BOOLEAN NOT NULL DEFAULT FALSE,
+  checked_in BOOLEAN NOT NULL DEFAULT FALSE,
+  reminded_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (event_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS chess_event_registrations_event ON chess_event_registrations(event_id, state, created_at);
+CREATE INDEX IF NOT EXISTS chess_event_registrations_user ON chess_event_registrations(user_id, created_at DESC);

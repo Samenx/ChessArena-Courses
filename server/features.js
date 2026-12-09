@@ -4,11 +4,12 @@
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { badgeStatus } from '../src/courses/badge.js';
-import { applyPromo, describePromo, eligibleItems, normalizePromoCode, normalizePromoInput, promoProblem } from '../src/commerce/promo.js';
+import { applyPromo, describePromo, eligibleItems, normalizePromoCode, normalizePromoInput, promoForCourses, promoProblem } from '../src/commerce/promo.js';
 import { normalizeCurrency } from '../src/commerce/money.js';
 import { normalizeAvatar } from '../src/ui/avatar.js';
 import { appUrl, composeEmail, mailEnabled, sendMail } from './lib/mail.js';
 import { createOrder, fulfilOrder, paymentSettings } from './lib/orders.js';
+import { findPromo } from './lib/promos.js';
 import { whatsappLink } from '../src/commerce/whatsapp.js';
 import { premiumSql } from './lib/catalog.js';
 
@@ -90,21 +91,15 @@ async function siteCurrency(db) {
   try { return normalizeCurrency(rows[0]?.value); } catch { return normalizeCurrency(null); }
 }
 
-async function findPromo(db, code, lock = false) {
-  const { rows } = await db.query(
-    `SELECT id,code,discount_type AS type,discount_value AS value,expires_at AS "expiresAt",max_uses AS "maxUses",used_count AS "usedCount",active,
-       book_id AS "bookId",(SELECT b.title FROM books b WHERE b.id=promo_codes.book_id) AS "bookTitle"
-     FROM promo_codes WHERE UPPER(code)=UPPER($1)${lock ? ' FOR UPDATE' : ''}`, [code]);
-  return rows[0] ? { ...rows[0], value: Number(rows[0].value) } : null;
-}
 
-const PROMO_COLUMNS = `id,code,discount_type AS type,discount_value::float AS value,expires_at AS "expiresAt",max_uses AS "maxUses",used_count AS "usedCount",active,created_at AS "createdAt",book_id AS "bookId",(SELECT b.title FROM books b WHERE b.id=promo_codes.book_id) AS "bookTitle"`;
+const PROMO_COLUMNS = `id,code,discount_type AS type,discount_value::float AS value,expires_at AS "expiresAt",max_uses AS "maxUses",used_count AS "usedCount",active,created_at AS "createdAt",book_id AS "bookId",(SELECT b.title FROM books b WHERE b.id=promo_codes.book_id) AS "bookTitle",applies_to AS "appliesTo",sub_tier AS "subTier"`;
 
 /**
  * The part of the cart a promo may discount. A code limited to one course covers that course in
  * any language edition; if none of it is in the cart the code is declined.
  */
 async function promoTarget(db, promo, items) {
+  if (!promoForCourses(promo)) return { error: 'This promo code is for chess bot subscriptions. It cannot be used on courses.' };
   if (!promo.bookId) return { eligible: items.reduce((sum, row) => sum + Number(row.price), 0) };
   const { rows } = await db.query(
     'SELECT id FROM books WHERE id=$1 OR (edition_group IS NOT NULL AND edition_group=(SELECT edition_group FROM books WHERE id=$1))', [promo.bookId]);
@@ -228,7 +223,7 @@ export async function handleFeatureRoute(req, res, url, ctx) {
     const bookError = await promoBookError(pool, promo.bookId); if (bookError) { send(res, 400, { error: bookError }); return true; }
     const taken = await pool.query('SELECT 1 FROM promo_codes WHERE UPPER(code)=UPPER($1)', [promo.code]);
     if (taken.rowCount) { send(res, 409, { error: `The code ${promo.code} already exists.` }); return true; }
-    const { rows } = await pool.query(`INSERT INTO promo_codes(code,discount_type,discount_value,expires_at,max_uses,active,book_id) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING ${PROMO_COLUMNS}`, [promo.code, promo.type, promo.value, promo.expiresAt, promo.maxUses, promo.active, promo.bookId]);
+    const { rows } = await pool.query(`INSERT INTO promo_codes(code,discount_type,discount_value,expires_at,max_uses,active,book_id,applies_to,sub_tier) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${PROMO_COLUMNS}`, [promo.code, promo.type, promo.value, promo.expiresAt, promo.maxUses, promo.active, promo.bookId, promo.appliesTo, promo.subTier]);
     send(res, 201, rows[0]);
     return true;
   }
@@ -242,7 +237,7 @@ export async function handleFeatureRoute(req, res, url, ctx) {
     }
     let promo; try { promo = normalizePromoInput(await body(req)); } catch (error) { send(res, 400, { error: error.message }); return true; }
     const bookError = await promoBookError(pool, promo.bookId); if (bookError) { send(res, 400, { error: bookError }); return true; }
-    const { rows } = await pool.query(`UPDATE promo_codes SET code=$2,discount_type=$3,discount_value=$4,expires_at=$5,max_uses=$6,active=$7,book_id=$8 WHERE id=$1 RETURNING ${PROMO_COLUMNS}`, [m[1], promo.code, promo.type, promo.value, promo.expiresAt, promo.maxUses, promo.active, promo.bookId]);
+    const { rows } = await pool.query(`UPDATE promo_codes SET code=$2,discount_type=$3,discount_value=$4,expires_at=$5,max_uses=$6,active=$7,book_id=$8,applies_to=$9,sub_tier=$10 WHERE id=$1 RETURNING ${PROMO_COLUMNS}`, [m[1], promo.code, promo.type, promo.value, promo.expiresAt, promo.maxUses, promo.active, promo.bookId, promo.appliesTo, promo.subTier]);
     rows.length ? send(res, 200, rows[0]) : send(res, 404, { error: 'Promo code not found.' });
     return true;
   }

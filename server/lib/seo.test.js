@@ -48,3 +48,25 @@ test('robots and sitemap', () => {
   assert.match(xml, /<loc>https:\/\/arena.test\/courses\/vienna<\/loc><lastmod>2026-01-02<\/lastmod>/);
   assert.match(xml, /<loc>https:\/\/arena.test\/pricing<\/loc>/);
 });
+
+test('event and organizer pages get their own preview; organizer tools stay out of search', async () => {
+  const events = {
+    ...lookup,
+    event: async slug => (slug === 'amman-rapid' ? { slug, title: 'Amman Rapid Open', summary: 'Seven rounds of rapid.', cover_image: '/media/poster.jpg', starts_at: '2026-12-20T06:00:00Z', time_zone: 'Asia/Amman', mode: 'in_person', city: 'Amman', country: 'JO' } : null),
+    organizer: async handle => (handle === 'amman-club' ? { handle, name: 'Amman Chess Club', bio: '', logo: '' } : null),
+  };
+  const meta = await metaFor('/events/amman-rapid', '', events, origin);
+  assert.equal(meta.title, 'Amman Rapid Open · Arena');
+  assert.match(meta.description, /^Sun, 20 Dec 2026 · Amman, Jordan\. Seven rounds of rapid\.$/);
+  assert.equal(meta.image, 'https://arena.test/media/poster.jpg');
+  assert.equal(meta.noindex, false);
+  assert.equal((await metaFor('/events/hidden', '', events, origin)).noindex, true);
+  const club = await metaFor('/organizers/amman-club', '', events, origin);
+  assert.equal(club.description, 'Chess events organized by Amman Chess Club.');
+  for (const path of ['/events/new', '/events/mine', '/events/amman-rapid/edit', '/events/amman-rapid/manage']) {
+    assert.equal((await metaFor(path, '', events, origin)).noindex, true, path);
+  }
+  const xml = sitemapXml([], origin, [{ slug: 'amman-rapid', updated_at: '2026-12-01T00:00:00Z' }]);
+  assert.match(xml, /<loc>https:\/\/arena.test\/events<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/arena.test\/events\/amman-rapid<\/loc><lastmod>2026-12-01<\/lastmod>/);
+});

@@ -220,6 +220,19 @@ function ContentEditor({ section, onChange, books, setError, homeDraft, setHome,
           <label className="check"><input type="checkbox" checked={c.showAllLink} onChange={e => set({ showAllLink: e.target.checked })} /> Show “Browse all courses”</label>
         </>
       );
+    case 'events':
+      return (
+        <>
+          <label className="field"><span className="field-label">Heading</span><input className="input" maxLength={160} value={c.title} onChange={e => set({ title: e.target.value })} dir="auto" /></label>
+          <label className="field"><span className="field-label">Introduction <i>optional</i></span><input className="input" maxLength={400} value={c.subtitle} onChange={e => set({ subtitle: e.target.value })} dir="auto" /></label>
+          <div className="field-row">
+            <label className="field"><span className="field-label">Which events</span><select className="select" value={c.mode} onChange={e => set({ mode: e.target.value })}><option value="all">All upcoming events</option><option value="in_person">Over the board only</option><option value="online">Online only</option></select></label>
+            <Range label="How many" value={c.limit} min={1} max={12} unit="" onChange={limit => set({ limit })} />
+          </div>
+          <p className="field-hint">Shows the next approved events, soonest first. The section hides itself when there are none.</p>
+          <label className="check"><input type="checkbox" checked={c.showAllLink} onChange={e => set({ showAllLink: e.target.checked })} /> Show “See all events”</label>
+        </>
+      );
     case 'continue':
       return <p className="muted">Shows the course a signed-in learner opened last, with a Continue button. It is hidden for visitors without a course in progress.</p>;
     case 'text':

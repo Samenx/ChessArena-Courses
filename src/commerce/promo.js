@@ -26,8 +26,25 @@ export function normalizePromoInput(input = {}) {
     maxUses = Number(input.maxUses);
     if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1_000_000) throw new Error('The number of people allowed must be a whole number of at least 1.');
   }
-  const bookId = typeof input.bookId === 'string' && input.bookId.trim() ? input.bookId.trim().slice(0, 200) : null;
-  return { code, type, value, expiresAt, maxUses, active: input.active !== false, bookId };
+  const appliesTo = PROMO_SCOPES.includes(input.appliesTo) ? input.appliesTo : 'courses';
+  const bookId = appliesTo === 'courses' && typeof input.bookId === 'string' && input.bookId.trim() ? input.bookId.trim().slice(0, 200) : null;
+  const subTier = appliesTo === 'subscriptions' && SUB_TIERS.includes(input.subTier) ? input.subTier : null;
+  return { code, type, value, expiresAt, maxUses, active: input.active !== false, appliesTo, bookId, subTier };
+}
+
+/** What a code can be used on: courses (the cart), chess bot subscriptions, or both. */
+export const PROMO_SCOPES = ['courses', 'subscriptions', 'all'];
+export const SUB_TIERS = ['pro', 'premium'];
+const TIER_NAMES = { pro: 'Pro', premium: 'Premium' };
+
+export const promoForCourses = promo => !promo?.appliesTo || promo.appliesTo === 'courses' || promo.appliesTo === 'all';
+export const promoForSubscriptions = promo => promo?.appliesTo === 'subscriptions' || promo?.appliesTo === 'all';
+
+/** Why a promo cannot be used on a subscription of this tier, or '' when it can. */
+export function subscriptionPromoProblem(promo, tier) {
+  if (!promoForSubscriptions(promo)) return 'This promo code is for courses. It cannot be used on a subscription.';
+  if (promo.subTier && tier && promo.subTier !== tier) return `This promo code only works for ${TIER_NAMES[promo.subTier]} plans.`;
+  return '';
 }
 
 /** Why a stored promo cannot be used right now, or '' when it can. */
@@ -63,5 +80,6 @@ export function eligibleItems(items, promo, bookIds = promo?.bookId ? [promo.boo
 export function describePromo(promo) {
   if (!promo) return '';
   const off = promo.type === 'amount' ? `${formatMoney(promo.value)} off` : `${Number(promo.value)}% off`;
+  if (promo.appliesTo === 'subscriptions') return promo.subTier ? `${off} ${TIER_NAMES[promo.subTier]} plans` : `${off} subscriptions`;
   return promo.bookTitle ? `${off} “${promo.bookTitle}”` : off;
 }

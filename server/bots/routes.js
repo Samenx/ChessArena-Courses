@@ -24,6 +24,8 @@ import { normalizeCopy } from '../../src/bots/planCopy.js';
 import { lookupPlayer } from './importers.js';
 import { translate } from '../../src/i18n.js';
 import { paymentSettings } from '../lib/orders.js';
+import { findPromo, redeemPromo } from '../lib/promos.js';
+import { applyPromo, describePromo, normalizePromoCode, promoProblem, subscriptionPromoProblem } from '../../src/commerce/promo.js';
 import { normalizeAvatar } from '../../src/ui/avatar.js';
 
 
@@ -60,7 +62,7 @@ export async function activeSubscription(db, userId) {
   return rows[0] || null;
 }
 
-const pendingSubscription = async (db, userId) => (await db.query("SELECT id,tier,reference,amount::float AS amount,days,plan,created_at AS \"createdAt\" FROM bot_subscriptions WHERE user_id=$1 AND status='pending'", [userId])).rows[0] || null;
+const pendingSubscription = async (db, userId) => (await db.query("SELECT id,tier,reference,amount::float AS amount,discount::float AS discount,days,plan,created_at AS \"createdAt\" FROM bot_subscriptions WHERE user_id=$1 AND status='pending'", [userId])).rows[0] || null;
 
 /** The kind of bot (fast, deep, master): its active version's, or the one being built. */
 async function botTier(db, bot) {
@@ -209,6 +211,23 @@ export async function activate(client, sub, adminId) {
     ({ rows: [{ start }] } = await client.query("SELECT GREATEST(NOW(), COALESCE((SELECT MAX(ends_at) FROM bot_subscriptions WHERE user_id=$1 AND status='active'), NOW())) AS start", [sub.user_id]));
   }
   await client.query("UPDATE bot_subscriptions SET status='active',starts_at=$3,ends_at=$3::timestamptz + make_interval(days => days) + make_interval(secs => $4),reviewed_by=$2,reviewed_at=NOW() WHERE id=$1", [sub.id, adminId, start, carry]);
+  // a promo code counts as used once the subscription it discounted is active
+  if (sub.promo_id) await redeemPromo(client, sub.promo_id, sub.user_id, { subscriptionId: sub.id });
+}
+
+/**
+ * A promo code checked for a subscription: the code row (locked when `client` is in a transaction),
+ * or { error, status } when this user cannot use it. `tier` is optional: without it, a code for
+ * either tier passes and the client shows which plans it covers.
+ */
+async function subscriptionPromo(db, userId, rawCode, tier, lock = false) {
+  let code; try { code = normalizePromoCode(rawCode); } catch (error) { return { error: error.message, status: 400 }; }
+  const promo = await findPromo(db, code, lock);
+  const problem = promoProblem(promo) || subscriptionPromoProblem(promo, tier);
+  if (problem) return { error: problem, status: promo ? 409 : 404 };
+  const used = await db.query('SELECT 1 FROM promo_redemptions WHERE promo_id=$1 AND user_id=$2', [promo.id, userId]);
+  if (used.rowCount) return { error: 'You have already used this promo code.', status: 409 };
+  return { promo };
 }
 
 // Username checks hit Lichess and Chess.com: a few per minute per person, answers cached for 10 minutes.
@@ -653,6 +672,16 @@ export async function handleBotRoute(req, res, url, ctx) {
     } catch (error) { await client.query('ROLLBACK').catch(() => {}); if (error.status) { send(res, error.status, { error: error.message }); return true; } throw error; } finally { client.release(); }
   }
 
+  if (method === 'POST' && pathname === '/api/bot-subscription/promo') {
+    const user = await requireUser(req, res); if (!user) return true;
+    const data = await body(req);
+    const found = await subscriptionPromo(db, user.id, data.code, null);
+    if (found.error) { send(res, found.status, { error: found.error }); return true; }
+    const { promo } = found;
+    send(res, 200, { code: promo.code, type: promo.type, value: promo.value, appliesTo: promo.appliesTo, subTier: promo.subTier || null, description: describePromo(promo) });
+    return true;
+  }
+
   if (method === 'POST' && pathname === '/api/bot-subscription') {
     const user = await requireUser(req, res); if (!user) return true;
     const s = await botSettings(db);
@@ -663,27 +692,46 @@ export async function handleBotRoute(req, res, url, ctx) {
     const list = tier === 'premium' ? s.premiumPlans : s.plans;
     const plan = data.planId ? list.find(p => p.id === data.planId) : list[0];
     if (!plan) { send(res, 400, { error: 'Choose one of the plans.' }); return true; }
-    const reference = viaWhatsapp ? newReference() : String(data.reference || '').trim().slice(0, 200);
     const language = data.language === 'ar' ? 'ar' : 'en';
+    const client = await db.connect();
     try {
-      const { rows: [row] } = await db.query("INSERT INTO bot_subscriptions(user_id,amount,currency,days,reference,plan,tier) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,tier,reference,amount::float AS amount,days,plan,created_at AS \"createdAt\"", [user.id, plan.price, s.currency.code, plan.days, reference, plan.id, tier]);
+      await client.query('BEGIN');
+      let promo = null;
+      if (data.promoCode) {
+        const found = await subscriptionPromo(client, user.id, data.promoCode, tier, true);
+        if (found.error) { await client.query('ROLLBACK'); send(res, found.status, { error: found.error }); return true; }
+        promo = found.promo;
+      }
+      const price = applyPromo(plan.price, promo);
+      const free = Boolean(promo) && price.total === 0;
+      const reference = free ? '' : viaWhatsapp ? newReference() : String(data.reference || '').trim().slice(0, 200);
+      const { rows: [sub] } = await client.query(
+        'INSERT INTO bot_subscriptions(user_id,amount,currency,days,reference,plan,tier,promo_id,list_price,discount) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *',
+        [user.id, price.total, s.currency.code, plan.days, reference, plan.id, tier, promo?.id || null, plan.price, price.discount]);
+      // fully covered by a promo code: nothing to pay or confirm, the subscription starts now
+      if (free) await activate(client, sub, null);
+      await client.query('COMMIT');
+      if (free) { send(res, 201, { activated: true, subscription: await activeSubscription(db, user.id) }); return true; }
       const tr = (text, params) => translate(text, language, params);
       const label = `${tr(tier === 'premium' ? 'Premium' : 'Pro')} · ${planLabel(plan.days, tr)}`;
       const whatsappUrl = viaWhatsapp
-        ? whatsappLink(s.whatsapp, { reference, days: plan.days, plan: label, total: plan.price, name: user.name, email: user.email }, s.currency, language)
+        ? whatsappLink(s.whatsapp, { reference, days: plan.days, plan: label, total: price.total, discount: price.discount, name: user.name, email: user.email }, s.currency, language)
         : '';
-      send(res, 201, { pending: row, whatsappUrl });
+      const pending = { id: sub.id, tier, reference, amount: price.total, discount: price.discount, days: plan.days, plan: plan.id, createdAt: sub.created_at };
+      send(res, 201, { pending, whatsappUrl });
     } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
       if (error.code === '23505') { send(res, 409, { error: 'Your payment is already waiting for confirmation.' }); return true; }
       throw error;
-    }
+    } finally { client.release(); }
     return true;
   }
 
   if (method === 'GET' && pathname === '/api/admin/bot-subscriptions') {
     if (!await requireAdmin(req, res)) return true;
     const { rows } = await db.query(`SELECT s.id,s.status,s.tier,s.amount,s.currency,s.days,s.plan,s.reference,s.starts_at AS "startsAt",s.ends_at AS "endsAt",s.created_at AS "createdAt",s.reviewed_at AS "reviewedAt",
-      u.display_name AS "userName",u.email AS "userEmail" FROM bot_subscriptions s JOIN users u ON u.id=s.user_id ORDER BY (s.status='pending') DESC,s.created_at DESC LIMIT 200`);
+      s.discount::float AS discount,s.list_price::float AS "listPrice",p.code AS "promoCode",
+      u.display_name AS "userName",u.email AS "userEmail" FROM bot_subscriptions s JOIN users u ON u.id=s.user_id LEFT JOIN promo_codes p ON p.id=s.promo_id ORDER BY (s.status='pending') DESC,s.created_at DESC LIMIT 200`);
     send(res, 200, rows); return true;
   }
 

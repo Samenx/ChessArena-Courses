@@ -10,5 +10,6 @@ import './styles/features.css';
 import './styles/site.css';
 import './styles/bots.css';
 import './styles/openingbot.css';
+import './styles/events.css';
 
 createRoot(document.getElementById('root')).render(<App />);

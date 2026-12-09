@@ -26,6 +26,17 @@ const seoLookup = {
     const { rows } = await pool.query('SELECT name,username FROM bots WHERE share_token=$1', [token]);
     return rows[0] || null;
   },
+  // Only what the public may see: approved events of organizers who are not suspended.
+  async event(key) {
+    const { rows } = await pool.query(
+      `SELECT e.slug,e.title,e.summary,e.cover_image,e.starts_at,e.time_zone,e.mode,e.city,e.country FROM chess_events e JOIN event_organizers o ON o.id=e.organizer_id
+       WHERE e.slug=$1 AND e.review_status='approved' AND NOT o.suspended`, [key]);
+    return rows[0] || null;
+  },
+  async organizer(handle) {
+    const { rows } = await pool.query('SELECT handle,name,bio,logo FROM event_organizers WHERE handle=$1 AND NOT suspended', [handle]);
+    return rows[0] || null;
+  },
   brandName: () => cachedBrandName(async () => {
     const { rows } = await pool.query("SELECT value FROM app_settings WHERE key='brand'");
     return rows[0]?.value?.name || '';
@@ -59,6 +70,7 @@ import { handleStatsRoute } from './routes/stats.js';
 import { handlePgnImportRoute } from './routes/pgnImport.js';
 import { handlePuzzleRoute } from './routes/puzzle.js';
 import { handlePaymentRoute } from './routes/payments.js';
+import { handleChessEventRoute, sendEventReminders } from './routes/chessEvents.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { port, host } = listenAddress();
@@ -81,6 +93,17 @@ const mediaUpload = multer({
     done(new Error('Upload a JPG, PNG, WebP, GIF, MP4, or WebM file.'));
   },
 });
+
+/** Uploads by people who aren't admins (event posters and photos): 30 an hour each. */
+const userUploads = new Map();
+function userUploadAllowed(userId, now = Date.now()) {
+  const recent = (userUploads.get(userId) || []).filter(time => now - time < 3_600_000);
+  if (recent.length >= 30) return false;
+  recent.push(now);
+  userUploads.set(userId, recent);
+  if (userUploads.size > 5000) for (const [id, times] of userUploads) if (!times.some(time => now - time < 3_600_000)) userUploads.delete(id);
+  return true;
+}
 
 async function api(req, res, url) {
   try {
@@ -107,6 +130,7 @@ async function api(req, res, url) {
     if ((await handleOpeningBotRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleCommerceRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePaymentRoute(req, res, url)) !== NOT_HANDLED) return;
+    if ((await handleChessEventRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleReviewRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleStatsRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePgnImportRoute(req, res, url)) !== NOT_HANDLED) return;
@@ -142,11 +166,16 @@ async function handleRequest(req, res) {
   if (url.pathname.startsWith('/api/')) clearExpiredSessionsSoon();
   if (req.method === 'POST' && url.pathname === '/api/media') {
     if (guardRequest(req, res, url, send)) return;
-    const user = await requireCourseManager(req, res);
+    // Admins upload course media; anyone signed in may upload an event's poster and photos, within limits.
+    const user = await requireUser(req, res);
     if (!user) return;
+    const staff = user.role === 'admin';
+    if (!staff && !userUploadAllowed(user.id)) return send(res, 429, { error: 'Too many uploads. Try again in an hour.' });
     return mediaUpload.single('media')(req, res, async error => {
       if (error) return send(res, 400, { error: error.message });
       if (!req.file) return send(res, 400, { error: 'Choose an image or video first.' });
+      if (!staff && req.file.mimetype.startsWith('image/') && req.file.size > 8 * 1024 * 1024)
+        return send(res, 400, { error: 'Images can be up to 8 MB.' });
       if (!uploadTypeMatches(req.file.buffer, req.file.mimetype))
         return send(res, 400, { error: 'The file content does not match its media type.' });
       try {
@@ -216,8 +245,11 @@ async function handleRequest(req, res) {
   }
   if (req.method === 'GET' && url.pathname === '/sitemap.xml') {
     const { rows } = await pool.query("SELECT id,updated_at FROM books WHERE status='published' ORDER BY updated_at DESC");
+    const { rows: events } = await pool.query(
+      `SELECT e.slug,e.updated_at FROM chess_events e JOIN event_organizers o ON o.id=e.organizer_id
+       WHERE e.review_status='approved' AND NOT o.suspended AND e.ends_at >= NOW() ORDER BY e.starts_at LIMIT 500`);
     res.writeHead(200, { 'content-type': 'application/xml; charset=utf-8' });
-    return res.end(sitemapXml(rows, siteOrigin(req)));
+    return res.end(sitemapXml(rows, siteOrigin(req), events));
   }
   if (url.pathname === '/' || url.pathname === '/index.html') {
     try {
@@ -288,6 +320,10 @@ try {
   process.exit(1);
 }
 server.listen(port, host, () => console.log(`Chess Arena API listening on http://${host}:${port}`));
+// Reminder emails for events starting within a day: checked every hour.
+const remind = () => sendEventReminders().catch(error => console.error('Event reminders failed:', error.message));
+setTimeout(remind, 60_000).unref();
+setInterval(remind, 3_600_000).unref();
 for (const sig of ['SIGINT', 'SIGTERM'])
   process.on(sig, async () => {
     server.close();

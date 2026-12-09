@@ -114,7 +114,7 @@ export default function Pricing({ user, go, notify }) {
         </dl>
       </section>
 
-      {chosen && settings && <SubscribeDialog settings={settings} initialTier={chosen.tier} initialPlan={chosen.plan || undefined} notify={notify} onClose={() => setChosen(null)} onSent={() => { setChosen(null); notify(t('Thanks. We will unlock it as soon as the payment is confirmed.')); load(); }} />}
+      {chosen && settings && <SubscribeDialog settings={settings} initialTier={chosen.tier} initialPlan={chosen.plan || undefined} notify={notify} onClose={() => setChosen(null)} onSent={data => { setChosen(null); notify(data?.activated ? t('Your subscription is active. Enjoy the bots.') : t('Thanks. We will unlock it as soon as the payment is confirmed.')); load(); }} />}
     </div>
   );
 }

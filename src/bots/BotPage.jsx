@@ -664,7 +664,7 @@ export default function BotPage({ user, go, notify, shareToken, clearShareToken,
         </span>
       </div>
       {body}
-      {subscribe && <SubscribeDialog settings={me.settings} initialTier={subscribe} notify={notify} onClose={() => setSubscribe(null)} onSent={() => { setSubscribe(null); notify(t('Thanks. We will unlock it as soon as the payment is confirmed.')); load(); }} />}
+      {subscribe && <SubscribeDialog settings={me.settings} initialTier={subscribe} notify={notify} onClose={() => setSubscribe(null)} onSent={data => { setSubscribe(null); notify(data?.activated ? t('Your subscription is active. Enjoy the bots.') : t('Thanks. We will unlock it as soon as the payment is confirmed.')); load(); }} />}
     </div>
   );
 }

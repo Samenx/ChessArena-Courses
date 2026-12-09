@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, BookmarkCheck, Check, Clock, Crown, Globe, Lock, Medal, MessageCircle, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Tag } from 'lucide-react';
+import { ArrowRight, BookOpen, Bot, BookmarkCheck, Check, Clock, Crown, Globe, Lock, Medal, MessageCircle, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Tag } from 'lucide-react';
 import { api } from '../app/api.js';
 import Agreement from '../legal/Agreement.jsx';
 import { describePromo } from '../commerce/promo.js';
@@ -11,7 +11,7 @@ import { t, tn } from '../i18n.js';
 import Prose from '../ui/Prose.jsx';
 import { DEFAULT_HOME } from '../branding/home.js';
 import { BadgeCard } from '../ui/Badge.jsx';
-import { BookCover, EmptyState, Price, Progress } from '../ui/common.jsx';
+import { BookCover, hasPracticeBot, EmptyState, Price, Progress } from '../ui/common.jsx';
 import HomeSections from './HomeSections.jsx';
 import { formatMoney } from '../commerce/money.js';
 import { whatsappLink } from '../commerce/whatsapp.js';
@@ -34,10 +34,11 @@ export function BookCard({ book, progress, onOpen }) {
         <span className="book-card-author">{book.author}</span>
         {book.reviews > 0 && <span className="book-card-rating"><Stars value={book.rating} size={12} /> <b>{Number(book.rating).toFixed(1)}</b> <span>({book.reviews})</span></span>}
         <span className="book-card-meta">{t(book.level)} · {lessonCount(book) ? tn(lessonCount(book), '{n} lesson', '{n} lessons') : t('No lessons yet')}{hours ? ` · ${hours}` : ''}</span>
-        {(hasSample || book.badge) && (
+        {(hasSample || book.badge || hasPracticeBot(book)) && (
           <span className="card-tags">
             {hasSample && <span className="tag tag-free"><PlayCircle size={11} /> {t('Free sample')}</span>}
             {book.badge && <span className="tag tag-badge" title={book.badge.name}><Medal size={11} /> {t('Badge')}</span>}
+            {hasPracticeBot(book) && <span className="tag tag-bot"><Bot size={11} /> {t('Practice bot')}</span>}
           </span>
         )}
         {owned
@@ -48,7 +49,7 @@ export function BookCard({ book, progress, onOpen }) {
   );
 }
 
-export function Home({ books, user, owned, progressFor, heroImage, home = DEFAULT_HOME, go, openBook, continueBook, prefs }) {
+export function Home({ books, user, owned, progressFor, heroImage, home = DEFAULT_HOME, go, openBook, continueBook, prefs, openEvent }) {
   const follow = target => {
     if (typeof target === 'string' && target.startsWith('book:')) {
       const book = books.find(item => item.id === target.slice(5));
@@ -60,7 +61,7 @@ export function Home({ books, user, owned, progressFor, heroImage, home = DEFAUL
   return (
     <HomeSections
       home={home} books={books} user={user} owned={owned} progressFor={progressFor} heroImage={heroImage} prefs={prefs}
-      follow={follow} continueBook={continueBook}
+      follow={follow} continueBook={continueBook} openEvent={openEvent}
       renderCard={book => <BookCard key={book.id} book={book} progress={progressFor(book.id)} onOpen={openBook} />}
     />
   );
@@ -223,6 +224,7 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
             <li><BookOpen size={15} /> {tn(lessons.length, '{n} lesson', '{n} lessons')} · {tn(book.chapterList?.length || 0, '{n} chapter', '{n} chapters')}</li>
             {hours && <li><Clock size={15} /> {t('About {hours} to finish', { hours })}</li>}
             {book.badge && <li><Medal size={15} /> {t('Completion badge')}: <b>{book.badge.name}</b></li>}
+            {hasPracticeBot(book) && <li className="fact-bot"><Bot size={15} /> {t('Practise the opening against the book’s own bot')}</li>}
             {samples.length > 0 && !book.owned && <li><PlayCircle size={15} /> {tn(samples.length, '{n} free sample lesson', '{n} free sample lessons')}</li>}
             {editions.length > 0 && (
               <li className="edition-switch"><Globe size={15} /> {t('Also in')}: {editions.map(edition => (

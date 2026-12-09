@@ -21,6 +21,14 @@ const Practice = lazy(() => import('../practice/Practice.jsx'));
 const BotPage = lazy(() => import('../bots/BotPage.jsx'));
 const PracticeGame = lazy(() => import('../openingbot/PracticeGame.jsx'));
 const MyGames = lazy(() => import('../bots/MyGames.jsx'));
+const EventsPage = lazy(() => import('../events/EventsPage.jsx'));
+const EventPage = lazy(() => import('../events/EventPage.jsx'));
+const EventForm = lazy(() => import('../events/EventForm.jsx'));
+const EventManage = lazy(() => import('../events/EventManage.jsx'));
+const MyEvents = lazy(() => import('../events/MyEvents.jsx'));
+const OrganizerPage = lazy(() => import('../events/OrganizerPage.jsx'));
+/** Event pages only open for someone signed in. */
+const SIGNED_IN_EVENT_VIEWS = ['eventNew', 'myEvents', 'eventEdit', 'eventManage'];
 import { BadgeCard } from '../ui/Badge.jsx';
 import { celebrate } from '../ui/celebrate.js';
 import { Dialog, EmptyState } from '../ui/common.jsx';
@@ -108,6 +116,7 @@ export default function App() {
   const [practiceStart, setPracticeStart] = useState(null); // 'free' | 'drill': start that game at once
   const [studioBook, setStudioBook] = useState(null);
   const [returnAfterAuth, setReturnAfterAuth] = useState('home');
+  const [pageTitle, setPageTitle] = useState(''); // an event's or organizer's name, for the tab title
 
   const [dark, setDark] = useState(() => readStore('chessarena-theme') === 'dark');
   const [language, setLanguage] = useState(() => (readStore('chessarena-language') === 'ar' ? 'ar' : 'en'));
@@ -237,7 +246,9 @@ export default function App() {
     window.scrollTo({ top: 0 });
   };
   useEffect(() => {
-    window.history.replaceState({ view, activeId, lessonNo, stepNo, line: practiceLine }, '', view === 'reset' || view === 'notfound' ? window.location.pathname : pathFor({ view, activeId, lessonNo, stepNo, line: practiceLine }));
+    // The events list keeps its filters in the query string, so a shared filtered link opens filtered.
+    const query = view === 'events' ? window.location.search : '';
+    window.history.replaceState({ view, activeId, lessonNo, stepNo, line: practiceLine }, '', view === 'reset' || view === 'notfound' ? window.location.pathname : pathFor({ view, activeId, lessonNo, stepNo, line: practiceLine }) + query);
     const onPop = event => {
       const s = event.state?.view ? event.state : parsePath(window.location.pathname);
       setActiveId(s.activeId ?? null);
@@ -259,7 +270,7 @@ export default function App() {
   // An address opened directly may point at something this visitor cannot see yet.
   useEffect(() => {
     if (loadState !== 'ready') return;
-    if (['library', 'review', 'account', 'games'].includes(view) && !user) { setReturnAfterAuth(view); navigate('signin', {}, true); return; }
+    if ([...['library', 'review', 'account', 'games'], ...SIGNED_IN_EVENT_VIEWS].includes(view) && !user) { setReturnAfterAuth(view); navigate('signin', {}, true); return; }
     if (view === 'editor' && user?.role !== 'admin') { navigate(user ? 'notfound' : 'signin', {}, true); if (!user) setReturnAfterAuth('editor'); return; }
     if ((view === 'product' || view === 'learn' || view === 'practice') && !books.some(b => b.id === activeId)) { navigate('notfound', {}, true); return; }
     if (view === 'practice' && !books.find(b => b.id === activeId)?.practice?.enabled) { navigate('product', {}, true); return; }
@@ -272,16 +283,24 @@ export default function App() {
   }, [loadState, view, activeId, lessonNo, user?.id, books]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const current = books.find(b => b.id === activeId);
-    document.title = titleFor(view, { brandName: brand.name || 'Chess Arena', bookTitle: current?.title || '', lessonTitle: current?.lessons?.[lessonNo]?.title || '', t });
-  }, [view, activeId, lessonNo, books, brand.name, language]);
+    document.title = titleFor(view, { brandName: brand.name || 'Chess Arena', bookTitle: current?.title || '', lessonTitle: current?.lessons?.[lessonNo]?.title || '', pageTitle, t });
+  }, [view, activeId, lessonNo, books, brand.name, language, pageTitle]);
   const go = next => {
     if (next === 'editor' && !canAuthor) { notify('Admin access required.'); return; }
-    if ((next === 'review' || next === 'library' || next === 'games') && !user) { setReturnAfterAuth(next); navigate('signin'); return; }
+    if ((next === 'review' || next === 'library' || next === 'games' || SIGNED_IN_EVENT_VIEWS.includes(next)) && !user) { setReturnAfterAuth(next); navigate('signin'); return; }
     if (next === 'signin' || next === 'signup') { setAuthError(''); if (!['signin', 'signup', 'recover'].includes(view)) setReturnAfterAuth(view === 'product' ? 'product' : view === 'start' ? 'start' : view === 'bots' ? 'bots' : view === 'pricing' ? 'pricing' : 'home'); }
     if (next === 'signup') track('signup_view');
     if (next === 'cart') track('cart_view');
     if (next === 'help') track('help_open');
     navigate(next);
+  };
+  // Chess events: their pages carry the event's slug (or the organizer's handle) as the id.
+  const openEventView = (next, id, replace = false) => { setPageTitle(''); setActiveId(id); navigate(next, { activeId: id }, replace); };
+  const eventProps = {
+    user, go, notify, setTitle: setPageTitle,
+    openEvent: slug => openEventView('event', slug), openEdit: slug => openEventView('eventEdit', slug), openManage: slug => openEventView('eventManage', slug),
+    openOrganizer: handle => openEventView('organizer', handle),
+    onSignIn: () => { setReturnAfterAuth(view); navigate('signin'); },
   };
   const openBook = b => { setActiveId(b.id); track('course_view', { bookId: b.id }); navigate('product', { activeId: b.id }); };
   // The opening computer of a book: opened from the book page or a lesson, Back returns there.
@@ -488,7 +507,7 @@ export default function App() {
   const progressFor = id => courseProgress[id];
   const cartBooks = cart.map(id => books.find(b => b.id === id)).filter(Boolean);
   const badgeFor = id => badges.find(item => item.bookId === id) || null;
-  const homeProps = { books: shelfBooks, user, owned, progressFor, heroImage, home, go, openBook, prefs, continueBook: b => startBook(b) };
+  const homeProps = { books: shelfBooks, user, owned, progressFor, heroImage, home, go, openBook, prefs, continueBook: b => startBook(b), openEvent: eventProps.openEvent };
 
   // Pages edited in Site settings → Pages: sections the admin added around the page's own content.
   const pageKey = loadState === 'ready' && (user || !['library', 'review', 'account'].includes(view)) ? pageKeyFor(view) : '';
@@ -562,6 +581,19 @@ export default function App() {
   else if (view === 'pricing') page = <Pricing user={user} go={go} notify={notify} />;
   else if (view === 'terms' || view === 'privacy' || view === 'refunds') page = <LegalPage view={view} language={language} brand={brand} support={support} footer={footer} go={go} />;
   else if (view === 'games' && user) page = <MyGames user={user} notify={notify} go={go} />;
+  else if (view === 'events') page = <EventsPage {...eventProps} />;
+  else if (view === 'event' && activeId) page = <EventPage key={activeId} slug={activeId} {...eventProps} />;
+  else if (view === 'organizer' && activeId) page = <OrganizerPage key={activeId} handle={activeId} {...eventProps} />;
+  else if ((view === 'eventNew' || (view === 'eventEdit' && activeId)) && user) {
+    // One form for both: once a new event's first save gives it an address, the address changes and the form stays.
+    page = <EventForm key="event-form" slug={view === 'eventEdit' ? activeId : null} {...eventProps} onSlug={slug => {
+      const state = { view: 'eventEdit', activeId: slug, lessonNo: 0, stepNo: 0, line: false };
+      window.history.replaceState(state, '', pathFor(state));
+      setActiveId(slug); setView('eventEdit');
+    }} />;
+  }
+  else if (view === 'eventManage' && user && activeId) page = <EventManage key={activeId} slug={activeId} {...eventProps} />;
+  else if (view === 'myEvents' && user) page = <MyEvents {...eventProps} />;
   else if (view === 'bots') page = <BotPage copy={pageCopy} user={user} go={go} notify={notify} shareToken={botShare} clearShareToken={() => setBotShare('')} />;
   else if (view === 'editor' && canAuthor) {
     page = (
@@ -595,7 +627,7 @@ export default function App() {
     page = (
       <HomeSections
         home={{ ...home, sections: editedSections }} books={shelfBooks} user={user} owned={owned} progressFor={progressFor} heroImage={heroImage} prefs={prefs}
-        follow={follow} continueBook={b => startBook(b)} renderPage={() => own}
+        follow={follow} continueBook={b => startBook(b)} openEvent={eventProps.openEvent} renderPage={() => own}
         renderCard={book => <BookCard key={book.id} book={book} progress={progressFor(book.id)} onOpen={openBook} />}
       />
     );

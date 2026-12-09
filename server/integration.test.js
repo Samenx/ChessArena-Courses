@@ -305,6 +305,60 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     await call('PUT', '/api/admin/payments/settings', { cookie: admin, body: { whatsapp: '' } });
   });
 
+  await t.test('promo codes on bot subscriptions: scoped, discounted, counted once confirmed; 100% starts at once', async () => {
+    const buyer = (await call('POST', '/api/auth/signup', { body: { name: 'Promo Buyer', email: `promo-${Date.now()}@example.test`, password: 'student-password' } })).cookie;
+    const stamp = Date.now().toString(36).toUpperCase();
+    const make = async body => (await call('POST', '/api/admin/promos', { cookie: admin, body: { type: 'percent', ...body } })).data;
+    const usedCount = async code => (await call('GET', '/api/admin/promos', { cookie: admin })).data.find(p => p.code === code).usedCount;
+    const courseCode = await make({ code: `CRS${stamp}`, value: 30 });
+    assert.equal(courseCode.appliesTo, 'courses');
+    const premiumCode = await make({ code: `PRM${stamp}`, value: 50, appliesTo: 'subscriptions', subTier: 'premium' });
+    assert.equal(premiumCode.subTier, 'premium');
+    const freeCode = await make({ code: `FRE${stamp}`, value: 100, appliesTo: 'subscriptions' });
+
+    // a course code is refused on a subscription, and a subscription code in the cart
+    const wrong = await call('POST', '/api/bot-subscription/promo', { cookie: buyer, body: { code: courseCode.code } });
+    assert.equal(wrong.status, 409);
+    assert.match(wrong.data.error, /is for courses/);
+    const inCart = await call('POST', '/api/promo/check', { cookie: buyer, body: { clientId: `client-${stamp}`, code: premiumCode.code } });
+    assert.equal(inCart.status, 409);
+    assert.match(inCart.data.error, /chess bot subscriptions/);
+    assert.equal((await call('POST', '/api/bot-subscription/promo', { body: { code: premiumCode.code } })).status, 401);
+
+    const checked = await call('POST', '/api/bot-subscription/promo', { cookie: buyer, body: { code: premiumCode.code.toLowerCase() } });
+    assert.equal(checked.status, 200);
+    assert.equal(checked.data.subTier, 'premium');
+    const wrongTier = await call('POST', '/api/bot-subscription', { cookie: buyer, body: { tier: 'pro', planId: 'd30', promoCode: premiumCode.code } });
+    assert.equal(wrongTier.status, 409);
+    assert.match(wrongTier.data.error, /only works for Premium/);
+
+    // half price, waiting for the admin; the code is spent only when confirmed
+    const premiumPrice = (await call('GET', '/api/bot-settings')).data.premiumPlans.find(p => p.id === 'd30').price;
+    const req = await call('POST', '/api/bot-subscription', { cookie: buyer, body: { tier: 'premium', planId: 'd30', promoCode: premiumCode.code, reference: 'promo test' } });
+    assert.equal(req.status, 201);
+    assert.equal(req.data.pending.amount, Math.round(premiumPrice * 50) / 100);
+    assert.equal(req.data.pending.discount, Math.round((premiumPrice - req.data.pending.amount) * 100) / 100);
+    const queued = (await call('GET', '/api/admin/bot-subscriptions', { cookie: admin })).data.find(s => s.id === req.data.pending.id);
+    assert.equal(queued.promoCode, premiumCode.code);
+    assert.equal(queued.listPrice, premiumPrice);
+    assert.equal(await usedCount(premiumCode.code), 0);
+    assert.equal((await call('PATCH', `/api/admin/bot-subscriptions/${req.data.pending.id}`, { cookie: admin, body: { action: 'confirm' } })).status, 200);
+    assert.equal(await usedCount(premiumCode.code), 1);
+    const again = await call('POST', '/api/bot-subscription/promo', { cookie: buyer, body: { code: premiumCode.code } });
+    assert.equal(again.status, 409);
+    assert.match(again.data.error, /already used/);
+
+    // a 100% code needs no payment: active straight away, nothing pending
+    const free = await call('POST', '/api/bot-subscription', { cookie: buyer, body: { tier: 'pro', planId: 'd30', promoCode: freeCode.code } });
+    assert.equal(free.status, 201);
+    assert.equal(free.data.activated, true);
+    assert.ok(free.data.subscription);
+    const me = (await call('GET', '/api/bots/me', { cookie: buyer })).data;
+    assert.equal(me.pending, null);
+    assert.equal(await usedCount(freeCode.code), 1);
+    assert.equal((await call('POST', '/api/bot-subscription', { cookie: buyer, body: { tier: 'pro', planId: 'd30', promoCode: freeCode.code } })).status, 409);
+  });
+
   await t.test('only learners who own a course can review it', async () => {
     assert.equal((await call('PUT', `/api/books/${encodeURIComponent(id)}/reviews`, { cookie: student, body: { rating: 5 } })).status, 403);
     const free = await call('POST', '/api/books', { cookie: admin, body: { title: 'Integration free course', price: 0, status: 'draft' } });
@@ -610,6 +664,91 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
       await db.query('DELETE FROM bots WHERE owner_id=$1', [u.id]);
     } finally { await db.end(); }
     await call('PUT', '/api/admin/bot-settings', { cookie: admin, body: { enabled: current.enabled, plans: current.plans, premiumPlans: current.premiumPlans, limits: current.limits } });
+  });
+
+  await t.test('chess events: review, verified organizers, registration with a waitlist', async () => {
+    const person = async name => (await call('POST', '/api/auth/signup', { body: { name, email: `${name.toLowerCase()}-${Date.now()}@example.test`, password: 'player-password' } })).cookie;
+    const organizer = await person('Organizer');
+    const alice = await person('Alice');
+    const bob = await person('Bob');
+    const day = 86400000;
+    const event = {
+      title: 'Integration Open', summary: 'Rapid swiss in the club.', kind: 'tournament', timeZone: 'Asia/Amman',
+      startsAt: new Date(Date.now() + 10 * day).toISOString(), endsAt: new Date(Date.now() + 10 * day + 6 * 3600000).toISOString(),
+      mode: 'in_person', country: 'JO', city: 'Amman', venue: 'Club hall', mapUrl: 'https://www.google.com/maps/@31.95,35.91,15z',
+      joinMode: 'register', maxParticipants: 2, waitlist: true, price: 5, currency: 'JOD', paymentInfo: 'Pay at the door.', formFields: ['rating'],
+    };
+    // A draft is the organizer's alone.
+    const draft = await call('POST', '/api/chess-events', { cookie: organizer, body: event });
+    assert.equal(draft.status, 201, JSON.stringify(draft.data));
+    const eid = draft.data.id;
+    assert.equal(draft.data.mapQuery, '31.95,35.91');
+    assert.equal((await call('GET', `/api/chess-events/${eid}`)).status, 404, 'hidden from the public');
+    assert.equal((await call('PATCH', `/api/chess-events/${eid}`, { cookie: alice, body: event })).status, 403, 'others cannot edit');
+    assert.equal((await call('POST', '/api/chess-events', { cookie: organizer, body: { ...event, endsAt: event.startsAt } })).status, 400);
+
+    // Submitted, rejected with a reason, sent again, approved.
+    assert.equal((await call('POST', `/api/chess-events/${eid}/submit`, { cookie: organizer })).data.reviewStatus, 'pending');
+    assert.equal((await call('POST', `/api/admin/chess-events/${eid}/approve`, { cookie: alice })).status, 403);
+    assert.equal((await call('POST', `/api/admin/chess-events/${eid}/reject`, { cookie: admin, body: {} })).status, 400, 'a reason is required');
+    assert.equal((await call('POST', `/api/admin/chess-events/${eid}/reject`, { cookie: admin, body: { note: 'Add the prizes.' } })).data.reviewStatus, 'rejected');
+    assert.equal((await call('GET', `/api/chess-events/${eid}`, { cookie: organizer })).data.reviewNote, 'Add the prizes.');
+    await call('POST', `/api/chess-events/${eid}/submit`, { cookie: organizer });
+    assert.equal((await call('GET', '/api/admin/chess-events', { cookie: admin })).data.events.some(e => e.id === eid), true, 'in the queue');
+    assert.equal((await call('POST', `/api/admin/chess-events/${eid}/approve`, { cookie: admin })).status, 200);
+    const listed = await call('GET', '/api/chess-events');
+    const card = listed.data.events.find(e => e.id === eid);
+    assert.ok(card, 'listed publicly');
+    assert.equal(card.phase, 'open');
+    assert.equal(listed.data.countries.includes('JO'), true);
+
+    // Two places, then the waitlist; nobody's personal details leak.
+    const join = (cookie, name) => call('POST', `/api/chess-events/${eid}/register`, { cookie, body: { name, email: `${name}@example.test`, phone: '0790000000', answers: { rating: '1500' } } });
+    assert.equal((await call('POST', `/api/chess-events/${eid}/register`, { body: {} })).status, 401);
+    assert.equal((await join(alice, 'alice')).data.state, 'confirmed');
+    assert.equal((await join(alice, 'alice')).status, 409, 'only once');
+    assert.equal((await join(student, 'sam')).data.state, 'confirmed');
+    const waiting = await join(bob, 'bob');
+    assert.equal(waiting.data.state, 'waitlisted');
+    assert.equal(waiting.data.position, 1);
+    const publicPage = await call('GET', `/api/chess-events/${eid}`);
+    assert.equal(publicPage.data.confirmed, 2);
+    assert.equal(publicPage.data.phase, 'waitlist');
+    assert.equal(JSON.stringify(publicPage.data).includes('alice@example.test'), false);
+    assert.equal((await call('GET', `/api/chess-events/${eid}/registrations`, { cookie: alice })).status, 403);
+    const list = await call('GET', `/api/chess-events/${eid}/registrations`, { cookie: organizer });
+    assert.equal(list.data.registrations.length, 3);
+    assert.equal(list.data.registrations[0].answers.rating, 1500);
+    const csv = await fetch(`${base}/api/chess-events/${eid}/registrations?format=csv`, { headers: { cookie: organizer } });
+    assert.match(await csv.text(), /alice@example\.test/);
+
+    // Alice leaves: Bob moves up. The limit can't drop below the people confirmed.
+    assert.equal((await call('DELETE', `/api/chess-events/${eid}/register`, { cookie: alice })).status, 200);
+    assert.equal((await call('GET', `/api/chess-events/${eid}`, { cookie: bob })).data.mine.state, 'confirmed');
+    assert.equal((await call('PATCH', `/api/chess-events/${eid}`, { cookie: organizer, body: { ...event, maxParticipants: 1 } })).status, 400);
+    const bobRow = list.data.registrations.find(r => r.email === 'bob@example.test');
+    assert.equal((await call('PATCH', `/api/chess-events/${eid}/registrations/${bobRow.id}`, { cookie: organizer, body: { paid: true } })).data.paid, true);
+    assert.equal((await call('DELETE', `/api/chess-events/${eid}`, { cookie: organizer })).status, 409, 'people are registered: cancel instead');
+
+    // Organizer profile, verification and suspension.
+    const me = await call('GET', '/api/organizers/me', { cookie: organizer });
+    assert.equal((await call('PUT', '/api/organizers/me', { cookie: organizer, body: { ...me.data, name: 'Integration Club', handle: 'admin' } })).status, 400, 'reserved handle');
+    const handle = `club-${Date.now().toString(36)}`;
+    assert.equal((await call('PUT', '/api/organizers/me', { cookie: organizer, body: { ...me.data, name: 'Integration Club', type: 'club', handle } })).status, 200);
+    const profile = await call('GET', `/api/organizers/${handle}`);
+    assert.equal(profile.data.name, 'Integration Club');
+    assert.equal(profile.data.upcoming.length, 1);
+    assert.equal(JSON.stringify(profile.data).includes('verifiedNote'), false);
+    assert.equal((await call('POST', `/api/admin/organizers/${me.data.id}/verify`, { cookie: admin, body: { note: 'Called the club.' } })).status, 200);
+    const second = await call('POST', '/api/chess-events', { cookie: organizer, body: { ...event, title: 'Integration Blitz' } });
+    assert.equal((await call('POST', `/api/chess-events/${second.data.id}/submit`, { cookie: organizer })).data.reviewStatus, 'approved', 'verified organizers go live at once');
+    assert.equal((await call('GET', `/api/chess-events/${second.data.id}`)).data.organizer.verified, true);
+    assert.equal((await call('POST', `/api/admin/organizers/${me.data.id}/suspend`, { cookie: admin, body: {} })).status, 200);
+    assert.equal((await call('GET', `/api/chess-events/${eid}`)).status, 404, 'a suspended organizer\'s events are hidden');
+    assert.equal((await call('GET', `/api/organizers/${handle}`)).status, 404);
+    await call('POST', `/api/admin/organizers/${me.data.id}/unsuspend`, { cookie: admin, body: {} });
+    assert.equal((await call('DELETE', `/api/chess-events/${eid}`, { cookie: admin })).status, 200, 'an admin may delete');
+    assert.equal((await call('DELETE', `/api/chess-events/${second.data.id}`, { cookie: organizer })).status, 200);
   });
 
   await t.test('the admin can delete the course', async () => {

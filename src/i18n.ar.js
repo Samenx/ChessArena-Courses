@@ -39,6 +39,7 @@ export const AR_EXTRA = {
   'Play any move. The computer follows the book, then plays on.': 'العب أي نقلة. يتبع الكمبيوتر الكتاب ثم يكمل اللعب.',
   'Practise the opening': 'تدرّب على الافتتاح',
   'Trained on this book': 'مُدرَّب على هذا الكتاب',
+  'Practice bot': 'بوت التدريب', 'Comes with its own practice bot': 'يأتي مع بوت تدريب خاص به', 'Practise the opening against the book’s own bot': 'تدرّب على الافتتاح ضد بوت الكتاب نفسه',
   'Play “{line}” against the {name}': 'العب «{line}» ضد {name}',
   'Practise this opening against the {name}': 'تدرّب على هذا الافتتاح ضد {name}',
   'It learnt every line in “{title}” and plays them against you, then keeps playing at your level. Get the book to unlock it.': 'تعلّم كل خط في «{title}» ويلعبه ضدك، ثم يواصل اللعب بمستواك. احصل على الكتاب لفتحه.',
@@ -340,6 +341,14 @@ export const AR_EXTRA = {
   'Enter an email address so we can answer you.': 'أدخل بريدًا إلكترونيًا لنتمكن من الرد عليك.', 'Tell us a little more about it.': 'أخبرنا بمزيد من التفاصيل.',
   'You have sent several messages in the last hour. Please wait before sending another.': 'أرسلت عدة رسائل خلال الساعة الماضية. انتظر قليلًا قبل إرسال رسالة أخرى.',
   'Paid checkout is unavailable until a payment provider is configured. Your cart is saved.': 'الدفع غير متاح حتى إعداد مزوّد دفع. ستبقى سلتك محفوظة.',
+  // promo codes on bot subscriptions
+  'Start my subscription': 'ابدأ اشتراكي', '{amount} off': 'خصم {amount}', '{n}% off': 'خصم {n}٪', 'Remove promo code': 'إزالة رمز الخصم',
+  'This code covers the whole price. Your subscription starts as soon as you confirm, with nothing to pay.': 'هذا الرمز يغطي السعر كاملًا. يبدأ اشتراكك فور التأكيد دون أي دفع.',
+  'Your subscription is active. Enjoy the bots.': 'اشتراكك مفعّل الآن. استمتع باللعب مع البوتات.',
+  'This promo code is for courses. It cannot be used on a subscription.': 'رمز الخصم هذا مخصص للدورات. لا يمكن استخدامه على الاشتراك.',
+  'This promo code is for chess bot subscriptions. It cannot be used on courses.': 'رمز الخصم هذا مخصص لاشتراكات البوتات. لا يمكن استخدامه على الدورات.',
+  'This promo code only works for Pro plans.': 'رمز الخصم هذا يعمل فقط على خطط برو.',
+  'This promo code only works for Premium plans.': 'رمز الخصم هذا يعمل فقط على خطط بريميوم.',
 };
 
 /** Server messages with a variable part, translated as a whole. */

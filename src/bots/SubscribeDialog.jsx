@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Check, MessageCircle } from 'lucide-react';
+import { Check, MessageCircle, Tag, X } from 'lucide-react';
 import { api } from '../app/api.js';
 import { Dialog } from '../ui/common.jsx';
 import { formatMoney } from '../commerce/money.js';
 import { whatsappLink } from '../commerce/whatsapp.js';
+import { applyPromo, subscriptionPromoProblem } from '../commerce/promo.js';
 import { t } from '../i18n.js';
 import { planLabel, savings, SUB_TIER_NAMES } from './plans.js';
 import { dateLabel } from './format.js';
@@ -14,17 +15,20 @@ const language = () => (document.documentElement.lang === 'ar' ? 'ar' : 'en');
 /** Link that reopens the WhatsApp chat for a bot subscription that is waiting for payment. */
 export function pendingChatLink(settings, pending, user) {
   if (!settings?.whatsapp || !/^CA-/.test(pending?.reference || '')) return '';
-  return whatsappLink(settings.whatsapp, { reference: pending.reference, days: pending.days, plan: planLabel(pending.days, t), total: pending.amount, name: user?.name, email: user?.email }, settings.currency, language());
+  return whatsappLink(settings.whatsapp, { reference: pending.reference, days: pending.days, plan: planLabel(pending.days, t), total: pending.amount, discount: pending.discount, name: user?.name, email: user?.email }, settings.currency, language());
 }
 
 /** One plan as a radio card: name, price, length and what it saves. */
-export function PlanOption({ plan, plans, currency, checked, onChange, name = 'bot-plan' }) {
+export function PlanOption({ plan, plans, currency, checked, onChange, name = 'bot-plan', promo = null }) {
   const save = savings(plan, plans);
+  const price = promo ? applyPromo(plan.price, promo) : null;
   return (
     <label className={`plan-option ${checked ? 'is-on' : ''}`}>
       <input type="radio" name={name} checked={checked} onChange={onChange} />
       <span className="plan-option-name">{planLabel(plan.days, t)}{plan.featured && <em className="plan-tag">{t('Most popular')}</em>}</span>
-      <span className="plan-option-price"><b>{formatMoney(plan.price, currency)}</b> <small className="muted">{t('for {days} days', { days: plan.days })}</small></span>
+      <span className="plan-option-price">{price?.discount > 0
+        ? <><s className="muted">{formatMoney(plan.price, currency)}</s> <b>{price.total === 0 ? t('Free') : formatMoney(price.total, currency)}</b></>
+        : <b>{formatMoney(plan.price, currency)}</b>} <small className="muted">{t('for {days} days', { days: plan.days })}</small></span>
       {save > 0 && <span className="plan-save">{t('Save {n}%', { n: save })}</span>}
     </label>
   );
@@ -52,13 +56,31 @@ export default function SubscribeDialog({ settings, initialPlan, initialTier = '
   const pickTier = next => { setTier(next); const list = plansFor(settings, next); if (!list.some(p => p.id === planId)) setPlanId(list.find(p => p.featured)?.id || list[0].id); };
   const [reference, setReference] = useState('');
   const [busy, setBusy] = useState(false);
-  const viaWhatsapp = Boolean(settings.whatsapp);
+  // promo code: checked once on Apply, then priced here for every plan it covers
+  const [code, setCode] = useState('');
+  const [promo, setPromo] = useState(null);
+  const [promoError, setPromoError] = useState('');
+  const [checking, setChecking] = useState(false);
+  const promoNote = promo ? subscriptionPromoProblem(promo, tier) : '';
+  const tierPromo = promo && !promoNote ? promo : null;
+  const plan = plans.find(p => p.id === planId) || plans[0];
+  const total = tierPromo ? applyPromo(plan.price, tierPromo).total : plan.price;
+  const free = Boolean(tierPromo) && total === 0;
+  const viaWhatsapp = Boolean(settings.whatsapp) && !free;
+  const applyCode = async event => {
+    event.preventDefault();
+    if (!code.trim()) return;
+    setChecking(true); setPromoError('');
+    try { setPromo(await api('/api/bot-subscription/promo', { method: 'POST', body: { code } })); }
+    catch (error) { setPromo(null); setPromoError(error.message); } finally { setChecking(false); }
+  };
+  const removeCode = () => { setPromo(null); setCode(''); setPromoError(''); };
   const send = async () => {
     setBusy(true);
     // open the tab before the request so the browser does not block it as a pop-up
     const win = viaWhatsapp ? window.open('', '_blank') : null;
     try {
-      const data = await api('/api/bot-subscription', { method: 'POST', body: { tier, planId: planId || undefined, ...(viaWhatsapp ? { whatsapp: true, language: language() } : { reference }) } });
+      const data = await api('/api/bot-subscription', { method: 'POST', body: { tier, planId: planId || undefined, promoCode: tierPromo?.code, ...(viaWhatsapp ? { whatsapp: true, language: language() } : { reference }) } });
       if (win && data.whatsappUrl) { win.opener = null; win.location.href = data.whatsappUrl; } else win?.close();
       onSent(data);
     } catch (error) { win?.close(); notify(error.message); } finally { setBusy(false); }
@@ -66,7 +88,7 @@ export default function SubscribeDialog({ settings, initialPlan, initialTier = '
   return (
     <Dialog title={t('Subscribe')} onClose={onClose} footer={<>
       <button className="btn btn-quiet" onClick={onClose}>{t('Cancel')}</button>
-      <button className="btn btn-primary" disabled={busy} onClick={send}>{viaWhatsapp ? <><MessageCircle size={16} /> {t('Pay on WhatsApp')}</> : t('I have paid, send for confirmation')}</button>
+      <button className="btn btn-primary" disabled={busy} onClick={send}>{free ? t('Start my subscription') : viaWhatsapp ? <><MessageCircle size={16} /> {t('Pay on WhatsApp')}</> : t('I have paid, send for confirmation')}</button>
     </>}>
       <div className="bot-sub">
         <div className="sub-tiers" role="radiogroup" aria-label={t('Plan')}>
@@ -79,10 +101,30 @@ export default function SubscribeDialog({ settings, initialPlan, initialTier = '
           ))}
         </div>
         <div className="plan-options" role="radiogroup" aria-label={t('Length')}>
-          {plans.map(plan => <PlanOption key={plan.id || plan.days} plan={plan} plans={plans} currency={settings.currency} checked={plan.id === planId} onChange={() => setPlanId(plan.id)} />)}
+          {plans.map(plan => <PlanOption key={plan.id || plan.days} plan={plan} plans={plans} currency={settings.currency} checked={plan.id === planId} onChange={() => setPlanId(plan.id)} promo={tierPromo} />)}
         </div>
+        {promo ? (
+          <div className={`sub-promo-applied ${promoNote ? 'is-off' : ''}`}>
+            <Tag size={15} aria-hidden="true" />
+            <span><b>{promo.code}</b> {promoNote ? t(promoNote) : promo.type === 'amount' ? t('{amount} off', { amount: formatMoney(promo.value, settings.currency) }) : t('{n}% off', { n: promo.value })}</span>
+            <button type="button" className="icon-btn" onClick={removeCode} aria-label={t('Remove promo code')}><X size={15} /></button>
+          </div>
+        ) : (
+          <form className="promo-form sub-promo" onSubmit={applyCode}>
+            <label className="field">
+              <span className="field-label"><Tag size={13} aria-hidden="true" /> {t('Promo code')} <i>{t('optional')}</i></span>
+              <span className="inline-form">
+                <input className="input" value={code} maxLength={40} dir="ltr" placeholder="SPRING25" spellCheck={false} onChange={e => { setCode(e.target.value.toUpperCase()); setPromoError(''); }} aria-invalid={Boolean(promoError)} aria-describedby={promoError ? 'sub-promo-error' : undefined} />
+                <button className="btn btn-sm" disabled={checking || code.trim().length < 3}>{t('Apply')}</button>
+              </span>
+            </label>
+            {promoError && <span id="sub-promo-error" className="field-error" role="alert">{promoError}</span>}
+          </form>
+        )}
         {tier === 'premium' && <p className="muted small">{t('Upgrading from Pro? The Pro days you have left are added to Premium.')}</p>}
-        {viaWhatsapp ? (
+        {free ? (
+          <p className="muted small">{t('This code covers the whole price. Your subscription starts as soon as you confirm, with nothing to pay.')} {t('Nothing renews automatically.')}</p>
+        ) : viaWhatsapp ? (
           <p className="muted small">{t('WhatsApp opens with your order ready to send. We reply with the CliQ alias, you transfer from your bank app and send us the confirmation. We unlock the bots as soon as it is confirmed.')} {t('Nothing renews automatically.')}</p>
         ) : (
           <>

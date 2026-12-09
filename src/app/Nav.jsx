@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, Crown, Gamepad2, LifeBuoy, LogOut, Menu, Moon, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react';
+import { Bot, CalendarDays, Crown, Gamepad2, LifeBuoy, LogOut, Menu, Moon, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react';
 import { t } from '../i18n.js';
 import Avatar from '../ui/Avatar.jsx';
 import { pathFor } from './routes.js';
@@ -33,7 +33,7 @@ export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, da
   }, []);
 
   const nav = (target, label, count = 0) => {
-    const on = view === target || (target === 'store' && view === 'product');
+    const on = view === target || (target === 'store' && view === 'product') || (target === 'events' && ['event', 'eventNew', 'eventEdit', 'eventManage', 'organizer', 'myEvents'].includes(view));
     return (
       <a href={pathFor({ view: target })} className={`topnav-link is-${target} ${on ? 'is-on' : ''}`} aria-current={on ? 'page' : undefined} onClick={event => inAppClick(event, () => { go(target); setOpen(false); })}>
         {target === 'pricing' ? <span className="pricing-pill"><Crown size={14} aria-hidden="true" />{label}</span> : label}
@@ -53,6 +53,7 @@ export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, da
         <nav className={`topnav ${open ? 'is-open' : ''}`} aria-label={t('Main')}>
           {nav('bots', t('Chess bots'))}
           {nav('store', t('Courses'))}
+          {nav('events', t('Events'))}
           {nav('pricing', t('Pricing'))}
           {nav('library', t('My Library'))}
           {user && nav('review', t('Practice'), dueCount)}
@@ -83,6 +84,7 @@ export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, da
                 <div className="menu-head"><b>{user.name}</b><small>{user.email}</small></div>
                 <button role="menuitem" onClick={() => { setMenu(false); go('account'); }}><UserRound size={15} /> {t('Account settings')}</button>
                 <button role="menuitem" onClick={() => { setMenu(false); go('games'); }}><Gamepad2 size={15} /> {t('My games')}</button>
+                <button role="menuitem" onClick={() => { setMenu(false); go('myEvents'); }}><CalendarDays size={15} /> {t('My events')}</button>
                 <button role="menuitem" onClick={() => { setMenu(false); go('cart'); }}><ShoppingBag size={15} /> {t('Cart and orders')}</button>
                 <button role="menuitem" onClick={() => { setMenu(false); go('help'); }}><LifeBuoy size={15} /> {t('Help and support')}</button>
                 <button role="menuitem" onClick={() => { setMenu(false); signOut(); }}><LogOut size={15} /> {t('Sign out')}</button>

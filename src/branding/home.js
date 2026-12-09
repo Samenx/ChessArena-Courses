@@ -10,6 +10,7 @@ export const HOME_TARGETS = {
   start: 'Getting started (course finder)',
   help: 'Help and support',
   bots: 'Chess bots',
+  events: 'Chess events',
 };
 
 export const DEFAULT_HOME = Object.freeze({
@@ -60,6 +61,7 @@ export const SECTION_TYPES = {
   hero: 'Hero banner',
   slider: 'Slider',
   courses: 'Course shelf',
+  events: 'Upcoming events',
   continue: 'Continue studying',
   text: 'Text block',
   image: 'Image',
@@ -145,6 +147,13 @@ function sectionContent(type, d) {
         limit: clamp(d.limit, 1, 24, 8), showAllLink: d.showAllLink !== false,
       };
     }
+    case 'events': {
+      const mode = ['all', 'in_person', 'online'].includes(d.mode) ? d.mode : 'all';
+      return {
+        title: text(d.title, 'Events heading', 160), subtitle: text(d.subtitle, 'Events introduction', 400),
+        mode, limit: clamp(d.limit, 1, 12, 3), showAllLink: d.showAllLink !== false,
+      };
+    }
     case 'continue': return {};
     case 'text': return { title: text(d.title, 'Text heading', 160), body: text(d.body, 'Text', 8000) };
     case 'image': return { url: media(d.url, 'Image'), caption: text(d.caption, 'Image caption', 300), width: clamp(d.width, 10, 100, 100), link: d.link ? target(d.link, 'Image link') : '' };
@@ -175,6 +184,7 @@ export function defaultSections(home = DEFAULT_HOME) {
       headlineFont: 'default', headlineFontAr: 'default', headlineSize: HERO_SIZE.default,
     } },
     { id: 'shelf', type: 'courses', hidden: false, style: normalizeStyle({ paddingY: 32 }), content: { title: 'Choose your next study', subtitle: '', source: 'latest', category: '', bookIds: [], limit: 8, showAllLink: true } },
+    { id: 'events', type: 'events', hidden: false, style: normalizeStyle({ paddingY: 32 }), content: { title: 'Upcoming events', subtitle: '', mode: 'all', limit: 3, showAllLink: true } },
     { id: 'how', type: 'features', hidden: false, style: normalizeStyle({ paddingY: 32 }), content: { title: '', columns: 3, items: [
       { icon: '1', title: 'Read', text: 'Short explanations next to the board, written by the author.' },
       { icon: '2', title: 'Play', text: 'Find the move yourself. Wrong tries get feedback, not just a red cross.' },
@@ -189,6 +199,7 @@ export function newSection(type, index = 0) {
     hero: { title: 'A new headline', subtitle: '', primary: { label: 'Browse the courses', target: 'store' }, secondary: { label: '', target: 'signup' }, showPuzzle: false },
     slider: { title: '', interval: 6, height: 380, slides: [{ image: '', title: 'First slide', text: '', button: { label: '', target: 'store' } }] },
     courses: { title: 'Recommended for you', subtitle: '', source: 'recommended', category: '', bookIds: [], limit: 4, showAllLink: true },
+    events: { title: 'Upcoming events', subtitle: '', mode: 'all', limit: 3, showAllLink: true },
     continue: {},
     text: { title: 'A heading', body: 'Write something here.' },
     image: { url: '', caption: '', width: 100, link: '' },

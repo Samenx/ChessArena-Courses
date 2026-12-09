@@ -53,3 +53,15 @@ test('legal pages have their own addresses and titles', () => {
     assert.notEqual(titleFor(view), 'Chess Arena');
   }
 });
+
+test('event addresses', () => {
+  for (const view of ['events', 'eventNew', 'myEvents']) assert.equal(parsePath(pathFor({ view })).view, view);
+  assert.equal(pathFor({ view: 'eventNew' }), '/events/new');
+  for (const view of ['event', 'eventEdit', 'eventManage', 'organizer']) {
+    const parsed = parsePath(pathFor({ view, activeId: 'amman-open-2026' }));
+    assert.equal(parsed.view, view);
+    assert.equal(parsed.activeId, 'amman-open-2026');
+  }
+  assert.equal(parsePath('/events/x/delete').view, 'notfound');
+  assert.equal(titleFor('event', { pageTitle: 'Amman Open', brandName: 'A' }), 'Amman Open · A');
+});

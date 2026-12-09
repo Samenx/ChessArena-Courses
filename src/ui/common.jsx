@@ -45,8 +45,38 @@ export function CoverArt({ book, design, className = '', renderLayer, canvasRef,
   );
 }
 
+/** True when the book's own practice computer is switched on. */
+export const hasPracticeBot = book => book?.practice?.enabled === true;
+
+/**
+ * A silk bookmark ribbon hanging from the top edge of the cover, with a knight on it: this book
+ * comes with its own sparring bot. It takes the cover's own colours (the title's ink, the knight in
+ * the background colour) so it looks printed with the cover; photo covers get a cream ribbon.
+ */
+function ribbonColours(book) {
+  if (book?.coverImage) return { ribbon: '#efe6d2', ink: '#2b2925' };
+  const design = book?.coverDesign || defaultCoverDesign(book);
+  const title = design.layers?.find(layer => layer.id === 'title' && layer.color) || design.layers?.find(layer => layer.type === 'text' && layer.color);
+  return { ribbon: title?.color || '#efe6d2', ink: design.background || '#2b2925' };
+}
+
+function PracticeRibbon({ book }) {
+  const { ribbon, ink } = ribbonColours(book);
+  return (
+    <span className="cover-ribbon" style={{ '--ribbon': ribbon, '--ribbon-ink': ink }} title={t('Comes with its own practice bot')} aria-hidden="true">
+      <span className="cover-ribbon-band"><span className="cover-ribbon-knight">♞</span></span>
+    </span>
+  );
+}
+
 /** A book cover: the uploaded image/video, or the (editable) typeset cover design. */
-export function BookCover({ book, size = 'md', live = false }) {
+export function BookCover({ book, size = 'md', live = false, seal = true }) {
+  const cover = <CoverImage book={book} size={size} live={live} />;
+  if (!seal || size === 'xs' || size === 'sm' || !hasPracticeBot(book)) return cover;
+  return <span className={`cover-badged cover-badged-${size}`}>{cover}<PracticeRibbon book={book} /></span>;
+}
+
+function CoverImage({ book, size, live }) {
   if (book?.coverImage && book.coverType?.startsWith('video/')) {
     return (
       <div className={`cover cover-${size}`}>

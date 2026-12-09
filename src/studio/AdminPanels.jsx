@@ -109,7 +109,21 @@ export function AnalyticsPanel() {
 
 // ---------------------------------------------------------------- promo codes
 
-const EMPTY_PROMO = { code: '', type: 'percent', value: '', expiresAt: '', maxUses: '', active: true, bookId: '' };
+const EMPTY_PROMO = { code: '', type: 'percent', value: '', expiresAt: '', maxUses: '', active: true, appliesTo: 'courses', bookId: '', subTier: '' };
+// "Works on" is one select: what the code covers, then which course or which plans.
+const scopeValue = form => (form.appliesTo === 'subscriptions' ? `subscriptions:${form.subTier || ''}` : form.appliesTo === 'all' ? 'all:' : `courses:${form.bookId || ''}`);
+const fromScope = value => {
+  const [appliesTo, target] = value.split(':');
+  return { appliesTo, bookId: appliesTo === 'courses' ? target : '', subTier: appliesTo === 'subscriptions' ? target : '' };
+};
+const SCOPE_HINTS = {
+  course: 'The discount applies only to this course (in either language). In a cart without it, the code is declined.',
+  subscriptions: 'Learners type the code when they subscribe to the chess bots. A 100% code starts the subscription at once, with no payment to confirm.',
+  all: 'Works in the cart for any course, and when subscribing to the chess bots.',
+};
+const scopeLabel = promo => (promo.appliesTo === 'subscriptions'
+  ? (promo.subTier ? `${promo.subTier === 'premium' ? 'Premium' : 'Pro'} subscriptions` : 'Bot subscriptions')
+  : promo.appliesTo === 'all' ? 'Courses and subscriptions' : null);
 const dateInput = iso => (iso ? new Date(iso).toISOString().slice(0, 10) : '');
 
 export function PromoPanel({ notify, books = [] }) {
@@ -147,7 +161,7 @@ export function PromoPanel({ notify, books = [] }) {
   return (
     <div className="stack">
       <form className="panel stack" onSubmit={submit}>
-        <header className="panel-head"><div><h3>{editing ? `Edit ${form.code}` : 'New promo code'}</h3><p className="muted small">Learners type the code in their cart. Each account can use a code once. A 100% code gives the courses for free.</p></div></header>
+        <header className="panel-head"><div><h3>{editing ? `Edit ${form.code}` : 'New promo code'}</h3><p className="muted small">Learners type the code in their cart, or when subscribing to the chess bots. Each account can use a code once. A 100% code makes it free.</p></div></header>
         <div className="field-row">
           <label className="field"><span className="field-label">Code</span><input className="input" required value={form.code} onChange={e => setForm({ ...form, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '') })} maxLength={40} placeholder="SPRING25" dir="ltr" /></label>
           <label className="field"><span className="field-label">Discount</span>
@@ -161,13 +175,23 @@ export function PromoPanel({ notify, books = [] }) {
           <label className="field"><span className="field-label">Expires <i>last day it works · empty = never</i></span><input className="input" type="date" value={form.expiresAt} onChange={e => setForm({ ...form, expiresAt: e.target.value })} /></label>
           <label className="field"><span className="field-label">How many people can use it <i>empty = unlimited</i></span><input className="input" type="number" min="1" step="1" value={form.maxUses} onChange={e => setForm({ ...form, maxUses: e.target.value })} /></label>
         </div>
-        <label className="field"><span className="field-label">Works on <i>choose a course to limit the code to it</i></span>
-          <select className="select" value={form.bookId || ''} onChange={e => setForm({ ...form, bookId: e.target.value })}>
-            <option value="">All courses — the whole cart</option>
-            {form.bookId && !courses.some(book => book.id === form.bookId) && <option value={form.bookId}>{list?.find(p => p.bookId === form.bookId)?.bookTitle || 'Selected course'}</option>}
-            {courses.map(book => <option key={book.id} value={book.id}>Only “{book.title}”{book.status !== 'published' ? ' (draft)' : ''}</option>)}
+        <label className="field"><span className="field-label">Works on</span>
+          <select className="select" value={scopeValue(form)} onChange={e => setForm({ ...form, ...fromScope(e.target.value) })}>
+            <optgroup label="Courses">
+              <option value="courses:">All courses — the whole cart</option>
+              {form.bookId && !courses.some(book => book.id === form.bookId) && <option value={`courses:${form.bookId}`}>{list?.find(p => p.bookId === form.bookId)?.bookTitle || 'Selected course'}</option>}
+              {courses.map(book => <option key={book.id} value={`courses:${book.id}`}>Only “{book.title}”{book.status !== 'published' ? ' (draft)' : ''}</option>)}
+            </optgroup>
+            <optgroup label="Chess bot subscriptions">
+              <option value="subscriptions:">Any plan, Pro or Premium</option>
+              <option value="subscriptions:pro">Pro plans only</option>
+              <option value="subscriptions:premium">Premium plans only</option>
+            </optgroup>
+            <optgroup label="Both">
+              <option value="all:">All courses and every subscription plan</option>
+            </optgroup>
           </select>
-          {form.bookId && <span className="field-hint">The discount applies only to this course (in either language). In a cart without it, the code is declined.</span>}
+          {(form.bookId || form.appliesTo !== 'courses') && <span className="field-hint">{form.bookId ? SCOPE_HINTS.course : SCOPE_HINTS[form.appliesTo]}</span>}
         </label>
         <label className="check"><input type="checkbox" checked={form.active} onChange={e => setForm({ ...form, active: e.target.checked })} /> Active</label>
         <div className="inline-form">
@@ -185,14 +209,14 @@ export function PromoPanel({ notify, books = [] }) {
               return (
                 <tr key={promo.id}>
                   <td><code>{promo.code}</code></td>
-                  <td>{describePromo({ ...promo, bookTitle: null })}</td>
-                  <td>{promo.bookId ? <span dir="auto">{promo.bookTitle}</span> : <span className="muted">All courses</span>}</td>
+                  <td>{describePromo({ ...promo, bookTitle: null, appliesTo: null })}</td>
+                  <td>{scopeLabel(promo) || (promo.bookId ? <span dir="auto">{promo.bookTitle}</span> : <span className="muted">All courses</span>)}</td>
                   <td>{promo.expiresAt ? new Date(promo.expiresAt).toLocaleDateString() : 'Never'}</td>
                   <td className="num">{promo.usedCount}{promo.maxUses ? ` / ${promo.maxUses}` : ''}</td>
                   <td>{problem ? <span className="badge badge-draft">{problem.replace('That promo code ', '').replace(/\.$/, '')}</span> : <span className="badge badge-published"><Check size={11} /> Usable</span>}</td>
                   <td className="row-actions">
                     <button className="btn btn-sm btn-quiet" onClick={() => toggle(promo)}>{promo.active ? 'Deactivate' : 'Activate'}</button>
-                    <button className="btn btn-sm btn-quiet" onClick={() => { setEditing(promo.id); setForm({ code: promo.code, type: promo.type, value: promo.value, expiresAt: dateInput(promo.expiresAt), maxUses: promo.maxUses ?? '', active: promo.active, bookId: promo.bookId || '' }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</button>
+                    <button className="btn btn-sm btn-quiet" onClick={() => { setEditing(promo.id); setForm({ code: promo.code, type: promo.type, value: promo.value, expiresAt: dateInput(promo.expiresAt), maxUses: promo.maxUses ?? '', active: promo.active, appliesTo: promo.appliesTo || 'courses', bookId: promo.bookId || '', subTier: promo.subTier || '' }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</button>
                     <button className="icon-btn icon-btn-sm danger-text" onClick={() => remove(promo)} aria-label={`Delete ${promo.code}`}><Trash2 size={14} /></button>
                   </td>
                 </tr>
@@ -314,7 +338,7 @@ export function PaymentsPanel({ notify }) {
           <ul className="payment-list">
             {subs.map(s => (
               <li key={s.id} className="payment-row">
-                <div className="payment-main"><b dir="ltr">{s.reference || '—'}</b><span>{s.userName} · <span dir="ltr">{s.userEmail}</span></span><small className="muted">Bot subscription, {s.days} days · {when(s.createdAt)}</small></div>
+                <div className="payment-main"><b dir="ltr">{s.reference || '—'}</b><span>{s.userName} · <span dir="ltr">{s.userEmail}</span></span><small className="muted">Bot subscription, {s.days} days · {when(s.createdAt)}{s.promoCode ? <> · code <code>{s.promoCode}</code>, {money(s.discount, s.currency)} off {money(s.listPrice, s.currency)}</> : ''}</small></div>
                 <b className="payment-total">{money(s.amount, s.currency)}</b>
                 <div className="row-actions"><button className="btn btn-sm btn-primary" disabled={busy === s.id} onClick={() => reviewSub(s, 'confirm')}><Check size={14} /> Approve</button><button className="btn btn-sm btn-quiet" disabled={busy === s.id} onClick={() => reviewSub(s, 'reject')}>Reject</button></div>
               </li>

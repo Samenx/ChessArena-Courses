@@ -15,8 +15,14 @@ export const RULES = [
   { method: 'POST', path: '/api/auth/password', limit: 10, windowMs: HOUR, max: 10_000 },
   { method: 'POST', path: '/api/support', limit: 6, windowMs: HOUR, max: 50_000 },
   { method: 'POST', path: '/api/promo/check', limit: 30, windowMs: 10 * MINUTE, max: 10_000 },
+  // Subscribing with a code checks it too, so both routes are limited like the cart's check: no guessing codes.
+  { method: 'POST', path: '/api/bot-subscription/promo', limit: 30, windowMs: 10 * MINUTE, max: 10_000 },
+  { method: 'POST', path: '/api/bot-subscription', limit: 20, windowMs: 10 * MINUTE, max: 10_000 },
   { method: 'POST', path: '/api/events', limit: 240, windowMs: MINUTE, max: 10_000 },
-  // Uploads (admins only) may be up to 25 MB; multipart framing adds a little.
+  // New events: plenty for a real organizer, too few to flood the review queue.
+  { method: 'POST', path: '/api/chess-events', limit: 10, windowMs: 24 * HOUR, max: 200_000 },
+  { method: 'POST', path: /^\/api\/chess-events\/[^/]+\/register$/, limit: 30, windowMs: HOUR, max: 20_000 },
+  // Uploads may be up to 25 MB; multipart framing adds a little. (Non-admins also have a per-account limit.)
   { method: 'POST', path: '/api/media', limit: 60, windowMs: 10 * MINUTE, max: 26 * 1024 * 1024 },
   // A finished bot build, analysed on the owner's device (decisions for every game).
   { method: 'POST', path: /^\/api\/bot-versions\/[0-9a-f-]{36}\/result$/i, limit: 20, windowMs: HOUR, max: 24_000_000 },

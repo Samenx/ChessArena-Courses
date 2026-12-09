@@ -18,6 +18,9 @@ const SIMPLE = {
   review: '/review',
   bots: '/bots',
   games: '/games',
+  events: '/events',
+  eventNew: '/events/new',
+  myEvents: '/events/mine',
   pricing: '/pricing',
   terms: '/terms',
   privacy: '/privacy',
@@ -32,6 +35,10 @@ const seg = value => encodeURIComponent(String(value));
 /** Address for a view. Lesson and step numbers are shown 1-based. */
 export function pathFor({ view, activeId = null, lessonNo = 0, stepNo = 0, line = false } = {}) {
   if (view === 'product' && activeId) return `/courses/${seg(activeId)}`;
+  if (view === 'event' && activeId) return `/events/${seg(activeId)}`;
+  if (view === 'eventEdit' && activeId) return `/events/${seg(activeId)}/edit`;
+  if (view === 'eventManage' && activeId) return `/events/${seg(activeId)}/manage`;
+  if (view === 'organizer' && activeId) return `/organizers/${seg(activeId)}`;
   if (view === 'practice' && activeId) return line ? `/practice/${seg(activeId)}/${Math.max(0, Number(lessonNo) || 0) + 1}` : `/practice/${seg(activeId)}`;
   if (view === 'learn' && activeId) {
     const lesson = Math.max(0, Number(lessonNo) || 0) + 1;
@@ -60,6 +67,10 @@ export function parsePath(pathname = '/') {
   let id;
   try { id = parts[1] ? decodeURIComponent(parts[1]) : ''; } catch { return { view: 'notfound', ...empty }; }
   if (parts[0] === 'courses' && parts.length === 2 && id) return { view: 'product', ...empty, activeId: id };
+  if (parts[0] === 'events' && parts.length === 2 && id) return { view: 'event', ...empty, activeId: id };
+  if (parts[0] === 'events' && parts.length === 3 && id && parts[2] === 'edit') return { view: 'eventEdit', ...empty, activeId: id };
+  if (parts[0] === 'events' && parts.length === 3 && id && parts[2] === 'manage') return { view: 'eventManage', ...empty, activeId: id };
+  if (parts[0] === 'organizers' && parts.length === 2 && id) return { view: 'organizer', ...empty, activeId: id };
   if (parts[0] === 'practice' && parts.length === 2 && id) return { view: 'practice', ...empty, activeId: id };
   if (parts[0] === 'practice' && parts.length === 3 && id && positive(parts[2]) + 1 === Number(parts[2])) return { view: 'practice', ...empty, activeId: id, lessonNo: positive(parts[2]), line: true };
   if (parts[0] === 'learn' && parts.length >= 2 && parts.length <= 4 && id) {
@@ -72,12 +83,14 @@ const TITLES = {
   home: '', store: 'Courses', start: 'Get started', library: 'My library', cart: 'Cart', account: 'Account',
   signin: 'Sign in', signup: 'Sign up', recover: 'Recover your account', reset: 'New password', help: 'Help',
   review: 'Review', bots: 'Chess bots', games: 'My games', pricing: 'Pricing',
+  events: 'Chess events', eventNew: 'Create an event', myEvents: 'My events', event: 'Chess events', eventEdit: 'Edit event', eventManage: 'Manage event', organizer: 'Organizer',
   terms: 'Terms of Service', privacy: 'Privacy Policy', refunds: 'Refund Policy', editor: 'Studio', notfound: 'Page not found',
 };
 
 /** Browser tab title for a view. `t` translates the label. */
-export function titleFor(view, { brandName = 'Chess Arena', bookTitle = '', lessonTitle = '', t = s => s } = {}) {
+export function titleFor(view, { brandName = 'Chess Arena', bookTitle = '', lessonTitle = '', pageTitle = '', t = s => s } = {}) {
   let label = TITLES[view] ? t(TITLES[view]) : '';
+  if (['event', 'organizer'].includes(view) && pageTitle) label = pageTitle;
   if (view === 'product' && bookTitle) label = bookTitle;
   if (view === 'practice' && bookTitle) label = `${t('Practise the opening')} · ${bookTitle}`;
   if (view === 'learn' && bookTitle) label = lessonTitle ? `${lessonTitle} · ${bookTitle}` : bookTitle;

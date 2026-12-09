@@ -15,8 +15,9 @@ const DESCRIPTIONS = {
   terms: 'The terms that apply when you use the site, buy a course or subscribe to the chess bots.',
   privacy: 'What personal data we collect, why, who receives it, and your rights.',
   refunds: 'When and how you can get a refund for a course or a chess bot subscription.',
+  events: 'Chess tournaments, simuls, camps and online arenas. Find one near you and sign up in a minute.',
 };
-const PRIVATE_VIEWS = new Set(['library', 'cart', 'account', 'review', 'editor', 'signin', 'signup', 'recover', 'reset']);
+const PRIVATE_VIEWS = new Set(['eventNew', 'myEvents', 'eventEdit', 'eventManage', 'library', 'cart', 'account', 'review', 'editor', 'signin', 'signup', 'recover', 'reset']);
 
 export function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -29,7 +30,17 @@ const clip = (text, max) => {
 
 const absolute = (value, origin) => (!value ? '' : /^https?:\/\//.test(value) ? value : `${origin}${value.startsWith('/') ? '' : '/'}${value}`);
 
-/** Metadata for one address. `lookup` reads the database: { book(id), bot(token), brandName() }. */
+/** "Sat 20 Dec 2026, Amman, Jordan" for an event's preview text, in the event's own time zone. */
+function eventLine(event) {
+  let when = '';
+  try { when = new Date(event.starts_at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: event.time_zone || 'UTC' }); } catch { when = ''; }
+  let country = event.country || '';
+  try { if (country) country = new Intl.DisplayNames(['en'], { type: 'region' }).of(country) || country; } catch { /* keep the code */ }
+  const where = event.mode === 'online' ? 'Online' : [event.city, country].filter(Boolean).join(', ');
+  return [when, where].filter(Boolean).join(' · ');
+}
+
+/** Metadata for one address. `lookup` reads the database: { book(id), bot(token), event(slug), organizer(handle), brandName() }. */
 export async function metaFor(pathname, search, lookup, origin = appUrl()) {
   const route = parsePath(pathname);
   const brandName = (await lookup.brandName()) || 'Chess Arena';
@@ -51,6 +62,26 @@ export async function metaFor(pathname, search, lookup, origin = appUrl()) {
       meta.url = `${origin}/courses/${encodeURIComponent(book.id)}`;
       meta.type = 'book';
       meta.noindex = route.view === 'learn';
+    } else meta.noindex = true;
+  }
+  if (route.view === 'event' && route.activeId) {
+    const event = await lookup.event?.(route.activeId);
+    if (event) {
+      meta.title = `${event.title} · ${brandName}`;
+      meta.description = clip([eventLine(event), event.summary].filter(Boolean).join('. '), 200) || DESCRIPTIONS.events;
+      meta.image = absolute(event.cover_image, origin);
+      meta.url = `${origin}/events/${encodeURIComponent(event.slug)}`;
+      meta.type = 'article';
+    } else meta.noindex = true;
+  }
+  if (route.view === 'organizer' && route.activeId) {
+    const organizer = await lookup.organizer?.(route.activeId);
+    if (organizer) {
+      meta.title = `${organizer.name} · ${brandName}`;
+      meta.description = clip(organizer.bio, 200) || `Chess events organized by ${organizer.name}.`;
+      meta.image = absolute(organizer.logo, origin);
+      meta.url = `${origin}/organizers/${encodeURIComponent(organizer.handle)}`;
+      meta.type = 'profile';
     } else meta.noindex = true;
   }
   const token = new URLSearchParams(search || '').get('bot');
@@ -89,9 +120,9 @@ export function robotsTxt(origin = appUrl()) {
   return ['User-agent: *', 'Disallow: /studio', 'Disallow: /account', 'Disallow: /library', 'Disallow: /cart', 'Disallow: /review', 'Disallow: /learn/', 'Disallow: /api/', '', `Sitemap: ${origin}/sitemap.xml`, ''].join('\n');
 }
 
-/** `books`: [{ id, updated_at }] of published courses. */
-export function sitemapXml(books, origin = appUrl()) {
+/** `books`: [{ id, updated_at }] of published courses; `events`: [{ slug, updated_at }] of approved upcoming events. */
+export function sitemapXml(books, origin = appUrl(), events = []) {
   const entry = (loc, lastmod) => `  <url><loc>${escapeHtml(loc)}</loc>${lastmod ? `<lastmod>${new Date(lastmod).toISOString().slice(0, 10)}</lastmod>` : ''}</url>`;
-  const urls = [entry(`${origin}/`), entry(`${origin}/courses`), entry(`${origin}/bots`), entry(`${origin}/pricing`), entry(`${origin}/get-started`), entry(`${origin}/terms`), entry(`${origin}/privacy`), entry(`${origin}/refunds`), ...books.map(book => entry(`${origin}/courses/${encodeURIComponent(book.id)}`, book.updated_at))];
+  const urls = [entry(`${origin}/`), entry(`${origin}/courses`), entry(`${origin}/bots`), entry(`${origin}/pricing`), entry(`${origin}/get-started`), entry(`${origin}/terms`), entry(`${origin}/privacy`), entry(`${origin}/refunds`), ...books.map(book => entry(`${origin}/courses/${encodeURIComponent(book.id)}`, book.updated_at)), entry(`${origin}/events`), ...events.map(event => entry(`${origin}/events/${encodeURIComponent(event.slug)}`, event.updated_at))];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
 }

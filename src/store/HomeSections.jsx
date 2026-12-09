@@ -9,6 +9,10 @@ import ExerciseStep from '../reader/ExerciseStep.jsx';
 import Prose, { InlineText } from '../ui/Prose.jsx';
 import { BookCover, EmptyState, Progress } from '../ui/common.jsx';
 import HeroStage from './HeroStage.jsx';
+import { api } from '../app/api.js';
+import { inAppClick } from '../app/Nav.jsx';
+import { pathFor } from '../app/routes.js';
+import EventCard from '../events/EventCard.jsx';
 
 /** CSS variables and spacing for one section, from its style settings. */
 export function sectionStyle(style = {}, fallbackImage = '') {
@@ -94,8 +98,40 @@ function CourseShelf({ content, books, prefs, follow, renderCard }) {
   );
 }
 
+/** The next approved events. Hides itself when there are none (the builder preview says so instead). */
+function UpcomingEvents({ content, follow, openEvent, preview }) {
+  const [events, setEvents] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ limit: String(content.limit) });
+    if (content.mode !== 'all') params.set('mode', content.mode);
+    api(`/api/chess-events?${params}`, { signal: controller.signal }).then(data => setEvents(data.events || [])).catch(() => setEvents([]));
+    return () => controller.abort();
+  }, [content.limit, content.mode]);
+  if (!events) return null;
+  if (!events.length) return preview ? <p className="muted small">No upcoming events right now. Visitors will not see this section until an event is approved.</p> : null;
+  return (
+    <>
+      {(content.title || content.showAllLink) && (
+        <header className="section-head">
+          <div>{content.title && <h2 dir="auto">{content.title}</h2>}{content.subtitle && <p className="muted" dir="auto">{content.subtitle}</p>}</div>
+          {content.showAllLink && <button className="link" onClick={() => follow('events')}>{t('See all events')}</button>}
+        </header>
+      )}
+      <div className="ev-grid">
+        {events.map(event => (
+          <EventCard
+            key={event.id} event={event} href={pathFor({ view: 'event', activeId: event.slug })}
+            onOpen={e => (openEvent ? inAppClick(e, () => openEvent(event.slug)) : e.preventDefault())}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
 /** Renders the admin-built home page. Also used, unchanged, as the live preview in Site settings. */
-export default function HomeSections({ home, books, user, owned = [], progressFor = () => null, heroImage, follow, continueBook, renderCard, prefs = {}, preview = false, selectedId, onSelect, renderPage, pageInfo }) {
+export default function HomeSections({ home, books, user, owned = [], progressFor = () => null, heroImage, follow, continueBook, renderCard, openEvent, prefs = {}, preview = false, selectedId, onSelect, renderPage, pageInfo }) {
   const sections = homeSections(home).map(section => ({ ...section, content: tDeep(section.content) }));
   const puzzle = useMemo(() => ({ id: 'home-puzzle', type: 'exercise', ...tDeep(home.puzzle) }), [home.puzzle]);
   // The course to resume: the most recently opened one that is not finished yet.
@@ -170,6 +206,7 @@ export default function HomeSections({ home, books, user, owned = [], progressFo
           ) : <p className="muted small">{t('“Continue studying” appears here for signed-in learners with a course in progress.')}</p>;
         } else if (section.type === 'slider') inner = <><>{content.title && <h2 className="hs-title" dir="auto">{content.title}</h2>}</><Slider content={content} follow={follow} /></>;
         else if (section.type === 'courses') inner = <CourseShelf content={content} books={books} prefs={prefs} follow={follow} renderCard={renderCard} />;
+        else if (section.type === 'events') inner = <UpcomingEvents content={content} follow={follow} openEvent={preview ? null : openEvent} preview={preview} />;
         else if (section.type === 'text') inner = <div className="hs-text">{content.title && <h2 className="hs-title" dir="auto">{content.title}</h2>}<Prose text={content.body} /></div>;
         else if (section.type === 'image') {
           if (!content.url) inner = preview ? <p className="muted small">{t('Upload an image for this section.')}</p> : null;

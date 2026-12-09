@@ -13,6 +13,7 @@ import { ImportGuide, Importer } from './BookImport.jsx';
 import PgnImport from './PgnImport.jsx';
 import { AnalyticsPanel, PaymentsPanel, PromoPanel, SupportInbox } from './AdminPanels.jsx';
 import BotAdmin from './BotAdmin.jsx';
+import EventsPanel from './EventsPanel.jsx';
 
 const STATE_LABEL = { empty: 'Empty', incomplete: 'Needs attention', ready: 'Ready' };
 
@@ -305,6 +306,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
           {isAdmin && tab('promos', 'Promo codes')}
           {isAdmin && tab('support', 'Help requests')}
           {isAdmin && tab('bots', 'Chess bots')}
+          {isAdmin && tab('events', 'Events')}
           {isAdmin && tab('site', 'Site settings')}
         </div>
         {area === 'books' && <Shelf books={studioBooks(books)} allBooks={books} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onNew={() => setDialog('new')} onImport={() => setArea('importer')} />}
@@ -315,6 +317,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
         {area === 'promos' && isAdmin && <PromoPanel notify={notify} books={books} />}
         {area === 'support' && isAdmin && <SupportInbox notify={notify} />}
         {area === 'bots' && isAdmin && <BotAdmin notify={notify} />}
+        {area === 'events' && isAdmin && <EventsPanel notify={notify} />}
         {area === 'site' && isAdmin && <SiteSettings {...site} notify={notify} />}
         {dialog === 'new' && <NewBookDialog user={user} onClose={() => setDialog(null)} onCreate={createBook} />}
       </div>

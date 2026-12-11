@@ -105,4 +105,4 @@ Play purchases appear in Studio → Payments, under Google Play.
 
 ## Releasing an update to the shell
 
-Only needed when the name, icon, colours or Android settings change: raise `appVersionCode` (and `appVersionName`) in `twa-manifest.json`, run `bubblewrap update` then `bubblewrap build`, and upload the new `.aab`.
+Only needed when the name, icon, colours or Android settings change: raise `appVersionCode` (and `appVersion`) in `twa-manifest.json`, run `bubblewrap update` then `bubblewrap build`, and upload the new `.aab`.

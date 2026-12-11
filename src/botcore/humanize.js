@@ -42,6 +42,23 @@ export function roll(chances, random) {
   return 0;
 }
 
+/** How often a beginner plays a silly move (a piece left hanging, a capture not taken back). None above 400. */
+export const sillyChance = rating => {
+  const r = Number(rating) || 1200;
+  return r < 250 ? 0.25 : r <= 400 ? 0.1 : 0;
+};
+
+/**
+ * A beginner's silly move, or null (nearly always null; see sillyChance). `moves` are { drop, natural, mated }.
+ * Ignores the obvious-move rule and the rating's loss limit, but never walks into a forced mate and
+ * never moves a piece straight back (nobody plays that).
+ */
+export function sillyMove(moves, rating, random) {
+  const chance = sillyChance(rating);
+  if (!chance || random() >= chance) return null;
+  const pool = moves.filter(m => m.drop > BANDS[3][0] && m.natural > 0 && !m.mated);
+  return pool.length ? pool[roll(pool.map(m => m.natural), random)] : null;
+}
 
 /**
  * How natural a move looks for a person, from 0 (nobody plays this) to about 2 (the move everyone

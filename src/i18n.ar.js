@@ -372,6 +372,7 @@ export const AR_EXTRA = {
   "Open {title}": "افتح {title}",
   "Subscribe with Google Play": "اشترك عبر Google Play",
   "Paid once through Google Play. It unlocks right away.": "دفعة واحدة عبر Google Play، ويُفتح فورًا.",
+  "Purchases through Google Play are not available on this phone right now. Update Google Play and Chrome, then open the app again.": "الشراء عبر Google Play غير متاح على هذا الهاتف حاليًا. حدّث Google Play وChrome، ثم افتح التطبيق من جديد.",
   "This plan is not sold in the app.": "هذه الخطة غير متاحة في التطبيق.",
   "Paid once through Google Play. Nothing renews automatically.": "دفعة واحدة عبر Google Play، ولا يتجدد شيء تلقائيًا.",
   "Each interactive course has its own price. Buy it once and it stays in your library, with every update. Premium opens every course for as long as it lasts.": "لكل دورة تفاعلية سعرها. اشترِها مرة واحدة وتبقى في مكتبتك مع كل تحديث. بريميوم يفتح كل الدورات طوال مدته.",

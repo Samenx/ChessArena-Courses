@@ -10,7 +10,27 @@ import { evaluateCandidates } from './candidates.js';
 import { HistoryIndex, OPENING_PLY } from './history.js';
 import { choiceProbs, features, MATE_LOSS, probabilities, sample, severityOf, weightsFromNames } from './model.js';
 import { obviousIndex, obviousSet, strengthFor } from './strength.js';
-import { BANDS, blendKinds, naturalness, profileFor, roll } from './humanize.js';
+import { BANDS, blendKinds, naturalness, profileFor, roll, sillyMove } from './humanize.js';
+
+/** Each candidate's severity, whether it gets mated, and how natural it looks on the board. */
+function describe({ candidates, fen, moves = [] }) {
+  let byUci = new Map(), color = null;
+  try {
+    const chess = new Chess(fen);
+    color = chess.turn();
+    byUci = new Map(chess.moves({ verbose: true }).map(m => [m.from + m.to + (m.promotion || ''), m]));
+  } catch { /* unknown position: every move counts as natural */ }
+  const moveNumber = Number(String(fen).split(' ')[5]) || 1;
+  const own = moves.filter((_, i) => (moves.length - 1 - i) % 2 === 1);
+  return candidates.map((c, i) => {
+    const move = byUci.get(c.uci);
+    return { i, drop: severityOf(c), mated: c.cp <= MATE_LOSS, natural: move && move.color === color ? naturalness(move, { moveNumber, own }) : 1 };
+  });
+}
+
+/** A beginner's silly move (rated 400 or less), as a candidate index, or -1. */
+export const sillyIndex = ({ candidates, rating, fen, moves, random = Math.random }) =>
+  sillyMove(describe({ candidates, fen, moves }), rating, random)?.i ?? -1;
 
 /**
  * The move the player would make. In a position the player has played themselves (their opening,
@@ -26,18 +46,7 @@ export function humanIndex({ candidates, probs, raw, rating, fen, moves = [], ra
   if (maxKind >= 4 && candidates.some(c => (c.hist?.exact || 0) >= 1)) return sample(probs, random);
   const human = profileFor(rating);
   const miss = Number.isFinite(obviousMiss) ? Math.min(obviousMiss, human.obviousMiss) : human.obviousMiss;
-  let byUci = new Map(), color = null;
-  try {
-    const chess = new Chess(fen);
-    color = chess.turn();
-    byUci = new Map(chess.moves({ verbose: true }).map(m => [m.from + m.to + (m.promotion || ''), m]));
-  } catch { /* unknown position: every move counts as natural */ }
-  const moveNumber = Number(String(fen).split(' ')[5]) || 1;
-  const own = moves.filter((_, i) => (moves.length - 1 - i) % 2 === 1);
-  const info = candidates.map((c, i) => {
-    const move = byUci.get(c.uci), drop = severityOf(c);
-    return { i, drop, ok: c.cp > MATE_LOSS && drop <= human.maxDrop, natural: move && move.color === color ? naturalness(move, { moveNumber, own }) : 1 };
-  });
+  const info = describe({ candidates, fen, moves }).map(x => ({ ...x, ok: !x.mated && x.drop <= human.maxDrop }));
   const weight = x => ((raw?.[x.i] ?? 0) + 0.02) * Math.max(x.natural, 0.01);
   const obvious = obviousSet(candidates);
   if (obvious.length && random() >= miss) {
@@ -151,11 +160,12 @@ export async function chooseMove({ engines, version, history, moves, timeClass, 
   const raw = probabilities(weights, xs, temperature);
   const opening = ply < OPENING_PLY;
   const fromRepertoire = opening ? openingIndex({ candidates, history, fen, moves, random }) : -1;
+  const fromSilly = fromRepertoire < 0 ? sillyIndex({ candidates, rating: strength.rating, fen, moves, random }) : -1;
   // out of the player's lines in the opening: known theory, else sound moves (an obvious capture comes first)
-  const fromTheory = opening && fromRepertoire < 0 && !obviousSet(candidates).length ? theoryIndex({ candidates, fen, openings, random }) : -1;
+  const fromTheory = opening && fromRepertoire < 0 && fromSilly < 0 && !obviousSet(candidates).length ? theoryIndex({ candidates, fen, openings, random }) : -1;
   const mix = model.strength?.kinds;
   const kinds = blendKinds(mix?.[ctx.phase] || mix?.all || null, profileFor(strength.rating).kinds);
-  const index = fromRepertoire >= 0 ? fromRepertoire : fromTheory >= 0 ? fromTheory
+  const index = fromRepertoire >= 0 ? fromRepertoire : fromSilly >= 0 ? fromSilly : fromTheory >= 0 ? fromTheory
     : humanIndex({ candidates, probs, raw, rating: strength.rating, fen, moves, random, kinds, obviousMiss: strength.obviousMiss, maxKind: opening ? (strength.rating < 1000 ? 2 : 1) : 4 });
   const pick = candidates[index];
   const allowed = candidates.filter((_, i) => probs[i] > 0);

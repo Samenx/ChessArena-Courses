@@ -73,6 +73,7 @@ export default function Pricing({ user, go, notify }) {
       <header className="pricing-head">
         <h1>{t('Simple pricing')}</h1>
         <p className="lede">{inApp ? t('Paid once through Google Play. Nothing renews automatically.') : t('Pay by CliQ from your bank app. No card needed, and nothing renews automatically.')}</p>
+        {inApp && play.checked && !play.enabled && <p className="callout" role="status">{t('Purchases through Google Play are not available on this phone right now. Update Google Play and Chrome, then open the app again.')}{play.problem ? <span className="muted small" dir="ltr"> ({play.problem})</span> : null}</p>}
         {me && (me.subscription || me.pending) && <SubscribeButton me={me} user={user} onSubscribe={() => setChosen({ tier: tier || 'pro', plan: null })} />}
       </header>
 

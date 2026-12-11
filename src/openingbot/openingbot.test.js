@@ -52,7 +52,7 @@ test('book move choice follows the weights', () => {
 test('strength: never plays a move that loses more than the rating allows', () => {
   const lines = [{ move: 'a', cp: 50 }, { move: 'b', cp: 20 }, { move: 'c', cp: -150 }, { move: 'd', cp: -900 }];
   const random = seeded(11);
-  for (const rating of [400, 600, 800, 1000, 1500, 2000, 2600]) {
+  for (const rating of [450, 600, 800, 1000, 1500, 2000, 2600]) {
     for (let i = 0; i < 500; i += 1) assert.notEqual(pickAtStrength(lines, rating, random).move, 'd', `rating ${rating}`);
   }
 });

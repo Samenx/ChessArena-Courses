@@ -337,7 +337,7 @@ test('opening: a free piece in a new position comes before the setup', () => {
   assert.equal(openingIndex({ candidates: cands, history, fen: START, moves: ['d2d4', 'g8f6'], random: () => 0.3 }), -1);
 });
 
-import { humanIndex, theoryIndex } from './select.js';
+import { humanIndex, sillyIndex, theoryIndex } from './select.js';
 import { blendKinds, kindOf, personalKinds, profileFor } from './humanize.js';
 
 test('far ahead, the bot still takes back: a hanging piece is not a "best" move', () => {
@@ -379,4 +379,18 @@ test('out of the player’s lines, the opening follows known theory', () => {
   // unsound theory is not played
   const bad = withDrops([cand('d2d4', 300), cand('g1f3', 0)]);
   assert.equal(theoryIndex({ candidates: bad, fen, openings, random: () => 0.1 }), -1);
+});
+
+test('only beginners play silly moves: often under 250, less from 250 to 400, never above', () => {
+  const fen = 'r1bqkbnr/pppp1ppp/8/3n4/8/2N5/PPPP1PPP/R1BQKBNR w KQkq - 0 5';
+  const cands = withDrops([cand('c3d5', 0, { capture: true, recapture: true }), cand('h2h3', -400), cand('a2a3', -410), cand('g2g3', -99990)]);
+  const rate = rating => {
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    let silly = 0;
+    for (let i = 0; i < 1000; i++) { const k = sillyIndex({ candidates: cands, rating, fen, random }); if (k >= 0) { silly++; assert.ok(k === 1 || k === 2, 'never the move that gets mated'); } }
+    return silly / 1000;
+  };
+  for (const [rating, chance] of [[100, 0.25], [249, 0.25], [250, 0.1], [400, 0.1]]) assert.ok(Math.abs(rate(rating) - chance) < 0.04, `${rating}`);
+  for (const rating of [401, 800, 2000]) assert.equal(rate(rating), 0);
 });

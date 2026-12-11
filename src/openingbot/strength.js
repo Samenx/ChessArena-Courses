@@ -12,8 +12,8 @@
  * - no move loses more than the rating's limit (an 800 player drops a piece, not the queen).
  */
 import { Chess } from 'chess.js';
-import { qualify, severityOf } from '../botcore/model.js';
-import { BANDS, KINDS, naturalness, profileFor, roll } from '../botcore/humanize.js';
+import { MATE_LOSS, qualify, severityOf } from '../botcore/model.js';
+import { BANDS, KINDS, naturalness, profileFor, roll, sillyMove } from '../botcore/humanize.js';
 
 const keyOf = fen => fen.split(' ').slice(0, 4).join(' ');
 
@@ -32,7 +32,7 @@ export function depthFor(rating) {
 }
 
 /** Engine lines to compare: enough below master level that its rare mistakes are moves people play. */
-export const linesFor = rating => (rating < 1200 ? 16 : rating < 2200 ? 12 : 8);
+export const linesFor = rating => (rating <= 400 ? 24 : rating < 1200 ? 16 : rating < 2200 ? 12 : 8);
 
 /** The first moves out of the book: no mistakes beyond an inaccuracy (good moves only from 1000 up). */
 export const EARLY_MOVES = 12;
@@ -80,6 +80,13 @@ export function pickAtStrength(lines, rating, random = Math.random, context = {}
         return { ...c, natural: naturalness(move, { moveNumber, own }), theory, visible };
       });
     }
+  }
+
+  // Beginners (400 or less) sometimes play a silly move.
+  const silly = sillyMove(scored.map(c => ({ ...c, mated: c.line.cp <= MATE_LOSS })), rating, random);
+  if (silly) {
+    if (context.trace) context.trace.path = 'silly';
+    return silly.line;
   }
 
   // The obvious: one to three sound moves and everything else far worse (mate, a recapture, a piece

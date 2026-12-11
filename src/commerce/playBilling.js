@@ -12,16 +12,37 @@ import { api } from '../app/api.js';
 
 export const PLAY_BILLING = 'https://play.google.com/billing';
 
-let state = { checked: false, inApp: false, enabled: false, courses: new Map(), passes: [], prices: new Map() };
+let state = { checked: false, inApp: false, enabled: false, problem: '', courses: new Map(), passes: [], prices: new Map() };
 const listeners = new Set();
 const set = next => { state = { ...state, ...next }; listeners.forEach(fn => fn()); };
 const subscribe = fn => { listeners.add(fn); return () => listeners.delete(fn); };
 
-/** The Play billing service, or null outside the app. */
+/** The Play billing service, or null outside the app (or when Google Play does not answer). */
 let service = null;
+let serviceProblem = '';
 async function getService(win = globalThis.window) {
-  if (!win || typeof win.getDigitalGoodsService !== 'function') return null;
-  try { return await win.getDigitalGoodsService(PLAY_BILLING); } catch { return null; }
+  if (!win || typeof win.getDigitalGoodsService !== 'function') { serviceProblem = 'no-digital-goods'; return null; }
+  try { return await win.getDigitalGoodsService(PLAY_BILLING); }
+  catch (error) { serviceProblem = `play: ${error?.message || error?.name || 'unavailable'}`.slice(0, 120); return null; }
+}
+
+const APP_FLAG = 'chessarena-play-app';
+/**
+ * Whether the page was opened by the Android app: it starts at /?source=app and Chrome gives it an
+ * android-app:// referrer. Remembered for the visit, as the address changes while people browse.
+ * The app counts as the app even when Google Play billing fails to start, so it never shows the
+ * website's checkout.
+ */
+export function openedFromApp(win = globalThis.window) {
+  if (!win) return false;
+  let store = null;
+  try { store = win.sessionStorage || null; } catch { store = null; }
+  try { if (store?.getItem(APP_FLAG) === '1') return true; } catch { /* storage blocked */ }
+  const search = String(win.location?.search || '');
+  const referrer = String(win.document?.referrer || '');
+  const fromApp = /[?&]source=app(&|$)/.test(search) || referrer.startsWith('android-app://');
+  if (fromApp) try { store?.setItem(APP_FLAG, '1'); } catch { /* storage blocked */ }
+  return fromApp;
 }
 
 /** A Google price ({ currency, value }) written the reader's way. */
@@ -38,8 +59,10 @@ export function playPriceLabel(price, language = 'en') {
 let started = null;
 export function startPlayBilling(win = globalThis.window) {
   return (started ||= (async () => {
+    const fromApp = openedFromApp(win);
     service = await getService(win);
-    if (!service) { set({ checked: true, inApp: false }); return state; }
+    // the app without Google Play billing: still the app (no website checkout), but nothing for sale
+    if (!service) { set({ checked: true, inApp: fromApp, enabled: false, problem: fromApp ? serviceProblem : '' }); return state; }
     set({ inApp: true });
     try {
       const config = await api('/api/play/config');
@@ -115,4 +138,4 @@ export async function restorePlayPurchases() {
 }
 
 /** For tests: start over. */
-export function resetPlayBilling() { started = null; service = null; set({ checked: false, inApp: false, enabled: false, courses: new Map(), passes: [], prices: new Map() }); }
+export function resetPlayBilling() { started = null; service = null; serviceProblem = ''; set({ checked: false, inApp: false, enabled: false, problem: '', courses: new Map(), passes: [], prices: new Map() }); }

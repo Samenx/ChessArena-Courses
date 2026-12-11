@@ -1,6 +1,6 @@
 {
-  "packageId": "com.chessarena.app",
-  "host": "YOUR-DOMAIN",
+  "packageId": "games.chessarenas.app",
+  "host": "chessarenas.games",
   "name": "Chess Arena",
   "launcherName": "Chess Arena",
   "display": "standalone",
@@ -11,31 +11,31 @@
   "navigationDividerColor": "#161512",
   "navigationDividerColorDark": "#161512",
   "backgroundColor": "#161512",
-  "enableNotifications": false,
+  "enableNotifications": true,
   "startUrl": "/?source=app",
-  "iconUrl": "https://YOUR-DOMAIN/icons/icon-512.png",
-  "maskableIconUrl": "https://YOUR-DOMAIN/icons/maskable-512.png",
+  "iconUrl": "https://chessarenas.games/icons/icon-512.png",
+  "maskableIconUrl": "https://chessarenas.games/icons/maskable-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
-    "path": "../../chessarena-upload.keystore",
+    "path": "/home/ahmad/chessarena-upload.keystore",
     "alias": "upload"
   },
-  "appVersionName": "1.0.0",
-  "appVersionCode": 1,
+  "appVersion": "1.0.1",
+  "appVersionCode": 2,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
-  "webManifestUrl": "https://YOUR-DOMAIN/manifest.webmanifest",
+  "webManifestUrl": "https://chessarenas.games/manifest.webmanifest",
   "fallbackType": "customtabs",
   "features": {
     "playBilling": { "enabled": true }
   },
   "alphaDependencies": { "enabled": false },
-  "enableSiteSettingsShortcut": false,
+  "enableSiteSettingsShortcut": true,
   "isChromeOSOnly": false,
   "isMetaQuest": false,
   "orientation": "default",
   "fingerprints": [],
   "additionalTrustedOrigins": [],
   "retainedBundles": [],
-  "minSdkVersion": 23
+  "minSdkVersion": 24
 }

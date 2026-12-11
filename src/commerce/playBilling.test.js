@@ -104,3 +104,25 @@ test('Google prices are written in the reader\'s language', () => {
   assert.match(playPriceLabel({ currency: 'JOD', value: '3.5' }, 'ar'), /د.أ/);
   assert.equal(playPriceLabel(null), '');
 });
+
+test('the app without Google Play billing is still the app: no website checkout, the reason is kept', async () => {
+  resetPlayBilling();
+  const seen = serve({});
+  const store = new Map();
+  const win = { location: { search: '?source=app' }, document: { referrer: '' }, sessionStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } };
+  const s = await startPlayBilling(win);
+  assert.equal(s.inApp, true);
+  assert.equal(s.enabled, false);
+  assert.equal(s.problem, 'no-digital-goods');
+  assert.equal(seen.length, 0);
+  // later pages of the same visit, without ?source=app, are still the app
+  resetPlayBilling();
+  const later = await startPlayBilling({ ...win, location: { search: '' }, getDigitalGoodsService: async () => { throw new Error('Billing unavailable'); } });
+  assert.equal(later.inApp, true);
+  assert.equal(later.problem, 'play: Billing unavailable');
+  // an android-app referrer counts too; a normal visit does not
+  resetPlayBilling();
+  assert.equal((await startPlayBilling({ location: { search: '' }, document: { referrer: 'android-app://games.chessarenas.app/' } })).inApp, true);
+  resetPlayBilling();
+  assert.equal((await startPlayBilling({ location: { search: '?q=1' }, document: { referrer: 'https://google.com/' } })).inApp, false);
+});

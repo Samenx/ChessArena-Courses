@@ -18,6 +18,8 @@ import { DeleteAccountPage, HelpPage, RecoverPage, ReportDialog, ResetPage } fro
 const LessonReader = lazy(() => import('../reader/LessonReader.jsx'));
 const Studio = lazy(() => import('../studio/Studio.jsx'));
 const Practice = lazy(() => import('../practice/Practice.jsx'));
+const DailyReminderOffer = lazy(() => import('./DailyReminderOffer.jsx'));
+const RatePrompt = lazy(() => import('./RatePrompt.jsx'));
 const BotPage = lazy(() => import('../bots/BotPage.jsx'));
 const PracticeGame = lazy(() => import('../openingbot/PracticeGame.jsx'));
 const MyGames = lazy(() => import('../bots/MyGames.jsx'));
@@ -34,10 +36,12 @@ import { celebrate } from '../ui/celebrate.js';
 import { Dialog, EmptyState } from '../ui/common.jsx';
 import { editionFor, localizeBooks } from '../courses/editions.js';
 import { DEFAULT_CURRENCY, formatMoney, setCurrency } from '../commerce/money.js';
-import { buyWithPlay, coursePlayOffer, playPriceLabel, restorePlayPurchases, startPlayBilling, usePlay } from '../commerce/playBilling.js';
+import { buyWithPlay, coursePlayOffer, openedFromApp, playPriceLabel, restorePlayPurchases, startPlayBilling, usePlay } from '../commerce/playBilling.js';
 import { pageKeyFor, pageSections } from '../branding/pages.js';
 import HomeSections from '../store/HomeSections.jsx';
 import { parsePath, pathFor, titleFor } from './routes.js';
+import { forgetThisDevice, refreshNotifications } from './push.js';
+import { goodMoment } from './moments.js';
 import { KingGlyph } from '../ui/pieces.jsx';
 import PracticeButton from '../openingbot/PracticeButton.jsx';
 import LineCard from '../openingbot/LineCard.jsx';
@@ -54,6 +58,7 @@ const withObjectives = rows => rows.map(b => ({ ...b, objectives: b.objectives |
 /** One-time values carried in the address bar (Google sign-in result, password reset link). */
 function readLaunchParams() {
   if (typeof window === 'undefined') return {};
+  openedFromApp(window); // remembers ?source=app before the address is tidied
   const params = new URLSearchParams(window.location.search);
   const launch = { reset: params.get('reset') || '', google: params.get('signed_in') === 'google', isNew: params.get('new') === '1', authError: params.get('auth_error') || '', verify: params.get('verify') || '', bot: /^[A-Za-z0-9_-]{16,64}$/.test(params.get('bot') || '') ? params.get('bot') : '' };
   if (launch.reset || launch.google || launch.authError || launch.bot || launch.verify) window.history.replaceState(null, '', window.location.pathname);
@@ -213,6 +218,7 @@ export default function App() {
       api('/api/badges').then(b => { if (live) setBadges(b); }).catch(() => {});
       api('/api/review/due').then(d => { if (live) setDueCount(d.due || 0); }).catch(() => {});
       if (user.role === 'admin') api('/api/admin/users').then(u => { if (live) setAdminUsers(u); }).catch(() => {});
+      refreshNotifications(); // this device stays on file for the signed-in account
     } else { setCourseProgress({}); setOrders([]); setAdminUsers([]); setBadges([]); setNotes({}); setDueCount(0); }
     return () => { live = false; };
   }, [clientId, user?.id]);
@@ -345,7 +351,7 @@ export default function App() {
       progress: courseCompletionPercent(target.lessons.length, completedLessonIds(current)),
       lastOpenedAt: new Date().toISOString(),
     };
-    if (completed) entry = recordLessonCompletion(entry, lesson.id, target.lessons.length);
+    if (completed) { entry = recordLessonCompletion(entry, lesson.id, target.lessons.length); goodMoment('lesson'); }
     setCourseProgress(old => ({ ...old, [target.id]: entry }));
     api(`/api/progress/${enc(target.id)}`, { method: 'PUT', body: { lessonIndex: index, lessonId: lesson.id, pageIndex, ...(pageId ? { pageId } : {}), completed, ...(exerciseId ? { exerciseId, exerciseCompleted: true } : {}) } })
       .then(data => {
@@ -402,6 +408,12 @@ export default function App() {
 
   // ---- Google Play (only inside the Android app) ----
   useEffect(() => { startPlayBilling(); }, []);
+  // the Android app opened: counted once per visit
+  useEffect(() => {
+    if (!play.inApp) return;
+    try { if (sessionStorage.getItem('chessarena-app-open')) return; sessionStorage.setItem('chessarena-app-open', '1'); } catch { /* count anyway */ }
+    track('app_open');
+  }, [play.inApp, track]);
   useEffect(() => {
     // a purchase paid for but never confirmed (the app closed mid-way) is granted on the next open
     if (!user || !play.inApp || !play.enabled) return;
@@ -502,6 +514,7 @@ export default function App() {
     } catch (error) { setAuthError(error.message); } finally { setAuthBusy(false); }
   };
   const signOut = async () => {
+    await forgetThisDevice();
     await api('/api/auth/signout', { method: 'POST' }).catch(() => {});
     setUser(null);
     await refreshBooks().catch(() => {});
@@ -692,7 +705,10 @@ export default function App() {
         language={language} setLanguage={setLanguage} query={query} setQuery={setQuery} signOut={signOut}
       />
       {!online && <div className="offline-banner" role="status">{t('You are offline. Your progress and edits will be saved when the connection returns.')}</div>}
-      <main id="main" key={language}><Suspense fallback={<div className="page loading" aria-busy="true"><span className="spinner" /></div>}>{page}</Suspense></main>
+      <main id="main" key={language}>
+        {view === 'home' && user && <Suspense fallback={null}><DailyReminderOffer inApp={play.inApp} notify={notify} /></Suspense>}
+        <Suspense fallback={<div className="page loading" aria-busy="true"><span className="spinner" /></div>}>{page}</Suspense>
+      </main>
       {!immersive && (
         <SiteFooter footer={footer} brand={brand} user={user} go={go} support={support} hasImage={Boolean(shownAppearance.footer.backgroundImage)} onReport={() => setReport({ bookId: null, context: view })} />
       )}
@@ -703,6 +719,7 @@ export default function App() {
           <BadgeCard badge={earnedBadge} brandName={brand.name} accent={brand.primary} />
         </Dialog>
       )}
+      {play.inApp && <Suspense fallback={null}><RatePrompt track={track} /></Suspense>}
       {toast && <div className="toast" role="status"><span>{t(toast)}</span><button className="icon-btn icon-btn-sm" onClick={() => setToast('')} aria-label={t('Dismiss')}><X size={14} /></button></div>}
     </div>
   );

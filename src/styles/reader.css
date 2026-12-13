@@ -135,3 +135,8 @@
 .daily-puzzle h2 { display: inline-flex; align-items: center; gap: 8px; }
 .daily-stage { display: grid; grid-template-columns: minmax(0, 360px) 1fr; gap: 24px; align-items: start; }
 @media (max-width: 720px) { .daily-stage { grid-template-columns: 1fr; } }
+.daily-streak { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; background: var(--sunken); color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.daily-streak.is-done { background: var(--good-soft); color: var(--good); }
+.daily-source { display: inline-block; margin-top: 10px; }
+.daily-archive { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 18px; }
+.daily-archive > span { margin-inline-end: 4px; }

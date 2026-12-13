@@ -71,7 +71,9 @@ import { handleAuthoringRoute } from './routes/authoring.js';
 import { handleReviewRoute } from './routes/reviews.js';
 import { handleStatsRoute } from './routes/stats.js';
 import { handlePgnImportRoute } from './routes/pgnImport.js';
-import { handlePuzzleRoute } from './routes/puzzle.js';
+import { handlePuzzleRoute, publicBooks } from './routes/puzzle.js';
+import { handlePushRoute } from './routes/push.js';
+import { sendDailyReminders } from './lib/dailyReminder.js';
 import { handlePaymentRoute } from './routes/payments.js';
 import { handleChessEventRoute, sendEventReminders } from './routes/chessEvents.js';
 
@@ -140,6 +142,7 @@ async function api(req, res, url) {
     if ((await handleStatsRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePgnImportRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePuzzleRoute(req, res, url)) !== NOT_HANDLED) return;
+    if ((await handlePushRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleAuthoringRoute(req, res, url)) !== NOT_HANDLED) return;
     send(res, 404, { error: 'API route not found.' });
   } catch (error) {
@@ -354,6 +357,10 @@ setInterval(remind, 3_600_000).unref();
 const playJobs = () => playMaintenance().catch(error => console.error('Google Play upkeep failed:', error.message));
 setTimeout(playJobs, 90_000).unref();
 setInterval(playJobs, 3_600_000).unref();
+// The daily reminder notification: checked every 20 minutes, sent once each evening on the learner's clock.
+const daily = () => sendDailyReminders(pool, { books: publicBooks }).catch(error => console.error('Daily reminders failed:', error.message));
+setTimeout(daily, 120_000).unref();
+setInterval(daily, 1_200_000).unref();
 for (const sig of ['SIGINT', 'SIGTERM'])
   process.on(sig, async () => {
     server.close();

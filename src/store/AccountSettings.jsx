@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Flame, LifeBuoy, LogOut, Shield, ShoppingBag, Trash2, UserRound } from 'lucide-react';
+import { Bell, Flame, LifeBuoy, LogOut, Shield, ShoppingBag, Trash2, UserRound } from 'lucide-react';
 import { api } from '../app/api.js';
 import { t } from '../i18n.js';
 import Avatar from '../ui/Avatar.jsx';
@@ -7,11 +7,13 @@ import { Dialog } from '../ui/common.jsx';
 import AvatarEditor from '../ui/AvatarEditor.jsx';
 import LearningStats from './LearningStats.jsx';
 import { usePlay } from '../commerce/playBilling.js';
+import { notificationPermission, turnOnNotifications } from '../app/push.js';
 
 const SECTIONS = [
   ['profile', UserRound, 'Profile'],
   ['security', Shield, 'Sign-in and security'],
   ['learning', Flame, 'Learning'],
+  ['notifications', Bell, 'Notifications'],
 ];
 
 /** One setting: what it is on the start side, its control on the end side. */
@@ -112,6 +114,47 @@ function DeleteAccount({ user, onDeleted, onClose, notify }) {
         </label>
       </form>
     </Dialog>
+  );
+}
+
+/** This device's permission, and the daily reminder (sent to every device that allowed notifications). */
+function NotificationSettings({ notify }) {
+  const [permission, setPermission] = useState(notificationPermission);
+  const [settings, setSettings] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api('/api/push/settings').then(setSettings).catch(() => {}); }, []);
+  const allow = async daily => {
+    setBusy(true);
+    try {
+      const result = await turnOnNotifications(typeof daily === 'boolean' ? { daily } : {});
+      setPermission(result.permission);
+      if (result.settings) setSettings(result.settings);
+      if (result.permission === 'denied') notify(t('Notifications are blocked. You can allow them in your phone settings.'));
+    } catch (e) { notify(e.message); } finally { setBusy(false); }
+  };
+  const setDaily = async daily => {
+    if (daily && permission !== 'granted') { await allow(true); return; }
+    setBusy(true);
+    try { setSettings(await api('/api/push/settings', { method: 'PUT', body: { daily } })); } catch (e) { notify(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="acct-card">
+      <Row label={t('On this device')} hint={t('Needed for the daily reminder and to hear when your bot is ready.')}>
+        <div className="acct-value">
+          {permission === 'granted' && <span className="acct-pill is-good">{t('Allowed')}</span>}
+          {permission === 'default' && <button className="btn" type="button" disabled={busy} onClick={() => allow()}><Bell size={15} aria-hidden="true" /> {t('Allow notifications')}</button>}
+          {permission === 'denied' && <span className="acct-pill is-warn">{t('Blocked')}</span>}
+          {permission === 'unsupported' && <span className="acct-pill">{t('Not available on this device')}</span>}
+        </div>
+        {permission === 'denied' && <p className="acct-note">{t('Notifications are blocked. You can allow them in your phone settings.')}</p>}
+      </Row>
+      <Row label={t('Daily reminder')} hint={t('One notification each evening with your puzzle or your next lesson, skipped on days you already studied. On Sundays, a summary of your week.')}>
+        <label className="acct-check">
+          <input type="checkbox" checked={Boolean(settings?.daily)} disabled={busy || !settings || permission === 'unsupported' || permission === 'denied'} onChange={e => setDaily(e.target.checked)} />
+          {t('Send me a daily reminder')}
+        </label>
+      </Row>
+    </div>
   );
 }
 
@@ -222,6 +265,10 @@ export default function AccountSettings({ user, go, signOut, notify, onUser, mai
 
           <Section id="learning" title={t('Learning')} hint={t('Your streak, your weekly goal and everything you have done so far.')}>
             <LearningStats notify={notify} />
+          </Section>
+
+          <Section id="notifications" title={t('Notifications')} hint={t('A daily reminder, and a message when your bot is ready.')}>
+            <NotificationSettings notify={notify} />
           </Section>
         </div>
       </div>

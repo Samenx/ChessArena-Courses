@@ -27,8 +27,30 @@ export function publicExercises(books = []) {
   return out.sort((a, b) => `${a.book.id}:${a.step.id}`.localeCompare(`${b.book.id}:${b.step.id}`));
 }
 
+const DAY = 86_400_000;
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+
+/**
+ * Which exercise a date gets. Consecutive days walk through the whole pool (a stride coprime with its
+ * size) before any puzzle comes back, so a small pool never repeats within days.
+ */
+export function rotationIndex(date, count) {
+  if (!count) return -1;
+  const day = Math.floor(Date.parse(`${date}T00:00:00Z`) / DAY);
+  if (!Number.isFinite(day)) return dayIndex(date, count);
+  const stride = [7919, 104729, 1299709].find(p => gcd(p, count) === 1) || 1;
+  return ((day * stride) % count + count) % count;
+}
+
 export function puzzleOfTheDay(books, date) {
   const all = publicExercises(books);
-  const index = dayIndex(date, all.length);
+  const index = rotationIndex(date, all.length);
   return index < 0 ? null : all[index];
+}
+
+/** The dates before `date`, newest first: the puzzle archive. */
+export function earlierDates(date, count = 6) {
+  const time = Date.parse(`${date}T00:00:00Z`);
+  if (!Number.isFinite(time)) return [];
+  return Array.from({ length: count }, (_, i) => new Date(time - (i + 1) * DAY).toISOString().slice(0, 10));
 }

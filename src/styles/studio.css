@@ -396,3 +396,7 @@ button.answer-move:hover { text-decoration: underline; text-underline-offset: 3p
 .card-words li.is-auto span { grid-column: 2 / -1; }
 .card-words-add { display: inline-flex; align-items: center; gap: 5px; justify-self: start; padding: 4px 0; color: var(--ink-2); font-size: 13px; font-weight: 600; }
 .card-words-add:hover { color: var(--ink); }
+.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; margin: 0; background: var(--border); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
+.stat-row > div { padding: 12px 14px; background: var(--surface); }
+.stat-row dt { color: var(--muted); font-size: 12.5px; }
+.stat-row dd { margin: 2px 0 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }

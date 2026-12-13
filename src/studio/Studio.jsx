@@ -11,7 +11,7 @@ import LessonEditor from './LessonEditor.jsx';
 import SiteSettings from './SiteSettings.jsx';
 import { ImportGuide, Importer } from './BookImport.jsx';
 import PgnImport from './PgnImport.jsx';
-import { AnalyticsPanel, PaymentsPanel, PromoPanel, SupportInbox } from './AdminPanels.jsx';
+import { AnalyticsPanel, PaymentsPanel, PromoPanel, ReviewReports, SupportInbox } from './AdminPanels.jsx';
 import BotAdmin from './BotAdmin.jsx';
 import EventsPanel from './EventsPanel.jsx';
 
@@ -305,6 +305,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
           {isAdmin && tab('payments', 'Payments')}
           {isAdmin && tab('promos', 'Promo codes')}
           {isAdmin && tab('support', 'Help requests')}
+          {isAdmin && tab('reviews', 'Reported reviews')}
           {isAdmin && tab('bots', 'Chess bots')}
           {isAdmin && tab('events', 'Events')}
           {isAdmin && tab('site', 'Site settings')}
@@ -316,6 +317,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
         {area === 'payments' && isAdmin && <PaymentsPanel notify={notify} />}
         {area === 'promos' && isAdmin && <PromoPanel notify={notify} books={books} />}
         {area === 'support' && isAdmin && <SupportInbox notify={notify} />}
+        {area === 'reviews' && isAdmin && <ReviewReports notify={notify} />}
         {area === 'bots' && isAdmin && <BotAdmin notify={notify} />}
         {area === 'events' && isAdmin && <EventsPanel notify={notify} />}
         {area === 'site' && isAdmin && <SiteSettings {...site} notify={notify} />}

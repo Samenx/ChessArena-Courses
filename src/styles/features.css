@@ -440,3 +440,6 @@
 .sub-promo-applied .icon-btn { color: inherit; }
 .sub-promo-applied.is-off { border-color: var(--border-strong); color: var(--muted); background: var(--surface-2); }
 .plan-option-price s { font-size: 0.9em; margin-inline-end: 2px; }
+.review-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.review-actions .link { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.review-actions .link:hover { color: var(--ink); }

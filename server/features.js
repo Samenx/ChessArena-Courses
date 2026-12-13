@@ -18,6 +18,7 @@ export const EVENT_NAMES = new Set([
   'course_view', 'preview_start', 'add_to_cart', 'enroll', 'cart_view', 'checkout_start', 'purchase',
   'lesson_start', 'lesson_complete', 'course_complete', 'badge_earned',
   'exercise_wrong', 'exercise_skip', 'hint_used', 'help_open', 'problem_report', 'practice_open',
+  'app_open', 'rate_prompt', 'rate_click', 'share_result',
 ]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BADGE_COLUMNS = `id,book_id AS "bookId",learner_name AS "learnerName",book_title AS "bookTitle",quiz_score AS "quizScore",issued_at AS "issuedAt",badge_name AS "badgeName",badge_color AS "badgeColor"`;
@@ -192,7 +193,25 @@ export async function handleFeatureRoute(req, res, url, ctx) {
         COUNT(*) FILTER (WHERE name IN ('enroll','purchase'))::int AS enrollments,
         COUNT(*) FILTER (WHERE name='lesson_complete')::int AS lessons
        FROM analytics_events WHERE created_at > ${since} GROUP BY 1 ORDER BY 1`);
-    send(res, 200, { days, funnel, courses, stops, struggles, daily });
+    // Bots, subscriptions and the phone app, counted from their own tables (people, not events)
+    const { rows: [bots] } = await pool.query(
+      `SELECT
+        (SELECT COUNT(DISTINCT owner_id) FROM bots WHERE created_at > ${since})::int AS created,
+        (SELECT COUNT(DISTINCT b.owner_id) FROM bot_versions v JOIN bots b ON b.id=v.bot_id WHERE v.status IN ('ready','archived') AND v.finished_at > ${since})::int AS ready,
+        (SELECT COUNT(DISTINCT user_id) FROM bot_games WHERE bot_id IS NOT NULL AND created_at > ${since})::int AS played,
+        (SELECT COUNT(DISTINCT user_id) FROM bot_games WHERE bot_id IS NOT NULL AND result='win' AND updated_at > ${since})::int AS won,
+        (SELECT COUNT(DISTINCT ${visitor()}) FROM analytics_events WHERE name='share_result' AND created_at > ${since})::int AS shared,
+        (SELECT COUNT(DISTINCT user_id) FROM bot_access WHERE created_at > ${since})::int AS joined,
+        (SELECT COUNT(DISTINCT user_id) FROM bot_subscriptions WHERE status='active' AND created_at > ${since})::int AS subscribed`);
+    const { rows: [app] } = await pool.query(
+      `SELECT
+        (SELECT COUNT(DISTINCT ${visitor()}) FROM analytics_events WHERE name='app_open' AND created_at > ${since})::int AS opened,
+        (SELECT COUNT(DISTINCT user_id) FROM push_subscriptions)::int AS notifications,
+        (SELECT COUNT(*) FROM users u WHERE u.daily_reminder AND EXISTS(SELECT 1 FROM push_subscriptions s WHERE s.user_id=u.id))::int AS daily,
+        (SELECT COUNT(DISTINCT ${visitor()}) FROM analytics_events WHERE name='rate_prompt' AND created_at > ${since})::int AS "ratePrompts",
+        (SELECT COUNT(DISTINCT ${visitor()}) FROM analytics_events WHERE name='rate_click' AND created_at > ${since})::int AS "rateClicks",
+        (SELECT COUNT(*) FROM review_reports WHERE created_at > ${since})::int AS "reviewReports"`);
+    send(res, 200, { days, funnel, courses, stops, struggles, daily, bots, app });
     return true;
   }
 

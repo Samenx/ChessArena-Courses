@@ -1,14 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUpCircle, Bell, Check, Copy, Cpu, Crown, FileUp, Link2, Loader2, Lock, PenLine, Plus, RefreshCw, RotateCcw, Share2, Sparkles, Trash2, Users, Zap } from 'lucide-react';
+import { ArrowUpCircle, Bell, BellOff, Check, Copy, Cpu, Crown, FileUp, Link2, Loader2, Lock, PenLine, Plus, RefreshCw, RotateCcw, Share2, Sparkles, Trash2, Users, Zap } from 'lucide-react';
 import { durationLabel, estimateMinutes, minutesLeft } from './eta.js';
 import { playCompleteSound } from '../ui/sound.js';
 import { api, enc } from '../app/api.js';
+import { notificationPermission, showNotice, turnOnNotifications } from '../app/push.js';
 import { EmptyState, Progress } from '../ui/common.jsx';
 import { formatMoney } from '../commerce/money.js';
 import { t, tn } from '../i18n.js';
 import BotGame from './BotGame.jsx';
 import BotProfile from './BotProfile.jsx';
 import BotGames from './GameReview.jsx';
+import Leaderboard from './Leaderboard.jsx';
 import { dateLabel } from './format.js';
 import BotLanding from './BotLanding.jsx';
 import SubscribeDialog, { SubscribeButton } from './SubscribeDialog.jsx';
@@ -266,7 +268,6 @@ function CreateBot({ me, notify, onCreated, onSubscribe, onCancel }) {
   );
 }
 
-const canNotify = () => typeof window !== 'undefined' && 'Notification' in window;
 
 /** The build running on this page (src/bots/builder.js), as React state. */
 function useLocalBuild() {
@@ -275,7 +276,7 @@ function useLocalBuild() {
   return state;
 }
 
-function BuildProgress({ bot, onDelete, onRetry, isOwner, samples = [], waitingFor }) {
+function BuildProgress({ bot, onDelete, onRetry, isOwner, samples = [], waitingFor, notify }) {
   const v = bot.latest;
   const local = useLocalBuild();
   const here = local?.versionId === v.id ? local : null;
@@ -283,7 +284,7 @@ function BuildProgress({ bot, onDelete, onRetry, isOwner, samples = [], waitingF
   const progress = here ? here.progress : v.progress;
   const current = STAGES.findIndex(([key]) => key === stage);
   const eta = here ? minutesLeft(here.samples || []) : v.status === 'queued' ? null : minutesLeft(samples);
-  const [permission, setPermission] = useState(() => (canNotify() ? Notification.permission : 'unsupported'));
+  const [permission, setPermission] = useState(notificationPermission);
   const tier = v.tier || 'fast';
   let note;
   if (here?.error) note = <p className="callout callout-bad" role="alert" dir="auto">{here.error} {isOwner && <button className="btn btn-sm" onClick={onRetry}>{t('Try again')}</button>}</p>;
@@ -324,9 +325,10 @@ function BuildProgress({ bot, onDelete, onRetry, isOwner, samples = [], waitingF
         : !here?.error && v.status !== 'failed' ? <p className="muted small">{t('Usually {time} on this device.', { time: durationLabel(deviceMinutes(tier), t) })}</p> : null}
       {tier === 'master' && <p className="muted small">{t('If you close the page, the build continues from where it stopped next time you open it here.')}</p>}
       {permission === 'default' && (
-        <button className="btn btn-sm" onClick={() => Notification.requestPermission().then(setPermission).catch(() => {})}><Bell size={14} /> {t('Notify me when it is ready')}</button>
+        <button className="btn btn-sm" onClick={() => turnOnNotifications().then(r => setPermission(r.permission)).catch(e => notify?.(e.message))}><Bell size={14} /> {t('Notify me when it is ready')}</button>
       )}
-      {permission === 'granted' && <p className="muted small"><Bell size={13} /> {t('We will notify you when it is ready, if this tab is still open.')}</p>}
+      {permission === 'granted' && <p className="muted small"><Bell size={13} /> {t('We will send you a notification when it is ready.')}</p>}
+      {permission === 'denied' && <p className="muted small"><BellOff size={13} /> {t('Notifications are turned off for Chess Arena. Turn them on in your phone or browser settings to hear when the bot is ready.')}</p>}
       {onDelete && <button className="btn btn-quiet btn-sm" onClick={onDelete}><Trash2 size={14} /> {t('Cancel and delete')}</button>}
     </section>
   );
@@ -493,12 +495,13 @@ function BotHome({ bot, me, user, notify, reload, onSubscribe, onBack, actions }
       )}
       {tab !== 'play' && lock}
       <div className="bot-tabs" role="tablist">
-        {[['play', t('Play')], ['profile', t('Overview')], ['games', t('Games')], ...(manage ? [['settings', t('Settings')]] : [])].map(([key, label]) => (
+        {[['play', t('Play')], ['profile', t('Overview')], ['games', t('Games')], ['leaders', t('Leaderboard')], ...(manage ? [['settings', t('Settings')]] : [])].map(([key, label]) => (
           <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'is-on' : ''} onClick={() => setTab(key)}>{label}</button>
         ))}
       </div>
       {tab === 'play' && <BotGame bot={bot} me={me} user={user} notify={notify} onSubscribe={onSubscribe} lockPanel={lock && <LockPanel bot={bot} me={me} onSubscribe={onSubscribe} actions={actions} compact />} onFinished={reload} onReview={id => { setReviewId(id); setTab('games'); }} />}
       {tab === 'profile' && <BotProfile botId={bot.id} username={bot.username} />}
+      {tab === 'leaders' && <Leaderboard bot={bot} onPlay={() => setTab('play')} />}
       {tab === 'games' && <BotGames bot={bot} user={user} notify={notify} initialOpenId={reviewId} onContinue={() => setTab('play')} />}
       {tab === 'settings' && manage && (
         <div className="bot-settings">
@@ -583,7 +586,7 @@ export default function BotPage({ user, go, notify, shareToken, clearShareToken,
           const message = t('{name} is ready to play.', { name: bot.name });
           notify(message);
           playCompleteSound();
-          if (canNotify() && Notification.permission === 'granted' && document.hidden) { try { new Notification(message); } catch { /* some browsers only allow service-worker notifications */ } }
+          if (notificationPermission() === 'granted' && document.hidden) showNotice(message, { body: t('Open it and play your first game.'), tag: `bot-ready-${bot.id}`, url: '/bots' });
         }
       }
     }
@@ -645,7 +648,7 @@ export default function BotPage({ user, go, notify, shareToken, clearShareToken,
 
   let body;
   if (opened && opened.active) body = <BotHome key={opened.id} bot={opened} me={me} user={user} notify={notify} reload={load} onSubscribe={tier => setSubscribe(tier || 'pro')} onBack={() => setOpenId(null)} actions={actionsFor(opened)} />;
-  else if (opened && building(opened)) body = <BuildProgress bot={opened} isOwner={isOwn(opened)} waitingFor={waitingFor(opened)} onRetry={() => startDeviceBuild(opened, true)} onDelete={isOwn(opened) ? () => del(opened) : null} samples={samples.current[opened.latest?.id] || []} />;
+  else if (opened && building(opened)) body = <BuildProgress bot={opened} notify={notify} isOwner={isOwn(opened)} waitingFor={waitingFor(opened)} onRetry={() => startDeviceBuild(opened, true)} onDelete={isOwn(opened) ? () => del(opened) : null} samples={samples.current[opened.latest?.id] || []} />;
   else if (opened && isOwn(opened)) body = (
     <section className="panel bot-failed">
       <h2>{t('The bot could not be built')}</h2>

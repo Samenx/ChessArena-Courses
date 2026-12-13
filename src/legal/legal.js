@@ -8,7 +8,7 @@
  * before relying on them, and update LEGAL_UPDATED whenever the wording changes.
  */
 
-export const LEGAL_UPDATED = '2026-12-01';
+export const LEGAL_UPDATED = '2026-12-13';
 export const LEGAL_VIEWS = ['terms', 'privacy', 'refunds'];
 
 const en = {
@@ -61,6 +61,8 @@ const en = {
         'Orders: what you bought, the price, the order reference, promo codes and the order status. Payment itself happens through CliQ and your bank; we never see your bank card or banking login.',
         'Messages: what you send through the help form or the report-a-problem form, and the WhatsApp messages you send us about payments.',
         'Usage: pages and lessons opened and steps such as “added to cart”, linked to your account or to a random browser ID, so we can see which parts of the site work. Our server also handles your IP address to block abuse; it is not stored with your account.',
+        'Notifications: if you allow notifications, we keep the address your browser or phone gives us for sending them, with your time zone and language, so the daily reminder arrives in your evening. Turn notifications off in Account settings or in your phone settings; signing out removes the device.',
+        'Reports: when you report a course review, we keep which review, the reason you chose and your account, so we can check it.',
       ] },
       { heading: 'Cookies and browser storage', paragraphs: [
         'We use one sign-in cookie that keeps you signed in (for up to 30 days) and, during Google sign-in, a short-lived security cookie. Your browser also stores preferences such as theme, language and clock settings. We do not use advertising cookies or sell data to advertisers.',
@@ -159,6 +161,8 @@ const ar = {
         'الطلبات: ما اشتريته والسعر والرقم المرجعي ورموز الخصم وحالة الطلب. يتم الدفع نفسه عبر كليك ومصرفك، ولا نرى بطاقتك المصرفية أو بيانات دخولك إلى المصرف أبدًا.',
         'الرسائل: ما ترسله عبر نموذج المساعدة أو نموذج الإبلاغ عن مشكلة، ورسائل واتساب التي ترسلها إلينا بخصوص الدفع.',
         'الاستخدام: الصفحات والدروس التي تفتحها وخطوات مثل «أُضيف إلى السلة»، مرتبطة بحسابك أو بمعرّف عشوائي للمتصفح، لنعرف أي أجزاء الموقع تعمل جيدًا. ويتعامل خادمنا أيضًا مع عنوان IP الخاص بك لمنع إساءة الاستخدام، دون أن يُحفظ مع حسابك.',
+        'الإشعارات: إن سمحت بالإشعارات نحتفظ بالعنوان الذي يعطينا إياه متصفحك أو هاتفك لإرسالها، مع منطقتك الزمنية ولغتك، ليصلك التذكير اليومي في مسائك. يمكنك إيقاف الإشعارات من إعدادات الحساب أو من إعدادات هاتفك، وتسجيل الخروج يزيل الجهاز.',
+        'البلاغات: عند الإبلاغ عن مراجعة دورة نحتفظ بالمراجعة والسبب الذي اخترته وحسابك لنتمكن من مراجعتها.',
       ] },
       { heading: 'ملفات تعريف الارتباط وتخزين المتصفح', paragraphs: [
         'نستخدم ملف تعريف ارتباط واحدًا لإبقائك مسجّل الدخول (حتى 30 يومًا)، وأثناء الدخول عبر Google ملفًا أمنيًا قصير العمر. ويحفظ متصفحك أيضًا تفضيلات مثل المظهر واللغة وإعدادات الساعة. لا نستخدم ملفات إعلانية ولا نبيع البيانات للمعلنين.',

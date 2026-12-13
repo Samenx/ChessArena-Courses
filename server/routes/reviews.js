@@ -1,6 +1,6 @@
 import { pool } from '../../db/pool.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
-import { currentUser, requireUser } from '../lib/auth.js';
+import { currentUser, requireUser, requireAdmin } from '../lib/auth.js';
 import { validateReview } from '../../src/courses/reviews.js';
 import { premiumSql } from '../lib/catalog.js';
 
@@ -15,8 +15,53 @@ async function ownsCourse(userId, bookId) {
   return rowCount > 0;
 }
 
+export const REPORT_REASONS = ['spam', 'offensive', 'off_topic', 'other'];
+/** Reports from this many different people hide a review until an admin decides. */
+export const AUTO_HIDE_REPORTS = 3;
+
+/** Reported reviews for admins, and their decision: hide the review, or keep it. */
+async function handleModeration(req, res, url) {
+  if (req.method === 'GET' && url.pathname === '/api/admin/review-reports') {
+    const user = await requireAdmin(req, res); if (!user) return;
+    const { rows } = await pool.query(
+      `SELECT r.id,r.book_id AS "bookId",b.title AS "bookTitle",r.rating,r.body,r.updated_at AS "updatedAt",(r.hidden_at IS NOT NULL) AS hidden,
+         u.display_name AS author,COUNT(x.*)::int AS reports,array_agg(DISTINCT x.reason) AS reasons,MAX(x.created_at) AS "lastReport"
+       FROM course_reviews r JOIN review_reports x ON x.review_id=r.id JOIN users u ON u.id=r.user_id JOIN books b ON b.id=r.book_id
+       WHERE r.reviewed_at IS NULL OR x.created_at > r.reviewed_at
+       GROUP BY r.id,b.title,u.display_name ORDER BY (r.hidden_at IS NOT NULL) DESC, MAX(x.created_at) DESC LIMIT 200`);
+    return send(res, 200, rows);
+  }
+  // hide: off the course page; keep: shown (again), and the reports so far are settled
+  const m = url.pathname.match(/^\/api\/admin\/reviews\/([0-9a-f-]{36})\/(hide|keep)$/i);
+  if (req.method === 'POST' && m) {
+    const user = await requireAdmin(req, res); if (!user) return;
+    const { rowCount } = await pool.query(`UPDATE course_reviews SET hidden_at=${m[2] === 'hide' ? 'NOW()' : 'NULL'},reviewed_at=NOW() WHERE id=$1`, [m[1]]);
+    if (!rowCount) return send(res, 404, { error: 'Review not found.' });
+    return send(res, 200, { ok: true });
+  }
+  return NOT_HANDLED;
+}
+
 /** Ratings and reviews of a course. Returns NOT_HANDLED when the request is for another route. */
 export async function handleReviewRoute(req, res, url) {
+  if (url.pathname.startsWith('/api/admin/review')) return handleModeration(req, res, url);
+  const report = url.pathname.match(/^\/api\/books\/[^/]+\/reviews\/([0-9a-f-]{36})\/report$/i);
+  if (report && req.method === 'POST') {
+    const user = await requireUser(req, res); if (!user) return;
+    const data = await body(req, { max: 2_000 });
+    const reason = REPORT_REASONS.includes(data.reason) ? data.reason : 'other';
+    const { rows: [review] } = await pool.query('SELECT user_id FROM course_reviews WHERE id=$1', [report[1]]);
+    if (!review) return send(res, 404, { error: 'Review not found.' });
+    if (review.user_id === user.id) return send(res, 400, { error: 'You cannot report your own review.' });
+    await pool.query('INSERT INTO review_reports(review_id,user_id,reason) VALUES($1,$2,$3) ON CONFLICT(review_id,user_id) DO UPDATE SET reason=EXCLUDED.reason,created_at=NOW()', [report[1], user.id, reason]);
+    // enough separate reports since the last admin decision: hidden until an admin looks
+    await pool.query(
+      `UPDATE course_reviews r SET hidden_at=NOW() WHERE r.id=$1 AND r.hidden_at IS NULL
+       AND (SELECT COUNT(*) FROM review_reports x WHERE x.review_id=r.id AND (r.reviewed_at IS NULL OR x.created_at > r.reviewed_at)) >= $2`,
+      [report[1], AUTO_HIDE_REPORTS],
+    );
+    return send(res, 200, { ok: true });
+  }
   const match = url.pathname.match(/^\/api\/books\/([^/]+)\/reviews$/);
   if (!match) return NOT_HANDLED;
   const bookId = decodeURIComponent(match[1]);
@@ -26,19 +71,20 @@ export async function handleReviewRoute(req, res, url) {
   if (req.method === 'GET') {
     const user = await currentUser(req);
     const { rows } = await pool.query(
-      `SELECT r.id,r.rating,r.body,r.created_at AS "createdAt",r.updated_at AS "updatedAt",u.display_name AS name,u.avatar,u.id AS "userId",(r.user_id=$2::uuid) AS mine
-       FROM course_reviews r JOIN users u ON u.id=r.user_id WHERE r.book_id IN (${EDITION_IDS})
+      `SELECT r.id,r.rating,r.body,r.created_at AS "createdAt",r.updated_at AS "updatedAt",u.display_name AS name,u.avatar,u.id AS "userId",(r.user_id=$2::uuid) AS mine,
+         (r.hidden_at IS NOT NULL) AS hidden,EXISTS(SELECT 1 FROM review_reports x WHERE x.review_id=r.id AND x.user_id=$2::uuid) AS reported
+       FROM course_reviews r JOIN users u ON u.id=r.user_id WHERE r.book_id IN (${EDITION_IDS}) AND (r.hidden_at IS NULL OR r.user_id=$2::uuid)
        ORDER BY (r.user_id=$2::uuid) DESC NULLS LAST, (r.body<>'') DESC, r.updated_at DESC LIMIT 100`,
       [bookId, user?.id || null],
     );
     const { rows: [summary] } = await pool.query(
       `SELECT COALESCE(ROUND(AVG(rating)::numeric,1)::float,0) AS average,COUNT(*)::int AS count,
         json_build_object('5',COUNT(*) FILTER(WHERE rating=5),'4',COUNT(*) FILTER(WHERE rating=4),'3',COUNT(*) FILTER(WHERE rating=3),'2',COUNT(*) FILTER(WHERE rating=2),'1',COUNT(*) FILTER(WHERE rating=1)) AS histogram
-       FROM course_reviews WHERE book_id IN (${EDITION_IDS})`,
+       FROM course_reviews WHERE book_id IN (${EDITION_IDS}) AND hidden_at IS NULL`,
       [bookId],
     );
     const canReview = Boolean(user) && (await ownsCourse(user.id, bookId));
-    return send(res, 200, { ...summary, canReview, reviews: rows.map(({ userId, ...row }) => ({ ...row, mine: Boolean(row.mine) })) });
+    return send(res, 200, { ...summary, canReview, canReport: Boolean(user), canModerate: user?.role === 'admin', reviews: rows.map(({ userId, ...row }) => ({ ...row, mine: Boolean(row.mine) })) });
   }
 
   if (req.method === 'PUT') {

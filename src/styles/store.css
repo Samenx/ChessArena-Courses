@@ -300,3 +300,5 @@ html[lang='ar'] .hero[style*='--hero-font-ar:'] .hero-copy h1 { font-family: var
 }
 
 .delete-steps { margin: 0; padding-inline-start: 22px; display: grid; gap: 6px; }
+.acct-check { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; cursor: pointer; }
+.acct-check input { width: 18px; height: 18px; accent-color: var(--brand); }

@@ -415,3 +415,17 @@ button.mv:hover { background: var(--sunken); }
 .cover-ribbon-knight { position: relative; font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans', serif; font-size: 7cqw; line-height: 1; color: var(--ribbon-ink); }
 .book-card:hover .cover-ribbon { transform: translateY(3%); }
 @media (prefers-reduced-motion: reduce) { .cover-ribbon { transition: none; } }
+
+/* The daily-reminder offer on the app's home page */
+.daily-offer { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; width: calc(100% - 2 * var(--gutter)); max-width: var(--page-w); margin: 20px auto 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); }
+.daily-offer > svg { flex: none; color: var(--brand); }
+.daily-offer-text { flex: 1 1 240px; display: grid; gap: 2px; }
+.daily-offer-text span { color: var(--ink-2); font-size: 14px; }
+.daily-offer-actions { display: flex; gap: 8px; }
+
+/* Google Play rating prompt (Android app only) */
+.rate-prompt { position: fixed; z-index: 80; inset-inline: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); margin: 0 auto; max-width: 520px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-pop); animation: rise 0.2s var(--ease); }
+.rate-prompt > svg { flex: none; color: var(--brand); }
+.rate-prompt-text { flex: 1 1 220px; display: grid; gap: 2px; }
+.rate-prompt-text span { color: var(--ink-2); font-size: 14px; }
+.rate-prompt-actions { display: flex; gap: 8px; margin-inline-start: auto; }

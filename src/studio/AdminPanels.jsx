@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, RefreshCw, Trash2 } from 'lucide-react';
+import { Check, Copy, EyeOff, RefreshCw, Trash2 } from 'lucide-react';
 import { api, enc } from '../app/api.js';
 import { describePromo, promoProblem } from '../commerce/promo.js';
 import { EmptyState } from '../ui/common.jsx';
@@ -19,6 +19,15 @@ const FUNNEL = [
   ['lesson_start', 'Started a lesson'],
   ['lesson_complete', 'Completed a lesson'],
   ['course_complete', 'Completed a course'],
+];
+const BOT_FUNNEL = [
+  ['created', 'Started a bot'],
+  ['ready', 'Got a bot built'],
+  ['played', 'Played a bot'],
+  ['won', 'Beat a bot'],
+  ['shared', 'Shared a result picture'],
+  ['joined', 'Joined a friend’s bot'],
+  ['subscribed', 'Started Pro or Premium'],
 ];
 const STRUGGLE_LABEL = { exercise_wrong: 'Wrong answers', exercise_skip: 'Skipped', hint_used: 'Hints opened' };
 
@@ -59,6 +68,24 @@ export function AnalyticsPanel() {
           })}
         </ol>
       </section>
+
+      {data.bots && (
+        <section className="panel">
+          <header className="panel-head"><div><h3>Bot funnel</h3><p className="muted small">People who reached each step with the chess bots in the last {days} days. The percentage compares with the step above.</p></div></header>
+          <Funnel steps={BOT_FUNNEL.map(([key, label]) => [label, data.bots[key] || 0])} />
+        </section>
+      )}
+
+      {data.app && (
+        <section className="panel">
+          <header className="panel-head"><div><h3>Phone app</h3><p className="muted small">The Android app, notifications and ratings. Devices and daily reminders are totals now; the rest are for the last {days} days.</p></div></header>
+          <dl className="stat-row">
+            {[['Opened the app', data.app.opened], ['Allowed notifications', data.app.notifications], ['Daily reminder on', data.app.daily], ['Asked to rate', data.app.ratePrompts], ['Opened the Play rating page', data.app.rateClicks], ['Reviews reported', data.app.reviewReports]].map(([label, n]) => (
+              <div key={label}><dt>{label}</dt><dd>{n}</dd></div>
+            ))}
+          </dl>
+        </section>
+      )}
 
       <section className="panel">
         <header className="panel-head"><div><h3>Courses</h3><p className="muted small">Which courses learners use. Learners, started and completed are all-time; views and wrong answers are for the selected period.</p></div></header>
@@ -104,6 +131,26 @@ export function AnalyticsPanel() {
         ) : <p className="muted small">No activity recorded yet. Data starts collecting from now on.</p>}
       </section>
     </div>
+  );
+}
+
+/** A funnel from [label, people] steps; each step shows its share of the one above. */
+function Funnel({ steps }) {
+  const top = Math.max(1, ...steps.map(([, n]) => n));
+  return (
+    <ol className="funnel">
+      {steps.map(([label, n], i) => {
+        const prev = i ? steps[i - 1][1] : 0;
+        const rate = i && prev ? Math.round(n / prev * 100) : null;
+        return (
+          <li key={label} title={`${label}: ${n} people${rate !== null ? ` (${rate}% of the step above)` : ''}`}>
+            <span className="funnel-label">{label}</span>
+            <span className="funnel-track"><span className="funnel-bar" style={{ width: `${Math.max(n ? 1.5 : 0, n / top * 100)}%` }} /></span>
+            <span className="funnel-value"><b>{n}</b>{rate !== null && <small className={rate < 30 ? 'is-low' : ''}>{rate}%</small>}</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -277,6 +324,45 @@ export function SupportInbox({ notify }) {
           ))}
         </ul>
       ) : <EmptyState glyph="✉" title="No messages">Requests sent from the Help page and “Report a problem” appear here.</EmptyState>}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- reported reviews
+
+const REASON_LABEL = { spam: 'Spam or advertising', offensive: 'Rude or offensive', off_topic: 'Not about the course', other: 'Something else' };
+
+/** Course reviews learners reported. Three reports hide a review until it is kept or hidden here. */
+export function ReviewReports({ notify }) {
+  const [list, setList] = useState(null);
+  const load = () => api('/api/admin/review-reports').then(setList).catch(e => notify(e.message));
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const decide = async (item, action) => {
+    try { await api(`/api/admin/reviews/${enc(item.id)}/${action}`, { method: 'POST' }); setList(old => old.filter(x => x.id !== item.id)); notify(action === 'hide' ? 'Review hidden.' : 'Review kept on the course page.'); }
+    catch (e) { notify(e.message); }
+  };
+  if (!list) return <div className="loading"><span className="spinner" /></div>;
+  return (
+    <section className="panel">
+      <header className="panel-head"><div><h3>Reported reviews</h3><p className="muted small">Course reviews that learners reported. A review reported by 3 people is hidden until you decide. Keep it to show it again, or hide it for good.</p></div><span className="muted small">{list.length} to check</span></header>
+      {list.length ? (
+        <ul className="inbox">
+          {list.map(item => (
+            <li key={item.id} className="inbox-item">
+              <div className="inbox-head">
+                <span className={`badge ${item.hidden ? 'badge-draft' : ''}`}>{item.hidden ? 'Hidden now' : 'Visible'}</span>
+                <b dir="auto">{item.bookTitle}</b>
+                <span className="muted small">{item.author} · {item.rating}★ · {item.reports} {item.reports === 1 ? 'report' : 'reports'}: {(item.reasons || []).map(r => REASON_LABEL[r] || r).join(', ')}</span>
+              </div>
+              <p className="inbox-message" dir="auto">{item.body || <span className="muted">(rating only, no text)</span>}</p>
+              <div className="inline-form">
+                <button className="btn btn-sm" onClick={() => decide(item, 'keep')}><Check size={14} /> Keep</button>
+                <button className="btn btn-sm btn-quiet" onClick={() => decide(item, 'hide')}><EyeOff size={14} /> Hide</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : <EmptyState glyph="★" title="Nothing to check">Reviews that learners report appear here.</EmptyState>}
     </section>
   );
 }

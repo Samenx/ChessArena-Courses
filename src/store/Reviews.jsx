@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Star } from 'lucide-react';
+import { Flag, Star } from 'lucide-react';
 import { api, enc } from '../app/api.js';
 import { t, tn } from '../i18n.js';
 import Avatar from '../ui/Avatar.jsx';
@@ -91,12 +91,49 @@ export default function Reviews({ book, notify, onChange }) {
         {mine && !editing && (
           <li className="review is-mine">
             <ReviewBody review={mine} />
+            {mine.hidden && <p className="muted small">{t('Other learners reported this review, so it is hidden until we check it. Editing it does not show it again.')}</p>}
             <div className="inline-form"><button className="btn btn-sm" onClick={() => setEditing(true)}>{t('Edit')}</button><button className="btn btn-sm btn-quiet" onClick={remove}>{t('Delete')}</button></div>
           </li>
         )}
-        {others.map(review => <li key={review.id} className="review"><ReviewBody review={review} /></li>)}
+        {others.map(review => (
+          <li key={review.id} className="review">
+            <ReviewBody review={review} />
+            {(data.canReport || data.canModerate) && <ReviewActions book={book} review={review} canModerate={data.canModerate} notify={notify} onDone={load} />}
+          </li>
+        ))}
       </ul>
     </section>
+  );
+}
+
+const REASONS = [['spam', 'Spam or advertising'], ['offensive', 'Rude or offensive'], ['off_topic', 'Not about this course'], ['other', 'Something else']];
+
+/** Report a review (any signed-in learner), or hide it (admins). */
+function ReviewActions({ book, review, canModerate, notify, onDone }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('spam');
+  const [reported, setReported] = useState(review.reported);
+  const send = async () => {
+    try { await api(`/api/books/${enc(book.id)}/reviews/${enc(review.id)}/report`, { method: 'POST', body: { reason } }); setReported(true); setOpen(false); notify(t('Thank you. We will look at this review.')); }
+    catch (e) { notify(e.message); }
+  };
+  const hide = async () => {
+    try { await api(`/api/admin/reviews/${enc(review.id)}/hide`, { method: 'POST' }); notify(t('Review hidden.')); onDone(); } catch (e) { notify(e.message); }
+  };
+  return (
+    <div className="review-actions">
+      {reported ? <span className="muted small"><Flag size={12} aria-hidden="true" /> {t('Reported')}</span>
+        : open ? (
+          <div className="inline-form">
+            <select className="input input-sm" value={reason} onChange={e => setReason(e.target.value)} aria-label={t('Why are you reporting this review?')}>
+              {REASONS.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+            </select>
+            <button className="btn btn-sm" onClick={send}>{t('Send report')}</button>
+            <button className="btn btn-sm btn-quiet" onClick={() => setOpen(false)}>{t('Cancel')}</button>
+          </div>
+        ) : <button className="link small" onClick={() => setOpen(true)}><Flag size={12} aria-hidden="true" /> {t('Report')}</button>}
+      {canModerate && <button className="link small" onClick={hide}>{t('Hide review')}</button>}
+    </div>
   );
 }
 

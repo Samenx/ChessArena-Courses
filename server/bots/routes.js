@@ -20,6 +20,7 @@ import { normalizeCurrency } from '../../src/commerce/money.js';
 import { newReference, whatsappLink } from '../../src/commerce/whatsapp.js';
 import { BOT_TIERS, DEFAULT_PLANS, DEFAULT_PREMIUM_PLANS, FREE_BOTS, SUB_TIERS, normalizeLimits, normalizePlans, planLabel, tierAtLeast } from '../../src/bots/plans.js';
 import { defaultLimits } from './analysis.js';
+import { notifyBotReady } from '../lib/push.js';
 import { normalizeCopy } from '../../src/bots/planCopy.js';
 import { lookupPlayer } from './importers.js';
 import { translate } from '../../src/i18n.js';
@@ -392,7 +393,7 @@ export async function handleBotRoute(req, res, url, ctx) {
     }
   }
 
-  if ((m = pathname.match(/^\/api\/bots\/([0-9a-f-]{36})(?:\/(versions|refresh|upload|share|games|leave|avatar|brain|upgrade|fast|restore|free-pick))?$/i))) {
+  if ((m = pathname.match(/^\/api\/bots\/([0-9a-f-]{36})(?:\/(versions|refresh|upload|share|games|leave|avatar|brain|upgrade|fast|restore|free-pick|leaderboard))?$/i))) {
     const user = await requireUser(req, res); if (!user) return true;
     const bot = await loadBot(db, m[1]);
     if (!bot) { send(res, 404, { error: 'Bot not found.' }); return true; }
@@ -402,6 +403,24 @@ export async function handleBotRoute(req, res, url, ctx) {
     const manage = access.isOwner || access.isAdmin;
 
     if (method === 'GET' && !action) { send(res, 200, { ...(await botView(db, bot, { full: true })), access, shareToken: manage ? bot.share_token : undefined }); return true; }
+    // Everyone who plays this bot (its owner and the people it is shared with): wins, and the quickest win.
+    if (method === 'GET' && action === 'leaderboard') {
+      const { rows } = await db.query(
+        `SELECT g.user_id AS "userId",u.display_name AS name,u.avatar,
+           COUNT(*)::int AS games,
+           COUNT(*) FILTER (WHERE g.result='win')::int AS wins,
+           COUNT(*) FILTER (WHERE g.result='draw')::int AS draws,
+           MIN(CEIL(cardinality(g.moves)/2.0)) FILTER (WHERE g.result='win')::int AS fastest
+         FROM bot_games g JOIN users u ON u.id=g.user_id
+         WHERE g.bot_id=$1 AND g.status='finished' AND cardinality(g.moves) > 1
+         GROUP BY g.user_id,u.display_name,u.avatar
+         ORDER BY COUNT(*) FILTER (WHERE g.result='win') DESC, MIN(cardinality(g.moves)) FILTER (WHERE g.result='win') ASC NULLS LAST, COUNT(*) DESC
+         LIMIT 50`,
+        [bot.id],
+      );
+      send(res, 200, { players: rows.map(({ userId, ...row }) => ({ ...row, me: userId === user.id })) });
+      return true;
+    }
 
     // What a player's device needs to choose this bot's moves: the model and the player's history.
     if (method === 'GET' && action === 'brain') {
@@ -592,6 +611,7 @@ export async function handleBotRoute(req, res, url, ctx) {
       let passed;
       try { passed = await storeBuild(db, version.id, { ...result, gameCount: games.length }); }
       catch (error) { if (error.status) { send(res, error.status, { error: error.message }); return true; } throw error; }
+      if (passed) notifyBotReady(db, version.bot_id);
       send(res, 200, { passed }); return true;
     }
     return false;

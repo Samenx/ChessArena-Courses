@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { goodMoment } from '../app/moments.js';
+import { cardText, resultCard } from './shareCard.js';
 import { Chess } from 'chess.js';
-import { Download, Flag, SearchCheck, FlipVertical2, Gauge, Hourglass, Lightbulb, Lock, Play, Rocket, RotateCcw, Sparkles, Timer, Undo2, Zap, BookOpen } from 'lucide-react';
+import { Download, Flag, SearchCheck, Share2, FlipVertical2, Gauge, Hourglass, Lightbulb, Lock, Play, Rocket, RotateCcw, Sparkles, Timer, Undo2, Zap, BookOpen } from 'lucide-react';
 import { api, enc } from '../app/api.js';
 import Board from '../ui/Board.jsx';
 import { loadOpenings } from './openingBook.js';
@@ -143,6 +145,49 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
   const [openings, setOpenings] = useState(null);
   const board = useBoardSize();
 
+  // a picture of the result to send to friends, with the link to play the same bot
+  const boardWrap = useRef(null);
+  const [sharing, setSharing] = useState(false);
+  const shareResult = async () => {
+    setSharing(true);
+    try {
+      const moves = Math.ceil(game.moves.length / 2);
+      const title = cardText({ result: game.result, botName: bot.name, moves }, t);
+      const link = bot.shareToken ? `${window.location.origin}/bots?bot=${bot.shareToken}` : `${window.location.origin}/bots`;
+      const blob = await resultCard({
+        fen: game.fen,
+        orientation: game.userColor === 'b' ? 'black' : 'white',
+        boardEl: boardWrap.current,
+        title,
+        subtitle: t('Play the bot yourself on Chess Arena'),
+        footer: window.location.host,
+        rtl: document.documentElement.dir === 'rtl',
+      });
+      const file = new File([blob], 'chess-arena-result.png', { type: 'image/png' });
+      const data = { files: [file], title, text: `${title}\n${link}` };
+      api('/api/events', { method: 'POST', body: { name: 'share_result' } }).catch(() => {});
+      if (navigator.canShare?.(data)) {
+        await navigator.share(data).catch(error => { if (error?.name !== 'AbortError') throw error; });
+      } else {
+        const url = URL.createObjectURL(blob);
+        const a = Object.assign(document.createElement('a'), { href: url, download: file.name });
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        try { await navigator.clipboard.writeText(`${title}\n${link}`); notify(t('Image saved and the link copied. Paste it with the picture.')); }
+        catch { notify(t('Image saved.')); }
+      }
+    } catch (e) { notify(e.message || t('The image could not be made.')); }
+    finally { setSharing(false); }
+  };
+
+  // beating a bot is a good moment: a game seen in progress that ends in a win (not one reopened later)
+  const live = useRef(null);
+  useEffect(() => {
+    if (!game) return;
+    if (game.status !== 'finished') { live.current = game.id; return; }
+    if (live.current === game.id && game.result === 'win') goodMoment('win');
+    live.current = null;
+  }, [game?.status, game?.result, game?.id]);
   useEffect(() => { loadOpenings().then(setOpenings); }, []);
   useEffect(() => {
     api(`/api/bots/${enc(bot.id)}/games`).then(rows => { setGame(rows.find(g => g.status === 'active') || null); setLoaded(true); }).catch(() => setLoaded(true));
@@ -284,7 +329,7 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
     <div className="play" ref={board.layout} style={board.width ? { '--board-w': `${board.width}px` } : undefined}>
       <div className={`play-board-col ${board.dragging ? 'is-resizing' : ''}`} style={board.width ? { width: `${board.width}px` } : undefined}>
         {flippedView ? userBar : botBar}
-        <div className="play-board">
+        <div className="play-board" ref={boardWrap}>
           {board.handle}
           <Board fen={fen} orientation={flippedView ? 'black' : 'white'} movable={userTurn ? game.userColor : false} onMove={onMove} lastMove={lastMove} marks={marks}
             arrows={hint ? [[hint.from, hint.to, 'rgba(47,102,144,0.7)']] : []} label={t('Board against {name}', { name: bot.name })} size="lg" />
@@ -310,6 +355,7 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
                 <div className="play-end">
                   <button className="play-cta" onClick={() => setGame(null)}><RotateCcw size={18} /><span>{t('New game')}</span></button>
                   {onReview && game.moves.length > 0 && <button className="play-cta is-secondary" onClick={() => onReview(game.id)}><SearchCheck size={18} /><span>{t('Review the game')}</span></button>}
+                  {game.moves.length > 1 && <button className="play-cta is-secondary" disabled={sharing} onClick={shareResult}><Share2 size={18} /><span>{t('Share the result')}</span></button>}
                 </div>
               ) : (
                 confirmResign ? (

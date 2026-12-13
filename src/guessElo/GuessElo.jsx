@@ -120,7 +120,39 @@ function RatingRuler({ side, value, onChange, reveal, shown, locked }) {
   );
 }
 
+// The heading's typeface, loaded only on this page: a tall scoreboard face (Arabic: Reem Kufi).
+const FONT_URL = 'https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Reem+Kufi:wght@700&display=swap';
+function useHeadingFont() {
+  useEffect(() => {
+    if (document.querySelector('link[data-gte-font]')) return;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = FONT_URL;
+    link.dataset.gteFont = '1';
+    document.head.appendChild(link);
+  }, []);
+}
+
+const RAIL = [3200, 2800, 2400, 2000, 1600, 1200, 800, 400];
+/**
+ * The page's backdrop, quiet on purpose: a chessboard that fades away down the page, a rating ladder
+ * along the side like a club wallchart, and a few question marks drifting slowly. Decoration only.
+ */
+function Backdrop() {
+  return (
+    <div className="gte-bg" aria-hidden="true">
+      <div className="gte-bg-board" />
+      <div className="gte-bg-rail" dir="ltr">
+        {RAIL.map(n => <span key={n}><b>{n}</b></span>)}
+      </div>
+      <span className="gte-bg-q is-a">?</span>
+      <span className="gte-bg-q is-b">?</span>
+    </div>
+  );
+}
+
 export default function GuessElo({ user, go, notify, clientId }) {
+  useHeadingFont();
   const [data, setData] = useState(null); // the daily response
   const [loadError, setLoadError] = useState('');
   const [game, setGame] = useState(null);
@@ -299,6 +331,7 @@ export default function GuessElo({ user, go, notify, clientId }) {
   if (loadError) {
     return (
       <div className="page gte">
+        <Backdrop />
         <header className="gte-head"><h1>{t('Guess the Elo')}</h1></header>
         <div className="panel gte-state" role="alert">
           <p>{loadError}</p>
@@ -310,6 +343,7 @@ export default function GuessElo({ user, go, notify, clientId }) {
   if (!data) {
     return (
       <div className="page gte" aria-busy="true">
+        <Backdrop />
         <header className="gte-head"><h1>{t('Guess the Elo')}</h1></header>
         <div className="gte-stage"><div className="gte-board-col"><div className="gte-skeleton" /></div><div className="gte-panel-col"><div className="gte-skeleton is-panel" /></div></div>
       </div>
@@ -318,6 +352,7 @@ export default function GuessElo({ user, go, notify, clientId }) {
   if (!game) {
     return (
       <div className="page gte">
+        <Backdrop />
         <header className="gte-head"><h1>{t('Guess the Elo')}</h1></header>
         <div className="panel gte-state" role="status">
           <p>{t('Today’s game is being picked. It will be here in a minute.')}</p>
@@ -349,6 +384,7 @@ export default function GuessElo({ user, go, notify, clientId }) {
 
   return (
     <div className="page gte">
+      <Backdrop />
       <header className="gte-head">
         <div>
           <h1>{t('Guess the Elo')}</h1>

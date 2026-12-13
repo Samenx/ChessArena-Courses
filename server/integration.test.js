@@ -18,7 +18,7 @@ const port = 3400 + Math.floor(Math.random() * 400);
 const base = `http://127.0.0.1:${port}`;
 const adminEmail = 'integration-admin@example.test';
 const adminPassword = 'integration-password-123';
-const env = { ...process.env, DATABASE_URL: DB, API_PORT: String(port), API_HOST: '127.0.0.1', ADMIN_EMAIL: adminEmail, ADMIN_PASSWORD: adminPassword, SMTP_URL: '', PAYMENTS_MODE: 'disabled' };
+const env = { ...process.env, DATABASE_URL: DB, API_PORT: String(port), API_HOST: '127.0.0.1', ADMIN_EMAIL: adminEmail, ADMIN_PASSWORD: adminPassword, SMTP_URL: '', PAYMENTS_MODE: 'disabled', GUESS_ELO_FETCH: 'off' };
 
 async function call(method, url, { cookie = '', body } = {}) {
   const response = await fetch(base + url, {
@@ -815,6 +815,61 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     await call('POST', `/api/admin/organizers/${me.data.id}/unsuspend`, { cookie: admin, body: {} });
     assert.equal((await call('DELETE', `/api/chess-events/${eid}`, { cookie: admin })).status, 200, 'an admin may delete');
     assert.equal((await call('DELETE', `/api/chess-events/${second.data.id}`, { cookie: organizer })).status, 200);
+  });
+
+  await t.test('Guess the Elo: one free daily game for everyone, ratings hidden until the guess, more games with Pro', async () => {
+    const pg = (await import('pg')).default;
+    const db = new pg.Pool({ connectionString: DB });
+    try {
+      const today = new Date().toISOString().slice(0, 10); // no time zone header: the server uses UTC
+      const moves = 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Nb8 d4 Nbd7 c4 c6 cxb5 axb5 Nc3 Bb7 Bg5 b4 Nb1 h6 Bh4 c5 dxe5 Nxe4'.split(' ');
+      const add = (hash, daily, w, b) => db.query("INSERT INTO elo_games(daily_date,band,time_class,time_control,moves,result,termination,white_rating,black_rating,source_hash) VALUES($1,'club','rapid','600',$2,'1-0','resigned',$3,$4,$5) RETURNING id", [daily, moves, w, b, hash]);
+      await db.query('DELETE FROM elo_games WHERE daily_date=$1', [today]);
+      const { rows: [daily] } = await add(`it-daily-${Date.now()}`, today, 1450, 1500);
+      const { rows: [extra] } = await add(`it-pool-${Date.now()}`, null, 1600, 1650);
+
+      const visitor = `it-visitor-${Date.now()}`;
+      const first = await call('GET', `/api/guess-elo/daily?clientId=${visitor}`);
+      assert.equal(first.status, 200);
+      assert.equal(first.data.game.id, daily.id);
+      assert.equal(first.data.played, null);
+      assert.equal(/1450|1500|rating/i.test(JSON.stringify(first.data.game)), false, 'no ratings before the guess');
+      assert.equal((await call('POST', `/api/guess-elo/${daily.id}/guess`, { body: { white: 99, black: 1500, clientId: visitor } })).status, 400);
+      const guessed = await call('POST', `/api/guess-elo/${daily.id}/guess`, { body: { white: 1500, black: 1500, clientId: visitor } });
+      assert.equal(guessed.status, 200);
+      assert.deepEqual(guessed.data.truth, { white: 1450, black: 1500 });
+      assert.equal(guessed.data.score, 88 + 100);
+      assert.equal(guessed.data.verdict, 'spot_on');
+      const again = await call('POST', `/api/guess-elo/${daily.id}/guess`, { body: { white: 3000, black: 3000, clientId: visitor } });
+      assert.equal(again.data.guess.white, 1500, 'the first guess stands');
+      assert.equal((await call('POST', `/api/guess-elo/${extra.id}/guess`, { body: { white: 1500, black: 1500, clientId: visitor } })).status, 401, 'visitors get the daily game only');
+
+      // signing in keeps the visitor's guess; more games need Pro
+      const gEmail = `elo-${Date.now()}@example.test`;
+      const player = (await call('POST', '/api/auth/signup', { body: { name: 'Elo Player', email: gEmail, password: 'elo-password-123' } })).cookie;
+      const mine = await call('GET', `/api/guess-elo/daily?clientId=${visitor}`, { cookie: player });
+      assert.equal(mine.data.played.guess.white, 1500);
+      assert.equal(mine.data.stats.played, 1);
+      assert.equal(mine.data.access.pro, false);
+      assert.equal((await call('POST', '/api/guess-elo/next', { cookie: player })).status, 402);
+      assert.equal((await call('POST', `/api/guess-elo/${extra.id}/guess`, { cookie: player, body: { white: 1500, black: 1500 } })).status, 402);
+      const { rows: [u] } = await db.query('SELECT id FROM users WHERE email=$1', [gEmail]);
+      await db.query("INSERT INTO bot_subscriptions(user_id,status,amount,currency,days,tier,starts_at,ends_at) VALUES($1,'active',5,'JOD',30,'pro',NOW(),NOW()+INTERVAL '30 days')", [u.id]);
+      const next = await call('POST', '/api/guess-elo/next', { cookie: player });
+      assert.equal(next.status, 200);
+      assert.equal(next.data.game.id, extra.id);
+      assert.equal(next.data.game.daily, false);
+      assert.equal(/1600|1650/.test(JSON.stringify(next.data.game)), false);
+      assert.equal((await call('POST', '/api/guess-elo/next', { cookie: player })).data.game.id, extra.id, 'an unanswered game comes back');
+      const proGuess = await call('POST', `/api/guess-elo/${extra.id}/guess`, { cookie: player, body: { white: 1600, black: 1700 } });
+      assert.deepEqual(proGuess.data.truth, { white: 1600, black: 1650 });
+      assert.equal(proGuess.data.stats.played, 2);
+      assert.equal((await call('POST', '/api/guess-elo/next', { cookie: player })).status, 503, 'no unseen game left yet');
+      const crowd = await call('POST', `/api/guess-elo/${daily.id}/guess`, { body: { white: 1700, black: 1300, clientId: `${visitor}-2` } });
+      assert.deepEqual(crowd.data.crowd, { players: 2, white: 1600, black: 1400 });
+    } finally {
+      await db.end();
+    }
   });
 
   await t.test('the admin can delete the course', async () => {

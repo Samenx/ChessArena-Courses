@@ -15,6 +15,7 @@ const DESCRIPTIONS = {
   terms: 'The terms that apply when you use the site, buy a course or subscribe to the chess bots.',
   privacy: 'What personal data we collect, why, who receives it, and your rights.',
   refunds: 'When and how you can get a refund for a course or a chess bot subscription.',
+  guess: 'A daily chess riddle: watch a real game with the names hidden and guess both players’ ratings.',
   events: 'Chess tournaments, simuls, camps and online arenas. Find one near you and sign up in a minute.',
 };
 const PRIVATE_VIEWS = new Set(['eventNew', 'myEvents', 'eventEdit', 'eventManage', 'library', 'cart', 'account', 'review', 'editor', 'signin', 'signup', 'recover', 'reset']);
@@ -123,6 +124,6 @@ export function robotsTxt(origin = appUrl()) {
 /** `books`: [{ id, updated_at }] of published courses; `events`: [{ slug, updated_at }] of approved upcoming events. */
 export function sitemapXml(books, origin = appUrl(), events = []) {
   const entry = (loc, lastmod) => `  <url><loc>${escapeHtml(loc)}</loc>${lastmod ? `<lastmod>${new Date(lastmod).toISOString().slice(0, 10)}</lastmod>` : ''}</url>`;
-  const urls = [entry(`${origin}/`), entry(`${origin}/courses`), entry(`${origin}/bots`), entry(`${origin}/pricing`), entry(`${origin}/get-started`), entry(`${origin}/terms`), entry(`${origin}/privacy`), entry(`${origin}/refunds`), ...books.map(book => entry(`${origin}/courses/${encodeURIComponent(book.id)}`, book.updated_at)), entry(`${origin}/events`), ...events.map(event => entry(`${origin}/events/${encodeURIComponent(event.slug)}`, event.updated_at))];
+  const urls = [entry(`${origin}/`), entry(`${origin}/courses`), entry(`${origin}/bots`), entry(`${origin}/guess-the-elo`), entry(`${origin}/pricing`), entry(`${origin}/get-started`), entry(`${origin}/terms`), entry(`${origin}/privacy`), entry(`${origin}/refunds`), ...books.map(book => entry(`${origin}/courses/${encodeURIComponent(book.id)}`, book.updated_at)), entry(`${origin}/events`), ...events.map(event => entry(`${origin}/events/${encodeURIComponent(event.slug)}`, event.updated_at))];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
 }

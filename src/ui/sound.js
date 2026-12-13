@@ -97,3 +97,20 @@ export function playCorrectSound({ delay = 0.12 } = {}) {
   tone(ac, { at: delay + 0.09, freq: 1975.5, dur: 0.5, gain: 0.06 });
   tone(ac, { at: delay + 0.09, freq: 3951, dur: 0.22, gain: 0.012, type: 'triangle' });
 }
+
+/**
+ * A tiny wooden tick, for numbers counting up (Guess the Elo's reveal). `pitch` from 0 to 1 rises
+ * as the count nears its end, so the run of ticks builds toward the answer.
+ */
+export function playTickSound({ pitch = 0 } = {}) {
+  const ac = audio();
+  if (ac) knock(ac, { freq: 2200 + pitch * 1400, q: 4, gain: 0.12, decay: 0.025 });
+}
+
+/** A soft falling two-note sigh for a guess that was far off: gentle, never a buzzer. */
+export function playMissSound() {
+  const ac = audio();
+  if (!ac) return;
+  tone(ac, { at: 0.05, freq: 392, dur: 0.28, gain: 0.07, type: 'triangle' });
+  tone(ac, { at: 0.2, freq: 311.1, dur: 0.5, gain: 0.06, type: 'triangle' });
+}

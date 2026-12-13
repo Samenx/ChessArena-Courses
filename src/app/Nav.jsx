@@ -19,6 +19,7 @@ export function inAppClick(event, action) {
 const GROUPS = [
   { key: 'play', label: 'Play', items: [
     { view: 'bots', label: 'Chess bots', hint: 'Play bots built from real players’ games' },
+    { view: 'guess', label: 'Guess the Elo', hint: 'Watch a real game, guess both ratings' },
     { view: 'games', label: 'My games', hint: 'Your games and their reviews', who: 'in' },
     { view: 'start', label: 'Get started', hint: 'How Chess Arena works', who: 'out' },
   ] },

@@ -6,12 +6,12 @@ import { normalizeGame, splitPgn } from '../../src/botcore/pgn.js';
 
 export const USERNAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{1,29}$/;
 
-function userAgent() {
+export function userAgent() {
   const contact = process.env.CHESSCOM_CONTACT ? ` (${process.env.CHESSCOM_CONTACT})` : '';
   return `ChessArena-Bots/1.0${contact}`;
 }
 
-async function getJson(url, headers = {}, timeout = 45000) {
+export async function getJson(url, headers = {}, timeout = 45000) {
   const response = await fetch(url, { headers: { 'user-agent': userAgent(), ...headers }, signal: AbortSignal.timeout(timeout) });
   if (response.status === 404) throw new Error('That account was not found.');
   if (response.status === 429) throw new Error('The chess site is limiting requests right now. Try again in a few minutes.');

@@ -211,7 +211,16 @@ export async function handleFeatureRoute(req, res, url, ctx) {
         (SELECT COUNT(DISTINCT ${visitor()}) FROM analytics_events WHERE name='rate_prompt' AND created_at > ${since})::int AS "ratePrompts",
         (SELECT COUNT(DISTINCT ${visitor()}) FROM analytics_events WHERE name='rate_click' AND created_at > ${since})::int AS "rateClicks",
         (SELECT COUNT(*) FROM review_reports WHERE created_at > ${since})::int AS "reviewReports"`);
-    send(res, 200, { days, funnel, courses, stops, struggles, daily, bots, app });
+    const { rows: [guess] } = await pool.query(
+      `SELECT
+        COUNT(*) FILTER (WHERE daily)::int AS daily,
+        COUNT(*) FILTER (WHERE NOT daily)::int AS extra,
+        COUNT(DISTINCT COALESCE(user_id::text, client_id))::int AS players,
+        COUNT(DISTINCT user_id) FILTER (WHERE NOT daily)::int AS "proPlayers",
+        COALESCE(ROUND(AVG(score)), 0)::int AS "averageScore",
+        (SELECT COUNT(*) FROM elo_games WHERE daily_date IS NULL)::int AS pool
+       FROM elo_guesses WHERE score IS NOT NULL AND guessed_at > ${since}`);
+    send(res, 200, { days, funnel, courses, stops, struggles, daily, bots, app, guess });
     return true;
   }
 

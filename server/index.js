@@ -73,6 +73,8 @@ import { handleStatsRoute } from './routes/stats.js';
 import { handlePgnImportRoute } from './routes/pgnImport.js';
 import { handlePuzzleRoute, publicBooks } from './routes/puzzle.js';
 import { handlePushRoute } from './routes/push.js';
+import { handleGuessEloRoute } from './routes/guessElo.js';
+import { eloUpkeep } from './lib/guessElo.js';
 import { sendDailyReminders } from './lib/dailyReminder.js';
 import { handlePaymentRoute } from './routes/payments.js';
 import { handleChessEventRoute, sendEventReminders } from './routes/chessEvents.js';
@@ -143,6 +145,7 @@ async function api(req, res, url) {
     if ((await handlePgnImportRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePuzzleRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePushRoute(req, res, url)) !== NOT_HANDLED) return;
+    if ((await handleGuessEloRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleAuthoringRoute(req, res, url)) !== NOT_HANDLED) return;
     send(res, 404, { error: 'API route not found.' });
   } catch (error) {
@@ -361,6 +364,10 @@ setInterval(playJobs, 3_600_000).unref();
 const daily = () => sendDailyReminders(pool, { books: publicBooks }).catch(error => console.error('Daily reminders failed:', error.message));
 setTimeout(daily, 120_000).unref();
 setInterval(daily, 1_200_000).unref();
+// Guess the Elo: today's and tomorrow's daily games, and new games for Pro, every 15 minutes.
+const eloJob = () => eloUpkeep(pool).catch(error => console.error('Guess the Elo upkeep failed:', error.message));
+setTimeout(eloJob, 30_000).unref();
+setInterval(eloJob, 900_000).unref();
 for (const sig of ['SIGINT', 'SIGTERM'])
   process.on(sig, async () => {
     server.close();

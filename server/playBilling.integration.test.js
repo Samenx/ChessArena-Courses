@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DB = process.env.TEST_DATABASE_URL;
-const port = 3800 + Math.floor(Math.random() * 300);
+const port = 3800 + Math.floor(Math.random() * 240); // stays below 4045, a port fetch refuses
 const base = `http://127.0.0.1:${port}`;
 // the same admin as integration.test.js: db/setup.js creates one only when there is none
 const adminEmail = 'integration-admin@example.test';
@@ -72,7 +72,7 @@ test('Google Play purchases and account deletion', { skip: !DB && 'set TEST_DATA
   const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const account = JSON.stringify({ client_email: 'play@test.iam.example', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }), token_uri: `${googleBase}/token` });
   const playEnv = { ANDROID_PACKAGE: PKG, GOOGLE_PLAY_SERVICE_ACCOUNT: account, PLAY_API_BASE: googleBase };
-  const env = { ...process.env, ...playEnv, DATABASE_URL: DB, API_PORT: String(port), API_HOST: '127.0.0.1', ADMIN_EMAIL: adminEmail, ADMIN_PASSWORD: adminPassword, SMTP_URL: '', PAYMENTS_MODE: 'disabled' };
+  const env = { ...process.env, ...playEnv, DATABASE_URL: DB, API_PORT: String(port), API_HOST: '127.0.0.1', ADMIN_EMAIL: adminEmail, ADMIN_PASSWORD: adminPassword, SMTP_URL: '', PAYMENTS_MODE: 'disabled', GUESS_ELO_FETCH: 'off' };
 
   execFileSync(process.execPath, ['db/setup.js'], { cwd: root, env, stdio: 'ignore' });
   const server = spawn(process.execPath, ['server/index.js'], { cwd: root, env, stdio: process.env.TEST_VERBOSE ? 'inherit' : 'ignore' });

@@ -39,7 +39,7 @@ The bot Play tab is always a warm charcoal room (`#1a1916`, panels `#23211d`), i
 ## Motion
 
 - One orchestrated moment per page. Home: a still hero image with a slow drift and a passing light (editable in Site settings). Bots page: a classic game replays itself on the hero board. Before each move, faint arrows show the moves considered, then the chosen move turns brass and the piece glides. That is the product (a bot choosing like a person), shown, not described.
-- Guess the Elo: on the reveal, each true rating's pin travels along the rating ruler from the player's guess to the answer, with soft ticks that slow as it settles; then the verdict lands. Reduced motion shows the answer at once.
+- Elodle (Guess the Elo): on the reveal, each true rating's pin travels along the rating ruler from the player's guess to the answer, with soft ticks that slow as it settles; then the verdict lands. Reduced motion shows the answer at once.
 - Nothing else animates on load. Motion elsewhere only answers an action.
 - With reduced motion, the board shows a still position from the game.
 

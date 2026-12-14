@@ -19,7 +19,7 @@ const SIMPLE = {
   review: '/review',
   bots: '/bots',
   games: '/games',
-  guess: '/guess-the-elo',
+  guess: '/elodle',
   events: '/events',
   eventNew: '/events/new',
   myEvents: '/events/mine',
@@ -65,6 +65,7 @@ export function parsePath(pathname = '/') {
   if (path === '/index.html') path = '/';
   const empty = { activeId: null, lessonNo: 0, stepNo: 0 };
   if (BY_PATH[path]) return { view: BY_PATH[path], ...empty };
+  if (path === '/guess-the-elo') return { view: 'guess', ...empty }; // the feature's first address
   const parts = path.split('/').filter(Boolean);
   let id;
   try { id = parts[1] ? decodeURIComponent(parts[1]) : ''; } catch { return { view: 'notfound', ...empty }; }
@@ -84,7 +85,7 @@ export function parsePath(pathname = '/') {
 const TITLES = {
   home: '', store: 'Courses', start: 'Get started', library: 'My library', cart: 'Cart', account: 'Account', deleteAccount: 'Delete your account',
   signin: 'Sign in', signup: 'Sign up', recover: 'Recover your account', reset: 'New password', help: 'Help',
-  review: 'Review', bots: 'Chess bots', games: 'My games', guess: 'Guess the Elo', pricing: 'Pricing',
+  review: 'Review', bots: 'Chess bots', games: 'My games', guess: 'Elodle', pricing: 'Pricing',
   events: 'Chess events', eventNew: 'Create an event', myEvents: 'My events', event: 'Chess events', eventEdit: 'Edit event', eventManage: 'Manage event', organizer: 'Organizer',
   terms: 'Terms of Service', privacy: 'Privacy Policy', refunds: 'Refund Policy', editor: 'Studio', notfound: 'Page not found',
 };

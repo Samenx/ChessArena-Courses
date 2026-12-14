@@ -4,6 +4,7 @@
 .gte-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
 .gte-head h1 { font-family: 'Big Shoulders Display', 'Reem Kufi', var(--font-display); font-weight: 800; font-size: clamp(40px, 9vw, 60px); line-height: 0.95; letter-spacing: 0.005em; color: var(--ink); }
 html[lang='ar'] .gte-head h1 { font-size: clamp(34px, 8vw, 50px); line-height: 1.2; }
+.gte-tagline { margin-top: 8px; font-size: 17px; color: var(--ink-2); }
 .gte-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 6px; color: var(--ink-2); font-size: 15px; }
 .gte-chip { display: inline-flex; align-items: center; min-height: 24px; padding: 0 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
@@ -171,3 +172,4 @@ main:has(> .gte), main:has(.gte) { position: relative; isolation: isolate; overf
   .gte-bg-q.is-a { font-size: 170px; top: 10px; inset-inline-end: -10px; }
   .gte-bg-q.is-b { display: none; }
 }
+.gte-share { gap: 8px; }

@@ -18,7 +18,7 @@ export const EVENT_NAMES = new Set([
   'course_view', 'preview_start', 'add_to_cart', 'enroll', 'cart_view', 'checkout_start', 'purchase',
   'lesson_start', 'lesson_complete', 'course_complete', 'badge_earned',
   'exercise_wrong', 'exercise_skip', 'hint_used', 'help_open', 'problem_report', 'practice_open',
-  'app_open', 'rate_prompt', 'rate_click', 'share_result',
+  'app_open', 'elodle_share', 'rate_prompt', 'rate_click', 'share_result',
 ]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BADGE_COLUMNS = `id,book_id AS "bookId",learner_name AS "learnerName",book_title AS "bookTitle",quiz_score AS "quizScore",issued_at AS "issuedAt",badge_name AS "badgeName",badge_color AS "badgeColor"`;
@@ -218,7 +218,8 @@ export async function handleFeatureRoute(req, res, url, ctx) {
         COUNT(DISTINCT COALESCE(user_id::text, client_id))::int AS players,
         COUNT(DISTINCT user_id) FILTER (WHERE NOT daily)::int AS "proPlayers",
         COALESCE(ROUND(AVG(score)), 0)::int AS "averageScore",
-        (SELECT COUNT(*) FROM elo_games WHERE daily_date IS NULL)::int AS pool
+        (SELECT COUNT(*) FROM elo_games WHERE daily_date IS NULL)::int AS pool,
+        (SELECT COUNT(*) FROM analytics_events WHERE name='elodle_share' AND created_at > ${since})::int AS shares
        FROM elo_guesses WHERE score IS NOT NULL AND guessed_at > ${since}`);
     send(res, 200, { days, funnel, courses, stops, struggles, daily, bots, app, guess });
     return true;

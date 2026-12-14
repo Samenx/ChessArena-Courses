@@ -65,3 +65,9 @@ test('event addresses', () => {
   assert.equal(parsePath('/events/x/delete').view, 'notfound');
   assert.equal(titleFor('event', { pageTitle: 'Amman Open', brandName: 'A' }), 'Amman Open · A');
 });
+
+test('Elodle lives at /elodle, and its first address still opens it', () => {
+  assert.equal(pathFor({ view: 'guess' }), '/elodle');
+  assert.equal(parsePath('/elodle').view, 'guess');
+  assert.equal(parsePath('/guess-the-elo').view, 'guess');
+});

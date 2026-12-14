@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <script>try { var l = localStorage.getItem('chessarena-language'); if (l === 'ar') { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; } var t = localStorage.getItem('chessarena-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+    <script>try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'ar' || q === 'en') localStorage.setItem('chessarena-language', q); var l = localStorage.getItem('chessarena-language'); if (l === 'ar') { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; } var t = localStorage.getItem('chessarena-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)" />
@@ -15,6 +15,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Libre+Baskerville:wght@400&family=Libre+Caslon+Display&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+    <style>
+      /* The readable version of the page sent with the HTML; the app replaces it once it starts. */
+      .ssr { max-width: 680px; margin: 0 auto; padding: 32px 20px; font-family: 'IBM Plex Sans', 'Noto Sans Arabic', system-ui, sans-serif; color: #26231e; line-height: 1.55; }
+      .ssr a { color: #1e4636; } .ssr h1 { font-size: 30px; margin: 12px 0 8px; } .ssr ul { padding-inline-start: 18px; } .ssr li { margin: 6px 0; } .ssr span { color: #736c60; }
+      .ssr-brand { font-weight: 700; margin: 0; }
+      [data-theme='dark'] .ssr { color: #e3ded4; } [data-theme='dark'] .ssr a { color: #9fd4b8; } [data-theme='dark'] .ssr span { color: #9a9284; }
+    </style>
   </head>
   <body>
     <div id="root"></div>

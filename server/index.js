@@ -16,7 +16,9 @@ import { assetLinks, serviceWorker, webManifest } from './lib/webApp.js';
 import { canonicalRedirect, guardRequest, productionProblems, securityHeaders } from './lib/security.js';
 import { injectMeta, metaFor, robotsTxt, sitemapXml } from './lib/seo.js';
 import { cachedBrandName } from './lib/brandCache.js';
+import { normalizeFooter } from '../src/branding/site.js';
 
+let socialCache = { at: 0, links: [] };
 const seoLookup = {
   async book(id) {
     const { rows } = await pool.query("SELECT id,title,author,description,cover_image,cover_media_type FROM books WHERE id=$1 AND status='published'", [id]);
@@ -30,13 +32,24 @@ const seoLookup = {
   // Only what the public may see: approved events of organizers who are not suspended.
   async event(key) {
     const { rows } = await pool.query(
-      `SELECT e.slug,e.title,e.summary,e.cover_image,e.starts_at,e.time_zone,e.mode,e.city,e.country FROM chess_events e JOIN event_organizers o ON o.id=e.organizer_id
+      `SELECT e.slug,e.title,e.summary,e.description,e.cover_image,e.starts_at,e.ends_at,e.time_zone,e.mode,e.city,e.country,e.venue,e.address,e.online_url,e.price,e.currency,e.organizer_name FROM chess_events e JOIN event_organizers o ON o.id=e.organizer_id
        WHERE e.slug=$1 AND e.review_status='approved' AND NOT o.suspended`, [key]);
     return rows[0] || null;
   },
   async organizer(handle) {
     const { rows } = await pool.query('SELECT handle,name,bio,logo FROM event_organizers WHERE handle=$1 AND NOT suspended', [handle]);
     return rows[0] || null;
+  },
+  // The footer's social links, for search engines to connect the profiles with the site (kept 10 minutes).
+  async socials() {
+    if (Date.now() - socialCache.at < 600_000) return socialCache.links;
+    let links = [];
+    try {
+      const { rows } = await pool.query("SELECT value FROM app_settings WHERE key='footer'");
+      links = Object.values(normalizeFooter(rows[0]?.value).socials || {}).filter(Boolean);
+    } catch { links = []; }
+    socialCache = { at: Date.now(), links };
+    return links;
   },
   brandName: () => cachedBrandName(async () => {
     const { rows } = await pool.query("SELECT value FROM app_settings WHERE key='brand'");
@@ -270,6 +283,11 @@ async function handleRequest(req, res) {
     if (!links) { res.writeHead(404, { 'content-type': 'application/json' }); return res.end('[]'); }
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' });
     return res.end(JSON.stringify(links));
+  }
+  // Elodle's first address: send old links and search results to the new one, keeping any query.
+  if (req.method === 'GET' && (url.pathname === '/guess-the-elo' || url.pathname === '/guess-the-elo/')) {
+    res.writeHead(301, { location: `/elodle${url.search}`, 'cache-control': 'public, max-age=86400' });
+    return res.end();
   }
   if (req.method === 'GET' && url.pathname === '/robots.txt') {
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });

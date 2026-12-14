@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
-import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Crown, Minus, Pause, Play, Plus, RefreshCw, Repeat2 } from 'lucide-react';
+import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Crown, Minus, Pause, Play, Plus, RefreshCw, Repeat2, Share2 } from 'lucide-react';
 import { api, enc } from '../app/api.js';
 import { t } from '../i18n.js';
 import Board from '../ui/Board.jsx';
@@ -12,7 +12,7 @@ import SubscribeDialog from '../bots/SubscribeDialog.jsx';
 import { BANDS, GUESS_MAX, GUESS_MIN, GUESS_STEP, VERDICT_TEXT, clockOf, secondsToMidnight } from './core.js';
 
 /*
- * Guess the Elo. A real game replays on the board with both players hidden; the player steps through it,
+ * Elodle, the daily Guess the Elo game. A real game replays on the board with both players hidden; the player steps through it,
  * sets a rating for each side on the rating ruler, then reveals. The answer's pin travels along the same
  * ruler from the guess to the true rating (the page's one orchestrated motion), with ticks as it goes.
  */
@@ -67,6 +67,14 @@ function framesOf(moves) {
     frames.push({ fen: chess.fen(), last: [move.from, move.to], san: move.san });
   }
   return frames;
+}
+
+const square = miss => (miss <= 50 ? '🟩' : miss <= 150 ? '🟨' : miss <= 300 ? '🟧' : '🟥');
+/** The result as text to paste anywhere, Wordle style: no spoilers, just how close each guess was. */
+export function shareText(game, result, link) {
+  const head = game.daily ? t('Elodle #{n}: {score}/200', { n: game.number, score: result.score }) : t('Elodle extra game: {score}/200', { score: result.score });
+  const line = (mark, side) => `${mark} ${square(Math.abs(result.guess[side] - result.truth[side]))} ${t('{n} off', { n: Math.abs(result.guess[side] - result.truth[side]) })}`;
+  return [`${head} ♟`, line('⬜', 'white'), line('⬛', 'black'), link].join('\n');
 }
 
 function useCountdown() {
@@ -312,6 +320,15 @@ export default function GuessElo({ user, go, notify, clientId }) {
     }
   };
 
+  const share = async () => {
+    const text = shareText(game, result, `${window.location.origin}/elodle`);
+    try { fetch('/api/events', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'elodle_share', clientId }), keepalive: true }).catch(() => {}); } catch { /* counting is optional */ }
+    if (navigator.share) {
+      try { await navigator.share({ text }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(text); notify(t('Copied. Paste it in any chat.')); } catch { notify(t('Could not copy the result.')); }
+  };
+
   const openSubscribe = () => {
     if (!user) { go('signin'); return; }
     if (settings) { setSubscribe(true); return; }
@@ -332,7 +349,7 @@ export default function GuessElo({ user, go, notify, clientId }) {
     return (
       <div className="page gte">
         <Backdrop />
-        <header className="gte-head"><h1>{t('Guess the Elo')}</h1></header>
+        <header className="gte-head"><h1>{t('Elodle')}</h1></header>
         <div className="panel gte-state" role="alert">
           <p>{loadError}</p>
           <button className="btn" onClick={load}><RefreshCw size={16} /> {t('Try again')}</button>
@@ -344,7 +361,7 @@ export default function GuessElo({ user, go, notify, clientId }) {
     return (
       <div className="page gte" aria-busy="true">
         <Backdrop />
-        <header className="gte-head"><h1>{t('Guess the Elo')}</h1></header>
+        <header className="gte-head"><h1>{t('Elodle')}</h1></header>
         <div className="gte-stage"><div className="gte-board-col"><div className="gte-skeleton" /></div><div className="gte-panel-col"><div className="gte-skeleton is-panel" /></div></div>
       </div>
     );
@@ -353,7 +370,7 @@ export default function GuessElo({ user, go, notify, clientId }) {
     return (
       <div className="page gte">
         <Backdrop />
-        <header className="gte-head"><h1>{t('Guess the Elo')}</h1></header>
+        <header className="gte-head"><h1>{t('Elodle')}</h1></header>
         <div className="panel gte-state" role="status">
           <p>{t('Today’s game is being picked. It will be here in a minute.')}</p>
           <button className="btn" onClick={load}><RefreshCw size={16} /> {t('Check again')}</button>
@@ -387,7 +404,8 @@ export default function GuessElo({ user, go, notify, clientId }) {
       <Backdrop />
       <header className="gte-head">
         <div>
-          <h1>{t('Guess the Elo')}</h1>
+          <h1>{t('Elodle')}</h1>
+          <p className="gte-tagline">{isDaily ? t('Guess the Elo of today’s game') : t('Guess the Elo of a real game')}</p>
           <p className="gte-sub">
             <span>{isDaily ? t('Daily game {n}', { n: num(game.number || data.number) }) : t('Extra game')}</span>
             <span className="gte-chip">{clockText(game)}</span>
@@ -467,6 +485,7 @@ export default function GuessElo({ user, go, notify, clientId }) {
 
           {locked && settled && (
             <section className="gte-after">
+              <button className="btn btn-lg btn-block gte-share" onClick={share}><Share2 size={17} aria-hidden="true" /> {t('Share your result')}</button>
               {access?.pro ? (
                 <>
                   <button className="btn btn-primary btn-lg btn-block" onClick={next} disabled={busy || access.extraLeft <= 0}>{busy ? t('Finding a game…') : t('Next game')}</button>

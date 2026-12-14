@@ -89,9 +89,9 @@ export function AnalyticsPanel() {
 
       {data.guess && (
         <section className="panel">
-          <header className="panel-head"><div><h3>Guess the Elo</h3><p className="muted small">Guesses in the last {days} days. Extra games are the ones Pro players take after the daily game. Games waiting is a total now.</p></div></header>
+          <header className="panel-head"><div><h3>Elodle</h3><p className="muted small">Guesses in the last {days} days. Extra games are the ones Pro players take after the daily game. Games waiting is a total now.</p></div></header>
           <dl className="stat-row">
-            {[['Daily guesses', data.guess.daily], ['Extra games', data.guess.extra], ['Players', data.guess.players], ['Pro players', data.guess.proPlayers], ['Average score (of 200)', data.guess.averageScore], ['Games waiting', data.guess.pool]].map(([label, n]) => (
+            {[['Daily guesses', data.guess.daily], ['Extra games', data.guess.extra], ['Players', data.guess.players], ['Pro players', data.guess.proPlayers], ['Average score (of 200)', data.guess.averageScore], ['Results shared', data.guess.shares], ['Games waiting', data.guess.pool]].map(([label, n]) => (
               <div key={label}><dt>{label}</dt><dd>{n}</dd></div>
             ))}
           </dl>

@@ -70,3 +70,49 @@ test('event and organizer pages get their own preview; organizer tools stay out 
   assert.match(xml, /<loc>https:\/\/arena.test\/events<\/loc>/);
   assert.match(xml, /<loc>https:\/\/arena.test\/events\/amman-rapid<\/loc><lastmod>2026-12-01<\/lastmod>/);
 });
+
+test('Elodle has its own page: title, image, structured data and readable text', async () => {
+  const meta = await metaFor('/elodle', '', lookup, origin);
+  assert.equal(meta.title, 'Elodle: the daily Guess the Elo chess game · Arena');
+  assert.equal(meta.image, 'https://arena.test/og/elodle.png');
+  const html = injectMeta('<html lang="en"><head><title>x</title></head><body><div id="root"></div></body></html>', meta);
+  const data = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/s.exec(html)[1]);
+  const types = data['@graph'].map(d => d['@type']);
+  assert.deepEqual(types, ['Organization', 'WebSite', 'WebApplication']);
+  assert.equal(data['@graph'][1].name, 'Arena');
+  assert.ok(data['@graph'][1].alternateName.includes('Chess Arenas'));
+  assert.match(html, /<div id="root"><div class="ssr">.*<h1>Elodle<\/h1>/s);
+  assert.match(html, /<a href="\/bots">Chess bots<\/a>/);
+  assert.match(html, /hreflang="ar" href="https:\/\/arena.test\/elodle\?lang=ar"/);
+});
+
+test('Arabic pages: ?lang=ar gives Arabic text, right-to-left, and their own canonical link', async () => {
+  const meta = await metaFor('/elodle', '?lang=ar', lookup, origin);
+  assert.equal(meta.lang, 'ar');
+  assert.match(meta.title, /^إيلودل/);
+  assert.equal(meta.url, 'https://arena.test/elodle?lang=ar');
+  const html = injectMeta('<html lang="en"><head></head><body><div id="root"></div></body></html>', meta);
+  assert.match(html, /<html lang="ar" dir="rtl"/);
+  assert.match(html, /<a href="\/bots\?lang=ar">/);
+  assert.match(html, /hreflang="en" href="https:\/\/arena.test\/elodle"/);
+});
+
+test('structured data cannot break out of its script tag, and events become schema.org events', async () => {
+  const events = { ...lookup, event: async slug => ({ slug, title: 'Open </script><script>alert(1)</script>', summary: 'Rapid', starts_at: '2026-12-20T06:00:00Z', ends_at: '2026-12-20T14:00:00Z', mode: 'in_person', city: 'Amman', country: 'JO', venue: 'Club', price: '5.00', currency: 'JOD' }) };
+  const meta = await metaFor('/events/x', '', events, origin);
+  const html = injectMeta('<html><head></head><body><div id="root"></div></body></html>', meta);
+  assert.equal((html.match(/<\/script>/g) || []).length, 1);
+  const data = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/s.exec(html)[1])['@graph'];
+  const event = data.find(d => d['@type'] === 'Event');
+  assert.equal(event.eventAttendanceMode, 'https://schema.org/OfflineEventAttendanceMode');
+  assert.equal(event.location.address.addressLocality, 'Amman');
+  assert.deepEqual([event.offers.price, event.offers.priceCurrency], ['5', 'JOD']);
+  assert.equal(data.at(-1)['@type'], 'BreadcrumbList');
+});
+
+test('the sitemap lists English and Arabic addresses with each other as alternates', () => {
+  const xml = sitemapXml([], origin);
+  assert.match(xml, /<loc>https:\/\/arena.test\/elodle<\/loc><xhtml:link rel="alternate" hreflang="en"/);
+  assert.match(xml, /<loc>https:\/\/arena.test\/elodle\?lang=ar<\/loc>/);
+  assert.doesNotMatch(xml, /guess-the-elo/);
+});

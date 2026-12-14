@@ -90,7 +90,7 @@ async function verify(req, res, user, play) {
   if (existing) return answerKnown(existing);
 
   const pass = parsePass(productId);
-  const book = pass ? null : (await pool.query('SELECT id,title,price FROM books WHERE play_product_id=$1', [productId])).rows[0];
+  const book = pass ? null : (await pool.query("SELECT id,title,price FROM books WHERE play_product_id=$1 ORDER BY (language='en') DESC, created_at LIMIT 1", [productId])).rows[0];
   if (!pass && !book) return send(res, 404, { error: 'This product is not sold in the app.' });
 
   let state;

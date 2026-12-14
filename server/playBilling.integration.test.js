@@ -114,6 +114,20 @@ test('Google Play purchases and account deletion', { skip: !DB && 'set TEST_DATA
     assert.equal((await call('PATCH', `/api/books/${encodeURIComponent(second.data.id)}`, { cookie: admin, body: { playProductId: 'pro_d30' } })).status, 400);
   });
 
+  await t.test('language editions share one product: linking, saving and unlinking keep it in step', async () => {
+    const ar = (await call('POST', '/api/books', { cookie: admin, body: { title: 'كورس', price: 7, status: 'draft', language: 'ar' } })).data.id;
+    const book = async id => (await call('GET', '/api/books?includeDrafts=1', { cookie: admin })).data.find(b => b.id === id);
+    await call('PATCH', `/api/books/${encodeURIComponent(ar)}`, { cookie: admin, body: { language: 'ar', playProductId: `course_ar_${stamp}` } });
+    assert.equal((await call('PUT', `/api/books/${encodeURIComponent(ar)}/edition`, { cookie: admin, body: { otherId: bookId } })).status, 200);
+    assert.equal((await book(ar)).playProductId, productId, 'linking adopts the English edition product');
+    assert.equal((await call('PATCH', `/api/books/${encodeURIComponent(ar)}`, { cookie: admin, body: { playProductId: productId, status: 'published' } })).status, 200, 'an edition may use its course product');
+    const { data } = await call('GET', '/api/play/config');
+    assert.deepEqual(data.courses.filter(c => [bookId, ar].includes(c.bookId)).map(c => c.productId), [productId, productId]);
+    assert.equal((await call('PUT', `/api/books/${encodeURIComponent(ar)}/edition`, { cookie: admin, body: { otherId: null } })).status, 200);
+    assert.equal((await book(ar)).playProductId, '', 'an unlinked edition gives the product back');
+    assert.equal((await book(bookId)).playProductId, productId);
+  });
+
   await t.test('signed-out and unknown purchases are refused', async () => {
     assert.equal((await call('POST', '/api/play/verify', { body: { productId, purchaseToken: 'whatever-token-1' } })).status, 401);
     assert.equal((await call('POST', '/api/play/verify', { cookie: buyer.cookie, body: { productId, purchaseToken: `never-bought-123-${stamp}` } })).status, 404);

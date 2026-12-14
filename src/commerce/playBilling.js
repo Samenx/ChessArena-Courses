@@ -68,7 +68,7 @@ export function startPlayBilling(win = globalThis.window) {
       const config = await api('/api/play/config');
       if (!config.enabled) { set({ checked: true, enabled: false }); return state; }
       const courses = new Map((config.courses || []).map(c => [c.bookId, c.productId]));
-      const ids = [...courses.values(), ...(config.passes || []).map(p => p.productId)];
+      const ids = [...new Set([...courses.values(), ...(config.passes || []).map(p => p.productId)])];
       const details = ids.length ? await service.getDetails(ids).catch(() => []) : [];
       // only what Google actually sells (a product missing in the Play Console has no details)
       set({ checked: true, enabled: true, courses, passes: config.passes || [], prices: new Map(details.map(d => [d.itemId, d.price])) });

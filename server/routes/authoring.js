@@ -204,6 +204,8 @@ export async function handleAuthoringRoute(req, res, url) {
         return send(res, 404, { error: 'Course not found.' });
       }
       if (!data.otherId) {
+        // a course on its own gets its own Google Play product: it no longer shares the old one
+        await client.query('UPDATE books SET edition_group=NULL,play_product_id=NULL WHERE id=$1 AND edition_group IS NOT NULL', [self.id]);
         await client.query('UPDATE books SET edition_group=NULL WHERE id=$1', [self.id]);
         if (self.edition_group)
           await client.query(
@@ -239,6 +241,11 @@ export async function handleAuthoringRoute(req, res, url) {
         return send(res, 409, { error: 'This course already has an edition in that language.' });
       }
       await client.query('UPDATE books SET edition_group=$1 WHERE id IN ($2,$3)', [group, self.id, other.id]);
+      // linked editions sell as one Google Play product, the English edition's when both had one
+      await client.query(
+        `UPDATE books SET play_product_id=(SELECT play_product_id FROM books WHERE edition_group=$1 AND play_product_id IS NOT NULL ORDER BY (language='en') DESC, created_at LIMIT 1) WHERE edition_group=$1`,
+        [group],
+      );
       await client.query('COMMIT');
       return send(res, 200, { ok: true, editionGroup: group });
     } catch (error) {
@@ -313,7 +320,8 @@ export async function handleAuthoringRoute(req, res, url) {
     if (data.playProductId !== undefined) {
       if (manager.role !== 'admin') return send(res, 403, { error: 'Only an admin can link a course to Google Play.' });
       try { data.playProductId = normalizePlayProductId(data.playProductId) || null; } catch (error) { return send(res, 400, { error: error.message }); }
-      if (data.playProductId && (await pool.query('SELECT 1 FROM books WHERE play_product_id=$1 AND id<>$2', [data.playProductId, bookMatch[1]])).rowCount)
+      // one product per course: its language editions share it, anything else may not
+      if (data.playProductId && (await pool.query('SELECT 1 FROM books o WHERE o.play_product_id=$1 AND o.id<>$2 AND (o.edition_group IS NULL OR o.edition_group IS DISTINCT FROM (SELECT edition_group FROM books WHERE id=$2))', [data.playProductId, bookMatch[1]])).rowCount)
         return send(res, 409, { error: 'Another course already uses that Google Play product ID.' });
     }
     if (data.title !== undefined && !validBookInput(data)) return send(res, 400, { error: 'Book title is required.' });
@@ -434,12 +442,12 @@ export async function handleAuthoringRoute(req, res, url) {
     if (!result.rowCount) return send(res, 404, { error: 'Book not found.' });
     // Language editions are one course: keep what the learner pays for and sees on the shelf identical.
     if (
-      ['price', 'was', 'level', 'category', 'categories', 'expectedHours', 'coverImage', 'coverType', 'status', 'practice'].some(
+      ['price', 'was', 'level', 'category', 'categories', 'expectedHours', 'coverImage', 'coverType', 'status', 'practice', 'playProductId'].some(
         key => data[key] !== undefined,
       )
     )
       await pool.query(
-        `UPDATE books o SET price=b.price,list_price=b.list_price,level=b.level,category=b.category,categories=b.categories,expected_hours=b.expected_hours,cover_image=b.cover_image,cover_media_type=b.cover_media_type,practice=b.practice,status=CASE WHEN b.status='archived' THEN o.status ELSE b.status END,updated_at=NOW() FROM books b WHERE b.id=$1 AND b.edition_group IS NOT NULL AND o.edition_group=b.edition_group AND o.id<>b.id`,
+        `UPDATE books o SET price=b.price,list_price=b.list_price,level=b.level,category=b.category,categories=b.categories,expected_hours=b.expected_hours,cover_image=b.cover_image,cover_media_type=b.cover_media_type,practice=b.practice,play_product_id=b.play_product_id,status=CASE WHEN b.status='archived' THEN o.status ELSE b.status END,updated_at=NOW() FROM books b WHERE b.id=$1 AND b.edition_group IS NOT NULL AND o.edition_group=b.edition_group AND o.id<>b.id`,
         [bookMatch[1]],
       );
     return send(res, 200, { ok: true });

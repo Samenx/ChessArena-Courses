@@ -4,7 +4,7 @@ import { darkenHex, DEFAULT_BRAND, normalizeBrand } from './brand.js';
 
 test('normalizes and validates brand identity', () => {
   assert.deepEqual(normalizeBrand({ name: '  Arena  ', primary: '#ABCDEF', logoUrl: '/media/mark.png' }), {
-    name: 'Arena', primary: '#abcdef', logoUrl: '/media/mark.png', theme: 'light'
+    name: 'Arena', primary: '#abcdef', logoUrl: '/media/mark.png', theme: 'dark'
   });
   assert.deepEqual(normalizeBrand(DEFAULT_BRAND), { ...DEFAULT_BRAND });
 });

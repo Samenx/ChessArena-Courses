@@ -125,7 +125,7 @@ export default function App() {
   const [returnAfterAuth, setReturnAfterAuth] = useState('home');
   const [pageTitle, setPageTitle] = useState(''); // an event's or organizer's name, for the tab title
 
-  const [dark, setDark] = useState(() => readStore('chessarena-theme') === 'dark');
+  const [dark, setDark] = useState(() => readStore('chessarena-theme') !== 'light');
   const [language, setLanguage] = useState(() => (readStore('chessarena-language') === 'ar' ? 'ar' : 'en'));
   const [prefs, setPrefsState] = useState(() => { try { return JSON.parse(readStore('chessarena-prefs') || '{}'); } catch { return {}; } });
   const [query, setQuery] = useState('');

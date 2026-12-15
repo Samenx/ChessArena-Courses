@@ -766,7 +766,7 @@ export default function SiteSettings({ heroDraft, setHeroDraft, saveHero, heroIm
             <div className="field-row">
               <label className="field"><span className="field-label">Platform name</span><input className="input" maxLength={60} value={brandDraft.name} onChange={e => setBrandDraft({ ...brandDraft, name: e.target.value })} /></label>
               <label className="field"><span className="field-label">Accent colour</span><input className="input color-input" type="color" value={brandDraft.primary} onChange={e => setBrandDraft({ ...brandDraft, primary: e.target.value })} /></label>
-              <label className="field"><span className="field-label">Default theme</span><select className="select" value={brandDraft.theme || 'light'} onChange={e => setBrandDraft({ ...brandDraft, theme: e.target.value })}><option value="light">Light</option><option value="dark">Dark</option></select></label>
+              <label className="field"><span className="field-label">Default theme</span><select className="select" value={brandDraft.theme || 'dark'} onChange={e => setBrandDraft({ ...brandDraft, theme: e.target.value })}><option value="light">Light</option><option value="dark">Dark</option></select></label>
             </div>
             <div className="inline-form"><span className="setup-row-spacer" /><button className="btn btn-primary" onClick={saveBrand}>Save logo and brand</button></div>
           </section>

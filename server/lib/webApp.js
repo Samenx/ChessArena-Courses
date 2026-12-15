@@ -20,7 +20,7 @@ export function webManifest(name = '') {
     display: 'standalone',
     orientation: 'any',
     background_color: '#161512',
-    theme_color: '#f4f1ea',
+    theme_color: '#161512',
     categories: ['education', 'games'],
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

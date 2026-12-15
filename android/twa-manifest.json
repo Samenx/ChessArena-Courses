@@ -20,8 +20,8 @@
     "path": "/home/ahmad/chessarena-upload.keystore",
     "alias": "upload"
   },
-  "appVersion": "1.0.1",
-  "appVersionCode": 2,
+  "appVersion": "1.0.2",
+  "appVersionCode": 3,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://chessarenas.games/manifest.webmanifest",

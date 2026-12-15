@@ -29,6 +29,8 @@ function nodeById(exercise, id) {
   }
   return null;
 }
+/** Puzzles answer at once: the learner's piece lands (the board takes 180 ms), then the reply. A lesson takes its time. */
+const BRISK = 220;
 const hasDrawings = node => Boolean(node?.arrows?.length || node?.circles?.length);
 function squaresOf(fen, san) {
   try { const move = safeGame(fen)?.move(san); return move ? [move.from, move.to] : null; } catch { return null; }
@@ -42,9 +44,10 @@ function squaresOf(fen, san) {
  * Road to Queen plays the same step faster: `quick` leaves out hints, notes and the board's buttons,
  * `locked` stops the board, `reveal` draws the right move after a miss, and `streak` raises the bell.
  * The Puzzles page adds `hints={false}` (the learner called it) and `lookBack`: once solved, each move
- * in the list can be opened on the board again, with its arrows.
+ * in the list can be opened on the board again, with its arrows. Both reply at once (BRISK).
  */
 export default function ExerciseStep({ step, solvedBefore = false, onSolved, onMistake, onHint, renderLayout, quick = false, locked = false, reveal = false, streak = 0, hints = true, lookBack = false }) {
+  const brisk = quick || lookBack;
   const { exercise, error } = useMemo(() => loadExercise(step), [step]);
   const [state, setState] = useState(() => (exercise ? createExerciseState(exercise) : null));
   const [orientation, setOrientation] = useState(exercise?.userColor === 'b' ? 'black' : 'white');
@@ -61,7 +64,7 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
   const [looking, setLooking] = useState(null); // index of the move looked back at
   useEffect(() => {
     if (!leading) return undefined;
-    const id = setTimeout(() => setLeading(false), 700);
+    const id = setTimeout(() => setLeading(false), brisk ? 400 : 700);
     return () => clearTimeout(id);
   }, [leading]);
 
@@ -105,8 +108,8 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
       setAttempt(null);
       const added = result.state.history.slice(state.history.length);
       // a move with arrows of its own stays a little longer before the reply
-      if (added.length > 1) setPending({ fen: added[0].fenAfter, count: state.history.length + 1, squares: [from, to], wait: !quick && hasDrawings(nodeById(exercise, added[0].nodeId)) ? 1700 : 550 });
-      if (result.state.complete && !state.complete) { playCorrectSound({ delay: added.length > 1 ? 0.7 : 0.12, streak }); onSolved?.(step.id, result.state.totalMistakes === 0); }
+      if (added.length > 1) setPending({ fen: added[0].fenAfter, count: state.history.length + 1, squares: [from, to], wait: brisk ? BRISK : hasDrawings(nodeById(exercise, added[0].nodeId)) ? 1700 : 550 });
+      if (result.state.complete && !state.complete) { playCorrectSound({ delay: added.length > 1 ? (brisk ? 0.36 : 0.7) : 0.12, streak }); onSolved?.(step.id, result.state.totalMistakes === 0); }
       return true;
     }
     const siblings = state.nodeId === 'root' ? exercise.root.children : nodeById(exercise, state.nodeId)?.children || [];
@@ -127,6 +130,7 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
   // Drawings belong to a moment: the start, the move just played, a wrong move, or the solved position.
   const lastNode = last ? nodeById(exercise, last.nodeId) : null;
   const drawings = looked ? [lastNode]
+    : pending && brisk ? [] // no arrows that flash by; they can be looked back at
     : attempt && !state.complete ? [attempt.drawn]
       : state.complete && !pending ? [lastNode, { arrows: step.solutionArrows, circles: step.solutionCircles }]
         : last ? [lastNode] : leading ? [] : [step];

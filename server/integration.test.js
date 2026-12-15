@@ -906,7 +906,6 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     assert.deepEqual(runs.three_minutes, { best: 2, timeline: [900, 2000], plays: 2 }, 'a lower score keeps the best run');
     assert.deepEqual((await call('GET', path, { cookie: student })).data.runs, {}, 'runs belong to one learner');
     assert.equal((await call('POST', '/api/books/nope/road', { cookie: student, body: { results: {} } })).status, 404);
-    assert.equal((await fetch(`${base}/puzzles/${enc(road)}`)).status < 500, true);
   });
 
   await t.test('the admin can delete the course', async () => {

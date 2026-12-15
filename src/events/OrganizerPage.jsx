@@ -19,7 +19,7 @@ export default function OrganizerPage({ handle, go, openEvent, setTitle }) {
   useEffect(() => {
     api(`/api/organizers/${enc(handle)}`).then(o => { setOrg(o); setTitle?.(o.name); if (!o.upcoming.length) setTab('past'); }).catch(e => setError(e.status === 404 ? 'missing' : e.message));
   }, [handle]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (error === 'missing') return <div className="page"><EmptyState glyph={<Sticker name="empty" size={96} play="loop" />} title={t('Organizer not found')} action={<button className="btn btn-primary" onClick={() => go('events')}>{t('See all events')}</button>} /></div>;
+  if (error === 'missing') return <div className="page"><EmptyState page glyph={<Sticker name="empty" size={96} play="loop" />} title={t('Organizer not found')} action={<button className="btn btn-primary" onClick={() => go('events')}>{t('See all events')}</button>} /></div>;
   if (error) return <div className="page"><p className="field-error">{error}</p></div>;
   if (!org) return <div className="page loading" aria-busy="true"><span className="spinner" /></div>;
   const since = new Date(org.createdAt).getFullYear();

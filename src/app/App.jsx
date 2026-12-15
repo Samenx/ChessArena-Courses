@@ -37,8 +37,10 @@ const SIGNED_IN_EVENT_VIEWS = ['eventNew', 'myEvents', 'eventEdit', 'eventManage
 import { BadgeCard } from '../ui/Badge.jsx';
 import { celebrate } from '../ui/celebrate.js';
 import { Dialog, EmptyState } from '../ui/common.jsx';
+import ErrorBoundary from '../ui/ErrorBoundary.jsx';
 import { editionFor, localizeBooks } from '../courses/editions.js';
 import { DEFAULT_CURRENCY, formatMoney, setCurrency } from '../commerce/money.js';
+import { payByCard, startCardPayments } from '../commerce/cardPayments.js';
 import { buyWithPlay, coursePlayOffer, openedFromApp, playPriceLabel, restorePlayPurchases, startPlayBilling, usePlay } from '../commerce/playBilling.js';
 import { pageKeyFor, pageSections } from '../branding/pages.js';
 import HomeSections from '../store/HomeSections.jsx';
@@ -110,7 +112,7 @@ export default function App() {
   setCurrency(currency); // prices below render in the site currency
   const [googleAuth, setGoogleAuth] = useState(false);
   const [mailOn, setMailOn] = useState(false);
-  const [payments, setPayments] = useState({ whatsapp: '' });
+  const [payments, setPayments] = useState({ whatsapp: '' }); // the store's number, when paying by CliQ is on
   const [adminUsers, setAdminUsers] = useState([]);
   const [badges, setBadges] = useState([]);
   const [dueCount, setDueCount] = useState(0);
@@ -420,7 +422,7 @@ export default function App() {
   };
 
   // ---- Google Play (only inside the Android app) ----
-  useEffect(() => { startPlayBilling(); }, []);
+  useEffect(() => { startPlayBilling(); startCardPayments(); }, []);
   // the Android app opened: counted once per visit
   useEffect(() => {
     if (!play.inApp) return;
@@ -435,7 +437,7 @@ export default function App() {
 
   // ---- commerce ----
   /**
-   * Buying a paid course. On the website it goes into the cart (paid on WhatsApp); in the Android app
+   * Buying a paid course. On the website it goes into the cart (paid by card or CliQ); in the Android app
    * Google Play's rules apply, so it is bought on the spot through Google Play.
    */
   const buyCourse = async b => {
@@ -498,13 +500,28 @@ export default function App() {
     } catch (e) { notify(e.message); return false; }
   };
 
-  // Paid checkout: the server saves a pending order and returns a WhatsApp link holding it. The
-  // tab is opened before the request so the browser does not block it as a pop-up.
-  const checkout = async promoCode => {
+  // Card checkout: Paddle's window opens over the cart, and the courses unlock once Paddle has told the server.
+  const cardCheckout = async promoCode => {
+    track('checkout_start');
+    try {
+      const paid = await payByCard({ kind: 'course', promoCode: promoCode || undefined }, { email: user?.email, language });
+      if (!paid) return;
+      await refreshBooks();
+      api(`/api/cart?clientId=${enc(clientId)}`).then(setCart).catch(() => {});
+      api('/api/orders').then(setOrders).catch(() => {});
+      if (paid.granted) celebrate();
+      notify(paid.granted ? t('The courses are in your library.') : t('Your payment went through. It unlocks here as soon as it is confirmed.'));
+      navigate('library');
+    } catch (e) { notify(e.message); }
+  };
+
+  // Paying by CliQ: the server saves a waiting order and returns a WhatsApp link holding it. The tab is
+  // opened before the request so the browser does not block it as a pop-up.
+  const cliqCheckout = async promoCode => {
     track('checkout_start');
     const win = window.open('', '_blank');
     try {
-      const data = await api('/api/orders', { method: 'POST', body: { clientId, promoCode: promoCode || undefined, language } });
+      const data = await api('/api/orders', { method: 'POST', body: { clientId, whatsapp: true, promoCode: promoCode || undefined, language } });
       setCart([]);
       api('/api/orders').then(setOrders).catch(() => {});
       if (win && data.whatsappUrl) { win.opener = null; win.location.href = data.whatsappUrl; } else win?.close();
@@ -596,7 +613,7 @@ export default function App() {
   };
   let page;
   if (loadState === 'loading') page = <PageSkeleton view={view} />;
-  else if (loadState === 'error') page = <div className="page"><EmptyState glyph={<KingGlyph />} title={t('The server could not be reached')} action={<button className="btn" onClick={() => window.location.reload()}>{t('Try again')}</button>}>{t('Check your internet connection, then reload the page.')}</EmptyState></div>;
+  else if (loadState === 'error') page = <div className="page"><EmptyState page glyph={<KingGlyph />} title={t('The server could not be reached')} action={<button className="btn" onClick={() => window.location.reload()}>{t('Try again')}</button>}>{t('Check your internet connection, then reload the page.')}</EmptyState></div>;
   else if (view === 'home') page = <Home {...homeProps} />;
   else if (view === 'store') page = <Catalog books={shelfBooks} query={query} setQuery={setQuery} category={category} setCategory={setCategory} level={level} setLevel={setLevel} progressFor={progressFor} openBook={openBook} go={go} />;
   else if (view === 'start') page = <GetStarted books={shelfBooks} prefs={prefs} setPrefs={setPrefs} user={user} go={go} openBook={openBook} tryLesson={(b, index) => startBook(b, index, true)} track={track} />;
@@ -606,7 +623,7 @@ export default function App() {
         book={book} books={books} progress={progressFor(book.id)} inCart={cart.includes(book.id)} go={go} startBook={startBook} addToLibrary={addToLibrary}
         playBuy={play.inApp ? { offer: coursePlayOffer(book.id, play), checked: play.checked, buy: () => buyCourse(book) } : null}
         openStudio={() => { setStudioBook(book.id); go('editor'); }} openBook={openBook}
-        notes={notes[book.id] || []} openLessonAt={(index, step) => openLessonAt(index, step)} badge={badgeFor(book.id)} brand={brand} notify={notify} checkoutOn={Boolean(payments.whatsapp)} onReviewsChange={() => refreshBooks().catch(() => {})}
+        notes={notes[book.id] || []} openLessonAt={(index, step) => openLessonAt(index, step)} badge={badgeFor(book.id)} brand={brand} notify={notify} cliqOn={Boolean(payments.whatsapp)} onReviewsChange={() => refreshBooks().catch(() => {})}
         practice={<PracticeButton book={book} clientId={clientId} onOpen={() => openPractice(book)} {...unlockFor(book)} />}
         road={<RoadBanner key={`${book.id}-${user?.id || ''}`} book={book} user={user} onOpen={() => openRoad(book)} />}
       />
@@ -649,7 +666,7 @@ export default function App() {
       />
     );
   } else if (view === 'library' && user) page = <Library owned={owned} progressFor={progressFor} orders={orders} startBook={startBook} go={go} openBook={openBook} badges={badges} brand={brand} payments={payments} user={user} inApp={play.inApp} />;
-  else if (view === 'cart') page = <Cart items={cartBooks} removeItem={removeCart} go={go} openBook={openBook} clientId={clientId} user={user} onPromoCheckout={promoCheckout} payments={payments} onCheckout={checkout} inApp={play.inApp} />;
+  else if (view === 'cart') page = <Cart items={cartBooks} removeItem={removeCart} go={go} openBook={openBook} clientId={clientId} user={user} onPromoCheckout={promoCheckout} onCardCheckout={cardCheckout} payments={payments} onCliqCheckout={cliqCheckout} inApp={play.inApp} />;
   else if (view === 'account' && user) page = <Account user={user} go={go} signOut={signOut} notify={notify} badges={badges} onUser={setUser} mailOn={mailOn} language={language} />;
   else if (view === 'signin' || view === 'signup') page = <Auth mode={view} form={authForm} setForm={setAuthForm} error={authError} busy={authBusy} onSubmit={submitAuth} go={go} googleAuth={googleAuth} />;
   else if (view === 'recover') page = <RecoverPage go={go} support={support} language={language} />;
@@ -701,7 +718,7 @@ export default function App() {
       />
     );
   } else if (view === 'notfound') {
-    page = <div className="page"><EmptyState glyph="♞" title={t('Page not found')} action={<><button className="btn btn-primary" onClick={() => go('store')}>{t('Browse courses')}</button> <button className="btn btn-quiet" onClick={() => go('home')}>{t('Go to the home page')}</button></>}>{t('This address does not match any page. The course may have been moved or unpublished.')}</EmptyState></div>;
+    page = <div className="page"><EmptyState page glyph="♞" title={t('Page not found')} action={<><button className="btn btn-primary" onClick={() => go('store')}>{t('Browse courses')}</button> <button className="btn btn-quiet" onClick={() => go('home')}>{t('Go to the home page')}</button></>}>{t('This address does not match any page. The course may have been moved or unpublished.')}</EmptyState></div>;
   } else if (['library', 'review', 'account', 'editor', 'product', 'learn'].includes(view)) {
     page = <div className="page loading" aria-busy="true"><span className="spinner" /></div>;
   } else page = <Home {...homeProps} />;
@@ -729,7 +746,9 @@ export default function App() {
       {!online && <div className="offline-banner" role="status">{t('You are offline. Your progress and edits will be saved when the connection returns.')}</div>}
       <main id="main" key={language}>
         {view === 'home' && user && <Suspense fallback={null}><DailyReminderOffer inApp={play.inApp} notify={notify} /></Suspense>}
-        <Suspense fallback={<div className="page loading" aria-busy="true"><span className="spinner" /></div>}>{page}</Suspense>
+        <ErrorBoundary resetKey={`${view} ${activeId} ${lessonNo}`}>
+          <Suspense fallback={<div className="page loading" aria-busy="true"><span className="spinner" /></div>}>{page}</Suspense>
+        </ErrorBoundary>
       </main>
       {!immersive && (
         <SiteFooter footer={footer} brand={brand} user={user} go={go} support={support} hasImage={Boolean(shownAppearance.footer.backgroundImage)} onReport={() => setReport({ bookId: null, context: view })} />

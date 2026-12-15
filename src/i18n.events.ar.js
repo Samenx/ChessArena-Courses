@@ -86,7 +86,6 @@ export const AR_EVENTS = {
   'Sign-up link': 'رابط التسجيل', 'Where people sign up: a Lichess tournament, a form, your website.': 'حيث يسجّل الناس: بطولة على Lichess، أو نموذج، أو موقعك.',
   'Who can play': 'من يحق له اللعب', 'For example: under 1600, juniors under 18, women only.': 'مثال: تحت 1600، الناشئون تحت 18، للسيدات فقط.',
   'Entry fee and prizes': 'رسوم المشاركة والجوائز', 'Entry fee': 'رسوم المشاركة', 'Paid': 'مدفوع', 'Amount': 'المبلغ', 'Currency': 'العملة', 'How players pay': 'طريقة الدفع',
-  'Chess Arena does not take the payment. Explain how: at the door, CliQ, bank transfer, or a payment link.': 'لا تستلم Chess Arena المبلغ. اشرح الطريقة: عند الباب، أو كليك (CliQ)، أو تحويل بنكي، أو رابط دفع.',
   'No prizes yet. First, second and third show as a podium.': 'لا جوائز بعد. يظهر الأول والثاني والثالث على منصة التتويج.', 'Add a prize': 'أضف جائزة',
   'Place': 'المركز', '1st place': 'المركز الأول', '2nd place': 'المركز الثاني', '3rd place': 'المركز الثالث', 'Best junior': 'أفضل ناشئ',
   'Prize': 'الجائزة', 'For example: 100 JD and a trophy': 'مثال: 100 دينار وكأس', 'Note about prizes': 'ملاحظة عن الجوائز', 'For example: prizes are not shared': 'مثال: الجوائز لا تُقسَّم',

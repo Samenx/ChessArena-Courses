@@ -1,7 +1,7 @@
 import { pool } from '../../db/pool.js';
 import { canIncludeCourseDrafts } from '../../src/courses/authorization.js';
 import { awardBadgeIfEarned, track } from '../features.js';
-import { send, body, NOT_HANDLED } from '../lib/http.js';
+import { send, sendFresh, body, NOT_HANDLED } from '../lib/http.js';
 import { currentUser, requireUser } from '../lib/auth.js';
 import { userCartKey } from '../lib/cart.js';
 import { booksList, premiumSql } from '../lib/catalog.js';
@@ -11,9 +11,8 @@ import { recordActivity } from '../lib/activity.js';
 export async function handleLearningRoute(req, res, url) {
   if (req.method === 'GET' && url.pathname === '/api/books') {
     const user = await currentUser(req);
-    return send(
+    return sendFresh(
       res,
-      200,
       await booksList(
         url.searchParams.get('includeDrafts') === '1' && canIncludeCourseDrafts(user),
         url.searchParams.get('clientId') || '',

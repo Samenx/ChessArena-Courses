@@ -14,6 +14,8 @@ export function setSoundEnabled(on) {
 
 function audio() {
   if (!soundEnabled() || typeof window === 'undefined') return null;
+  // Browsers keep sound off until the first tap or key; asking earlier only fails and logs a warning.
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return null;
   const Ctor = window.AudioContext || window.webkitAudioContext;
   if (!Ctor) return null;
   if (!ctx) ctx = new Ctor();

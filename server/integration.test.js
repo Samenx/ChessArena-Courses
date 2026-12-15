@@ -11,6 +11,8 @@ import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+import { createOrder } from './lib/orders.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DB = process.env.TEST_DATABASE_URL;
@@ -29,6 +31,19 @@ async function call(method, url, { cookie = '', body } = {}) {
   const setCookie = response.headers.get('set-cookie') || '';
   const data = await response.json().catch(() => null);
   return { status: response.status, data, cookie: setCookie.split(';')[0] };
+}
+
+/** Rows the API no longer makes: orders and requests from before card payments, which admins can still settle. */
+async function inDatabase(work) {
+  const client = new pg.Client({ connectionString: DB });
+  await client.connect();
+  try { return await work(client); } finally { await client.end(); }
+}
+async function olderRequest(cookie, { tier = 'pro', planId, days, amount, promoId = null }) {
+  const { user } = (await call('GET', '/api/auth/me', { cookie })).data;
+  return inDatabase(async client => (await client.query(
+    "INSERT INTO bot_subscriptions(user_id,amount,currency,days,plan,tier,promo_id) VALUES($1,$2,'JOD',$3,$4,$5,$6) RETURNING id",
+    [user.id, amount, days, planId, tier, promoId])).rows[0].id);
 }
 
 test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to a throwaway database' }, async t => {
@@ -209,7 +224,7 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     assert.notEqual(owned, true);
   });
 
-  await t.test('CliQ checkout on WhatsApp: pending until an admin approves', async () => {
+  await t.test('only a payment or a code that covers everything unlocks; older orders still need an admin', async () => {
     const clientId = `client-${Date.now()}`;
     const course = async title => {
       const made = await call('POST', '/api/books', { cookie: admin, body: { title, price: 10, status: 'draft' } });
@@ -219,90 +234,101 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
       return made.data.id;
     };
     const owns = async bookId => (await call('GET', '/api/books', { cookie: student })).data.find(item => item.id === bookId).owned === true;
-    const addToCart = async bookId => assert.equal((await call('POST', '/api/cart', { cookie: student, body: { clientId, bookId } })).status, 200);
     const [first, second, third] = [await course('Pay A'), await course('Pay B'), await course('Pay C')];
 
-    // no WhatsApp number: paid checkout stays off
-    await call('PUT', '/api/admin/payments/settings', { cookie: admin, body: { whatsapp: '' } });
-    await addToCart(first);
-    assert.equal((await call('POST', '/api/orders', { cookie: student, body: { clientId } })).status, 503);
-    assert.equal(await owns(first), false);
-
-    // only admins manage payments
-    assert.equal((await call('PUT', '/api/admin/payments/settings', { cookie: student, body: { whatsapp: '+962791234567' } })).status, 403);
-    assert.equal((await call('GET', '/api/admin/payments', { cookie: student })).status, 403);
-    assert.equal((await call('PUT', '/api/admin/payments/settings', { cookie: admin, body: { whatsapp: '123' } })).status, 400);
-    assert.equal((await call('PUT', '/api/admin/payments/settings', { cookie: admin, body: { whatsapp: '+962 79 123 4567' } })).data.whatsapp, '962791234567');
-    assert.equal((await call('GET', '/api/settings')).data.payments.whatsapp, '962791234567');
-
-    // checkout creates a pending order with a WhatsApp link, and grants nothing yet
-    const placed = await call('POST', '/api/orders', { cookie: student, body: { clientId, language: 'ar' } });
-    assert.equal(placed.status, 201);
-    assert.equal(placed.data.pending, true);
-    assert.match(placed.data.reference, /^CA-[A-Z0-9]{5}$/);
-    assert.equal(placed.data.total, 10);
-    assert.ok(placed.data.whatsappUrl.startsWith('https://wa.me/962791234567?text='));
-    assert.ok(decodeURIComponent(placed.data.whatsappUrl).includes(placed.data.reference));
-    assert.equal(await owns(first), false);
-    assert.deepEqual((await call('GET', `/api/cart?clientId=${clientId}`, { cookie: student })).data, []);
-    const mine = (await call('GET', '/api/orders', { cookie: student })).data.find(o => o.reference === placed.data.reference);
-    assert.equal(mine.status, 'pending_payment');
-
-    // the admin finds it by reference, approves once, and the course unlocks
-    const listed = await call('GET', `/api/admin/payments?q=${placed.data.reference}`, { cookie: admin });
-    assert.equal(listed.data.length, 1);
-    const orderId = listed.data[0].id;
-    assert.equal((await call('POST', `/api/admin/payments/${orderId}/approve`, { cookie: student })).status, 403);
-    assert.equal((await call('POST', `/api/admin/payments/${orderId}/approve`, { cookie: admin })).status, 200);
-    assert.equal((await call('POST', `/api/admin/payments/${orderId}/approve`, { cookie: admin })).status, 409);
-    assert.equal((await call('POST', `/api/admin/payments/${orderId}/reject`, { cookie: admin })).status, 409);
-    assert.equal(await owns(first), true);
-
-    // a rejected order grants nothing
-    await addToCart(second);
-    const rejected = await call('POST', '/api/orders', { cookie: student, body: { clientId } });
-    const rejectedId = (await call('GET', `/api/admin/payments?q=${rejected.data.reference}`, { cookie: admin })).data[0].id;
-    assert.equal((await call('POST', `/api/admin/payments/${rejectedId}/reject`, { cookie: admin })).status, 200);
-    assert.equal(await owns(second), false);
-    assert.equal((await call('GET', `/api/admin/payments?status=cancelled&q=${rejected.data.reference}`, { cookie: admin })).data.length, 1);
-
-    // a promo lowers the total, and is only counted as used once the order is approved
-    const code = `HALF${Date.now() % 100000}`;
-    assert.equal((await call('POST', '/api/admin/promos', { cookie: admin, body: { code, type: 'percent', value: 50 } })).status, 201);
-    await addToCart(third);
-    const discounted = await call('POST', '/api/orders', { cookie: student, body: { clientId, promoCode: code } });
-    assert.equal(discounted.data.total, 5);
-    const usedCount = async () => (await call('GET', '/api/admin/promos', { cookie: admin })).data.find(p => p.code === code).usedCount;
-    assert.equal(await usedCount(), 0);
-    const discountedId = (await call('GET', `/api/admin/payments?q=${discounted.data.reference}`, { cookie: admin })).data[0].id;
-    await call('POST', `/api/admin/payments/${discountedId}/approve`, { cookie: admin });
-    assert.equal(await usedCount(), 1);
+    // a cart with something to pay is not settled here, with or without a code
+    assert.equal((await call('POST', '/api/cart', { cookie: student, body: { clientId, bookId: third } })).status, 200);
+    const half = `HALF${Date.now() % 100000}`, all = `ALL${Date.now() % 100000}`;
+    for (const [code, value] of [[half, 50], [all, 100]]) assert.equal((await call('POST', '/api/admin/promos', { cookie: admin, body: { code, type: 'percent', value } })).status, 201);
+    assert.equal((await call('POST', '/api/orders', { cookie: student, body: { clientId } })).status, 409);
+    assert.equal((await call('POST', '/api/orders', { cookie: student, body: { clientId, promoCode: half } })).status, 409);
+    assert.equal(await owns(third), false);
+    assert.equal((await call('GET', `/api/cart?clientId=${clientId}`, { cookie: student })).data.length, 1, 'the cart is kept');
+    const free = await call('POST', '/api/orders', { cookie: student, body: { clientId, promoCode: all } });
+    assert.equal(free.status, 201);
+    assert.deepEqual(free.data.bookIds, [third]);
     assert.equal(await owns(third), true);
+    assert.equal((await call('GET', '/api/admin/promos', { cookie: admin })).data.find(p => p.code === all).usedCount, 1);
 
-    // bot plans: the admin sets them, a person picks one and pays on WhatsApp, the admin confirms
+    // orders placed before card payments: approved once, or rejected
+    const me = (await call('GET', '/api/auth/me', { cookie: student })).data.user;
+    const older = async bookId => inDatabase(client => createOrder(client, { user: me, clientKey: `user:${me.id}`, items: [{ id: bookId, title: 'Older', price: 10 }], price: { subtotal: 10, discount: 0, total: 10 }, currency: { code: 'JOD' } }));
+    const placed = await older(first);
+    assert.match(placed.reference, /^CA-[A-HJKMNP-Z2-9]{5}$/);
+    assert.equal((await call('GET', '/api/admin/payments', { cookie: student })).status, 403);
+    const listed = await call('GET', `/api/admin/payments?q=${placed.reference}`, { cookie: admin });
+    assert.equal(listed.data.length, 1);
+    assert.equal(await owns(first), false);
+    assert.equal((await call('POST', `/api/admin/payments/${placed.id}/approve`, { cookie: student })).status, 403);
+    assert.equal((await call('POST', `/api/admin/payments/${placed.id}/approve`, { cookie: admin })).status, 200);
+    assert.equal((await call('POST', `/api/admin/payments/${placed.id}/approve`, { cookie: admin })).status, 409);
+    assert.equal((await call('POST', `/api/admin/payments/${placed.id}/reject`, { cookie: admin })).status, 409);
+    assert.equal(await owns(first), true);
+    const rejected = await older(second);
+    assert.equal((await call('POST', `/api/admin/payments/${rejected.id}/reject`, { cookie: admin })).status, 200);
+    assert.equal(await owns(second), false);
+    assert.equal((await call('GET', `/api/admin/payments?status=cancelled&q=${rejected.reference}`, { cookie: admin })).data.length, 1);
+
+    // bot plans: the admin sets them, and confirms a request made before card payments
     const plansSaved = await call('PUT', '/api/admin/bot-settings', { cookie: admin, body: { enabled: true, plans: [{ days: 30, price: 5 }, { days: 90, price: 12, featured: true }, { days: 365, price: 40 }] } });
     assert.equal(plansSaved.status, 200);
     assert.deepEqual(plansSaved.data.plans.map(p => p.id), ['d30', 'd90', 'd365']);
     assert.equal((await call('PUT', '/api/admin/bot-settings', { cookie: admin, body: { plans: [] } })).status, 400);
     const publicPlans = (await call('GET', '/api/bot-settings')).data;
     assert.equal(publicPlans.plans.length, 3);
-    assert.equal(publicPlans.whatsapp, '962791234567');
-    assert.equal((await call('POST', '/api/bot-subscription', { cookie: student, body: { whatsapp: true, planId: 'd7' } })).status, 400);
-    const sub = await call('POST', '/api/bot-subscription', { cookie: student, body: { whatsapp: true, planId: 'd90', language: 'en' } });
-    assert.equal(sub.status, 201);
-    assert.match(sub.data.pending.reference, /^CA-/);
-    assert.equal(sub.data.pending.amount, 12);
-    assert.equal(sub.data.pending.days, 90);
-    assert.ok(sub.data.whatsappUrl.startsWith('https://wa.me/962791234567'));
-    assert.ok(decodeURIComponent(sub.data.whatsappUrl).includes('Bot subscription · Pro · 3 months (90 days)'));
-    const me = (await call('GET', '/api/bots/me', { cookie: student })).data;
-    assert.equal(me.pending.reference, sub.data.pending.reference);
-    assert.equal(me.pending.plan, 'd90');
-    assert.equal((await call('PATCH', `/api/admin/bot-subscriptions/${sub.data.pending.id}`, { cookie: admin, body: { action: 'confirm' } })).status, 200);
+    assert.equal((await call('POST', '/api/bot-subscription', { cookie: student, body: { planId: 'd7' } })).status, 400);
+    assert.equal((await call('POST', '/api/bot-subscription', { cookie: student, body: { planId: 'd90' } })).status, 409, 'paid by card');
+    const request = await olderRequest(student, { planId: 'd90', days: 90, amount: 12 });
+    assert.equal((await call('PATCH', `/api/admin/bot-subscriptions/${request}`, { cookie: admin, body: { action: 'confirm' } })).status, 200);
     const active = (await call('GET', '/api/bots/me', { cookie: student })).data.subscription;
     const days = Math.round((new Date(active.endsAt) - new Date(active.startsAt)) / 86400000);
     assert.equal(days, 90);
-    await call('PUT', '/api/admin/payments/settings', { cookie: admin, body: { whatsapp: '' } });
+  });
+
+  await t.test('CliQ on WhatsApp: only with a store number, and nothing unlocks until an admin approves', async () => {
+    const clientId = `cliq-${Date.now()}`;
+    const made = await call('POST', '/api/books', { cookie: admin, body: { title: 'Pay CliQ', price: 10, status: 'draft' } });
+    const id = encodeURIComponent(made.data.id);
+    await call('POST', `/api/books/${id}/lessons`, { cookie: admin, body: { title: 'Lesson', body: 'Paid', pgn: '1. e4 e5', content: [{ type: 'text', text: 'Paid' }] } });
+    await call('PATCH', `/api/books/${id}`, { cookie: admin, body: { status: 'published' } });
+    const owns = async () => (await call('GET', '/api/books', { cookie: student })).data.find(item => item.id === made.data.id).owned === true;
+    const order = body => call('POST', '/api/orders', { cookie: student, body: { clientId, ...body } });
+    assert.equal((await call('POST', '/api/cart', { cookie: student, body: { clientId, bookId: made.data.id } })).status, 200);
+
+    const setNumber = (cookie, whatsapp) => call('PUT', '/api/admin/payments/settings', { cookie, body: { whatsapp } });
+    await setNumber(admin, '');
+    assert.equal((await order({ whatsapp: true })).status, 409, 'no number, no CliQ');
+    assert.equal((await setNumber(student, '+962791234567')).status, 403);
+    assert.equal((await setNumber(admin, '123')).status, 400);
+    assert.equal((await setNumber(admin, '+962 79 123 4567')).data.whatsapp, '962791234567');
+    assert.equal((await call('GET', '/api/settings')).data.payments.whatsapp, '962791234567');
+    assert.equal((await order({})).status, 409, 'CliQ only when the buyer chose it');
+
+    const placed = await order({ whatsapp: true });
+    assert.equal(placed.status, 201);
+    assert.equal(placed.data.pending, true);
+    assert.equal(placed.data.total, 10);
+    assert.ok(placed.data.whatsappUrl.startsWith('https://wa.me/962791234567?text='));
+    assert.ok(decodeURIComponent(placed.data.whatsappUrl).includes(placed.data.reference));
+    assert.equal(await owns(), false);
+    const [waiting] = (await call('GET', `/api/admin/payments?q=${placed.data.reference}`, { cookie: admin })).data;
+    assert.equal((await call('POST', `/api/admin/payments/${waiting.id}/approve`, { cookie: admin })).status, 200);
+    assert.equal(await owns(), true);
+
+    const buyer = (await call('POST', '/api/auth/signup', { body: { name: 'Cliq', email: `${clientId}@example.test`, password: 'cliq-password' } })).cookie;
+    const ask = body => call('POST', '/api/bot-subscription', { cookie: buyer, body: { planId: 'd90', ...body } });
+    assert.equal((await ask({})).status, 409);
+    const sub = await ask({ whatsapp: true });
+    assert.equal(sub.status, 201);
+    assert.match(sub.data.pending.reference, /^CA-/);
+    assert.equal(sub.data.pending.amount, 12);
+    assert.ok(decodeURIComponent(sub.data.whatsappUrl).includes('Bot subscription · Pro · 3 months (90 days)'));
+    assert.equal((await ask({ whatsapp: true })).status, 409, 'one waiting request at a time');
+    const state = async () => (await call('GET', '/api/bots/me', { cookie: buyer })).data;
+    assert.equal((await state()).subscription, null);
+    assert.equal((await call('PATCH', `/api/admin/bot-subscriptions/${sub.data.pending.id}`, { cookie: admin, body: { action: 'confirm' } })).status, 200);
+    assert.equal((await state()).subscription.tier, 'pro');
+    await setNumber(admin, '');
   });
 
   await t.test('promo codes on bot subscriptions: scoped, discounted, counted once confirmed; 100% starts at once', async () => {
@@ -332,15 +358,12 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     assert.equal(wrongTier.status, 409);
     assert.match(wrongTier.data.error, /only works for Premium/);
 
-    // half price, waiting for the admin; the code is spent only when confirmed
+    // half price still has to be paid; the code is spent only when the subscription starts
     const premiumPrice = (await call('GET', '/api/bot-settings')).data.premiumPlans.find(p => p.id === 'd30').price;
-    const req = await call('POST', '/api/bot-subscription', { cookie: buyer, body: { tier: 'premium', planId: 'd30', promoCode: premiumCode.code, reference: 'promo test' } });
-    assert.equal(req.status, 201);
-    assert.equal(req.data.pending.amount, Math.round(premiumPrice * 50) / 100);
-    assert.equal(req.data.pending.discount, Math.round((premiumPrice - req.data.pending.amount) * 100) / 100);
-    const queued = (await call('GET', '/api/admin/bot-subscriptions', { cookie: admin })).data.find(s => s.id === req.data.pending.id);
+    assert.equal((await call('POST', '/api/bot-subscription', { cookie: buyer, body: { tier: 'premium', planId: 'd30', promoCode: premiumCode.code } })).status, 409);
+    const request = await olderRequest(buyer, { tier: 'premium', planId: 'd30', days: 30, amount: premiumPrice / 2, promoId: premiumCode.id });
+    const queued = (await call('GET', '/api/admin/bot-subscriptions', { cookie: admin })).data.find(s => s.id === request);
     assert.equal(queued.promoCode, premiumCode.code);
-    assert.equal(queued.listPrice, premiumPrice);
     assert.equal(await usedCount(premiumCode.code), 0);
     // a paid course in the cart before Premium starts
     const paid = await call('POST', '/api/books', { cookie: admin, body: { title: 'Premium cart course', price: 12, status: 'draft' } });
@@ -349,7 +372,7 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     await call('PATCH', `/api/books/${paidId}`, { cookie: admin, body: { status: 'published' } });
     const cartId = `client-premium-${stamp}`;
     assert.equal((await call('POST', '/api/cart', { cookie: buyer, body: { clientId: cartId, bookId: paid.data.id } })).status, 200);
-    assert.equal((await call('PATCH', `/api/admin/bot-subscriptions/${req.data.pending.id}`, { cookie: admin, body: { action: 'confirm' } })).status, 200);
+    assert.equal((await call('PATCH', `/api/admin/bot-subscriptions/${request}`, { cookie: admin, body: { action: 'confirm' } })).status, 200);
     assert.equal(await usedCount(premiumCode.code), 1);
     // Premium includes the course: it leaves the cart, and adding it again says why
     assert.deepEqual((await call('GET', `/api/cart?clientId=${cartId}`, { cookie: buyer })).data, []);
@@ -576,10 +599,8 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
       assert.equal(restored.data.active.tier, 'deep');
 
       // Premium bought during Pro: starts now and keeps the Pro days left
-      const premiumReq = await call('POST', '/api/bot-subscription', { cookie: free, body: { tier: 'premium', planId: 'd30', reference: 'x' } });
-      assert.equal(premiumReq.status, 201, JSON.stringify(premiumReq.data));
-      assert.equal(premiumReq.data.pending.tier, 'premium');
-      assert.equal((await call('PATCH', `/api/admin/bot-subscriptions/${premiumReq.data.pending.id}`, { cookie: admin, body: { action: 'confirm' } })).status, 200);
+      const premiumReq = await olderRequest(free, { tier: 'premium', planId: 'd30', days: 30, amount: 10 });
+      assert.equal((await call('PATCH', `/api/admin/bot-subscriptions/${premiumReq}`, { cookie: admin, body: { action: 'confirm' } })).status, 200);
       const sub = (await call('GET', '/api/bots/me', { cookie: free })).data.subscription;
       assert.equal(sub.tier, 'premium');
       const premiumDays = (new Date(sub.endsAt) - Date.now()) / 86400000;

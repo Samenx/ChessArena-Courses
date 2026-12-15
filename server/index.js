@@ -11,7 +11,7 @@ import { runMigrations } from '../db/migrate.js';
 import { ensureInitialAdmin, ADMIN_MESSAGES } from '../db/admin.js';
 import { handleFeatureRoute } from './features.js';
 import { handleBotRoute } from './bots/routes.js';
-import { mime, send, sendText, encodingFor, readPacked, body, NOT_HANDLED, listenAddress } from './lib/http.js';
+import { InputError, rangeOf, mime, send, sendText, encodingFor, readPacked, body, NOT_HANDLED, listenAddress } from './lib/http.js';
 import { assetLinks, serviceWorker, webManifest } from './lib/webApp.js';
 import { canonicalRedirect, guardRequest, productionProblems, securityHeaders } from './lib/security.js';
 import { injectMeta, metaFor, robotsTxt, sitemapXml } from './lib/seo.js';
@@ -62,13 +62,15 @@ const siteOrigin = req => (process.env.APP_URL || `http://${req.headers.host || 
 /** index.html with this address's title, description and preview tags. */
 async function sendPage(req, res, url) {
   const html = await fs.readFile(path.join(root, 'dist/index.html'), 'utf8');
-  let page = html;
+  let page = html, status = 200;
   try {
-    page = injectMeta(html, await metaFor(url.pathname, url.search, seoLookup, siteOrigin(req)));
+    const meta = await metaFor(url.pathname, url.search, seoLookup, siteOrigin(req));
+    if (meta.missing) status = 404;
+    page = injectMeta(html, meta);
   } catch (error) {
     console.error('Page metadata failed:', error.message);
   }
-  return sendText(res, 200, page, { 'content-type': mime['.html'], 'cache-control': 'no-cache' });
+  return sendText(res, status, page, { 'content-type': mime['.html'], 'cache-control': 'no-cache' });
 }
 import { scrypt, currentUser, requireUser, requireAdmin, requireCourseManager, issueSession } from './lib/auth.js';
 import { userCartKey } from './lib/cart.js';
@@ -81,6 +83,7 @@ import { handleAccountRoute } from './routes/account.js';
 import { handlePlayBillingRoute, playMaintenance } from './routes/playBilling.js';
 import { createUpkeep } from './lib/upkeep.js';
 import { forgetLessons } from './lib/catalog.js';
+import { handlePaddleRoute } from './routes/paddle.js';
 import { handleCommerceRoute } from './routes/commerce.js';
 import { handleAuthoringRoute } from './routes/authoring.js';
 import { handleReviewRoute } from './routes/reviews.js';
@@ -167,6 +170,7 @@ async function api(req, res, url) {
     if ((await handleChessEventRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleAccountRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePlayBillingRoute(req, res, url)) !== NOT_HANDLED) return;
+    if ((await handlePaddleRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleReviewRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleStatsRoute(req, res, url)) !== NOT_HANDLED) return;
     if (req.method !== 'GET' && url.pathname.startsWith('/api/books')) forgetLessonsOnSave(res);
@@ -179,6 +183,11 @@ async function api(req, res, url) {
     if ((await handleAuthoringRoute(req, res, url)) !== NOT_HANDLED) return;
     send(res, 404, { error: 'API route not found.' });
   } catch (error) {
+    if (res.headersSent) { console.error('API error:', error); return res.destroy(); }
+    if (error instanceof URIError) return send(res, 400, { error: 'Something in the request is not valid.' }); // a broken %-code in the address
+    if (error instanceof InputError) return send(res, error.status, { error: error.message });
+    // PostgreSQL refusing the value itself: an id that is not an id, a number too large, a zero byte in a text.
+    if (['22P02', '22003', '22021', '22007', '22008', '22P05'].includes(error.code)) return send(res, 400, { error: 'Something in the request is not valid.' });
     console.error('API error:', error);
     if (error.code === '23505') return send(res, 409, { error: 'A record with that identifier already exists.' });
     send(res, 500, {
@@ -262,7 +271,8 @@ async function handleRequest(req, res) {
       return res.end('Invalid media path');
     }
     try {
-      const data = await fs.readFile(path.join(mediaDir, name));
+      const full = path.join(mediaDir, name);
+      const { size } = await fs.stat(full);
       const ext = path.extname(name).slice(1);
       const type =
         {
@@ -273,8 +283,12 @@ async function handleRequest(req, res) {
           mp4: 'video/mp4',
           webm: 'video/webm',
         }[ext] || 'application/octet-stream';
-      res.writeHead(200, { 'content-type': type, 'cache-control': 'public, max-age=31536000, immutable' });
-      return res.end(data);
+      const headers = { 'content-type': type, 'cache-control': 'public, max-age=31536000, immutable', 'accept-ranges': 'bytes' };
+      const part = rangeOf(req.headers.range, size);
+      if (part?.outside) { res.writeHead(416, { 'content-range': `bytes */${size}` }); return res.end(); }
+      res.writeHead(part ? 206 : 200, { ...headers, 'content-length': part ? part.end - part.start + 1 : size, ...(part ? { 'content-range': `bytes ${part.start}-${part.end}/${size}` } : {}) });
+      if (req.method === 'HEAD') return res.end();
+      return createReadStream(full, part || {}).on('error', () => res.destroy()).pipe(res);
     } catch {
       res.writeHead(404);
       return res.end('Media not found');
@@ -345,6 +359,8 @@ async function handleRequest(req, res) {
     res.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream', 'cache-control': cache, vary: 'Accept-Encoding', ...(encoding ? { 'content-encoding': encoding } : {}) });
     res.end(data);
   } catch {
+    // A script from before the last deploy: say so, instead of sending the home page as if it were the script.
+    if (requested.startsWith('/assets/')) { res.writeHead(404, { 'cache-control': 'no-store' }); return res.end('Not found'); }
     try {
       await sendPage(req, res, url);
     } catch {
@@ -394,6 +410,10 @@ try {
   console.error('The database schema is out of date and could not be migrated. Fix the problem above, then restart.');
   process.exit(1);
 }
+// The hosting platform keeps its connections open for up to 4 minutes; closing them first (Node's 5 seconds)
+// would drop a request that is just arriving.
+server.keepAliveTimeout = 250_000;
+server.headersTimeout = 255_000;
 server.listen(port, host, () => console.log(`Chess Arena API listening on http://${host}:${port}`));
 // The Puzzles page opens with the starter pack and the sets, each added once.
 seedPacks().catch(error => console.error('Puzzle packs not added:', error.message));

@@ -79,6 +79,11 @@
 .cart-lines { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
 .cart-lines li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
 .cart-lines li > div { display: grid; }
+@media (max-width: 560px) {
+  .cart-lines li { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 6px; }
+  .cart-lines .cart-cover { grid-row: span 2; }
+  .cart-lines li > div { grid-column: 2 / -1; }
+}
 .cart-total { display: grid; gap: 12px; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
 .cart-sum { display: flex; justify-content: space-between; font-size: 17px; }
 .account { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; }
@@ -88,7 +93,7 @@
 .link-list button:hover { background: var(--surface-2); }
 .link-list span { display: grid; }
 .link-list small { color: var(--muted); }
-.auth { display: grid; place-items: center; padding: 48px 16px 72px; }
+.auth { min-height: 100vh; align-content: start; display: grid; place-items: center; padding: 48px 16px 72px; }
 .auth-card { width: min(400px, 100%); display: grid; gap: 16px; padding: 32px 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
 .auth-glyph { font-size: 34px; line-height: 1; }
 .auth-card h1 { font-size: 28px; }

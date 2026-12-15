@@ -21,6 +21,8 @@ export const RULES = [
   { method: 'POST', path: /^\/api\/puzzles\/[0-9a-f-]{36}\/result$/i, limit: 120, windowMs: MINUTE, max: 2_000 },
   { method: 'POST', path: '/api/push/subscribe', limit: 30, windowMs: 10 * MINUTE, max: 4_000 },
   { method: 'POST', path: '/api/play/verify', limit: 60, windowMs: 10 * MINUTE, max: 10_000 },
+  { method: 'POST', path: '/api/paddle/checkout', limit: 30, windowMs: 10 * MINUTE, max: 10_000 },
+  { method: 'POST', path: '/api/paddle/webhook', limit: 600, windowMs: MINUTE, max: 1_000_000 },
   { method: 'POST', path: '/api/support', limit: 6, windowMs: HOUR, max: 50_000 },
   { method: 'POST', path: '/api/promo/check', limit: 30, windowMs: 10 * MINUTE, max: 10_000 },
   // Subscribing with a code checks it too, so both routes are limited like the cart's check: no guessing codes.
@@ -69,11 +71,17 @@ export function createLimiter({ now = () => Date.now() } = {}) {
   };
 }
 
-/** The client address. Forwarded headers are trusted only when TRUST_PROXY=true (behind a known proxy). */
+const PRIVATE_IP = /^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd][0-9a-f]{2}:|fe80:)/i;
+/**
+ * The client address. Forwarded headers are trusted only when TRUST_PROXY=true (behind a known proxy).
+ * A proxy adds the address it saw at the end of the list; anything before that was written by the
+ * visitor, who could otherwise pick a new "address" for every password guess.
+ */
 export function clientIp(req, trustProxy = process.env.TRUST_PROXY === 'true') {
   if (trustProxy) {
-    const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-    if (forwarded) return withoutPort(forwarded);
+    const hops = String(req.headers['x-forwarded-for'] || '').split(',').map(hop => withoutPort(hop.trim())).filter(Boolean);
+    const seen = hops.findLast(hop => !PRIVATE_IP.test(hop)) || hops[0];
+    if (seen) return seen;
   }
   return req.socket?.remoteAddress || 'unknown';
 }

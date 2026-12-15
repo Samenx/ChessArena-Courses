@@ -6,11 +6,15 @@ import { streakStats, weekDays } from '../progress/streak.js';
 
 const WEEKDAY_KEYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+const EMPTY = { days: [], today: new Date().toISOString().slice(0, 10) };
+
 /** Streak, this week against the weekly goal, and learning totals. `compact` shows the streak and week only. */
 export default function LearningStats({ compact = false, notify = () => {} }) {
-  const [stats, setStats] = useState(null);
-  useEffect(() => { api('/api/stats').then(setStats).catch(() => {}); }, []);
-  if (!stats) return null;
+  const [loaded, setStats] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { api('/api/stats').then(setStats).catch(() => setFailed(true)); }, []);
+  if (failed) return null;
+  const stats = loaded || EMPTY; // hidden until it loads, but already in its place so the page does not jump
 
   const streak = streakStats(stats.days, stats.today);
   const week = weekDays(stats.days, stats.today);
@@ -21,7 +25,7 @@ export default function LearningStats({ compact = false, notify = () => {} }) {
   };
 
   return (
-    <section className={`learning-stats ${compact ? 'is-compact' : ''}`} aria-label={t('Your learning')}>
+    <section style={loaded ? undefined : { visibility: 'hidden' }} className={`learning-stats ${compact ? 'is-compact' : ''}`} aria-label={t('Your learning')}>
       <div className="streak">
         <Flame size={compact ? 20 : 26} className={streak.current ? 'is-lit' : ''} aria-hidden="true" />
         <div>

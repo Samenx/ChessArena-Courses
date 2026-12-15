@@ -100,11 +100,13 @@ export function Progress({ value = 0, label, small = false }) {
   );
 }
 
-export function EmptyState({ glyph = '♟', title, children, action }) {
+/** `page`: the message is the whole page, so its title is the page's heading. */
+export function EmptyState({ glyph = '♟', title, children, action, page = false }) {
+  const Title = page ? 'h1' : 'h3';
   return (
     <div className="empty">
       <span className="empty-glyph" aria-hidden="true">{glyph}</span>
-      <h3>{title}</h3>
+      <Title>{title}</Title>
       {children && <p>{children}</p>}
       {action}
     </div>

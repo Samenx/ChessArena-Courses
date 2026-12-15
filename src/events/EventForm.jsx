@@ -301,7 +301,7 @@ export default function EventForm({ slug, go, notify, openEvent, onSlug }) {
                 </p>
               </fieldset>
               <Field label={t('Event name')} error={err('title')} hint={t('For example: Amman Rapid Open 2026')}>
-                <input className="input ev-title-input" dir="auto" maxLength={90} value={form.title} onChange={e => set('title', e.target.value)} autoFocus={!slug} />
+                <input className="input ev-title-input" dir="auto" maxLength={90} value={form.title} onChange={e => set('title', e.target.value)} />
               </Field>
               <Field label={t('One-line summary')} error={err('summary')} hint={t('{n} characters left. Shown on the event card.', { n: 160 - form.summary.length })}>
                 <input className="input" dir="auto" maxLength={160} value={form.summary} onChange={e => set('summary', e.target.value)} />
@@ -500,7 +500,7 @@ export default function EventForm({ slug, go, notify, openEvent, onSlug }) {
                       </select>
                     </Field>
                   </div>
-                  <Field label={t('How players pay')} error={err('paymentInfo')} hint={t('Chess Arena does not take the payment. Explain how: at the door, CliQ, bank transfer, or a payment link.')}>
+                  <Field label={t('How players pay')} error={err('paymentInfo')} hint={t('Chess Arena does not take the payment. Explain how: at the door, by bank transfer, or with a payment link.')}>
                     <textarea className="input" dir="auto" rows={3} maxLength={2000} value={form.paymentInfo} onChange={e => set('paymentInfo', e.target.value)} />
                   </Field>
                 </fieldset>

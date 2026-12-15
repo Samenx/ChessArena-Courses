@@ -110,13 +110,23 @@ button.road-square:hover { filter: brightness(1.1); }
 .road-note { margin: 0; }
 .road-lesson { max-width: 100%; }
 .road-lesson span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* tablets: the whole board fits above the bar with the buttons */
+@media (min-width: 641px) and (max-width: 860px) { .road-board { width: min(100%, max(320px, calc(100vh - 330px))); margin-inline: auto; } }
 @media (max-width: 860px) {
   .road-stage { grid-template-columns: minmax(0, 560px); grid-template-areas: 'prompt' 'board' 'feedback' 'more' 'actions'; grid-template-rows: none; justify-content: center; gap: 12px; }
   .road-stage.is-untitled .road-prompt .prose { font-size: 17px; }
   .road-actions { position: sticky; bottom: 0; z-index: 10; justify-items: stretch; margin-inline: calc(-1 * var(--gutter)); padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--border); }
   .page.road { padding-top: 14px; }
+  /* while solving, nothing may cover the board: the bar sticks only once there is a next puzzle */
+  .road-actions.is-calm { position: static; padding-block: 0; border-top: 0; background: none; }
   .road-lesson { margin-inline-start: -10px; }
 }
+
+/* short phone screens (browser bars showing): less air above, so the whole board fits */
+@media (max-width: 640px) and (max-height: 760px) { .page.road { padding-top: 2px; } .road-bar { min-height: 40px; margin-bottom: 2px; } .road-stage { gap: 8px; } }
+
+/* very short screens: there is no room for a bar that stays on screen */
+@media (max-width: 860px) and (max-height: 640px) { .road-actions { position: static; } }
 
 /* ---------- A run ---------- */
 .road-clock { position: relative; font-size: 30px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }

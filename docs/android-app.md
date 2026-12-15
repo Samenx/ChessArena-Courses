@@ -5,7 +5,7 @@ The app is a Trusted Web Activity: a small Android shell that opens the live sit
 Inside the app, Google Play's rules apply: courses and Pro/Premium are bought through Google Play only. The site notices it is running in the app (Chrome offers the Digital Goods API there) and then:
 
 - shows Google Play prices, in the buyer's own currency
-- hides the cart, the WhatsApp/CliQ checkout and promo codes
+- hides the cart, the card checkout and promo codes
 - never points people to pay on the website
 
 What people bought on the website still works in the app, because it is the same account.

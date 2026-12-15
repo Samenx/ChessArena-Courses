@@ -6,7 +6,8 @@
  *    subscription they are kept but locked until it is renewed.
  *  - One bot per account without a subscription (its "free pick"); up to 10 with one. When the
  *    subscription ends, only the free pick keeps playing (if it is a Fast bot).
- * Subscriptions are paid manually and confirmed by an admin. Admins are never locked out.
+ * Subscriptions are paid by card (server/routes/paddle.js), by CliQ (arranged on WhatsApp, confirmed by an admin)
+ * or in the Android app (server/routes/playBilling.js). Admins are never locked out.
  */
 import { randomBytes } from 'node:crypto';
 import { chargeMove, clockFor, liveClock } from '../../src/bots/clock.js';
@@ -17,20 +18,20 @@ import { USERNAME_RE, fetchGames, gamesFromPgn } from './importers.js';
 import { playerNames } from '../../src/botcore/pgn.js';
 import { buildProblem, decisionsProblem, gamesForBuild, ingestGames, settings as analysisSettings, storeBuild, storeDecisions } from './analysis.js';
 import { normalizeCurrency } from '../../src/commerce/money.js';
-import { newReference, whatsappLink } from '../../src/commerce/whatsapp.js';
+import { whatsappLink } from '../../src/commerce/whatsapp.js';
 import { BOT_TIERS, DEFAULT_PLANS, DEFAULT_PREMIUM_PLANS, FREE_BOTS, SUB_TIERS, normalizeLimits, normalizePlans, planLabel, tierAtLeast } from '../../src/bots/plans.js';
 import { defaultLimits } from './analysis.js';
 import { notifyBotReady } from '../lib/push.js';
 import { normalizeCopy } from '../../src/bots/planCopy.js';
 import { lookupPlayer } from './importers.js';
 import { translate } from '../../src/i18n.arabic.js';
-import { paymentSettings } from '../lib/orders.js';
+import { newReference, paymentSettings } from '../lib/orders.js';
 import { findPromo, redeemPromo } from '../lib/promos.js';
 import { applyPromo, describePromo, normalizePromoCode, promoProblem, subscriptionPromoProblem } from '../../src/commerce/promo.js';
 import { normalizeAvatar } from '../../src/ui/avatar.js';
 
 
-const DEFAULT_SETTINGS = { enabled: true, plans: DEFAULT_PLANS.map(p => ({ ...p })), premiumPlans: DEFAULT_PREMIUM_PLANS.map(p => ({ ...p })), price: DEFAULT_PLANS[0].price, days: DEFAULT_PLANS[0].days, instructions: '' };
+const DEFAULT_SETTINGS = { enabled: true, plans: DEFAULT_PLANS.map(p => ({ ...p })), premiumPlans: DEFAULT_PREMIUM_PLANS.map(p => ({ ...p })), price: DEFAULT_PLANS[0].price, days: DEFAULT_PLANS[0].days };
 const BUILDING = ['queued', 'fetching', 'waiting', 'analysing'];
 const MAX_PGN = 5_000_000;
 const REFRESH_COOLDOWN_HOURS = 24;
@@ -42,11 +43,10 @@ const REFRESH_COOLDOWN_HOURS = 24;
 export function normalizeBotSettings(input = {}) {
   const plans = normalizePlans(input);
   const premiumPlans = normalizePlans({ plans: input.premiumPlans }, DEFAULT_PREMIUM_PLANS);
-  const instructions = String(input.instructions ?? '').slice(0, 1000);
   // limits saved before they were settings fall back to the server's defaults (environment variables)
   const limits = normalizeLimits(input.limits || {}, defaultLimits());
   const copy = normalizeCopy(input.copy);
-  return { enabled: input.enabled !== false, plans, premiumPlans, price: plans[0].price, days: plans[0].days, premiumPrice: premiumPlans[0].price, instructions, limits, maxBots: limits.maxBots, copy };
+  return { enabled: input.enabled !== false, plans, premiumPlans, price: plans[0].price, days: plans[0].days, premiumPrice: premiumPlans[0].price, limits, maxBots: limits.maxBots, copy };
 }
 
 export async function botSettings(db) {
@@ -221,7 +221,7 @@ export async function activate(client, sub, adminId) {
  * or { error, status } when this user cannot use it. `tier` is optional: without it, a code for
  * either tier passes and the client shows which plans it covers.
  */
-async function subscriptionPromo(db, userId, rawCode, tier, lock = false) {
+export async function subscriptionPromo(db, userId, rawCode, tier, lock = false) {
   let code; try { code = normalizePromoCode(rawCode); } catch (error) { return { error: error.message, status: 400 }; }
   const promo = await findPromo(db, code, lock);
   const problem = promoProblem(promo) || subscriptionPromoProblem(promo, tier);
@@ -706,13 +706,12 @@ export async function handleBotRoute(req, res, url, ctx) {
     const user = await requireUser(req, res); if (!user) return true;
     const s = await botSettings(db);
     const data = await body(req);
-    // paying on WhatsApp: the request gets a short order reference the customer quotes in the chat
-    const viaWhatsapp = Boolean(data.whatsapp && s.whatsapp);
     const tier = SUB_TIERS.includes(data.tier) ? data.tier : 'pro';
     const list = tier === 'premium' ? s.premiumPlans : s.plans;
     const plan = data.planId ? list.find(p => p.id === data.planId) : list[0];
     if (!plan) { send(res, 400, { error: 'Choose one of the plans.' }); return true; }
-    const language = data.language === 'ar' ? 'ar' : 'en';
+    // paying by CliQ: the request gets a short order reference the customer quotes in the WhatsApp chat
+    const viaWhatsapp = data.whatsapp === true && Boolean(s.whatsapp);
     const client = await db.connect();
     try {
       await client.query('BEGIN');
@@ -724,21 +723,19 @@ export async function handleBotRoute(req, res, url, ctx) {
       }
       const price = applyPromo(plan.price, promo);
       const free = Boolean(promo) && price.total === 0;
-      const reference = free ? '' : viaWhatsapp ? newReference() : String(data.reference || '').trim().slice(0, 200);
+      // a code that covers everything starts the plan here, a CliQ request waits. Cards go through /api/paddle/checkout
+      if (!free && !viaWhatsapp) { await client.query('ROLLBACK'); send(res, 409, { error: 'Subscriptions are paid by card.' }); return true; }
       const { rows: [sub] } = await client.query(
         'INSERT INTO bot_subscriptions(user_id,amount,currency,days,reference,plan,tier,promo_id,list_price,discount) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *',
-        [user.id, price.total, s.currency.code, plan.days, reference, plan.id, tier, promo?.id || null, plan.price, price.discount]);
-      // fully covered by a promo code: nothing to pay or confirm, the subscription starts now
+        [user.id, price.total, s.currency.code, plan.days, free ? '' : newReference(), plan.id, tier, promo?.id || null, plan.price, price.discount]);
       if (free) await activate(client, sub, null);
       await client.query('COMMIT');
       if (free) { send(res, 201, { activated: true, subscription: await activeSubscription(db, user.id) }); return true; }
+      const language = data.language === 'ar' ? 'ar' : 'en';
       const tr = (text, params) => translate(text, language, params);
       const label = `${tr(tier === 'premium' ? 'Premium' : 'Pro')} · ${planLabel(plan.days, tr)}`;
-      const whatsappUrl = viaWhatsapp
-        ? whatsappLink(s.whatsapp, { reference, days: plan.days, plan: label, total: price.total, discount: price.discount, name: user.name, email: user.email }, s.currency, language)
-        : '';
-      const pending = { id: sub.id, tier, reference, amount: price.total, discount: price.discount, days: plan.days, plan: plan.id, createdAt: sub.created_at };
-      send(res, 201, { pending, whatsappUrl });
+      const pending = { id: sub.id, tier, reference: sub.reference, amount: price.total, discount: price.discount, days: plan.days, plan: plan.id, createdAt: sub.created_at };
+      send(res, 201, { pending, whatsappUrl: whatsappLink(s.whatsapp, { ...pending, plan: label, total: price.total, name: user.name, email: user.email }, s.currency, language) });
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {});
       if (error.code === '23505') { send(res, 409, { error: 'Your payment is already waiting for confirmation.' }); return true; }

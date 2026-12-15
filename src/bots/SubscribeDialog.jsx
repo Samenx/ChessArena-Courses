@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, MessageCircle, Tag, X } from 'lucide-react';
+import { Check, CreditCard, MessageCircle, Tag, X } from 'lucide-react';
 import { api, PLAN_CHANGED } from '../app/api.js';
 import { Dialog } from '../ui/common.jsx';
 import { formatMoney } from '../commerce/money.js';
@@ -9,6 +9,8 @@ import { t } from '../i18n.js';
 import { planLabel, savings, SUB_TIER_NAMES } from './plans.js';
 import { dateLabel } from './format.js';
 import Agreement from '../legal/Agreement.jsx';
+import { payByCard, useCards } from '../commerce/cardPayments.js';
+import { cardCurrencySupported, cardPriceText, cardQuote, MIN_CARD_CENTS } from '../commerce/cardPrice.js';
 import { buyWithPlay, passPlayOffer, playPriceLabel, usePlay } from '../commerce/playBilling.js';
 
 const language = () => (document.documentElement.lang === 'ar' ? 'ar' : 'en');
@@ -36,10 +38,6 @@ export function PlanOption({ plan, plans, currency, checked, onChange, name = 'b
   );
 }
 
-/**
- * Choose a bot plan and pay. With a store WhatsApp number, the chat opens with the order ready to
- * send (CliQ is arranged there); without one, the older "I have paid" form with a reference.
- */
 /** What Pro and Premium include, with the numbers from Site settings → Pricing. Each item: [text, params]. */
 export const tierPerks = (L = { deepGames: 200, masterGames: 2000, maxBots: 10 }) => ({
   pro: [['Up to {n} bots', { n: L.maxBots }], ['In-depth bots: built from {n} games', { n: L.deepGames }], ['Unlimited games with every bot you can open']],
@@ -64,7 +62,6 @@ export default function SubscribeDialog({ settings, initialPlan, initialTier = '
   const plans = plansFor(settings, tier, play);
   const [planId, setPlanId] = useState(() => (plans.some(p => p.id === initialPlan) ? initialPlan : plans.find(p => p.featured)?.id || plans[0].id));
   const pickTier = next => { setTier(next); const list = plansFor(settings, next, play); if (!list.some(p => p.id === planId)) setPlanId(list.find(p => p.featured)?.id || list[0].id); };
-  const [reference, setReference] = useState('');
   const [busy, setBusy] = useState(false);
   // promo code: checked once on Apply, then priced here for every plan it covers
   const [code, setCode] = useState('');
@@ -76,8 +73,19 @@ export default function SubscribeDialog({ settings, initialPlan, initialTier = '
   const plan = plans.find(p => p.id === planId) || plans[0];
   const total = tierPromo ? applyPromo(plan.price, tierPromo).total : plan.price;
   const free = Boolean(tierPromo) && total === 0;
-  const viaWhatsapp = Boolean(settings.whatsapp) && !free && !inApp;
   const offer = inApp ? passPlayOffer(tier, plan.id, play) : null;
+  const cardsOn = useCards();
+  const cardCents = cardsOn && plan.id && cardCurrencySupported(settings.currency?.code)
+    ? cardQuote([plan], { discount: tierPromo ? applyPromo(plan.price, tierPromo).discount : 0, code: settings.currency.code }).total : 0;
+  const card = cardCents >= MIN_CARD_CENTS;
+  const cliq = Boolean(settings.whatsapp) && !free && !inApp;
+  const payCard = async () => {
+    setBusy(true);
+    try {
+      const paid = await payByCard({ kind: 'pass', tier, planId: plan.id, promoCode: tierPromo?.code }, { language: language() });
+      if (paid) onSent({ activated: paid.granted });
+    } catch (error) { notify(error.message); } finally { setBusy(false); }
+  };
   const applyCode = async event => {
     event.preventDefault();
     if (!code.trim()) return;
@@ -91,21 +99,30 @@ export default function SubscribeDialog({ settings, initialPlan, initialTier = '
     try { const data = await buyWithPlay(offer); onSent({ ...data, activated: true }); }
     catch (error) { if (!error.cancelled) notify(error.message); } finally { setBusy(false); }
   };
-  const send = async () => {
-    if (inApp) { await buyInApp(); return; }
+  const payCliq = async () => {
     setBusy(true);
     // open the tab before the request so the browser does not block it as a pop-up
-    const win = viaWhatsapp ? window.open('', '_blank') : null;
+    const win = window.open('', '_blank');
     try {
-      const data = await api('/api/bot-subscription', { method: 'POST', body: { tier, planId: planId || undefined, promoCode: tierPromo?.code, ...(viaWhatsapp ? { whatsapp: true, language: language() } : { reference }) } });
+      const data = await api('/api/bot-subscription', { method: 'POST', body: { whatsapp: true, tier, planId: plan.id, promoCode: tierPromo?.code, language: language() } });
       if (win && data.whatsappUrl) { win.opener = null; win.location.href = data.whatsappUrl; } else win?.close();
       onSent(data);
     } catch (error) { win?.close(); notify(error.message); } finally { setBusy(false); }
   };
+  const startFree = async () => {
+    setBusy(true);
+    try { onSent(await api('/api/bot-subscription', { method: 'POST', body: { tier, planId: plan.id, promoCode: tierPromo.code } })); }
+    catch (error) { notify(error.message); } finally { setBusy(false); }
+  };
   return (
     <Dialog title={t('Subscribe')} onClose={onClose} footer={<>
       <button className="btn btn-quiet" onClick={onClose}>{t('Cancel')}</button>
-      <button className="btn btn-primary" disabled={busy || (inApp && !offer)} onClick={send}>{inApp ? t('Subscribe with Google Play') : free ? t('Start my subscription') : viaWhatsapp ? <><MessageCircle size={16} /> {t('Pay on WhatsApp')}</> : t('I have paid, send for confirmation')}</button>
+      {inApp ? <button className="btn btn-primary" disabled={busy || !offer} onClick={buyInApp}>{t('Subscribe with Google Play')}</button>
+        : free ? <button className="btn btn-primary" disabled={busy} onClick={startFree}>{t('Start my subscription')}</button>
+          : <>
+            {cliq && <button className={`btn ${card ? '' : 'btn-primary'}`} disabled={busy} onClick={payCliq}><MessageCircle size={16} /> {t('Pay by CliQ')}</button>}
+            {(card || !cliq) && <button className="btn btn-primary" disabled={busy || !card} onClick={payCard}>{card ? <><CreditCard size={16} /> {t('Pay {price} by card', { price: cardPriceText(cardCents) })}</> : t('Checkout unavailable')}</button>}
+          </>}
     </>}>
       <div className="bot-sub">
         <div className="sub-tiers" role="radiogroup" aria-label={t('Plan')}>
@@ -143,13 +160,8 @@ export default function SubscribeDialog({ settings, initialPlan, initialTier = '
           <p className="muted small">{offer ? t('Paid once through Google Play. It unlocks right away.') : t('This plan is not sold in the app.')} {t('Nothing renews automatically.')}</p>
         ) : free ? (
           <p className="muted small">{t('This code covers the whole price. Your subscription starts as soon as you confirm, with nothing to pay.')} {t('Nothing renews automatically.')}</p>
-        ) : viaWhatsapp ? (
-          <p className="muted small">{t('WhatsApp opens with your order ready to send. We reply with the CliQ alias, you transfer from your bank app and send us the confirmation. We unlock the bots as soon as it is confirmed.')} {t('Nothing renews automatically.')}</p>
         ) : (
-          <>
-            <div className="callout"><div><b>{t('How to pay')}</b><p className="bot-sub-how" dir="auto">{settings.instructions || t('Contact us through Help and support to pay. We confirm your payment by hand, usually within a day.')}</p></div></div>
-            <label className="field"><span className="field-label">{t('Payment reference')} <i>{t('optional')}</i></span><input className="input" dir="auto" maxLength={200} value={reference} onChange={e => setReference(e.target.value)} placeholder={t('e.g. the transfer number or your phone number')} /></label>
-          </>
+          <p className="muted small">{card ? t('One payment in US dollars, and your plan starts right after it.') : cliq ? '' : t('Paid checkout is currently unavailable.')} {cliq && t('With CliQ, WhatsApp opens with your order ready to send, and your plan starts when we confirm the transfer.')} {t('Nothing renews automatically.')}</p>
         )}
         <Agreement refunds />
       </div>
@@ -159,7 +171,7 @@ export default function SubscribeDialog({ settings, initialPlan, initialTier = '
 
 /**
  * The permanent subscription button of the bot pages. Its label follows the state: subscribe,
- * subscribed until a date (opens the plans to extend), or waiting for payment (reopens the chat).
+ * subscribed until a date (opens the plans to extend), or waiting for a CliQ transfer (reopens the chat).
  */
 export function SubscribeButton({ me, user, onSubscribe, className = '' }) {
   const { inApp } = usePlay();

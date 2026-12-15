@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newReference, normalizeWhatsapp, orderMessage, whatsappLink } from './whatsapp.js';
+import { normalizeWhatsapp, orderMessage, whatsappLink } from './whatsapp.js';
+import { newReference } from '../../server/lib/orders.js';
 
 const jod = { code: 'JOD', symbol: 'JD', position: 'after' };
 

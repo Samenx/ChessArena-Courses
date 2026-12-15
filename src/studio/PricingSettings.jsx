@@ -45,7 +45,6 @@ const fromSettings = s => ({
   premium: toRows(s.premiumPlans),
   limits: { ...s.limits },
   enabled: s.enabled,
-  instructions: s.instructions || '',
   words: toWords(s.copy),
 });
 
@@ -144,7 +143,7 @@ export default function PricingSettings({ notify }) {
     if (!toPlans(draft.premium).length) { setError('Premium needs at least one price.'); return; }
     setBusy(true);
     try {
-      const next = await api('/api/admin/bot-settings', { method: 'PUT', body: { enabled: draft.enabled, instructions: draft.instructions, plans: toPlans(draft.pro), premiumPlans: toPlans(draft.premium), limits: draft.limits, copy: toCopy(draft.words) } });
+      const next = await api('/api/admin/bot-settings', { method: 'PUT', body: { enabled: draft.enabled, plans: toPlans(draft.pro), premiumPlans: toPlans(draft.premium), limits: draft.limits, copy: toCopy(draft.words) } });
       setSaved(next); setDraft(fromSettings(next)); notify?.('Pricing saved.');
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
@@ -194,7 +193,6 @@ export default function PricingSettings({ notify }) {
         {more && (
           <div className="pricing-more-body">
             <label className="check"><input type="checkbox" checked={draft.enabled} onChange={e => set({ enabled: e.target.checked })} /> People can create new bots</label>
-            <label className="field"><span className="field-label">How to pay</span><textarea className="textarea" rows={3} dir="auto" maxLength={1000} value={draft.instructions} onChange={e => set({ instructions: e.target.value })} placeholder="e.g. Send the total by CliQ to alias CHESSARENA, then tap “I have paid” with the transfer number." /><span className="field-hint">Only shown when no WhatsApp number is set in Studio → Payments.</span></label>
             {extras.length > 0 && (
               <div className="field"><span className="field-label">Other lengths</span>
                 {extras.map(({ key, name, plan }) => (

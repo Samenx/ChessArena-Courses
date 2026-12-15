@@ -1,6 +1,7 @@
 let ar = {};
 let PATTERNS = [];
-export const setArabic = (phrases, patterns) => { ar = phrases; PATTERNS = patterns; };
+let counted = text => text; // puts Arabic nouns in the form their number asks for
+export const setArabic = (phrases, patterns, count = counted) => { ar = phrases; PATTERNS = patterns; counted = count; };
 /** Fetch the Arabic phrases (about 200 KB). Await it before showing the page in Arabic. */
 export const loadArabic = () => import('./i18n.arabic.js');
 
@@ -14,8 +15,8 @@ const fill = (text, params) => (params ? String(text).replace(/\{(\w+)\}/g, (m, 
  */
 export function translate(value, language = 'en', params) {
   if (language !== 'ar' || typeof value !== 'string') return fill(value, params);
-  if (ar[value]) return fill(ar[value], params);
-  for (const [pattern, replacement] of PATTERNS) if (pattern.test(value)) return value.replace(pattern, replacement);
+  if (ar[value]) return params ? counted(fill(ar[value], params)) : ar[value];
+  for (const [pattern, replacement] of PATTERNS) if (pattern.test(value)) return counted(value.replace(pattern, replacement));
   return fill(value, params);
 }
 

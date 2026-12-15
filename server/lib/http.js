@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 
@@ -41,6 +42,30 @@ export function send(res, status, data, headers = {}) {
   sendText(res, status, JSON.stringify(data), { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers });
 }
 
+/**
+ * Answer with data the browser may keep, as long as it asks each time whether it changed. When it did
+ * not, only a short "304" travels: the course list carries every lesson a learner owns.
+ */
+export function sendFresh(res, data) {
+  const text = JSON.stringify(data);
+  const etag = `W/"${createHash('sha1').update(text).digest('base64url')}"`;
+  const headers = { 'cache-control': 'private, no-cache', etag };
+  if (res.req?.headers['if-none-match'] === etag) { res.writeHead(304, headers); return res.end(); }
+  return sendText(res, 200, text, { 'content-type': 'application/json; charset=utf-8', ...headers });
+}
+
+/**
+ * The part of a file a browser asks for ("Range: bytes=0-1023"), or null for the whole file.
+ * iPhones play a video only from a server that answers these.
+ */
+export function rangeOf(header, size) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(String(header || '').trim());
+  if (!match || (!match[1] && !match[2])) return null;
+  const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  return start > end || start >= size ? { outside: true } : { start, end };
+}
+
 /** Built files, compressed once and kept in memory. Pictures and fonts are already compressed. */
 const packed = new Map();
 export async function readPacked(file, encoding) {
@@ -54,13 +79,27 @@ export async function readPacked(file, encoding) {
   }
   try { return { data: await kept.data, encoding }; } catch { packed.delete(key); return plain; }
 }
+/** The request itself is wrong: the answer is its message, not "server error". */
+export class InputError extends Error {
+  constructor(message, status = 400) { super(message); this.status = status; }
+}
 export async function body(req, { max = 6_000_000 } = {}) {
-  let s = '';
+  // Joined as bytes, then read as text: an Arabic letter can fall across two network chunks.
+  const chunks = [];
+  let size = 0;
   for await (const chunk of req) {
-    s += chunk;
-    if (s.length > max) throw new Error('Request body too large');
+    size += chunk.length;
+    // Too large: read on without keeping it. Stopping halfway would leave the connection stuck for the next request on it.
+    if (size <= max) chunks.push(chunk);
+    else if (size > max + 30_000_000) break;
   }
-  return s ? JSON.parse(s) : {};
+  if (size > max) throw new InputError('The request is too large.', 413);
+  if (!size) return {};
+  let data;
+  try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new InputError('The request is not valid JSON.'); }
+  // Every route reads named fields; "null", a number or plain text would only crash them.
+  if (data === null || typeof data !== 'object') throw new InputError('The request is not valid JSON.');
+  return data;
 }
 
 /**

@@ -78,6 +78,13 @@ test('the port Azure adds to forwarded addresses is removed', async () => {
   assert.equal(clientIp(req, true), '198.51.100.7');
 });
 
+test('an address the visitor wrote into the header does not give a new budget', () => {
+  const req = spoof => ({ headers: { 'x-forwarded-for': `${spoof}, 198.51.100.7:61000` }, socket: { remoteAddress: '10.0.0.1' } });
+  assert.equal(clientIp(req('9.9.9.9'), true), '198.51.100.7');
+  assert.equal(clientIp(req('8.8.8.8, 1.1.1.1'), true), '198.51.100.7');
+  assert.equal(clientIp({ headers: { 'x-forwarded-for': '10.0.0.4' }, socket: {} }, true), '10.0.0.4');
+});
+
 test('on Azure, uploads must live under /home', async () => {
   const { productionProblems } = await import('./security.js');
   const safe = { NODE_ENV: 'production', APP_URL: 'https://chess.example.com', COOKIE_SECURE: 'true', DATABASE_URL: 'postgresql://u:Str0ng@db/x' };

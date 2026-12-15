@@ -8,7 +8,7 @@ main:has(.pz) { position: relative; isolation: isolate; overflow-x: clip; }
 
 /* ---------- The climb: the learner's piece before the sun, the ranks ahead rising behind it ---------- */
 .pz-hero { position: relative; isolation: isolate; display: grid; align-items: center; min-height: 430px; margin: -32px calc(50% - 50vw) 0; padding: 32px calc(50vw - 50%); background: var(--felt); color: var(--on-felt); overflow: hidden; }
-.pz-summit { position: absolute; z-index: -1; bottom: 0; inset-inline-end: max(0px, 50vw - 720px); height: 100%; width: auto; aspect-ratio: 900 / 440; overflow: visible; }
+.pz-summit { position: absolute; z-index: -1; bottom: 0; inset-inline-end: min(max(0px, 50vw - 720px), 100vw - 1160px); height: 100%; width: auto; aspect-ratio: 900 / 440; overflow: visible; }
 html[dir='rtl'] .pz-summit { transform: scaleX(-1); }
 .pz-hud { display: grid; justify-items: start; width: min(350px, 100%); }
 .pz-hud h1 { font: 600 22px/1.2 var(--font-ui); color: var(--on-felt-2); }
@@ -71,7 +71,8 @@ html[dir='rtl'] .pz-summit { transform: scaleX(-1); }
 /* ---------- The game ---------- */
 .puzzles.road { --font-read: var(--font-ui); padding-top: 18px; }
 .puzzles .road-where { font: 600 18px/1.3 var(--font-ui); }
-.puzzles .road-combo b { margin-inline-start: 7px; color: var(--brass); }
+.puzzles .road-combo { display: inline-flex; gap: 7px; }
+.puzzles .road-combo b { color: var(--brass); }
 .pz-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; margin-bottom: 20px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); font-variant-numeric: tabular-nums; }
 .pz-score > div:not(.pz-score-mid) { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .pz-score > div:last-child { justify-content: flex-end; text-align: end; }
@@ -123,7 +124,7 @@ html[dir='rtl'] .pz-summit { transform: scaleX(-1); }
 
 @media (max-width: 980px) { .pz-group li { flex-basis: calc((100% - 36px) / 3); } .pz-mixed > div { padding: 20px 24px; } .pz-mixed h2 { font-size: 28px; } }
 @media (max-width: 860px) {
-  .pz-hero { margin-top: -22px; min-height: 360px; } .pz-hud { width: min(290px, 100%); }
+  .pz-hero { margin-top: -22px; min-height: 360px; } .pz-hud { width: min(290px, 100%); } .pz-summit { inset-inline-end: min(0px, 100vw - 970px); } .pz-lede { max-width: 23ch; }
   .pz-mixed { grid-template-columns: minmax(0, 1fr); } .pz-mixed > div { padding: 20px 20px 22px; }
   .pz-group ul { gap: 22px 14px; } .pz-group li { flex-basis: calc((100% - 14px) / 2); } .pz-group .is-wide .pz-art { aspect-ratio: 5 / 4; }
   .pz-group li:nth-child(odd):last-child { flex-basis: 100%; } .pz-group li:nth-child(odd):last-child .pz-art { aspect-ratio: 16 / 10; }
@@ -131,7 +132,7 @@ html[dir='rtl'] .pz-summit { transform: scaleX(-1); }
 }
 @media (max-width: 640px) {
   .pz-hero { display: block; min-height: 0; padding-block: 0; }
-  .pz-hud { width: 100%; padding-block: 16px 22px; } .pz-hud h1:not(.is-long) { font-size: 18px; } .pz-hud h1.is-long { font-size: 38px; } .pz-lede { font-size: 16.5px; margin-top: 10px; }
+  .pz-hud { width: 100%; padding-block: 16px 22px; } .pz-hud h1:not(.is-long) { font-size: 18px; } .pz-hud h1.is-long { font-size: 38px; } .pz-lede { font-size: 16.5px; margin-top: 10px; max-width: 34ch; }
   .pz-elo b { font-size: 88px; } .pz-marks { margin-top: 14px; }
   .pz-summit { position: static; display: block; width: 100vw; height: 48vw; margin: 0 calc(50% - 50vw); overflow: hidden; }
   .pz-ranks li { display: grid; gap: 0; padding: 10px 0 11px; } .pz-ranks b { font-size: 13.5px; } .pz-ranks span { font-size: 12.5px; }

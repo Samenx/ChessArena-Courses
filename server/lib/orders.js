@@ -1,19 +1,23 @@
 /**
- * Orders paid by hand (CliQ arranged on WhatsApp). Checkout creates a pending order with a short
- * reference; nothing is granted until an admin approves it with `fulfilOrder`. A zero-total order
- * (fully covered by a promo code) is fulfilled straight away through the same function.
+ * Course orders. A verified payment (Google Play in server/routes/playBilling.js, cards in
+ * server/routes/paddle.js) or a promo code that covers everything creates an order and fulfils it in the
+ * same transaction. An order paid by CliQ (arranged on WhatsApp) waits until an admin approves it.
  */
-import { randomBytes } from 'node:crypto';
-import { newReference, normalizeWhatsapp } from '../../src/commerce/whatsapp.js';
+import { randomBytes, randomInt } from 'node:crypto';
+import { normalizeWhatsapp } from '../../src/commerce/whatsapp.js';
 import { redeemPromo } from './promos.js';
 
 export const PENDING_DAYS = 7;
 
-/** Store payment settings: { whatsapp } (digits, or '' when manual checkout is off). */
+/** Store payment settings: { whatsapp } (digits, or '' when paying by CliQ is off). */
 export async function paymentSettings(db) {
   const { rows } = await db.query("SELECT value FROM app_settings WHERE key='payments'");
   return { whatsapp: normalizeWhatsapp(rows[0]?.value?.whatsapp) };
 }
+
+/** Characters that cannot be confused when read aloud or typed: no 0/O, 1/I/L. */
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const newReference = () => `CA-${Array.from({ length: 5 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('')}`;
 
 async function freeReference(db) {
   for (let i = 0; i < 8; i++) {

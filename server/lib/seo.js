@@ -17,7 +17,7 @@ const DESCRIPTIONS = {
   store: 'Interactive chess courses on openings, tactics, strategy and endgames.',
   bots: 'Play a chess bot that learned one real player: their openings, habits, traps and mistakes.',
   start: 'Find the chess course that fits your level, and try a free lesson.',
-  pricing: 'Free to start. Chess bot plans and courses, paid by CliQ with no card needed.',
+  pricing: 'Free to start. Chess bot plans and courses, paid once. Nothing renews.',
   terms: 'The terms that apply when you use the site, buy a course or subscribe to the chess bots.',
   privacy: 'What personal data we collect, why, who receives it, and your rights.',
   refunds: 'When and how you can get a refund for a course or a chess bot subscription.',
@@ -108,6 +108,7 @@ export async function metaFor(pathname, search, lookup, origin = appUrl()) {
     url: `${origin}${path}`,
     type: 'website',
     noindex: PRIVATE_VIEWS.has(route.view) || route.view === 'notfound',
+    missing: route.view === 'notfound', // answered with 404, so search engines drop the address
     heading: '',
     detail: '',
     data: [],

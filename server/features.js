@@ -82,7 +82,7 @@ export async function awardBadgeIfEarned(client, userId, bookId) {
   return rows[0] || null;
 }
 
-async function cartSubtotal(pool, key) {
+export async function cartSubtotal(pool, key) {
   const { rows } = await pool.query('SELECT b.id,b.title,b.price FROM cart_items ci JOIN books b ON b.id=ci.book_id WHERE ci.client_key=$1 ORDER BY ci.created_at', [key]);
   return { items: rows, subtotal: rows.reduce((sum, row) => sum + Number(row.price), 0) };
 }
@@ -99,14 +99,14 @@ const PROMO_COLUMNS = `id,code,discount_type AS type,discount_value::float AS va
  * The part of the cart a promo may discount. A code limited to one course covers that course in
  * any language edition; if none of it is in the cart the code is declined.
  */
-async function promoTarget(db, promo, items) {
+export async function promoTarget(db, promo, items) {
   if (!promoForCourses(promo)) return { error: 'This promo code is for chess bot subscriptions. It cannot be used on courses.' };
-  if (!promo.bookId) return { eligible: items.reduce((sum, row) => sum + Number(row.price), 0) };
+  if (!promo.bookId) return { eligible: items.reduce((sum, row) => sum + Number(row.price), 0), ids: items.map(row => row.id) };
   const { rows } = await db.query(
     'SELECT id FROM books WHERE id=$1 OR (edition_group IS NOT NULL AND edition_group=(SELECT edition_group FROM books WHERE id=$1))', [promo.bookId]);
   const matching = eligibleItems(items, promo, rows.map(row => row.id));
   if (!matching.length) return { error: `This promo code only works for “${promo.bookTitle || 'another course'}”. It cannot be used on the courses in your cart.` };
-  return { eligible: matching.reduce((sum, row) => sum + Number(row.price), 0) };
+  return { eligible: matching.reduce((sum, row) => sum + Number(row.price), 0), ids: matching.map(row => row.id) };
 }
 
 async function promoBookError(db, bookId) {
@@ -284,17 +284,17 @@ export async function handleFeatureRoute(req, res, url, ctx) {
     const { items, subtotal } = await cartSubtotal(pool, userCartKey(user, clientId));
     const target = await promoTarget(pool, promo, items);
     if (target.error) { send(res, 409, { error: target.error }); return true; }
-    send(res, 200, { code: promo.code, type: promo.type, value: promo.value, bookId: promo.bookId, bookTitle: promo.bookTitle, description: describePromo(promo), ...applyPromo(subtotal, promo, target.eligible) });
+    send(res, 200, { code: promo.code, type: promo.type, value: promo.value, bookId: promo.bookId, bookTitle: promo.bookTitle, description: describePromo(promo), bookIds: target.ids, ...applyPromo(subtotal, promo, target.eligible) });
     return true;
   }
   if (method === 'POST' && pathname === '/api/orders') {
     const user = await currentUser(req), data = await body(req);
     if (!user) { send(res, 401, { error: 'Sign in to check out.' }); return true; }
     const clientId = String(data.clientId || ''), key = userCartKey(user, clientId);
-    const language = data.language === 'ar' ? 'ar' : 'en';
     let code = null;
     if (data.promoCode) { try { code = normalizePromoCode(data.promoCode); } catch (error) { send(res, 400, { error: error.message }); return true; } }
-    const payments = await paymentSettings(pool);
+    // paying by CliQ: the buyer asked for it, and the store has a WhatsApp number to arrange it on
+    const whatsapp = data.whatsapp === true ? (await paymentSettings(pool)).whatsapp : '';
     const client = await pool.connect();
     let result;
     try {
@@ -315,9 +315,10 @@ export async function handleFeatureRoute(req, res, url, ctx) {
         if (target.error) { await client.query('ROLLBACK'); send(res, 409, { error: target.error }); return true; }
         price = applyPromo(subtotal, promo, target.eligible);
       }
-      if (price.total > 0 && !payments.whatsapp) {
+      // settled here: a code that covers everything, or an order waiting for a CliQ transfer. Cards go through /api/paddle/checkout
+      if (price.total > 0 && !whatsapp) {
         await client.query('ROLLBACK');
-        send(res, 503, { error: 'Paid checkout is not available yet. Your cart is saved.' });
+        send(res, 409, { error: 'Paid courses are bought by card. Your cart is saved.' });
         return true;
       }
       const currency = await siteCurrency(client);
@@ -328,13 +329,13 @@ export async function handleFeatureRoute(req, res, url, ctx) {
       result = { order, items, price, currency, done };
     } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
     const { order, items, price, currency, done } = result;
-    if (done) {
-      for (const bookId of done.bookIds) await track(pool, 'purchase', { userId: user.id, clientId, bookId });
-      send(res, 201, { orderNumber: order.orderNumber, bookIds: done.bookIds, ...price });
+    if (!done) {
+      const message = { reference: order.reference, items: items.map(item => ({ title: item.title, price: Number(item.price) })), discount: price.discount, total: price.total, name: user.name, email: user.email };
+      send(res, 201, { pending: true, orderNumber: order.orderNumber, reference: order.reference, ...price, whatsappUrl: whatsappLink(whatsapp, message, currency, data.language === 'ar' ? 'ar' : 'en') });
       return true;
     }
-    const message = { reference: order.reference, items: items.map(item => ({ title: item.title, price: Number(item.price) })), discount: price.discount, total: price.total, name: user.name, email: user.email };
-    send(res, 201, { pending: true, orderNumber: order.orderNumber, reference: order.reference, ...price, whatsappUrl: whatsappLink(payments.whatsapp, message, currency, language) });
+    for (const bookId of done.bookIds) await track(pool, 'purchase', { userId: user.id, clientId, bookId });
+    send(res, 201, { orderNumber: order.orderNumber, bookIds: done.bookIds, ...price });
     return true;
   }
 

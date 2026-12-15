@@ -316,7 +316,7 @@ export default function EventPage({ slug, user, go, notify, openEvent, openOrgan
   useEffect(() => { load(); }, [slug, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error === 'missing') {
-    return <div className="page"><EmptyState glyph={<Sticker name="empty" size={96} play="loop" />} title={t('Event not found')} action={<button className="btn btn-primary" onClick={() => go('events')}>{t('See all events')}</button>}>{t('It may have been removed, or it is not public yet.')}</EmptyState></div>;
+    return <div className="page"><EmptyState page glyph={<Sticker name="empty" size={96} play="loop" />} title={t('Event not found')} action={<button className="btn btn-primary" onClick={() => go('events')}>{t('See all events')}</button>}>{t('It may have been removed, or it is not public yet.')}</EmptyState></div>;
   }
   if (error) return <div className="page"><p className="field-error" role="alert">{error}</p></div>;
   if (!event) return <div className="page loading" aria-busy="true"><span className="spinner" /></div>;

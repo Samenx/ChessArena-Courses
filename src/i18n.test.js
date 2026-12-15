@@ -50,6 +50,17 @@ test('puzzle categories and ranks are translated', async () => {
   assert.deepEqual(texts.filter(text => translate(text, 'ar') === text), []);
 });
 
+test('Arabic nouns follow their number', () => {
+  const lessons = n => translate('{n} lessons', 'ar', { n });
+  assert.deepEqual([2, 3, 10, 11, 40, 99, 100, 103, 111].map(lessons), ['درسان', '3 دروس', '10 دروس', '11 درسًا', '40 درسًا', '99 درسًا', '100 درس', '103 دروس', '111 درسًا']);
+  assert.equal(translate('{n}-day streak', 'ar', { n: 1 }), 'سلسلة يوم واحد');
+  assert.equal(translate('{n}-day streak', 'ar', { n: 2 }), 'سلسلة يومين');
+  assert.equal(translate('{n}-day streak', 'ar', { n: 12 }), 'سلسلة 12 يومًا');
+  assert.equal(translate('{n} free sample lessons', 'ar', { n: 12 }), '12 درسًا تجريبيًا مجانيًا');
+  assert.equal(translate('You solved {n} of {total} puzzles on the first try.', 'ar', { n: 4, total: 5 }), 'حللت 4 من 5 ألغاز من المحاولة الأولى.');
+  assert.equal(translate('about {n} h', 'ar', { n: 1.5 }), 'نحو 1.5 ساعة', 'fractions stay as written');
+});
+
 test('placeholders are filled and server messages with names are translated', () => {
   assert.equal(translate('Step {n} of {total}', 'ar', { n: 2, total: 9 }), 'الخطوة 2 من 9');
   assert.equal(translate('Step {n} of {total}', 'en', { n: 2, total: 9 }), 'Step 2 of 9');

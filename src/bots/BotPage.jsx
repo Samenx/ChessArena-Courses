@@ -345,7 +345,6 @@ export function TierBadge({ tier }) {
 export function LockPanel({ bot, me, onSubscribe, actions, compact = false }) {
   const { lockReason } = bot.access;
   const owner = bot.access.isOwner;
-  const pending = me.pending;
   let title, text;
   if (lockReason === 'extra_bot') {
     title = t('Without a subscription you can play one bot');
@@ -359,10 +358,10 @@ export function LockPanel({ bot, me, onSubscribe, actions, compact = false }) {
     <div className={`bot-lock ${compact ? 'is-compact' : ''}`} role="status">
       <span className="bot-lock-icon"><Lock size={18} /></span>
       <div className="bot-lock-text"><b>{title}</b><p>{text}</p>
-        {pending && <p className="small muted">{t('Payment sent. We will unlock the bot as soon as it is confirmed.')}</p>}
+        {me.pending && <p className="small muted">{t('Payment sent. We will unlock the bot as soon as it is confirmed.')}</p>}
       </div>
       <div className="bot-lock-actions">
-        {!pending && <button className="btn btn-primary" onClick={() => onSubscribe(lockReason === 'extra_bot' ? 'pro' : lockReason)}>{lockReason === 'extra_bot' ? t('Subscribe') : t('Renew {tier}', { tier: t(SUB_TIER_NAMES[lockReason] || 'Pro') })}</button>}
+        <button className="btn btn-primary" onClick={() => onSubscribe(lockReason === 'extra_bot' ? 'pro' : lockReason)}>{lockReason === 'extra_bot' ? t('Subscribe') : t('Renew {tier}', { tier: t(SUB_TIER_NAMES[lockReason] || 'Pro') })}</button>
         {owner && lockReason !== 'extra_bot' && actions?.switchToFast && <button className="btn" onClick={actions.switchToFast}><Zap size={15} /> {t('Switch to Fast · free')}</button>}
         {owner && lockReason === 'extra_bot' && actions?.makeFree && <button className="btn" onClick={actions.makeFree}>{t('Make this my free bot')}</button>}
       </div>

@@ -41,6 +41,9 @@ export function setCurrency(currency) {
 }
 export const currentCurrency = () => current;
 
+/** A currency by its code: the site's own way of writing it, or the usual one. For orders paid in another currency. */
+export const currencyOf = code => (!code || code === current.code ? current : CURRENCIES.find(item => item.code === code) || { code, symbol: code, position: 'after' });
+
 /** "$19.99" or "19.99 JD". */
 export function formatMoney(amount, currency = current) {
   const value = (Math.round(Number(amount || 0) * 100) / 100).toFixed(2);

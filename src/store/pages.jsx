@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, Bot, BookmarkCheck, Check, Clock, Crown, Globe, Lock, Medal, MessageCircle, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Tag } from 'lucide-react';
+import { ArrowRight, BookOpen, Bot, BookmarkCheck, Check, Clock, CreditCard, Crown, Globe, Lock, Medal, MessageCircle, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Tag, Search } from 'lucide-react';
 import { api } from '../app/api.js';
 import Agreement from '../legal/Agreement.jsx';
 import { describePromo } from '../commerce/promo.js';
@@ -13,7 +13,9 @@ import { DEFAULT_HOME } from '../branding/home.js';
 import { BadgeCard } from '../ui/Badge.jsx';
 import { BookCover, hasPracticeBot, EmptyState, Price, Progress } from '../ui/common.jsx';
 import HomeSections from './HomeSections.jsx';
-import { formatMoney } from '../commerce/money.js';
+import { currencyOf, currentCurrency, formatMoney } from '../commerce/money.js';
+import { cardCurrencySupported, cardPriceText, cardQuote, MIN_CARD_CENTS } from '../commerce/cardPrice.js';
+import { useCards } from '../commerce/cardPayments.js';
 import { whatsappLink } from '../commerce/whatsapp.js';
 import Reviews, { Stars } from './Reviews.jsx';
 import LearningStats from './LearningStats.jsx';
@@ -30,7 +32,7 @@ export function BookCard({ book, progress, onOpen }) {
     <button className="book-card" onClick={() => onOpen(book)}>
       <BookCover book={book} />
       <span className="book-card-body">
-        <b className="book-card-title">{book.title}</b>
+        <b className="book-card-title"><bdi>{book.title}</bdi></b>
         <span className="book-card-author">{book.author}</span>
         {book.reviews > 0 && <span className="book-card-rating"><Stars value={book.rating} size={12} /> <b>{Number(book.rating).toFixed(1)}</b> <span>({book.reviews})</span></span>}
         <span className="book-card-meta">{t(book.level)} · {lessonCount(book) ? tn(lessonCount(book), '{n} lesson', '{n} lessons') : t('No lessons yet')}{hours ? ` · ${hours}` : ''}</span>
@@ -79,6 +81,10 @@ export function Catalog({ books, query, setQuery, category, setCategory, level, 
         <div><h1>{t('Courses')}</h1><p className="lede">{t('Interactive books on every phase of the game.')}</p></div>
         {go && <button className="btn" onClick={() => go('start')}>{t('Help me choose')}</button>}
       </header>
+      <label className="catalog-search">
+        <Search size={17} aria-hidden="true" />
+        <input className="input" type="search" enterKeyHint="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t('Search courses')} aria-label={t('Search courses')} />
+      </label>
       <div className="filters">
         <div className="chips" role="radiogroup" aria-label={t('Category')}>
           {categories.map(c => <button key={c} role="radio" aria-checked={category === c} className={`chip ${category === c ? 'is-on' : ''}`} onClick={() => setCategory(c)}>{t(c)}</button>)}
@@ -154,7 +160,8 @@ export function LearningProgress({ book, progress, badge, brand }) {
   );
 }
 
-export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange, checkoutOn = false, practice = null, road = null, playBuy = null }) {
+export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange, cliqOn = false, practice = null, road = null, playBuy = null }) {
+  const cards = useCards();
   const lessons = book.lessons || [];
   const done = completedLessonIds(progress);
   const canRead = book.owned || book.canManage;
@@ -203,7 +210,7 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
       <>
         <Price book={book} />
         <button className="btn btn-primary btn-lg btn-block" onClick={() => (inCart ? go('cart') : addToLibrary(book))}><ShoppingBag size={17} /> {inCart ? t('In your cart') : t('Add to cart')}</button>
-        <p className="muted small"><Shield size={13} /> {checkoutOn ? t('Pay by CliQ. We confirm your order on WhatsApp.') : t('Paid checkout is currently unavailable.')} {t('Promo codes can be applied in the cart.')}</p>
+        <p className="muted small"><Shield size={13} /> {cards && cliqOn ? t('Pay by card or CliQ.') : cards ? t('Pay by card.') : cliqOn ? t('Pay by CliQ. We confirm your order on WhatsApp.') : t('Paid checkout is currently unavailable.')} {t('Promo codes can be applied in the cart.')}</p>
       </>
     );
   }
@@ -229,7 +236,7 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
         <div className="product-cover"><BookCover book={book} size="lg" live /></div>
         <div className="product-info">
           <span className="eyebrow">{categoriesOf(book).map(c => t(c)).join(' · ')} · {t(book.level)} · {t(book.language === 'ar' ? 'Arabic' : 'English')}</span>
-          <h1>{book.title}</h1>
+          <h1><bdi>{book.title}</bdi></h1>
           {book.author && <p className="byline">{t('by {author}', { author: book.author })}</p>}
           {book.reviews > 0 && <a className="rating-line" href="#reviews"><Stars value={book.rating} /> <b>{Number(book.rating).toFixed(1)}</b> <span className="muted">({tn(book.reviews, '{n} rating', '{n} ratings')})</span></a>}
           <ul className="product-facts">
@@ -296,7 +303,7 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
                   <li key={lesson.id || l}>
                     <button className="contents-lesson" disabled={!open} onClick={() => startBook(book, index, !book.owned)}>
                       <span className={`toc-state ${complete ? 'is-done' : ''}`}>{complete ? <Check size={12} strokeWidth={3} /> : open ? <BookOpen size={12} /> : <Lock size={11} />}</span>
-                      <span className="contents-title">{lesson.title}</span>
+                      <span className="contents-title"><bdi>{lesson.title}</bdi></span>
                       {lesson.isPreview && !book.owned && <span className="tag tag-free">{t('Free preview')}</span>}
                       {status && <span className="muted small">{tn(status.steps, '{n} step', '{n} steps')}{status.exercises ? ` · ${tn(status.exercises, '{n} to solve', '{n} to solve')}` : ''}</span>}
                     </button>
@@ -357,7 +364,7 @@ export function Library({ owned, progressFor, orders, startBook, go, openBook, b
               <article key={book.id} className="library-row">
                 <button className="library-cover" onClick={() => openBook(book)} aria-label={book.title}><BookCover book={book} size="sm" /></button>
                 <div className="library-main">
-                  <button className="library-title" onClick={() => openBook(book)}>{book.title}</button>
+                  <button className="library-title" onClick={() => openBook(book)}><bdi>{book.title}</bdi></button>
                   <span className="muted small">{book.author}{p.lastOpenedAt ? ` · ${t('last opened {date}', { date: new Date(p.lastOpenedAt).toLocaleDateString() })}` : ''}</span>
                   <div className="library-progress"><Progress value={p.progress || 0} small /><span className="small">{t('{done} of {total} lessons', { done: doneCount, total })}</span></div>
                   <span className="library-outcome small">{outcome.topicsDone}/{outcome.topics.length} {t('topics')} · {outcome.exercisesSolved}/{outcome.exercisesTotal} {t('solved')}{outcome.badge.quizTotal ? ` · ${t('quizzes')} ${outcome.badge.quizScore}%` : ''}{earned ? <> · <Medal size={12} /> {t('Badge earned')}</> : ''}</span>
@@ -399,7 +406,7 @@ export function Library({ owned, progressFor, orders, startBook, go, openBook, b
         <details className="orders">
           <summary>{t('Order history')} ({orders.length})</summary>
           <table className="table">
-            <tbody>{orders.map(o => <tr key={o.id}><td dir="ltr">{o.reference || o.orderNumber || o.id}</td><td>{new Date(o.created).toLocaleDateString()}</td><td>{t(o.status.replace('_', ' '))}</td><td className="num">{formatMoney(o.amount)}</td></tr>)}</tbody>
+            <tbody>{orders.map(o => <tr key={o.id}><td dir="ltr">{o.reference || o.orderNumber || o.id}</td><td>{new Date(o.created).toLocaleDateString()}</td><td>{t(o.status.replace('_', ' '))}</td><td className="num">{formatMoney(o.amount, currencyOf(o.currency))}</td></tr>)}</tbody>
           </table>
         </details>
       )}
@@ -407,7 +414,7 @@ export function Library({ owned, progressFor, orders, startBook, go, openBook, b
   );
 }
 
-export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoCheckout, payments = {}, onCheckout, inApp = false }) {
+export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoCheckout, onCardCheckout, payments = {}, onCliqCheckout, inApp = false }) {
   const total = items.reduce((n, b) => n + Number(b.price), 0);
   const [code, setCode] = useState('');
   const [promo, setPromo] = useState(null);
@@ -427,10 +434,16 @@ export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoC
     setBusy(false);
     if (ok) { setPromo(null); setCode(''); }
   };
+  const cardsOn = useCards();
+  const siteCode = currentCurrency().code;
+  const cardCents = cardsOn && cardCurrencySupported(siteCode) ? cardQuote(items, { discount: active?.discount || 0, code: siteCode, eligible: active?.bookIds || null }).total : 0;
+  const card = cardCents >= MIN_CARD_CENTS;
+  const payCard = async () => { setBusy(true); await onCardCheckout(active?.code); setBusy(false); };
+  const cliq = Boolean(payments.whatsapp);
   const [placed, setPlaced] = useState(null);
-  const pay = async () => {
+  const payCliq = async () => {
     setBusy(true);
-    const order = await onCheckout(active?.code);
+    const order = await onCliqCheckout(active?.code);
     setBusy(false);
     if (order?.pending) { setPlaced(order); setPromo(null); setCode(''); }
   };
@@ -460,7 +473,7 @@ export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoC
             {items.map(book => (
               <li key={book.id}>
                 <button className="cart-cover" onClick={() => openBook(book)}><BookCover book={book} size="xs" /></button>
-                <div><b>{book.title}</b><small className="muted">{book.author}</small></div>
+                <div><b><bdi>{book.title}</bdi></b><small className="muted">{book.author}</small></div>
                 <Price book={book} />
                 <button className="btn btn-quiet btn-sm" onClick={() => removeItem(book.id)}>{t('Remove')}</button>
               </li>
@@ -492,11 +505,13 @@ export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoC
                 ? <button className="btn btn-primary btn-block" disabled={busy} onClick={claim}>{t('Get these courses for free')}</button>
                 : <button className="btn btn-primary btn-block" onClick={() => go('signin')}>{t('Sign in to use the code')}</button>
             ) : (
-              payments.whatsapp ? (
+              card || cliq ? (
                 user ? (
                   <>
-                    <button className="btn btn-primary btn-block" disabled={busy} onClick={pay}><MessageCircle size={16} /> {t('Checkout on WhatsApp')}</button>
-                    <p className="muted small">{t('Pay by CliQ. WhatsApp opens with your order ready to send, and we reply with the payment details.')}</p>
+                    {card && <><button className="btn btn-primary btn-block" disabled={busy} onClick={payCard}><CreditCard size={16} /> {t('Pay {price} by card', { price: cardPriceText(cardCents) })}</button>
+                    <p className="muted small">{t('One payment in US dollars. Your courses unlock right after it.')}</p></>}
+                    {cliq && <><button className={`btn btn-block ${card ? '' : 'btn-primary'}`} disabled={busy} onClick={payCliq}><MessageCircle size={16} /> {t('Pay by CliQ on WhatsApp')}</button>
+                    <p className="muted small">{t('WhatsApp opens with your order ready to send, and we reply with the CliQ details. Your courses unlock when we confirm the transfer.')}</p></>}
                     <Agreement refunds />
                   </>
                 ) : <button className="btn btn-primary btn-block" onClick={() => go('signin')}>{t('Sign in to check out')}</button>

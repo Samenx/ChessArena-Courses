@@ -53,13 +53,13 @@ const COPY = {
       subject: 'Your payment is confirmed',
       lead: 'Thank you! We received your payment and your courses are now in your library.',
       button: 'Open my library',
-      note: 'Questions about your order? Reply on WhatsApp or use the Help page.',
+      note: 'Questions about your order? Use the Help page.',
     },
     ar: {
       subject: 'تم تأكيد دفعتك',
       lead: 'شكرًا لك! وصلتنا دفعتك وأصبحت دوراتك الآن في مكتبتك.',
       button: 'افتح مكتبتي',
-      note: 'لديك سؤال عن طلبك؟ راسلنا على واتساب أو استخدم صفحة المساعدة.',
+      note: 'لديك سؤال عن طلبك؟ استخدم صفحة المساعدة.',
     },
   },
 };

@@ -19,15 +19,34 @@ function locate(book, lessonId) {
   return { chapter: null, chapterNumber: 1, lessonNumber: 1 };
 }
 
+/** The panel that slides over the lesson: Escape, the X or a click beside it closes it. */
+function Drawer({ label, title, onClose, children }) {
+  const panel = useRef(null), close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const before = document.activeElement;
+    panel.current?.focus({ preventScroll: true });
+    const onKey = event => { if (event.key === 'Escape') close.current(); };
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); before?.focus?.({ preventScroll: true }); };
+  }, []);
+  return (
+    <div className="drawer-layer" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+      <aside className="drawer" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={panel}>
+        <header>
+          <div><small>{label}</small><b>{title}</b></div>
+          <button className="icon-btn" onClick={onClose} aria-label={t('Close')}><X size={18} /></button>
+        </header>
+        {children}
+      </aside>
+    </div>
+  );
+}
+
 export function ContentsDrawer({ book, currentId, progress, onOpen, onClose, canOpen = () => true }) {
   const bot = useBookBot(book);
   return (
-    <div className="drawer-layer" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <aside className="drawer" aria-label={t('Contents')}>
-        <header>
-          <div><small>{t('Contents')}</small><b>{book.title}</b></div>
-          <button className="icon-btn" onClick={onClose} aria-label={t('Close')}><X size={18} /></button>
-        </header>
+    <Drawer label={t('Contents')} title={book.title} onClose={onClose}>
         <div className="drawer-body">
           {(book.chapterList || []).map((chapter, c) => (
             <section key={chapter.id || c} className="toc-chapter">
@@ -42,7 +61,7 @@ export function ContentsDrawer({ book, currentId, progress, onOpen, onClose, can
                     <li key={lesson.id}>
                       <button className={`toc-lesson ${current ? 'is-current' : ''}`} aria-current={current ? 'step' : undefined} disabled={!open} onClick={() => onOpen(index)}>
                         <span className={`toc-state ${done ? 'is-done' : ''}`}>{done ? <Check size={12} strokeWidth={3} /> : open ? null : <Lock size={11} />}</span>
-                        <span>{lesson.title}</span>
+                        <span><bdi>{lesson.title}</bdi></span>
                         {bot?.line(lesson.id)?.mastered && <span className="toc-mastered" title={t('Line mastered')} aria-label={t('Line mastered')}>♞</span>}
                         {lesson.isPreview && !book.owned && <span className="tag tag-free">{t('Free preview')}</span>}
                       </button>
@@ -53,8 +72,7 @@ export function ContentsDrawer({ book, currentId, progress, onOpen, onClose, can
             </section>
           ))}
         </div>
-      </aside>
-    </div>
+    </Drawer>
   );
 }
 
@@ -72,12 +90,7 @@ function NotesDrawer({ book, notes, lesson, stepIndex, stepTitle, onSave, onDele
     if (ok) setText('');
   };
   return (
-    <div className="drawer-layer" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <aside className="drawer" aria-label={t('Notes and bookmarks')}>
-        <header>
-          <div><small>{t('Notes and bookmarks')}</small><b>{book.title}</b></div>
-          <button className="icon-btn" onClick={onClose} aria-label={t('Close')}><X size={18} /></button>
-        </header>
+    <Drawer label={t('Notes and bookmarks')} title={book.title} onClose={onClose}>
         <div className="drawer-body">
           <form className="note-form" onSubmit={add}>
             <label className="field">
@@ -107,8 +120,7 @@ function NotesDrawer({ book, notes, lesson, stepIndex, stepTitle, onSave, onDele
             </ul>
           ) : <p className="muted small">{t('Bookmark a step or write a note and it will be listed here.')}</p>}
         </div>
-      </aside>
-    </div>
+    </Drawer>
   );
 }
 
@@ -286,10 +298,10 @@ export default function LessonReader({
         </div>
       )}
       <header className="reader-bar">
-        <button className="btn btn-quiet btn-sm" onClick={onExit}><ArrowLeft size={16} className="flip-rtl" /> <span className="reader-book">{book.title}</span></button>
+        <button className="btn btn-quiet btn-sm" onClick={onExit} aria-label={book.title}><ArrowLeft size={16} className="flip-rtl" /> <span className="reader-book"><bdi>{book.title}</bdi></span></button>
         <div className="reader-where">
           <small>{where.chapter && !/^chapter \d+$/i.test(where.chapter.title.trim()) ? `${t('Chapter {n}', { n: where.chapterNumber })} · ${where.chapter.title}` : t('Chapter {n}', { n: where.chapterNumber })}</small>
-          <b>{lesson.title}</b>
+          <h1 dir="auto">{lesson.title}</h1>
         </div>
         <span className="reader-tools">
           {practice}
@@ -302,6 +314,8 @@ export default function LessonReader({
           <button className="btn btn-sm" onClick={() => setPanel('toc')}><List size={16} /> <span className="hide-sm">{t('Contents')}</span></button>
         </span>
       </header>
+      {/* phones: the bar has no room for the title, so it stands above the steps */}
+      <p className="reader-title" dir="auto" aria-hidden="true">{lesson.title}</p>
       {steps.length > 1 && !finished && (
         <div className="step-track" role="list" aria-label={t('Lesson steps')}>
           {steps.map((item, index) => {

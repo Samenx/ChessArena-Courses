@@ -33,10 +33,10 @@ export default function Puzzles({ user, view, play, language, go, open, notify, 
   const puzzles = usePuzzles(user);
   const back = () => go('puzzleHome');
   if (puzzles.state === 'loading') return <div className="page loading" aria-busy="true"><span className="spinner" /></div>;
-  if (puzzles.state === 'error') return <div className="page"><EmptyState glyph={<KingGlyph />} title={t('The puzzles could not be loaded')} action={<button className="btn" onClick={puzzles.reload}>{t('Try again')}</button>}>{t('Check your internet connection, then try again.')}</EmptyState></div>;
+  if (puzzles.state === 'error') return <div className="page"><EmptyState page glyph={<KingGlyph />} title={t('The puzzles could not be loaded')} action={<button className="btn" onClick={puzzles.reload}>{t('Try again')}</button>}>{t('Check your internet connection, then try again.')}</EmptyState></div>;
   if (!puzzles.total) {
     return (
-      <div className="page"><EmptyState glyph={<KingGlyph />} title={t('No puzzles here yet')} action={user?.role === 'admin' && <button className="btn btn-primary" onClick={() => go('editor')}>{t('Open the Studio')}</button>}>{t('New puzzles are on their way.')}</EmptyState></div>
+      <div className="page"><EmptyState page glyph={<KingGlyph />} title={t('No puzzles here yet')} action={user?.role === 'admin' && <button className="btn btn-primary" onClick={() => go('editor')}>{t('Open the Studio')}</button>}>{t('New puzzles are on their way.')}</EmptyState></div>
     );
   }
   const theme = view === 'play' ? findTheme(puzzles, play) : null;
@@ -279,7 +279,12 @@ function Round({ round, puzzles, language, theme, busy, settle, onNext, notify }
       goodMoment('puzzle');
     }
   };
-  const gaveUp = () => { setShown(true); finish('loss'); };
+  // on a phone the button is below the board, and the answer is on the board
+  const gaveUp = () => {
+    setShown(true); finish('loss');
+    const board = document.querySelector('.road-board');
+    if (board && board.getBoundingClientRect().top < 0) board.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
   const me = outcome?.delta != null ? { ...before, rating: before.rating + outcome.delta } : before;
 
   return (
@@ -311,7 +316,7 @@ function Round({ round, puzzles, language, theme, busy, settle, onNext, notify }
               {passed > 0 && <p className="pz-passed">{t('You passed {n} for the first time.', { n: passed })}</p>}
               {done && step.source && <p className="pz-source muted" dir="auto">{step.source}</p>}
             </div>
-            <div className="road-actions pz-actions">
+            <div className={`road-actions pz-actions ${outcome ? '' : 'is-calm'}`}>
               {outcome && <button type="button" ref={button} disabled={busy} className={`btn btn-lg ${done ? 'btn-primary' : ''}`} onClick={onNext}>{t('Next puzzle')} <ArrowRight size={16} className="flip-rtl" /></button>}
               {outcome && !done && !shown && <button type="button" className="btn btn-lg" onClick={() => setShown(true)}><Eye size={16} /> {t('Show the answer')}</button>}
               {!outcome && <button type="button" className="btn btn-quiet btn-sm" onClick={gaveUp}><Flag size={14} /> {t('Give up and see the answer')}</button>}

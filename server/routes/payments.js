@@ -1,6 +1,6 @@
 /**
- * Manual payments, admin side: the store's WhatsApp number, and the pending orders to approve or
- * reject once the CliQ transfer is seen in the bank app. Approving grants the courses at once.
+ * Course orders, admin side: the store's WhatsApp number for CliQ payments, every order, and the CliQ
+ * orders to approve or reject once the transfer shows in the bank app. Approving grants the courses at once.
  */
 import { pool } from '../../db/pool.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
@@ -10,7 +10,7 @@ import { brandName, track } from '../features.js';
 import { expirePendingOrders, fulfilOrder, paymentSettings, rejectOrder } from '../lib/orders.js';
 import { normalizeWhatsapp } from '../../src/commerce/whatsapp.js';
 
-const STATUSES = new Set(['pending_payment', 'paid', 'cancelled']);
+const STATUSES = new Set(['pending_payment', 'paid', 'refunded', 'cancelled']);
 
 async function emailPaid(user, language = 'en') {
   if (!mailEnabled() || !user?.email) return;

@@ -118,7 +118,7 @@ export default function GetStarted({ books, prefs, setPrefs, user, go, openBook,
                     <button className="cover-btn" onClick={() => openBook(book)}><BookCover book={book} size="sm" /></button>
                     <div>
                       {i === 0 && <span className="eyebrow">{t('Best match')}</span>}
-                      <b>{book.title}</b>
+                      <b><bdi>{book.title}</bdi></b>
                       <small className="muted">{t(book.level)} · {tn(book.lessons.length, '{n} lesson', '{n} lessons')}{formatHours(book.expectedHours) ? ` · ${formatHours(book.expectedHours)}` : ''}</small>
                       <Price book={book} />
                     </div>

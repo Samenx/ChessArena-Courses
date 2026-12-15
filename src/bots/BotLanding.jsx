@@ -24,7 +24,8 @@ export default function BotLanding({ settings, user, go, form, copy = {} }) {
               <li><b>{t('Free')}</b> {t('Fast bots, unlimited games')}</li>
               <li><b>{Number(settings?.limits?.deepGames ?? 200).toLocaleString('en-US')}</b> {t('games for In-depth bots')}</li>
               <li><b>{Number(settings?.limits?.masterGames ?? 2000).toLocaleString('en-US')}</b> {t('games for Master bots')}</li>
-              {price && <li><b>{price}</b> {t('Pro, per {days} days', { days: settings.days })}</li>}
+              {/* keeps its place while the price loads */}
+              {(price || !settings) && <li style={price ? undefined : { visibility: 'hidden' }}><b>{price || '0'}</b> {t('Pro, per {days} days', { days: settings?.days || 30 })}</li>}
             </ul>
           </div>
           <GameReplay game="immortal" className="table-hero-board" />

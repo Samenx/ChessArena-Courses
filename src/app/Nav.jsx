@@ -65,14 +65,17 @@ function NavItem({ item, view, go, onDone, dueCount }) {
 
 /** One desktop group: a button that opens its list on click, and on hover where a mouse is used. */
 function NavGroup({ group, items, view, go, open, setOpen, dueCount }) {
-  const ref = useRef(null), trigger = useRef(null), timer = useRef(0);
+  const ref = useRef(null), trigger = useRef(null), timer = useRef(0), hoveredAt = useRef(0);
   const on = items.some(item => itemOn(item, view)) || group.items.some(item => itemOn(item, view));
   useDismiss(ref, open, refocus => { setOpen(null); if (refocus) trigger.current?.focus(); });
   useEffect(() => () => clearTimeout(timer.current), []);
   const hover = next => {
     if (!canHover()) return;
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setOpen(current => (next ? group.key : current === group.key ? null : current)), next ? 120 : 200);
+    timer.current = setTimeout(() => {
+      if (next) hoveredAt.current = Date.now();
+      setOpen(current => (next ? group.key : current === group.key ? null : current));
+    }, next ? 120 : 200);
   };
   const id = `nav-panel-${group.key}`;
   const count = group.key === 'learn' ? dueCount : 0;
@@ -80,7 +83,12 @@ function NavGroup({ group, items, view, go, open, setOpen, dueCount }) {
     <div className={`nav-group ${open ? 'is-open' : ''}`} ref={ref} onMouseEnter={() => hover(true)} onMouseLeave={() => hover(false)}
       onBlur={event => { if (open && !ref.current?.contains(event.relatedTarget)) setOpen(null); }}>
       <button ref={trigger} type="button" className={`topnav-link nav-trigger is-${group.key} ${on ? 'is-on' : ''}`} aria-expanded={open} aria-controls={id}
-        onClick={() => { clearTimeout(timer.current); setOpen(open ? null : group.key); }}>
+        onClick={() => {
+          clearTimeout(timer.current);
+          // the pointer opened it a moment ago: this click means "open", not "close"
+          if (open && Date.now() - hoveredAt.current < 700) return;
+          setOpen(open ? null : group.key);
+        }}>
         {t(group.label)}
         {group.key === 'play' && <span className="bot-sticker" aria-hidden="true"><Bot size={13} strokeWidth={2.4} /></span>}
         {count > 0 && <span className="nav-count" aria-label={t('{n} due', { n: count })}>{count}</span>}
@@ -134,7 +142,7 @@ export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, da
     <header className="topbar" ref={headerRef}>
       <div className="topbar-inner">
         <button ref={menuButton} className="icon-btn topbar-menu" onClick={() => setOpen(!open)} aria-label={t('Menu')} aria-expanded={open} aria-controls="phone-menu">{open ? <X size={20} /> : <Menu size={20} />}</button>
-        <a className="brand" href="/" onClick={event => inAppClick(event, () => { go('home'); closeAll(); })}>
+        <a className="brand" href="/" aria-label={brand.name} onClick={event => inAppClick(event, () => { go('home'); closeAll(); })}>
           {brand.logoUrl ? <img src={brand.logoUrl} alt="" /> : <span className="brand-mark" aria-hidden="true">♞</span>}
           <span className="brand-name">{brand.name}</span>
         </a>

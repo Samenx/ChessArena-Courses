@@ -8,7 +8,7 @@ import BotGames from '../bots/GameReview.jsx';
 const date = v => (v ? new Date(v).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 const STATUS = { queued: 'Queued', analysing: 'Building', ready: 'Ready', failed: 'Failed', archived: 'Archived' };
 
-/** Studio → Chess bots: prices and payment instructions, manual payment confirmations, all bots. */
+/** Studio → Chess bots: prices, subscriptions, all bots. */
 export default function BotAdmin({ notify }) {
   const [settings, setSettings] = useState(null);
   const [subs, setSubs] = useState([]);
@@ -44,7 +44,7 @@ export default function BotAdmin({ notify }) {
         ) : <p className="muted">Nothing waiting.</p>}
       </section>
 
-      <p className="callout">Prices, plan lengths and what each plan includes are in <b>Site settings → Pricing</b>.</p>
+      <p className="callout"><span>Prices, plan lengths and what each plan includes are in Site settings → Pricing.</span></p>
 
       {viewing && (
         <section className="panel bot-admin-games">

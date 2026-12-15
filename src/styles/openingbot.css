@@ -38,6 +38,7 @@
   .practice-fab.is-reader .practice-fab-lock { position: absolute; margin: 0; transform: translate(10px, 9px); background: var(--surface); border-radius: 50%; padding: 1px; }
   .practice-fab.is-reader { position: relative; }
 }
+@media (max-width: 1000px) { .practice-fab.is-reader .practice-fab-label { display: none; } .practice-fab.is-reader { padding: 0 4px; } }
 @media (prefers-reduced-motion: reduce) { .practice-fab, .practice-fab.is-page { animation: none; transition: none; } }
 
 /* Locked */

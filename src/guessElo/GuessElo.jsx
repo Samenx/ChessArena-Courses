@@ -361,7 +361,8 @@ export default function GuessElo({ user, go, notify, clientId }) {
     return (
       <div className="page gte" aria-busy="true">
         <Backdrop />
-        <header className="gte-head"><h1>{t('Elodle')}</h1></header>
+        {/* the same lines as the loaded page, so nothing moves when the game arrives */}
+        <header className="gte-head"><div><h1>{t('Elodle')}</h1><p className="gte-tagline">{t('Guess the Elo of today’s game')}</p><p className="gte-sub"><span>&nbsp;</span><span className="gte-chip">&nbsp;</span></p></div></header>
         <div className="gte-stage"><div className="gte-board-col"><div className="gte-skeleton" /></div><div className="gte-panel-col"><div className="gte-skeleton is-panel" /></div></div>
       </div>
     );

@@ -11,14 +11,6 @@ export function normalizeWhatsapp(value) {
   return digits.length >= 8 && digits.length <= 15 ? digits : '';
 }
 
-/** Characters that cannot be confused when read aloud or typed: no 0/O, 1/I/L. */
-const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export function newReference(random = Math.random) {
-  let code = '';
-  for (let i = 0; i < 5; i++) code += ALPHABET[Math.floor(random() * ALPHABET.length)];
-  return `CA-${code}`;
-}
-
 const TEXT = {
   en: {
     hello: 'Hello, I would like to pay for my order.',

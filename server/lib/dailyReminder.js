@@ -55,7 +55,7 @@ export function weeklyMessage({ date, days = [], goal = 3, lessons = 0 }, langua
 }
 
 /**
- * Hourly: sends the reminder to everyone whose evening it is and who has not had today's yet.
+ * Every hour or two (server/lib/upkeep.js): sends the reminder to everyone whose evening it is and who has not had today's yet.
  * `books()` gives the public catalogue (for the puzzle of the day). Returns how many were sent.
  */
 export async function sendDailyReminders(db, { books, now = new Date() } = {}) {

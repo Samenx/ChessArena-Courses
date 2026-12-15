@@ -194,10 +194,10 @@ export async function poolTargets(db) {
 
 let running = null;
 /**
- * The background job (every 15 minutes): daily games for yesterday through two days ahead (time zones
+ * The background job (server/lib/upkeep.js, every hour or two): daily games for yesterday through two days ahead (time zones
  * reach a day either way), then at most `fetches` new pool games for the emptiest levels.
  */
-export function eloUpkeep(db, { fetches = 4, today = new Date().toISOString().slice(0, 10) } = {}) {
+export function eloUpkeep(db, { fetches = 8, today = new Date().toISOString().slice(0, 10) } = {}) {
   if (running) return running;
   // GUESS_ELO_FETCH=off: use only stored games (tests, or a server that must not call Chess.com)
   const online = process.env.GUESS_ELO_FETCH !== 'off';

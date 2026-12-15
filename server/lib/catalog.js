@@ -17,57 +17,73 @@ import { body } from './http.js';
  */
 export const premiumSql = param => `(${param} IS NOT NULL AND EXISTS(SELECT 1 FROM bot_subscriptions ps WHERE ps.user_id=${param} AND ps.status='active' AND ps.tier='premium' AND ps.starts_at<=NOW() AND ps.ends_at>NOW()))`;
 
+// Every lesson of every course, read from the database once and kept (several megabytes: reading it for
+// each visitor used up a hosted database's transfer allowance). Saving a course clears it; the hour is
+// for changes made directly in the database. Nothing may change these objects: they are shared.
+const LESSONS_KEPT = 3_600_000;
+let kept = { at: 0, chapters: null };
+export function forgetLessons() { kept = { at: 0, chapters: null }; }
+
+function allLessons() {
+  if (kept.chapters && Date.now() - kept.at < LESSONS_KEPT) return kept.chapters;
+  const chapters = readLessons();
+  const mine = (kept = { at: Date.now(), chapters });
+  chapters.catch(() => { if (kept === mine) forgetLessons(); });
+  return chapters;
+}
+
+/** Map of course id -> its chapters in order, each with its lessons. */
+async function readLessons() {
+  const [{ rows: lessonRows }, { rows: pageRows }] = await Promise.all([
+    // a lesson with pages takes its content from them, so it is not read twice
+    pool.query(
+      `SELECT c.id AS chapter_id,c.book_id,c.title AS chapter_title,c.position AS chapter_position,l.id AS lesson_id,l.title AS lesson_title,l.body,l.pgn,l.starting_fen,l.key_idea,
+         CASE WHEN EXISTS(SELECT 1 FROM lesson_pages lp WHERE lp.lesson_id=l.id) THEN NULL ELSE l.content END AS content,l.is_preview
+       FROM chapters c LEFT JOIN lessons l ON l.chapter_id=c.id ORDER BY c.book_id,c.position,l.position`,
+    ),
+    pool.query('SELECT id,lesson_id,title,position,schema_version,blocks FROM lesson_pages ORDER BY lesson_id,position'),
+  ]);
+  const pagesOf = new Map();
+  for (const page of pageRows) {
+    if (!pagesOf.has(page.lesson_id)) pagesOf.set(page.lesson_id, []);
+    pagesOf.get(page.lesson_id).push({ id: page.id, title: page.title, position: page.position, schemaVersion: page.schema_version, blocks: page.blocks });
+  }
+  const books = new Map();
+  for (const row of lessonRows) {
+    if (!books.has(row.book_id)) books.set(row.book_id, []);
+    const chapters = books.get(row.book_id);
+    let chapter = chapters.at(-1);
+    if (chapter?.position !== row.chapter_position) chapters.push((chapter = { id: row.chapter_id, title: row.chapter_title, position: row.chapter_position, lessons: [] }));
+    if (!row.lesson_id) continue;
+    const pages = pagesOf.get(row.lesson_id) || [];
+    chapter.lessons.push({
+      id: row.lesson_id,
+      title: row.lesson_title,
+      text: row.body,
+      moves: row.pgn,
+      note: row.key_idea,
+      fen: row.starting_fen,
+      content: pages.length ? flattenLessonPages(pages) : row.content || [],
+      pages,
+      isPreview: row.is_preview === true,
+    });
+  }
+  return books;
+}
+
 export async function booksList(includeDrafts = false, clientKey = '', userId = null, isAdmin = false) {
   const { rows: bookRows } = await pool.query(
     `SELECT b.*,COUNT(DISTINCT c.id)::int AS chapter_count,(EXISTS(SELECT 1 FROM purchases p WHERE p.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group) AND (($3::uuid IS NOT NULL AND p.user_id=$3::uuid) OR ($3::uuid IS NULL AND p.user_id IS NULL AND p.client_key=$2))) OR EXISTS(SELECT 1 FROM course_enrollments e WHERE $3::uuid IS NOT NULL AND e.user_id=$3::uuid AND e.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group))) AS is_owned,${premiumSql('$3::uuid')} AS via_premium FROM books b LEFT JOIN chapters c ON c.book_id=b.id WHERE b.status <> 'archived' AND ($1::boolean OR b.status='published') AND (NOT $1::boolean OR b.status='published' OR $4::boolean OR b.created_by=$3::uuid) GROUP BY b.id ORDER BY b.created_at,b.id`,
     [includeDrafts, clientKey, userId, isAdmin],
   );
-  const { rows: lessonRows } = await pool.query(
-    `SELECT c.id AS chapter_id,c.book_id,c.title AS chapter_title,c.position AS chapter_position,l.id AS lesson_id,l.title AS lesson_title,l.body,l.pgn,l.starting_fen,l.key_idea,l.content,l.is_preview,l.position AS lesson_position FROM chapters c LEFT JOIN lessons l ON l.chapter_id=c.id ORDER BY c.book_id,c.position,l.position`,
-  );
-  const { rows: pageRows } = await pool.query(
-    'SELECT id,lesson_id,title,position,schema_version,blocks FROM lesson_pages ORDER BY lesson_id,position',
-  );
+  const chaptersOf = await allLessons();
   // Real learner ratings, shared by a course's language editions.
   const { rows: ratingRows } = await pool.query(
     `SELECT b.id,ROUND(AVG(r.rating)::numeric,1)::float AS average,COUNT(r.id)::int AS count FROM books b JOIN books f ON f.id=b.id OR (b.edition_group IS NOT NULL AND f.edition_group=b.edition_group) JOIN course_reviews r ON r.book_id=f.id GROUP BY b.id`,
   );
   const ratings = new Map(ratingRows.map(row => [row.id, row]));
   const books = bookRows.map(b => {
-    const ls = lessonRows.filter(l => l.book_id === b.id);
-    const chapters = [
-      ...new Map(
-        ls.map(x => [
-          x.chapter_position,
-          { id: x.chapter_id, title: x.chapter_title, position: x.chapter_position, lessons: [] },
-        ]),
-      ).values(),
-    ];
-    for (const row of ls)
-      if (row.lesson_id) {
-        const pages = pageRows
-          .filter(page => page.lesson_id === row.lesson_id)
-          .map(page => ({
-            id: page.id,
-            title: page.title,
-            position: page.position,
-            schemaVersion: page.schema_version,
-            blocks: page.blocks,
-          }));
-        const content = pages.length ? flattenLessonPages(pages) : row.content || [];
-        const item = {
-          id: row.lesson_id,
-          title: row.lesson_title,
-          text: row.body,
-          moves: row.pgn,
-          note: row.key_idea,
-          fen: row.starting_fen,
-          content,
-          pages,
-          isPreview: row.is_preview === true,
-        };
-        chapters.find(c => c.position === row.chapter_position)?.lessons.push(item);
-      }
+    const chapters = chaptersOf.get(b.id) || [];
     const book = {
       id: b.id,
       title: b.title,

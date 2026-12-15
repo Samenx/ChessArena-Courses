@@ -52,7 +52,10 @@ admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Sample courses are never added in p
 ## Keeping the database free (Neon)
 Neon's free plan sleeps after 5 idle minutes and pauses when its monthly compute runs out. The app is built
 to let it sleep: the health probe skips the database, the brand name is cached, and session cleanup runs only
-while the site has visitors. Nothing polls the database in the background.
+while the site has visitors. Background jobs run together
+(`server/lib/upkeep.js`): hourly while people use the site, every two hours when nobody does. Do not add
+separate timers that query the database: each one wakes it. Lessons are read once and kept in memory, so
+visits do not use up the plan's data transfer.
 
 ## Custom domain
 Web App → Custom domains → Add: a CNAME `www` → `<app>.azurewebsites.net` (or an A record for the apex)

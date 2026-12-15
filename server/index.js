@@ -79,6 +79,8 @@ import { handleLearningRoute } from './routes/learning.js';
 import { handleOpeningBotRoute } from './routes/openingBot.js';
 import { handleAccountRoute } from './routes/account.js';
 import { handlePlayBillingRoute, playMaintenance } from './routes/playBilling.js';
+import { createUpkeep } from './lib/upkeep.js';
+import { forgetLessons } from './lib/catalog.js';
 import { handleCommerceRoute } from './routes/commerce.js';
 import { handleAuthoringRoute } from './routes/authoring.js';
 import { handleReviewRoute } from './routes/reviews.js';
@@ -128,6 +130,15 @@ function userUploadAllowed(userId, now = Date.now()) {
   return true;
 }
 
+/** Courses are being edited: the kept copy of the lessons goes before the answer does, so the next read is fresh. */
+function forgetLessonsOnSave(res) {
+  const writeHead = res.writeHead;
+  res.writeHead = function (status, ...rest) {
+    if (status < 400) forgetLessons();
+    return writeHead.call(this, status, ...rest);
+  };
+}
+
 async function api(req, res, url) {
   try {
     if (guardRequest(req, res, url, send)) return;
@@ -158,6 +169,7 @@ async function api(req, res, url) {
     if ((await handlePlayBillingRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleReviewRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleStatsRoute(req, res, url)) !== NOT_HANDLED) return;
+    if (req.method !== 'GET' && url.pathname.startsWith('/api/books')) forgetLessonsOnSave(res);
     if ((await handlePgnImportRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePuzzleRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePuzzleRoadRoute(req, res, url)) !== NOT_HANDLED) return;
@@ -192,7 +204,7 @@ async function handleRequest(req, res) {
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
     return res.end('{"ok":true}');
   }
-  if (url.pathname.startsWith('/api/')) clearExpiredSessionsSoon();
+  if (url.pathname.startsWith('/api/')) { clearExpiredSessionsSoon(); res.once('finish', upkeep.touch); }
   if (req.method === 'POST' && url.pathname === '/api/media') {
     if (guardRequest(req, res, url, send)) return;
     // Admins upload course media; anyone signed in may upload an event's poster and photos, within limits.
@@ -354,6 +366,14 @@ const server = http.createServer(async (req, res) => {
 // Expired sessions are useless; clear them at most once an hour, and only while the site is in use,
 // so an idle site lets a serverless database sleep.
 let lastSessionCleanup = 0;
+const upkeep = createUpkeep({
+  jobs: {
+    'Event reminders': sendEventReminders, // emails for events starting within a day
+    'Google Play upkeep': () => playMaintenance(), // finish deliveries and take back refunds
+    'Daily reminders': () => sendDailyReminders(pool, { books: publicBooks }), // sent once, in the learner's evening
+    'Guess the Elo upkeep': () => eloUpkeep(pool), // the next daily games, and new games for Pro
+  },
+});
 function clearExpiredSessionsSoon() {
   if (Date.now() - lastSessionCleanup < 60 * 60 * 1000) return;
   lastSessionCleanup = Date.now();
@@ -375,24 +395,10 @@ try {
   process.exit(1);
 }
 server.listen(port, host, () => console.log(`Chess Arena API listening on http://${host}:${port}`));
-// Reminder emails for events starting within a day: checked every hour.
-const remind = () => sendEventReminders().catch(error => console.error('Event reminders failed:', error.message));
-setTimeout(remind, 60_000).unref();
-setInterval(remind, 3_600_000).unref();
-// Google Play purchases: finish deliveries and take back refunds, every hour (only when configured).
-const playJobs = () => playMaintenance().catch(error => console.error('Google Play upkeep failed:', error.message));
-setTimeout(playJobs, 90_000).unref();
-setInterval(playJobs, 3_600_000).unref();
-// The daily reminder notification: checked every 20 minutes, sent once each evening on the learner's clock.
-const daily = () => sendDailyReminders(pool, { books: publicBooks }).catch(error => console.error('Daily reminders failed:', error.message));
-setTimeout(daily, 120_000).unref();
-setInterval(daily, 1_200_000).unref();
 // The Puzzles page opens with the starter pack and the sets, each added once.
 seedPacks().catch(error => console.error('Puzzle packs not added:', error.message));
-// Guess the Elo: today's and tomorrow's daily games, and new games for Pro, every 15 minutes.
-const eloJob = () => eloUpkeep(pool).catch(error => console.error('Guess the Elo upkeep failed:', error.message));
-setTimeout(eloJob, 30_000).unref();
-setInterval(eloJob, 900_000).unref();
+setTimeout(upkeep.run, 60_000).unref();
+setInterval(upkeep.tick, 5 * 60_000).unref();
 for (const sig of ['SIGINT', 'SIGTERM'])
   process.on(sig, async () => {
     server.close();

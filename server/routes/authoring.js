@@ -6,6 +6,7 @@ import { isExactReorder } from '../../src/courses/order.js';
 import { normalizeCategories, normalizeHours, normalizeObjectives } from '../../src/courses/metadata.js';
 import { normalizePricing } from '../../src/commerce/discount.js';
 import { flattenLessonPages, normalizeLessonPages } from '../../src/courses/pages.js';
+import { normalizeFreePuzzles, translateFreePuzzles } from '../../src/courses/lessonPuzzles.js';
 import { normalizeCoverDesign } from '../../src/courses/cover.js';
 import { normalizeBadgeSettings } from '../../src/courses/badge.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
@@ -31,6 +32,30 @@ export async function syncSamples(db, bookId) {
       WHERE b.edition_group IS NOT NULL AND b.edition_group=(SELECT edition_group FROM books WHERE id=$1))
     UPDATE lessons t SET is_preview=s.is_preview FROM ranked s, ranked o
     WHERE s.book_id=$1 AND o.book_id<>$1 AND o.ch=s.ch AND o.ln=s.ln AND t.id=o.id AND t.is_preview IS DISTINCT FROM s.is_preview`, [bookId]);
+}
+
+/** Copies the puzzles marked free in `bookId` to the same puzzles in its other language editions. */
+export async function syncFreePuzzles(db, bookId) {
+  const { rows: editions } = await db.query(
+    'SELECT id,free_puzzles FROM books WHERE id=$1 OR (edition_group IS NOT NULL AND edition_group=(SELECT edition_group FROM books WHERE id=$1))',
+    [bookId],
+  );
+  if (editions.length < 2) return;
+  const { rows } = await db.query(
+    'SELECT c.book_id,c.id AS chapter,l.id,l.content FROM chapters c LEFT JOIN lessons l ON l.chapter_id=c.id WHERE c.book_id=ANY($1) ORDER BY c.position,c.id,l.position,l.id',
+    [editions.map(row => row.id)],
+  );
+  const chaptersOf = id => {
+    const chapters = new Map();
+    for (const row of rows) if (row.book_id === id) {
+      if (!chapters.has(row.chapter)) chapters.set(row.chapter, { lessons: [] });
+      if (row.id) chapters.get(row.chapter).lessons.push({ id: row.id, content: row.content });
+    }
+    return [...chapters.values()];
+  };
+  const keys = editions.find(row => row.id === bookId)?.free_puzzles || [];
+  const from = chaptersOf(bookId);
+  for (const other of editions) if (other.id !== bookId) await db.query('UPDATE books SET free_puzzles=$2 WHERE id=$1', [other.id, translateFreePuzzles(keys, from, chaptersOf(other.id))]);
 }
 
 /** Book import, editions, books, chapters and lessons (course managers). Returns NOT_HANDLED when the request is for another route. */
@@ -179,6 +204,7 @@ export async function handleAuthoringRoute(req, res, url) {
       }
       await insertImportedChapters(client, id, plan.chapters);
       await syncSamples(client, self.id);
+      await syncFreePuzzles(client, self.id);
       await client.query('COMMIT');
       return send(res, existing ? 200 : 201, { ok: true, id, replaced: Boolean(existing), stats: plan.stats });
     } catch (error) {
@@ -427,6 +453,14 @@ export async function handleAuthoringRoute(req, res, url) {
       values.push(practice === null ? null : JSON.stringify(practice));
       sets.push(`practice=$${values.length}::jsonb`);
     }
+    if (data.freePuzzles !== undefined) {
+      try {
+        values.push(normalizeFreePuzzles(data.freePuzzles));
+      } catch (error) {
+        return send(res, 400, { error: error.message });
+      }
+      sets.push(`free_puzzles=$${values.length}`);
+    }
     if (data.status !== undefined) {
       if (!['draft', 'published', 'archived'].includes(data.status))
         return send(res, 400, { error: 'Invalid book status.' });
@@ -440,6 +474,7 @@ export async function handleAuthoringRoute(req, res, url) {
       values,
     );
     if (!result.rowCount) return send(res, 404, { error: 'Book not found.' });
+    if (data.freePuzzles !== undefined) await syncFreePuzzles(pool, bookMatch[1]);
     // Language editions are one course: keep what the learner pays for and sees on the shelf identical.
     if (
       ['price', 'was', 'level', 'category', 'categories', 'expectedHours', 'coverImage', 'coverType', 'status', 'practice', 'playProductId'].some(

@@ -214,8 +214,9 @@ function PuzzleMap({ book, puzzles, results, nextKey, status, onPick }) {
   const chapters = (book.chapterList || []).map((chapter, index) => {
     const squares = [];
     for (const lesson of chapter.lessons || []) {
-      if (byLesson[lesson.id]) squares.push(...byLesson[lesson.id]);
-      else if (lesson.puzzleCount) for (let i = 0; i < lessonPuzzleCount(lesson); i++) squares.push(null);
+      const open = byLesson[lesson.id] || [];
+      if (lesson.puzzleCount === undefined) squares.push(...open);
+      else for (let i = 0; i < lessonPuzzleCount(lesson); i++) squares.push(open.find(puzzle => puzzle.at === i) || null);
     }
     return { id: chapter.id || index, title: chapter.title, squares };
   }).filter(chapter => chapter.squares.length);
@@ -308,7 +309,7 @@ function RoadPlay({ puzzle, again, left, status, combo, solvedBefore, hasNext, o
             </>}
             more={<>
               {done && !clean && <p className="muted small road-note">{t('It waits in second chances until you solve it clean.')}</p>}
-              <button type="button" className="btn btn-quiet btn-sm road-lesson" onClick={onOpenLesson}><BookOpen size={14} /> <span dir="auto">{t('Open the lesson: {title}', { title: puzzle.lessonTitle })}</span></button>
+              {puzzle.lessonOpen && <button type="button" className="btn btn-quiet btn-sm road-lesson" onClick={onOpenLesson}><BookOpen size={14} /> <span dir="auto">{t('Open the lesson: {title}', { title: puzzle.lessonTitle })}</span></button>}
             </>} />
         )}
       />

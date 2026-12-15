@@ -292,7 +292,7 @@ button.mv:hover { background: var(--sunken); }
 .mv.has-note:not(.is-current) { text-decoration: underline dotted var(--faint); text-underline-offset: 4px; }
 .mv-num { color: var(--faint); font-weight: 500; }
 .mv.is-current .mv-num { color: inherit; opacity: 0.75; }
-.miniboard { display: grid; grid-template-columns: repeat(8, 1fr); width: 100%; aspect-ratio: 1; border-radius: 2px; overflow: hidden; }
+.miniboard { display: grid; grid-template: repeat(8, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr)); width: 100%; aspect-ratio: 1; border-radius: 2px; overflow: hidden; }
 .miniboard > span { display: grid; place-items: center; font-size: 8.5px; line-height: 1; }
 .mb-light { background: var(--sq-light); }
 .mb-dark { background: var(--sq-dark); }

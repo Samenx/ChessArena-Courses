@@ -16,7 +16,7 @@ import {
 const MAX_STEPS_PER_LESSON = 200;
 const SUB_LABELS = new Set(Object.values(STEP_LABELS).flat());
 const KNOWN = new Set([...STRUCTURE_LABELS, ...BOOK_LABELS, ...LESSON_LABELS, ...OTHER_LABELS, ...Object.keys(STEP_LABELS), ...SUB_LABELS]);
-const SINGLE_LINE = new Set(['TITLE', 'POSITION', 'START', 'PLAYER', 'AUTHOR', 'CATEGORY', 'LEVEL', 'LANGUAGE', 'PRICE', 'HOURS', 'RETRY', 'CORRECT ANSWER', 'IMAGE', 'VIDEO', 'TEMPLATE', 'BOARD', 'BOOK', 'CHAPTER', 'ARROWS', 'CIRCLES']);
+const SINGLE_LINE = new Set(['TITLE', 'POSITION', 'START', 'PLAYER', 'AUTHOR', 'CATEGORY', 'LEVEL', 'LANGUAGE', 'PRICE', 'HOURS', 'RETRY', 'CORRECT ANSWER', 'IMAGE', 'VIDEO', 'TEMPLATE', 'BOARD', 'BOOK', 'CHAPTER', 'ARROWS', 'CIRCLES', 'PACK', 'PUZZLE', 'ELO', 'OPPONENT PLAYS', 'SOLUTION ARROWS', 'SOLUTION CIRCLES']);
 const LABEL_RE = /^\s*(#{1,4})?\s*([A-Z][A-Z ]*[A-Z])\s*:\s?(.*)$/;
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 
@@ -169,7 +169,7 @@ const bareSan = san => normalizeSan(san).replace(/[+#]/g, '');
 
 // ---------------------------------------------------------------- text helpers
 
-function valueOf(seg) {
+export function valueOf(seg) {
   if (!seg) return '';
   if (SINGLE_LINE.has(seg.key) && seg.inline) return seg.inline.trim();
   const lines = [seg.inline, ...seg.body.map(b => b.text)].map(l => l.replace(/\s+$/, '').replace(/^\s+/, ''));
@@ -177,7 +177,7 @@ function valueOf(seg) {
   while (lines.length && !lines.at(-1)) lines.pop();
   return lines.join('\n').replace(/\n{3,}/g, '\n\n');
 }
-function bodyText(lines) {
+export function bodyText(lines) {
   const out = lines.map(l => l.text.trim());
   while (out.length && !out[0]) out.shift();
   while (out.length && !out.at(-1)) out.pop();
@@ -209,7 +209,7 @@ function moveList(seg) {
 
 // ---------------------------------------------------------------- segmentation
 
-function segment(text, errors) {
+export function segment(text, errors, { known = KNOWN, aliases = LABEL_ALIASES, first = 'Text before “# BOOK:”. Start the file with the TEMPLATE line and the book title.' } = {}) {
   const lines = String(text || '').replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n');
   const segs = [];
   let current = null;
@@ -219,8 +219,8 @@ function segment(text, errors) {
     const m = LABEL_RE.exec(raw);
     if (m) {
       const name = m[2].replace(/\s+/g, ' ').trim();
-      const key = LABEL_ALIASES[name] || name;
-      if (KNOWN.has(key)) {
+      const key = aliases[name] || name;
+      if (known.has(key)) {
         current = { key, name, inline: m[3].trim(), body: [], line };
         segs.push(current);
         return;
@@ -229,10 +229,90 @@ function segment(text, errors) {
         errors.push({ line, message: `Unknown label “${name}:”. Labels are written in capitals; if this is ordinary text, write it in normal case (e.g. “${name[0]}${name.slice(1).toLowerCase()}:”).` });
       }
     }
-    if (!current) { if (raw.trim()) errors.push({ line, message: 'Text before “# BOOK:”. Start the file with the TEMPLATE line and the book title.' }); return; }
+    if (!current) { if (raw.trim()) errors.push({ line, message: first }); return; }
     current.body.push({ text: raw, line });
   });
   return segs;
+}
+
+// ---------------------------------------------------------------- exercises
+
+function retryCount(seg, fail) {
+  if (!seg) return 0;
+  const v = valueOf(seg).toLowerCase();
+  const n = v.match(/\d+/);
+  if (n) {
+    const count = Number(n[0]);
+    if (count < 1 || count > 10) { fail(seg.line, 'RETRY can reveal the answer after 1 to 10 tries.'); return 0; }
+    return count;
+  }
+  if (/no retr|one attempt|single attempt|immediately|first mistake/.test(v)) return 1;
+  if (/unlimited|another attempt|keep trying|allow|retry|try again|never|yes/.test(v)) return 0;
+  fail(seg.line, `RETRY “${valueOf(seg)}” is not understood. Use “Allow another attempt”, “Reveal the answer after 2 tries”, or “No retry”.`);
+  return 0;
+}
+
+/**
+ * The CORRECT MOVES, WRONG MOVES and LINE of an EXERCISE (or a PUZZLE) from a position → a validated
+ * exercise, or null when a problem was reported through `fail(line, message)`. [%cal] and [%csl] tags
+ * in any message draw on the board when that move is played.
+ */
+export function buildExercise(f, fen, seg, fail) {
+  const userColor = turnOf(fen);
+  const correctFeedback = valueOf(f['CORRECT FEEDBACK']);
+  const children = [];
+  let ok = true;
+  const add = (item, accepted) => {
+    if (item.bad || !item.move) { fail(item.line, 'Write each move as “- c3: message” (one per line).'); ok = false; return; }
+    const result = playSan(makeGame(fen), item.move);
+    if (result.error) { fail(item.line, result.error); ok = false; return; }
+    const existing = children.find(c => c.san === result.move.san);
+    if (existing) {
+      if ((existing.accepted !== false) !== accepted) fail(item.line, `${result.move.san} is listed as both correct and wrong.`);
+      else fail(item.line, `${result.move.san} is listed twice.`);
+      ok = false;
+      return;
+    }
+    const drawn = extractCommentShapes(item.feedback);
+    for (const message of drawn.errors) { fail(item.line, message); ok = false; }
+    const message = /\[%c[as]l\s/i.test(item.feedback) ? drawn.text : item.feedback;
+    children.push(withShapes({
+      id: uuid(), san: result.move.san, automatic: false, accepted,
+      explanation: accepted ? message || correctFeedback : '', feedback: accepted ? '' : message, children: [],
+    }, drawn.arrows, drawn.circles));
+  };
+  for (const item of moveList(f['CORRECT MOVES'])) add(item, true);
+  for (const item of moveList(f['WRONG MOVES'])) add(item, false);
+  if (f.LINE) {
+    const parsed = parseMovetext(valueOf(f.LINE), fen, f.LINE.inline ? f.LINE.line : (f.LINE.body.find(b => b.text.trim())?.line || f.LINE.line));
+    if (parsed.errors.length) { for (const e of parsed.errors) fail(e.line, e.message); ok = false; }
+    else if (parsed.nodes.some(n => n.variations.length)) { fail(f.LINE.line, 'Variations are not supported inside an exercise LINE. Use a separate EXERCISE for the alternative.'); ok = false; }
+    else if (parsed.nodes.length) {
+      const [first, ...rest] = parsed.nodes;
+      let head = children.find(c => c.san === first.san);
+      if (head?.accepted === false) { fail(f.LINE.line, `The LINE starts with ${first.san}, which is listed as a wrong move.`); ok = false; }
+      if (!head) { head = { id: uuid(), san: first.san, automatic: false, accepted: true, explanation: first.comment || correctFeedback, feedback: '', children: [] }; children.push(head); }
+      else if (first.comment && !head.explanation) head.explanation = first.comment;
+      else if (first.comment && head.explanation !== first.comment) head.explanation = [head.explanation, first.comment].filter(Boolean).join(' ');
+      if (first.arrows?.length || first.circles?.length) Object.assign(head, withShapes({}, first.arrows, first.circles));
+      let parent = head;
+      for (const node of rest) {
+        const child = withShapes({ id: uuid(), san: node.san, automatic: node.color !== userColor, accepted: true, explanation: node.comment, feedback: '', children: [] }, node.arrows, node.circles);
+        parent.children = [child];
+        parent = child;
+      }
+    }
+  }
+  if (!ok) return null;
+  if (!children.some(c => c.accepted !== false)) { fail(seg.line, `${seg.name} needs at least one correct move (CORRECT MOVES or LINE).`); return null; }
+  const exercise = {
+    version: 1, startingFen: fen, userColor,
+    incorrectFeedback: valueOf(f['WRONG FEEDBACK']) || 'That is not the move we are looking for. Try again.',
+    revealCorrectMove: false, revealAfter: retryCount(f.RETRY, fail), hint: valueOf(f.HINT),
+    root: { id: 'root', children },
+  };
+  try { validateExercise(exercise); } catch (error) { fail(seg.line, error.message); return null; }
+  return exercise;
 }
 
 // ---------------------------------------------------------------- main parser
@@ -373,21 +453,6 @@ export function parseBookText(text) {
     return { arrows, circles };
   }
 
-  function retry(seg) {
-    if (!seg) return 0;
-    const v = valueOf(seg).toLowerCase();
-    const n = v.match(/\d+/);
-    if (n) {
-      const count = Number(n[0]);
-      if (count < 1 || count > 10) { fail(seg.line, 'RETRY can reveal the answer after 1 to 10 tries.'); return 0; }
-      return count;
-    }
-    if (/no retr|one attempt|single attempt|immediately|first mistake/.test(v)) return 1;
-    if (/unlimited|another attempt|keep trying|allow|retry|try again|never|yes/.test(v)) return 0;
-    fail(seg.line, `RETRY “${valueOf(seg)}” is not understood. Use “Allow another attempt”, “Reveal the answer after 2 tries”, or “No retry”.`);
-    return 0;
-  }
-
   function lineSteps(nodes, lead, fields, start, title, userColor, variationOf, startShapes = {}) {
     const steps = [];
     const explanation = [lead, valueOf(fields.EXPLANATION), fields._extra].filter(Boolean).join('\n\n');
@@ -459,60 +524,8 @@ export function parseBookText(text) {
       if (!f.POSITION) { fail(s.seg.line, 'EXERCISE needs a POSITION (for example “POSITION: After 3...Bc5”).'); return; }
       const fen = resolvePosition(valueOf(f.POSITION), f.POSITION.line);
       if (!fen) return;
-      const userColor = turnOf(fen);
-      const correctFeedback = valueOf(f['CORRECT FEEDBACK']);
-      const children = [];
-      let ok = true;
-      const add = (item, accepted) => {
-        if (item.bad || !item.move) { fail(item.line, 'Write each move as “- c3: message” (one per line).'); ok = false; return null; }
-        const result = playSan(makeGame(fen), item.move);
-        if (result.error) { fail(item.line, result.error); ok = false; return null; }
-        const existing = children.find(c => c.san === result.move.san);
-        if (existing) {
-          if ((existing.accepted !== false) !== accepted) fail(item.line, `${result.move.san} is listed as both correct and wrong.`);
-          else fail(item.line, `${result.move.san} is listed twice.`);
-          ok = false;
-          return null;
-        }
-        const node = accepted
-          ? { id: uuid(), san: result.move.san, automatic: false, accepted: true, explanation: item.feedback || correctFeedback, feedback: '', children: [] }
-          : { id: uuid(), san: result.move.san, automatic: false, accepted: false, explanation: '', feedback: item.feedback, children: [] };
-        children.push(node);
-        return node;
-      };
-      for (const item of moveList(f['CORRECT MOVES'])) add(item, true);
-      for (const item of moveList(f['WRONG MOVES'])) add(item, false);
-      if (f.LINE) {
-        const lineText = valueOf(f.LINE);
-        const parsed = parseMovetext(lineText, fen, f.LINE.inline ? f.LINE.line : (f.LINE.body.find(b => b.text.trim())?.line || f.LINE.line));
-        if (parsed.errors.length) { for (const e of parsed.errors) fail(e.line, e.message); ok = false; }
-        else if (parsed.nodes.some(n => n.variations.length)) { fail(f.LINE.line, 'Variations are not supported inside an exercise LINE. Use a separate EXERCISE for the alternative.'); ok = false; }
-        else if (parsed.nodes.length) {
-          const [first, ...rest] = parsed.nodes;
-          let head = children.find(c => c.san === first.san);
-          if (head?.accepted === false) { fail(f.LINE.line, `The LINE starts with ${first.san}, which is listed as a wrong move.`); ok = false; }
-          if (!head) { head = { id: uuid(), san: first.san, automatic: false, accepted: true, explanation: first.comment || correctFeedback, feedback: '', children: [] }; children.push(head); }
-          else if (first.comment && !head.explanation) head.explanation = first.comment;
-          else if (first.comment && head.explanation !== first.comment) head.explanation = [head.explanation, first.comment].filter(Boolean).join(' ');
-          let parent = head;
-          for (const node of rest) {
-            const child = node.color === userColor
-              ? { id: uuid(), san: node.san, automatic: false, accepted: true, explanation: node.comment, feedback: '', children: [] }
-              : { id: uuid(), san: node.san, automatic: true, accepted: true, explanation: node.comment, feedback: '', children: [] };
-            parent.children = [child];
-            parent = child;
-          }
-        }
-      }
-      if (!ok) return;
-      if (!children.some(c => c.accepted !== false)) { fail(s.seg.line, 'EXERCISE needs at least one correct move (CORRECT MOVES or LINE).'); return; }
-      const exercise = {
-        version: 1, startingFen: fen, userColor,
-        incorrectFeedback: valueOf(f['WRONG FEEDBACK']) || 'That is not the move we are looking for. Try again.',
-        revealCorrectMove: false, revealAfter: retry(f.RETRY), hint: valueOf(f.HINT),
-        root: { id: 'root', children },
-      };
-      try { validateExercise(exercise); } catch (error) { fail(s.seg.line, error.message); return; }
+      const exercise = buildExercise(f, fen, s.seg, fail);
+      if (!exercise) return;
       push({ id: uuid(), type: 'exercise', title: title || s.seg.inline, explanation: valueOf(f.QUESTION) || bodyText(s.seg.body) || f._extra || '', solution: valueOf(f.SOLUTION), exercise });
       if (continueText) push({ id: uuid(), type: 'text', title: '', explanation: continueText });
       return;

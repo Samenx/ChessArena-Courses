@@ -93,6 +93,7 @@ export async function booksList(includeDrafts = false, clientKey = '', userId = 
       rating: ratings.get(b.id)?.average ?? null,
       reviews: ratings.get(b.id)?.count ?? 0,
       objectives: b.objectives || [],
+      freePuzzles: b.free_puzzles || [],
       chapters: Number(b.chapter_count),
       owned: b.is_owned || (b.via_premium && b.status === 'published'),
       includedWithPremium: Boolean(b.via_premium && !b.is_owned && Number(b.price) > 0),

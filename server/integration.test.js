@@ -18,7 +18,7 @@ const port = 3400 + Math.floor(Math.random() * 400);
 const base = `http://127.0.0.1:${port}`;
 const adminEmail = 'integration-admin@example.test';
 const adminPassword = 'integration-password-123';
-const env = { ...process.env, DATABASE_URL: DB, API_PORT: String(port), API_HOST: '127.0.0.1', ADMIN_EMAIL: adminEmail, ADMIN_PASSWORD: adminPassword, SMTP_URL: '', PAYMENTS_MODE: 'disabled', GUESS_ELO_FETCH: 'off' };
+const env = { ...process.env, DATABASE_URL: DB, API_PORT: String(port), API_HOST: '127.0.0.1', ADMIN_EMAIL: adminEmail, ADMIN_PASSWORD: adminPassword, SMTP_URL: '', PAYMENTS_MODE: 'disabled', GUESS_ELO_FETCH: 'off', PUZZLE_STARTER: 'off' };
 
 async function call(method, url, { cookie = '', body } = {}) {
   const response = await fetch(base + url, {
@@ -906,6 +906,165 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     assert.deepEqual(runs.three_minutes, { best: 2, timeline: [900, 2000], plays: 2 }, 'a lower score keeps the best run');
     assert.deepEqual((await call('GET', path, { cookie: student })).data.runs, {}, 'runs belong to one learner');
     assert.equal((await call('POST', '/api/books/nope/road', { cookie: student, body: { results: {} } })).status, 404);
+  });
+
+  await t.test('a book\'s free puzzles open without its lessons', async () => {
+    const enc = encodeURIComponent;
+    const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    const puzzle = key => ({ id: key, type: 'exercise', title: '', explanation: `Solve ${key}`, exercise: { version: 1, startingFen: start, userColor: 'w', root: { id: 'root', children: [{ id: 'm1', san: 'e4', accepted: true, children: [] }] } } });
+    const book = (await call('POST', '/api/books', { cookie: admin, body: { title: 'Free puzzles course', price: 5, status: 'draft' } })).data.id;
+    await call('POST', `/api/books/${enc(book)}/lessons`, { cookie: admin, body: { title: 'Paid', content: [puzzle('open-me'), puzzle('keep-me')] } });
+    await call('PATCH', `/api/books/${enc(book)}`, { cookie: admin, body: { status: 'published' } });
+    const managed = (await call('GET', '/api/books?includeDrafts=1', { cookie: admin })).data.find(b => b.id === book);
+    const { lessonPuzzles } = await import('../src/courses/lessonPuzzles.js');
+    const [open, closed] = lessonPuzzles(managed.lessons[0]).map(item => item.key);
+    assert.equal((await call('PATCH', `/api/books/${enc(book)}`, { cookie: admin, body: { freePuzzles: [open] } })).status, 200);
+    const listed = (await call('GET', '/api/books')).data.find(b => b.id === book);
+    const text = JSON.stringify(listed);
+    assert.ok(text.includes('Solve open-me'));
+    assert.equal(text.includes('Solve keep-me'), false);
+    const saved = await call('POST', `/api/books/${enc(book)}/road`, { cookie: student, body: { results: { [open]: { s: 3, a: false }, [closed]: { s: 3, a: false } } } });
+    assert.deepEqual(Object.keys(saved.data.results), [open]);
+  });
+
+  await t.test('Puzzles: import, ratings and rematches', async () => {
+    const { PUZZLE_EXAMPLE_TEXT } = await import('../src/import/puzzleTemplate.js');
+    const post = (path, cookie, body = {}) => call('POST', path, { cookie, body });
+    for (const cookie of ['', student]) {
+      assert.ok([401, 403].includes((await post('/api/puzzle-packs/import', cookie, { text: PUZZLE_EXAMPLE_TEXT })).status));
+      assert.ok([401, 403].includes((await call('GET', '/api/puzzle-packs', { cookie })).status));
+    }
+    assert.equal((await call('GET', '/api/puzzles')).data.total, 0);
+    const bad = await post('/api/puzzle-packs/import', admin, { text: PUZZLE_EXAMPLE_TEXT.replace('CORRECT MOVES: Rd8#', 'CORRECT MOVES: Rd9#') });
+    assert.equal(bad.status, 400);
+    assert.match(bad.data.error, /^Line \d+/);
+    const check = await post('/api/puzzle-packs/import', admin, { text: PUZZLE_EXAMPLE_TEXT, check: true });
+    assert.equal(check.data.pack, null);
+    assert.equal((await call('GET', '/api/puzzles')).data.total, 0, 'checking adds nothing');
+    const added = await post('/api/puzzle-packs/import', admin, { text: PUZZLE_EXAMPLE_TEXT });
+    assert.equal(added.status, 201);
+    const total = added.data.added;
+    assert.ok(total >= 6);
+    const again = await post('/api/puzzle-packs/import', admin, { text: PUZZLE_EXAMPLE_TEXT });
+    assert.deepEqual([again.data.id, again.data.added, again.data.updated], [added.data.id, 0, total], 'the same file is never doubled');
+
+    // visitors
+    const overview = (await call('GET', '/api/puzzles')).data;
+    assert.equal(overview.total, total);
+    assert.equal(overview.me, null);
+    assert.equal((await post('/api/puzzles/next', '', { theme: 'fork' })).status, 401, 'a rating needs an account');
+
+    // an account starts at the bottom, by itself
+    assert.deepEqual([(await call('GET', '/api/puzzles', { cookie: student })).data.me.rating, (await call('GET', '/api/puzzles', { cookie: student })).data.me.played], [300, 0]);
+    assert.equal((await post('/api/puzzles/next', student, { theme: 'nope' })).status, 400);
+    const opener = (await post('/api/puzzles/next', student, { theme: 'fork', language: 'en' })).data.puzzle;
+    assert.ok(opener.themes.includes('fork'));
+    assert.equal((await post(`/api/puzzles/${opener.id}/result`, '', { result: 'win' })).status, 401);
+    const begun = await post(`/api/puzzles/${opener.id}/result`, student, { result: 'win' });
+    assert.equal(begun.data.me.rating, 300 + begun.data.delta);
+    assert.ok(begun.data.delta > 0);
+
+    const first = (await post('/api/puzzles/next', student, { language: 'en' })).data.puzzle;
+    assert.notEqual(first.id, opener.id, 'a puzzle is not met twice');
+    const lost = await post(`/api/puzzles/${first.id}/result`, student, { result: 'loss', called: true });
+    assert.ok(lost.data.delta < 0);
+    assert.equal(lost.data.rematches.waiting, 1);
+    assert.equal((await post(`/api/puzzles/${first.id}/result`, student, { result: 'loss' })).data.delta, 0, 'losing again costs nothing');
+    assert.equal((await post('/api/puzzles/next', student, { mode: 'rematch' })).data.puzzle, null, 'not at once: that would be memory');
+    const pg = (await import('pg')).default;
+    const db = new pg.Client({ connectionString: DB });
+    await db.connect();
+    try { await db.query("UPDATE puzzle_attempts SET created_at=NOW()-INTERVAL '2 days'"); } finally { await db.end(); }
+    const rematch = await post('/api/puzzles/next', student, { mode: 'rematch' });
+    assert.equal(rematch.data.puzzle.id, first.id);
+    assert.equal(rematch.data.rematch.owed, -lost.data.delta);
+    const won = await post(`/api/puzzles/${first.id}/result`, student, { result: 'win' });
+    assert.equal(won.data.me.rating, begun.data.me.rating, 'the lost points are back');
+    assert.equal((await post(`/api/puzzles/${first.id}/result`, student, { result: 'win' })).data.delta, 0, 'only once');
+
+    for (let i = 0; i < total; i++) {
+      const { data } = await post('/api/puzzles/next', student);
+      if (data.replay) break;
+      await post(`/api/puzzles/${data.puzzle.id}/result`, student, { result: 'draw' });
+    }
+    const replay = (await post('/api/puzzles/next', student)).data;
+    assert.equal(replay.replay, true, 'when all are played, old ones come back for practice');
+    assert.equal((await post(`/api/puzzles/${replay.puzzle.id}/result`, student, { result: 'win' })).data.delta, 0);
+
+    // the Studio
+    const list = (await call('GET', `/api/puzzle-packs/${added.data.id}/puzzles`, { cookie: admin })).data;
+    assert.equal(list.length, total);
+    const patch = (id, body, cookie = admin) => call('PATCH', `/api/puzzles/${id}`, { cookie, body });
+    assert.equal((await patch(list[0].id, { hidden: true }, student)).status, 403);
+    assert.equal((await patch(list[0].id, { min: 900, max: 800 })).status, 400);
+    assert.equal((await patch(list[0].id, { themes: ['nope'] })).status, 400);
+    const moved = (await patch(list[0].id, { min: 1000, max: 1200, themes: ['pin'], hidden: true })).data;
+    assert.deepEqual([moved.rating, moved.themes, moved.hidden], [1100, ['pin'], true]);
+    assert.equal((await call('GET', '/api/puzzles')).data.total, total - 1);
+    assert.equal((await call('GET', `/api/puzzle-packs/${added.data.id}/source`, { cookie: admin })).data.text, PUZZLE_EXAMPLE_TEXT);
+    await call('PATCH', `/api/puzzle-packs/${added.data.id}`, { cookie: admin, body: { published: false } });
+    assert.equal((await call('GET', '/api/puzzles')).data.total, 0, 'a hidden pack is gone for players');
+    assert.equal((await post('/api/puzzles/next', student)).data.puzzle, null);
+    const starter = await post('/api/puzzle-packs/starter', admin);
+    assert.equal(starter.status, 201, JSON.stringify(starter.data));
+    assert.ok(starter.data.added > 1300);
+    const target = (await post('/api/puzzles/next', student, { theme: 'mate1' })).data.puzzle;
+    assert.ok(Math.abs(target.rating - won.data.me.rating) < 150, 'a puzzle close to the rating');
+    assert.equal((await call('DELETE', `/api/puzzle-packs/${added.data.id}`, { cookie: admin })).status, 200);
+  });
+
+  await t.test('Puzzles: the Studio manages categories and the library', async () => {
+    const get = path => call('GET', path, { cookie: admin });
+    const put = (categories, move, cookie = admin) => call('PUT', '/api/puzzle-categories', { cookie, body: { categories, move } });
+    const many = (body, cookie = admin) => call('POST', '/api/puzzle-library', { cookie, body });
+    const start = (await get('/api/puzzle-categories')).data;
+    for (const cookie of ['', student]) {
+      assert.ok([401, 403].includes((await call('GET', '/api/puzzle-categories', { cookie })).status));
+      assert.ok([401, 403].includes((await put(start.categories, {}, cookie)).status));
+      assert.ok([401, 403].includes((await call('GET', '/api/puzzle-library', { cookie })).status));
+      assert.ok([401, 403].includes((await many({ ids: [], action: 'hide' }, cookie)).status));
+    }
+    assert.deepEqual(start.categories.find(item => item.key === 'defend').themes.map(item => item.key), ['stopmate', 'defcheck', 'defence', 'counter']);
+    for (const key of ['stopmate', 'defcheck', 'defence', 'counter']) assert.ok(start.counts[key].puzzles > 30, key);
+
+    // a new category with an empty sub-category is not on the page until it holds puzzles
+    const mine = { key: 'mine', name: 'Coach picks', nameAr: 'اختيارات المدرب', color: 'teal', themes: [{ key: 'rook-tricks', name: 'Rook tricks', about: 'Lines.', art: 'one-rook' }] };
+    const grown = await put([mine, ...start.categories]);
+    assert.equal(grown.status, 200, JSON.stringify(grown.data));
+    const page = async () => (await call('GET', '/api/puzzles')).data.categories;
+    assert.equal((await page()).some(item => item.key === 'mine'), false);
+
+    // fill it from the library
+    const found = (await get('/api/puzzle-library?themes=skewer&min=600&max=1000')).data;
+    assert.ok(found.ids.length > 5 && found.puzzles.every(puzzle => puzzle.themes.includes('skewer') && puzzle.rating >= 600 && puzzle.rating < 1000));
+    assert.equal((await many({ ids: found.ids, action: 'move', theme: 'nope' })).status, 400);
+    assert.equal((await many({ ids: found.ids, action: 'move', theme: 'rook-tricks', from: 'skewer' })).data.changed, found.ids.length);
+    assert.equal((await get('/api/puzzle-library?themes=rook-tricks')).data.ids.length, found.ids.length);
+    const shown = await page();
+    assert.deepEqual([shown[0].name, shown[0].nameAr, shown[0].themes[0].name], ['Coach picks', 'اختيارات المدرب', 'Rook tricks']);
+    assert.ok((await call('POST', '/api/puzzles/next', { cookie: student, body: { theme: 'rook-tricks' } })).data.puzzle);
+
+    // hidden from the page, and from playing
+    const listed = (await get('/api/puzzle-categories')).data.categories;
+    await put(listed.map(item => (item.key === 'mine' ? { ...item, hidden: true } : item)));
+    assert.equal((await page()).some(item => item.key === 'mine'), false);
+    assert.equal((await call('POST', '/api/puzzles/next', { cookie: student, body: { theme: 'rook-tricks' } })).status, 400);
+
+    // deleting asks where the puzzles go
+    const without = listed.filter(item => item.key !== 'mine');
+    assert.match((await put(without)).data.error, /still holds/);
+    const gone = await put(without, { 'rook-tricks': 'skewer' });
+    assert.equal(gone.status, 200);
+    assert.equal(gone.data.counts.skewer.puzzles, start.counts.skewer.puzzles);
+
+    // many puzzles at once
+    const ids = found.ids.slice(0, 3);
+    assert.equal((await many({ ids, action: 'hide' })).data.changed, 3);
+    assert.equal((await get('/api/puzzle-library?status=hidden')).data.ids.length, 3);
+    assert.equal((await many({ ids, action: 'show' })).data.changed, 3);
+    assert.equal((await many({ ids, action: 'delete' })).data.changed, 3);
+    assert.equal((await get('/api/puzzle-categories')).data.total, start.total - 3);
+    assert.equal((await put([])).status, 400);
   });
 
   await t.test('the admin can delete the course', async () => {

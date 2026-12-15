@@ -30,6 +30,7 @@ const EventManage = lazy(() => import('../events/EventManage.jsx'));
 const MyEvents = lazy(() => import('../events/MyEvents.jsx'));
 const OrganizerPage = lazy(() => import('../events/OrganizerPage.jsx'));
 const GuessElo = lazy(() => import('../guessElo/GuessElo.jsx'));
+const Puzzles = lazy(() => import('../puzzles/Puzzles.jsx'));
 const PuzzleRoad = lazy(() => import('../puzzleRoad/PuzzleRoad.jsx'));
 /** Event pages only open for someone signed in. */
 const SIGNED_IN_EVENT_VIEWS = ['eventNew', 'myEvents', 'eventEdit', 'eventManage'];
@@ -305,12 +306,12 @@ export default function App() {
   }, [loadState, view, activeId, lessonNo, user?.id, books]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const current = books.find(b => b.id === activeId);
-    document.title = titleFor(view, { brandName: brand.name || 'Chess Arena', bookTitle: current?.title || '', lessonTitle: current?.lessons?.[lessonNo]?.title || '', pageTitle, t });
+    document.title = titleFor(view, { brandName: brand.name || 'Chess Arena', bookTitle: current?.title || '', lessonTitle: current?.lessons?.[lessonNo]?.title || '', pageTitle, puzzle: view === 'puzzlePlay' ? activeId : '', t });
   }, [view, activeId, lessonNo, books, brand.name, language, pageTitle]);
   const go = next => {
     if (next === 'editor' && !canAuthor) { notify('Admin access required.'); return; }
     if ((next === 'review' || next === 'library' || next === 'games' || SIGNED_IN_EVENT_VIEWS.includes(next)) && !user) { setReturnAfterAuth(next); navigate('signin'); return; }
-    if (next === 'signin' || next === 'signup') { setAuthError(''); if (!['signin', 'signup', 'recover'].includes(view)) setReturnAfterAuth(view === 'product' ? 'product' : view === 'start' ? 'start' : view === 'bots' ? 'bots' : view === 'guess' ? 'guess' : view === 'pricing' ? 'pricing' : 'home'); }
+    if (next === 'signin' || next === 'signup') { setAuthError(''); if (!['signin', 'signup', 'recover'].includes(view)) setReturnAfterAuth(view === 'product' ? 'product' : view === 'start' ? 'start' : view === 'bots' ? 'bots' : view === 'guess' ? 'guess' : view === 'puzzleHome' || view === 'puzzlePlay' ? 'puzzleHome' : view === 'pricing' ? 'pricing' : 'home'); }
     if (next === 'signup') track('signup_view');
     if (next === 'cart') track('cart_view');
     if (next === 'help') track('help_open');
@@ -668,6 +669,10 @@ export default function App() {
   else if (view === 'eventManage' && user && activeId) page = <EventManage key={activeId} slug={activeId} {...eventProps} />;
   else if (view === 'myEvents' && user) page = <MyEvents {...eventProps} />;
   else if (view === 'guess') page = <GuessElo user={user} go={go} notify={notify} clientId={clientId} />;
+  else if (view === 'puzzleHome' || view === 'puzzlePlay') {
+    page = <Puzzles key={user?.id || 'visitor'} user={user} view={view === 'puzzlePlay' ? 'play' : 'home'} play={activeId} language={language} go={go} notify={notify}
+      open={id => { setActiveId(id); track('puzzles_open', { stepId: id }); navigate('puzzlePlay', { activeId: id }); }} onSignIn={id => { setActiveId(id); setReturnAfterAuth('puzzlePlay'); setAuthError(''); navigate('signin', { activeId: id }); }} />;
+  }
   else if (view === 'bots') page = <BotPage copy={pageCopy} user={user} go={go} notify={notify} shareToken={botShare} clearShareToken={() => setBotShare('')} />;
   else if (view === 'editor' && canAuthor) {
     page = (

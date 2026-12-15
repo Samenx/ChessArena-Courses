@@ -9,6 +9,7 @@
  */
 import { parsePath, pathFor, titleFor } from '../../src/app/routes.js';
 import { translate } from '../../src/i18n.js';
+import { DEFAULT_CATALOG, wordsOf } from '../../src/puzzles/themes.js';
 import { appUrl } from './mail.js';
 
 const DESCRIPTIONS = {
@@ -21,6 +22,7 @@ const DESCRIPTIONS = {
   privacy: 'What personal data we collect, why, who receives it, and your rights.',
   refunds: 'When and how you can get a refund for a course or a chess bot subscription.',
   guess: 'Elodle is the daily Guess the Elo chess game: watch a real game with the names hidden and guess both players’ ratings.',
+  puzzleHome: 'Free chess puzzles with a rating: checkmates, forks, pins, sacrifices and endgames. Pick an idea or play them mixed, and get harder puzzles as you improve.',
   events: 'Chess tournaments, simuls, camps and online arenas. Find one near you and sign up in a minute.',
 };
 const PRIVATE_VIEWS = new Set(['eventNew', 'myEvents', 'eventEdit', 'eventManage', 'library', 'cart', 'account', 'review', 'editor', 'signin', 'signup', 'recover', 'reset']);
@@ -31,6 +33,7 @@ const IMAGES = { default: '/og/chess-arena.png', guess: '/og/elodle.png', bots: 
 const SECTIONS = [
   ['bots', 'Chess bots', 'Play a bot that copies a real player’s openings and mistakes.'],
   ['store', 'Courses', 'Interactive chess courses: read the idea, then play the move.'],
+  ['puzzleHome', 'Puzzles', 'Free rated chess puzzles: forks, pins, checkmates and more.'],
   ['guess', 'Elodle', 'The daily Guess the Elo game.'],
   ['events', 'Chess events', 'Tournaments and simuls near you or online.'],
   ['pricing', 'Pricing', 'Free to start, with Pro and Premium plans.'],
@@ -98,7 +101,7 @@ export async function metaFor(pathname, search, lookup, origin = appUrl()) {
   const organization = `${origin}/#organization`;
   const meta = {
     lang,
-    title: titleFor(route.view, { brandName, t: tr }),
+    title: titleFor(route.view, { brandName, puzzle: route.view === 'puzzlePlay' ? route.activeId : '', t: tr }),
     description: tr(DESCRIPTIONS[route.view] || DESCRIPTIONS.home),
     image: absolute(IMAGES[route.view] || IMAGES.default, origin),
     path,
@@ -114,6 +117,23 @@ export async function metaFor(pathname, search, lookup, origin = appUrl()) {
   if (route.view === 'home') {
     meta.title = tr('{brand}: chess bots, courses and Elodle', { brand: brandName });
     meta.heading = brandName;
+  }
+  if (route.view === 'puzzleHome') {
+    meta.title = `${tr('Chess puzzles for every level, free')} · ${brandName}`;
+    meta.heading = tr('Puzzles');
+    const { themes } = await lookup.puzzleCatalog?.() || DEFAULT_CATALOG;
+    meta.detail = themes.filter(theme => theme.open).map(theme => `${wordsOf(theme, 'name', lang, translate)}: ${wordsOf(theme, 'about', lang, translate)}`).join(' ');
+  }
+  if (route.view === 'puzzlePlay') {
+    const theme = (await lookup.puzzleCatalog?.() || DEFAULT_CATALOG).theme(route.activeId);
+    meta.noindex = !theme?.open;
+    if (theme?.open) {
+      const name = wordsOf(theme, 'name', lang, translate), about = wordsOf(theme, 'about', lang, translate);
+      meta.title = `${tr('Chess puzzles: {name}', { name })} · ${brandName}`;
+      meta.heading = name;
+      meta.description = tr('Free chess puzzles: {name}. {about} They get harder as your rating climbs.', { name, about });
+      meta.crumbs = [[tr('Puzzles'), '/puzzles'], [name, path]];
+    }
   }
   if (route.view === 'guess') {
     meta.title = `${tr('Elodle: the daily Guess the Elo chess game')} · ${brandName}`;
@@ -266,20 +286,20 @@ export function injectMeta(html, meta) {
 }
 
 export function robotsTxt(origin = appUrl()) {
-  return ['User-agent: *', 'Disallow: /studio', 'Disallow: /account', 'Disallow: /library', 'Disallow: /cart', 'Disallow: /review', 'Disallow: /learn/', 'Disallow: /puzzles/', 'Disallow: /api/', '', `Sitemap: ${origin}/sitemap.xml`, ''].join('\n');
+  return ['User-agent: *', 'Disallow: /studio', 'Disallow: /account', 'Disallow: /library', 'Disallow: /cart', 'Disallow: /review', 'Disallow: /learn/', 'Disallow: /puzzles/', 'Allow: /puzzles/play/', 'Disallow: /api/', '', `Sitemap: ${origin}/sitemap.xml`, ''].join('\n');
 }
 
 /**
  * `books`: [{ id, updated_at }] of published courses; `events`: [{ slug, updated_at }] of approved upcoming events.
  * Each page is listed in English and Arabic, each naming the other as its alternate.
  */
-export function sitemapXml(books, origin = appUrl(), events = []) {
+export function sitemapXml(books, origin = appUrl(), events = [], catalog = DEFAULT_CATALOG) {
   const entry = (loc, lastmod) => {
     const alt = `<xhtml:link rel="alternate" hreflang="en" href="${escapeHtml(loc)}"/><xhtml:link rel="alternate" hreflang="ar" href="${escapeHtml(withLang(loc, 'ar'))}"/>`;
     const mod = lastmod ? `<lastmod>${new Date(lastmod).toISOString().slice(0, 10)}</lastmod>` : '';
     return [loc, withLang(loc, 'ar')].map(url => `  <url><loc>${escapeHtml(url)}</loc>${mod}${alt}</url>`).join('\n');
   };
-  const pages = ['/', '/courses', '/bots', '/elodle', '/events', '/pricing', '/get-started', '/terms', '/privacy', '/refunds'];
+  const pages = ['/', '/courses', '/bots', '/puzzles', ...catalog.themes.filter(theme => theme.open).map(theme => `/puzzles/play/${theme.key}`), '/elodle', '/events', '/pricing', '/get-started', '/terms', '/privacy', '/refunds'];
   const urls = [
     ...pages.map(p => entry(`${origin}${p}`)),
     ...books.map(book => entry(`${origin}/courses/${encodeURIComponent(book.id)}`, book.updated_at)),

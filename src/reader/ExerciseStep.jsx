@@ -19,6 +19,21 @@ function loadExercise(step) {
   }
 }
 
+/** The move with this id anywhere in the exercise, for the arrows and circles drawn when it is played. */
+function nodeById(exercise, id) {
+  const open = [...exercise.root.children];
+  while (open.length) {
+    const node = open.pop();
+    if (node.id === id) return node;
+    open.push(...(node.children || []));
+  }
+  return null;
+}
+const hasDrawings = node => Boolean(node?.arrows?.length || node?.circles?.length);
+function squaresOf(fen, san) {
+  try { const move = safeGame(fen)?.move(san); return move ? [move.from, move.to] : null; } catch { return null; }
+}
+
 /**
  * "Your move" step. The student plays on the board and gets the author's response for that exact move:
  * a listed wrong move shows its own message, any other wrong move the general message, a correct move
@@ -26,8 +41,10 @@ function loadExercise(step) {
  *
  * Road to Queen plays the same step faster: `quick` leaves out hints, notes and the board's buttons,
  * `locked` stops the board, `reveal` draws the right move after a miss, and `streak` raises the bell.
+ * The Puzzles page adds `hints={false}` (the learner called it) and `lookBack`: once solved, each move
+ * in the list can be opened on the board again, with its arrows.
  */
-export default function ExerciseStep({ step, solvedBefore = false, onSolved, onMistake, onHint, renderLayout, quick = false, locked = false, reveal = false, streak = 0 }) {
+export default function ExerciseStep({ step, solvedBefore = false, onSolved, onMistake, onHint, renderLayout, quick = false, locked = false, reveal = false, streak = 0, hints = true, lookBack = false }) {
   const { exercise, error } = useMemo(() => loadExercise(step), [step]);
   const [state, setState] = useState(() => (exercise ? createExerciseState(exercise) : null));
   const [orientation, setOrientation] = useState(exercise?.userColor === 'b' ? 'black' : 'white');
@@ -36,9 +53,17 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
   const [pending, setPending] = useState(null); // learner's move shown before the scripted reply lands
   useEffect(() => {
     if (!pending) return undefined;
-    const id = setTimeout(() => setPending(null), 550);
+    const id = setTimeout(() => setPending(null), pending.wait || 550);
     return () => clearTimeout(id);
   }, [pending]);
+  // A puzzle can open with the opponent's last move: the board before it first, then the move itself.
+  const [leading, setLeading] = useState(Boolean(step.leadIn));
+  const [looking, setLooking] = useState(null); // index of the move looked back at
+  useEffect(() => {
+    if (!leading) return undefined;
+    const id = setTimeout(() => setLeading(false), 700);
+    return () => clearTimeout(id);
+  }, [leading]);
 
   useEffect(() => {
     const flip = () => setOrientation(o => (o === 'white' ? 'black' : 'white'));
@@ -51,7 +76,9 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
     setAttempt(null);
     setHintLevel(0);
     setPending(null);
-  }, [exercise]);
+    setLooking(null);
+    setLeading(Boolean(step.leadIn));
+  }, [exercise]); // eslint-disable-line react-hooks/exhaustive-deps
   // Each new decision starts without hints.
   useEffect(() => { setHintLevel(0); }, [state?.nodeId]);
 
@@ -66,12 +93,9 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
 
   const sideName = exercise.userColor === 'w' ? t('White') : t('Black');
   const visibleHistory = pending ? state.history.slice(0, pending.count) : state.history;
-  const last = visibleHistory.at(-1);
-  const lastSquares = (() => {
-    if (!last) return null;
-    const game = safeGame(last.fenBefore);
-    try { const move = game?.move(last.san); return move ? [move.from, move.to] : null; } catch { return null; }
-  })();
+  const looked = looking === null ? null : state.history[looking];
+  const last = looked || visibleHistory.at(-1);
+  const lastSquares = last ? squaresOf(last.fenBefore, last.san) : step.leadIn && !leading ? squaresOf(step.leadIn.fen, step.leadIn.san) : null;
 
   const play = (from, to, promotion) => {
     const result = playExerciseMove(exercise, state, { from, to, promotion });
@@ -80,11 +104,13 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
     if (result.accepted) {
       setAttempt(null);
       const added = result.state.history.slice(state.history.length);
-      if (added.length > 1) setPending({ fen: added[0].fenAfter, count: state.history.length + 1, squares: [from, to] });
+      // a move with arrows of its own stays a little longer before the reply
+      if (added.length > 1) setPending({ fen: added[0].fenAfter, count: state.history.length + 1, squares: [from, to], wait: !quick && hasDrawings(nodeById(exercise, added[0].nodeId)) ? 1700 : 550 });
       if (result.state.complete && !state.complete) { playCorrectSound({ delay: added.length > 1 ? 0.7 : 0.12, streak }); onSolved?.(step.id, result.state.totalMistakes === 0); }
       return true;
     }
-    setAttempt({ san: result.playedMove, message: result.error, squares: [from, to], authored: result.authoredMistake });
+    const siblings = state.nodeId === 'root' ? exercise.root.children : nodeById(exercise, state.nodeId)?.children || [];
+    setAttempt({ san: result.playedMove, message: result.error, squares: [from, to], authored: result.authoredMistake, drawn: siblings.find(node => node.san === result.playedMove) });
     onMistake?.(step.id);
     return false;
   };
@@ -98,23 +124,31 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
   if (hint && shown.includes('square')) marks[hint.to] = 'hint';
   const answer = reveal && !state.complete ? moveHint(exercise, state) : null;
   const shownMove = answer || (hint && shown.includes('move') ? hint : null);
-  const arrows = shownMove ? [[shownMove.from, shownMove.to, 'rgba(210, 166, 83, 0.85)']] : [];
+  // Drawings belong to a moment: the start, the move just played, a wrong move, or the solved position.
+  const lastNode = last ? nodeById(exercise, last.nodeId) : null;
+  const drawings = looked ? [lastNode]
+    : attempt && !state.complete ? [attempt.drawn]
+      : state.complete && !pending ? [lastNode, { arrows: step.solutionArrows, circles: step.solutionCircles }]
+        : last ? [lastNode] : leading ? [] : [step];
+  const arrows = [...drawings.flatMap(item => item?.arrows || []), ...(shownMove ? [[shownMove.from, shownMove.to, 'rgba(210, 166, 83, 0.85)']] : [])];
+  const circles = drawings.flatMap(item => item?.circles || []);
 
   const board = (
     <>
       <Board
-        fen={pending ? pending.fen : state.fen}
+        fen={looked ? looked.fenAfter : leading ? step.leadIn.fen : pending ? pending.fen : state.fen}
         orientation={orientation}
-        movable={state.complete || pending || locked ? false : exercise.userColor}
+        movable={state.complete || pending || locked || leading ? false : exercise.userColor}
         onMove={play}
         lastMove={attempt ? null : lastSquares}
         marks={marks}
         arrows={arrows}
+        circles={circles}
         label={t('Exercise board')}
       />
       {!quick && <div className="board-bar">
         <button className="icon-btn" disabled={!state.history.length || state.complete} onClick={() => { setState(stepBackExercise(state, exercise)); setAttempt(null); }} title={t('Take back')} aria-label={t('Take back')}><ChevronLeft size={18} /></button>
-        <button className="icon-btn" disabled={!state.history.length && !attempt} onClick={() => { setState(resetExercise(exercise)); setAttempt(null); setHintLevel(0); }} title={t('Start again')} aria-label={t('Start again')}><RotateCcw size={16} /></button>
+        <button className="icon-btn" disabled={!state.history.length && !attempt} onClick={() => { setState(resetExercise(exercise)); setAttempt(null); setHintLevel(0); setLooking(null); }} title={t('Start again')} aria-label={t('Start again')}><RotateCcw size={16} /></button>
         <span className="board-bar-spacer" />
         <button className="btn btn-quiet btn-sm" onClick={() => setOrientation(o => (o === 'white' ? 'black' : 'white'))}>{t('Flip board')}</button>
       </div>}
@@ -139,7 +173,9 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
             const mine = index % 2 === 0;
             return (
               <li key={entry.nodeId} className={mine ? 'is-mine' : 'is-reply'}>
-                <span className="move-san" dir="ltr">{label.text}</span>
+                {lookBack && state.complete
+                  ? <button type="button" className={`move-san is-button ${(looking ?? state.history.length - 1) === index ? 'is-on' : ''}`} dir="ltr" aria-label={t('Show the position after {move}', { move: label.text })} onClick={() => setLooking(index === state.history.length - 1 ? null : index)}>{label.text}</button>
+                  : <span className="move-san" dir="ltr">{label.text}</span>}
                 {entry.explanation ? <Prose text={entry.explanation} className="move-note" /> : mine ? <span className="move-note muted">{t('Correct.')}</span> : null}
               </li>
             );
@@ -156,7 +192,7 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
               <Prose text={t(attempt.message)} />
               {state.expectedMove
                 ? <p className="callout-extra">{t('The move here is')} <strong dir="ltr">{state.expectedMove}</strong>. {t('Play it to continue.')}</p>
-                : <p className="callout-extra">{t('Try again.')}</p>}
+                : /try again\.$/i.test(attempt.message || '') ? null : <p className="callout-extra">{t('Try again.')}</p>}
             </div>
           </div>
         )}
@@ -177,7 +213,7 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
         )}
       </div>
 
-      {!state.complete && !pending && (
+      {hints && !state.complete && !pending && (
         <div className="hint-ladder">
           {shown.includes('text') && <div className="callout callout-hint"><Lightbulb size={16} /><Prose text={exercise.hint} /></div>}
           {hint && shown.includes('piece') && (

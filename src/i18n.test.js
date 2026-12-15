@@ -27,7 +27,7 @@ test('every phrase the learner screens pass to t() has an Arabic translation', a
   const path = await import('node:path');
   const root = path.dirname(new URL(import.meta.url).pathname);
   // Learner-facing code. The admin Studio is English-only.
-  const dirs = ['app', 'store', 'reader', 'practice', 'ui', 'bots', 'events', 'guessElo', 'puzzleRoad'];
+  const dirs = ['app', 'store', 'reader', 'practice', 'ui', 'bots', 'events', 'guessElo', 'puzzleRoad', 'puzzles'];
   const files = dirs.flatMap(dir => fs.readdirSync(path.join(root, dir)).filter(name => /\.jsx?$/.test(name) && !/test/.test(name)).map(name => path.join(root, dir, name)));
   const missing = [];
   for (const file of files) {
@@ -41,6 +41,13 @@ test('every phrase the learner screens pass to t() has an Arabic translation', a
     }
   }
   assert.deepEqual(missing, []);
+});
+
+test('puzzle categories and ranks are translated', async () => {
+  const { DEFAULT_CATALOG } = await import('./puzzles/themes.js');
+  const { RANKS } = await import('./puzzles/ranks.js');
+  const texts = [...RANKS.map(rank => rank.name), ...DEFAULT_CATALOG.categories.map(category => category.name), ...DEFAULT_CATALOG.themes.flatMap(theme => [theme.name, theme.about])];
+  assert.deepEqual(texts.filter(text => translate(text, 'ar') === text), []);
 });
 
 test('placeholders are filled and server messages with names are translated', () => {

@@ -9,6 +9,7 @@ import { AutoTextarea } from './fields.jsx';
 import CoverDesigner from './CoverDesigner.jsx';
 import { useAutosave } from './useAutosave.js';
 import { parseBookText } from '../import/bookText.js';
+import FreePuzzles from './FreePuzzles.jsx';
 import { editionsOf, mainEdition } from '../courses/editions.js';
 import { currentCurrency, formatMoney } from '../commerce/money.js';
 import { loadOpenings } from '../bots/openingBook.js';
@@ -239,6 +240,7 @@ export default function BookSettings({ brandLogo, isAdmin = false, book, allBook
     level: book.level || 'Beginner',
     language: book.language || 'en', ...pricingForm(book), coverImage: book.coverImage || '', coverType: book.coverType || 'image', coverDesign: book.coverDesign || null,
     playProductId: book.playProductId || '',
+    freePuzzles: book.freePuzzles || [],
     practice: { enabled: book.practice?.enabled === true, minRating: book.practice?.minRating || 1000, maxRating: book.practice?.maxRating || 1200, name: book.practice?.name || '' },
   }));
   const [designing, setDesigning] = useState(false);
@@ -387,6 +389,7 @@ export default function BookSettings({ brandLogo, isAdmin = false, book, allBook
             </label>
           )}
           <EditionPanel book={book} allBooks={allBooks} refreshBooks={refreshBooks} notify={notify} onOpenBook={onOpenBook} />
+          <FreePuzzles book={book} paid={Number(form.regular) > 0} value={form.freePuzzles} onChange={value => set('freePuzzles', value)} />
           <PracticeSettings book={book} value={form.practice} onChange={value => set('practice', value)} onTry={onTryPractice} />
           <div className="field">
             <span className="field-label">Cover</span>

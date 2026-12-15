@@ -160,3 +160,17 @@ html[dir='ltr'] .road-lane .road-piece, html:not([dir]) .road-lane .road-piece {
   .road-walked, .road-me, .road-runner, .road-lives .is-lost { transition: none; }
   .road-promotion-square .road-piece, .road-combo, .road-clock em { animation: none; }
 }
+
+/* ---------- Book settings: which puzzles are free ---------- */
+.free-puzzles-body { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 24px; align-items: start; margin-top: 8px; }
+.free-puzzles-chapters { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 18px 24px; max-height: 460px; overflow: auto; padding: 4px; }
+.free-puzzles-chapters h4 { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; font: 600 14px/1.3 var(--font-ui); }
+.free-puzzles-chapters h4 button { flex: none; }
+.free-puzzles .road-square small { position: absolute; bottom: 1px; inset-inline-end: 3px; font-size: 9px; opacity: 0.75; }
+.free-puzzles .road-square.is-free { background: #1e6b4a; color: #fff; }
+.free-puzzles .road-square.is-free.is-dark { background: #185a3e; }
+.free-puzzles .road-square.is-paid { opacity: 0.6; }
+.free-puzzles .road-square.is-shown { box-shadow: inset 0 0 0 2px var(--brass); opacity: 1; z-index: 1; }
+.free-puzzles-preview { position: sticky; top: 80px; margin: 0; display: grid; gap: 10px; }
+.free-puzzles-preview figcaption { display: grid; gap: 2px; font-size: 13.5px; }
+@media (max-width: 760px) { .free-puzzles-body { grid-template-columns: minmax(0, 1fr); } .free-puzzles-preview { position: static; grid-template-columns: 110px 1fr; order: -1; } }

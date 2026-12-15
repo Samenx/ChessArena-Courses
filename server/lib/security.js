@@ -17,6 +17,8 @@ export const RULES = [
   { method: 'POST', path: /^\/api\/books\/[^/]+\/reviews\/[0-9a-f-]{36}\/report$/i, limit: 30, windowMs: HOUR, max: 2_000 },
   { method: 'POST', path: /^\/api\/guess-elo\/[0-9a-f-]{36}\/guess$/i, limit: 120, windowMs: HOUR, max: 2_000 },
   { method: 'POST', path: '/api/guess-elo/next', limit: 120, windowMs: HOUR, max: 2_000 },
+  { method: 'POST', path: '/api/puzzles/next', limit: 120, windowMs: MINUTE, max: 100_000 },
+  { method: 'POST', path: /^\/api\/puzzles\/[0-9a-f-]{36}\/result$/i, limit: 120, windowMs: MINUTE, max: 2_000 },
   { method: 'POST', path: '/api/push/subscribe', limit: 30, windowMs: 10 * MINUTE, max: 4_000 },
   { method: 'POST', path: '/api/play/verify', limit: 60, windowMs: 10 * MINUTE, max: 10_000 },
   { method: 'POST', path: '/api/support', limit: 6, windowMs: HOUR, max: 50_000 },

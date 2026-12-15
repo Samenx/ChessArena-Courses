@@ -8,7 +8,7 @@ import { MODES, cleanTimeline, openPuzzles } from '../../src/puzzleRoad/core.js'
 /** Keys of the puzzles this user may play in a book: all of them, or those in its free sample lessons. Null when there is no such book. */
 async function playableKeys(bookId, user) {
   const { rows } = await pool.query(
-    `SELECT l.id,l.content,l.is_preview,(
+    `SELECT l.id,l.content,l.is_preview,b.free_puzzles,(
        b.created_by=$2::uuid OR $3::boolean
        OR EXISTS(SELECT 1 FROM purchases p WHERE p.user_id=$2::uuid AND p.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group))
        OR EXISTS(SELECT 1 FROM course_enrollments e WHERE e.user_id=$2::uuid AND e.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group))
@@ -18,8 +18,14 @@ async function playableKeys(bookId, user) {
     [bookId, user.id, user.role === 'admin'],
   );
   if (!rows.length) return null;
-  const lessons = rows.filter(row => row.full_access || (row.is_preview && row.status === 'published')).map(row => ({ id: row.id, content: row.content }));
-  return new Set(openPuzzles({ chapterList: [{ lessons }] }).map(puzzle => puzzle.key));
+  const keysOf = list => openPuzzles({ chapterList: [{ lessons: list.map(row => ({ id: row.id, content: row.content })) }] }).map(puzzle => puzzle.key);
+  const keys = new Set(keysOf(rows.filter(row => row.full_access || (row.is_preview && row.status === 'published'))));
+  // puzzles the author made free, in lessons that are not
+  if (!rows[0].full_access && rows[0].status === 'published' && rows[0].free_puzzles?.length) {
+    const free = new Set(rows[0].free_puzzles);
+    for (const key of keysOf(rows)) if (free.has(key)) keys.add(key);
+  }
+  return keys;
 }
 
 async function saved(userId, bookId) {

@@ -51,6 +51,7 @@ const seoLookup = {
     socialCache = { at: Date.now(), links };
     return links;
   },
+  puzzleCatalog: () => readCatalog(),
   brandName: () => cachedBrandName(async () => {
     const { rows } = await pool.query("SELECT value FROM app_settings WHERE key='brand'");
     return rows[0]?.value?.name || '';
@@ -86,6 +87,8 @@ import { handleStatsRoute } from './routes/stats.js';
 import { handlePgnImportRoute } from './routes/pgnImport.js';
 import { handlePuzzleRoute, publicBooks } from './routes/puzzle.js';
 import { handlePuzzleRoadRoute } from './routes/puzzleRoad.js';
+import { handlePuzzlesRoute } from './routes/puzzles.js';
+import { readCatalog, seedStarter } from './lib/puzzles.js';
 import { handlePushRoute } from './routes/push.js';
 import { handleGuessEloRoute } from './routes/guessElo.js';
 import { eloUpkeep } from './lib/guessElo.js';
@@ -159,6 +162,7 @@ async function api(req, res, url) {
     if ((await handlePgnImportRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePuzzleRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePuzzleRoadRoute(req, res, url)) !== NOT_HANDLED) return;
+    if ((await handlePuzzlesRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePushRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleGuessEloRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleAuthoringRoute(req, res, url)) !== NOT_HANDLED) return;
@@ -301,7 +305,7 @@ async function handleRequest(req, res) {
       `SELECT e.slug,e.updated_at FROM chess_events e JOIN event_organizers o ON o.id=e.organizer_id
        WHERE e.review_status='approved' AND NOT o.suspended AND e.ends_at >= NOW() ORDER BY e.starts_at LIMIT 500`);
     res.writeHead(200, { 'content-type': 'application/xml; charset=utf-8' });
-    return res.end(sitemapXml(rows, siteOrigin(req), events));
+    return res.end(sitemapXml(rows, siteOrigin(req), events, await readCatalog()));
   }
   if (url.pathname === '/' || url.pathname === '/index.html') {
     try {
@@ -384,6 +388,8 @@ setInterval(playJobs, 3_600_000).unref();
 const daily = () => sendDailyReminders(pool, { books: publicBooks }).catch(error => console.error('Daily reminders failed:', error.message));
 setTimeout(daily, 120_000).unref();
 setInterval(daily, 1_200_000).unref();
+// The Puzzles page opens with the starter pack: added once, the first time this version runs.
+seedStarter().catch(error => console.error('Starter puzzles not added:', error.message));
 // Guess the Elo: today's and tomorrow's daily games, and new games for Pro, every 15 minutes.
 const eloJob = () => eloUpkeep(pool).catch(error => console.error('Guess the Elo upkeep failed:', error.message));
 setTimeout(eloJob, 30_000).unref();

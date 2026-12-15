@@ -14,6 +14,7 @@ import PgnImport from './PgnImport.jsx';
 import { AnalyticsPanel, PaymentsPanel, PromoPanel, ReviewReports, SupportInbox } from './AdminPanels.jsx';
 import BotAdmin from './BotAdmin.jsx';
 import EventsPanel from './EventsPanel.jsx';
+import PuzzlesPanel from './PuzzlesPanel.jsx';
 
 const STATE_LABEL = { empty: 'Empty', incomplete: 'Needs attention', ready: 'Ready' };
 
@@ -301,6 +302,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
         <div className="subnav" role="tablist">
           {tab('books', 'Books')}
           {tab('import', 'Book import')}
+          {isAdmin && tab('puzzles', 'Puzzles')}
           {isAdmin && tab('analytics', 'Analytics')}
           {isAdmin && tab('payments', 'Payments')}
           {isAdmin && tab('promos', 'Promo codes')}
@@ -313,6 +315,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
         {area === 'books' && <Shelf books={studioBooks(books)} allBooks={books} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onNew={() => setDialog('new')} onImport={() => setArea('importer')} />}
         {area === 'import' && <PgnImport notify={notify} onCreated={async id => { await refreshBooks(); setArea('books'); setBookId(id); setSel({ type: 'book' }); }} />}
         {area === 'import' && <ImportGuide onStart={() => setArea('importer')} />}
+        {area === 'puzzles' && isAdmin && <PuzzlesPanel notify={notify} />}
         {area === 'analytics' && isAdmin && <AnalyticsPanel />}
         {area === 'payments' && isAdmin && <PaymentsPanel notify={notify} />}
         {area === 'promos' && isAdmin && <PromoPanel notify={notify} books={books} />}

@@ -1,0 +1,151 @@
+/** Puzzle packs (import, starter pack) and the choice of a learner's next puzzle. */
+import fs from 'node:fs/promises';
+import { pool } from '../../db/pool.js';
+import { parsePuzzleText } from '../../src/import/puzzleText.js';
+import { clampRating } from '../../src/puzzles/rating.js';
+import { catalogOf } from '../../src/puzzles/themes.js';
+
+const STARTER = new URL('../data/starter-puzzles.txt', import.meta.url);
+export const starterText = () => fs.readFile(STARTER, 'utf8');
+
+/** The site's categories: the built-in ones, as changed in the Studio. */
+export async function readCatalog(db = pool) {
+  const { rows } = await db.query("SELECT value FROM app_settings WHERE key='puzzle_categories'");
+  return catalogOf(rows[0]?.value);
+}
+
+/**
+ * Compares a checked file with what is stored: its pack (found by name), which puzzles are new, which
+ * exist already and which belong to another pack (those are left alone), and which have left the file.
+ */
+export async function compareFile(db, parsed) {
+  const { rows: [pack] } = await db.query('SELECT id,title FROM puzzle_packs WHERE LOWER(title)=LOWER($1)', [parsed.pack.title]);
+  const { rows } = await db.query(
+    'SELECT p.id,p.signature,p.pack_id,k.title FROM puzzles p JOIN puzzle_packs k ON k.id=p.pack_id WHERE p.signature=ANY($1) OR p.pack_id=$2',
+    [parsed.puzzles.map(puzzle => puzzle.signature), pack?.id || null],
+  );
+  const stored = new Map(rows.map(row => [row.signature, row]));
+  const elsewhere = new Map();
+  let added = 0, updated = 0;
+  for (const puzzle of parsed.puzzles) {
+    const row = stored.get(puzzle.signature);
+    if (!row) added += 1;
+    else if (row.pack_id === pack?.id) updated += 1;
+    else elsewhere.set(puzzle.signature, row.title);
+  }
+  const inFile = new Set(parsed.puzzles.map(puzzle => puzzle.signature));
+  const missing = rows.filter(row => row.pack_id === pack?.id && !inFile.has(row.signature)).map(row => row.id);
+  return { pack: pack || null, added, updated, elsewhere, missing };
+}
+
+/** Saves a checked file. The same puzzle is updated, never doubled, and learners keep their results. */
+export async function saveFile(db, parsed, { text, userId = null, removeMissing = false }) {
+  const found = await compareFile(db, parsed);
+  const { pack } = parsed;
+  const { rows: [row] } = found.pack
+    ? await db.query('UPDATE puzzle_packs SET title=$2,author=$3,description=$4,source_text=$5,updated_at=NOW() WHERE id=$1 RETURNING id', [found.pack.id, pack.title, pack.author, pack.description, text])
+    : await db.query('INSERT INTO puzzle_packs(title,author,description,source_text,created_by) VALUES($1,$2,$3,$4,$5) RETURNING id', [pack.title, pack.author, pack.description, text, userId]);
+  const rows = parsed.puzzles.filter(puzzle => !found.elsewhere.has(puzzle.signature)).map((puzzle, position) => ({
+    position, signature: puzzle.signature, title: puzzle.title, step: puzzle.step, themes: puzzle.themes, elo_min: puzzle.elo.min, elo_max: puzzle.elo.max, language: puzzle.language,
+  }));
+  await db.query(
+    `INSERT INTO puzzles(pack_id,position,signature,title,step,themes,elo_min,elo_max,rating,language)
+     SELECT $1,x.position,x.signature,x.title,x.step,ARRAY(SELECT jsonb_array_elements_text(x.themes)),x.elo_min,x.elo_max,(x.elo_min+x.elo_max)/2,x.language
+     FROM jsonb_to_recordset($2::jsonb) AS x(position int,signature text,title text,step jsonb,themes jsonb,elo_min int,elo_max int,language text)
+     ON CONFLICT(signature) DO UPDATE SET position=EXCLUDED.position,title=EXCLUDED.title,step=EXCLUDED.step,themes=EXCLUDED.themes,language=EXCLUDED.language,
+       elo_min=EXCLUDED.elo_min,elo_max=EXCLUDED.elo_max,
+       rating=CASE WHEN puzzles.rating BETWEEN EXCLUDED.elo_min AND EXCLUDED.elo_max THEN puzzles.rating ELSE EXCLUDED.rating END`,
+    [row.id, JSON.stringify(rows)],
+  );
+  if (removeMissing && found.missing.length) await db.query('DELETE FROM puzzles WHERE id=ANY($1)', [found.missing]);
+  return { id: row.id, added: found.added, updated: found.updated, elsewhere: found.elsewhere.size, removed: removeMissing ? found.missing.length : 0 };
+}
+
+/** Runs `work` in one transaction. */
+export async function transaction(work) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const value = await work(client);
+    await client.query('COMMIT');
+    return value;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally { client.release(); }
+}
+
+/** Once in a site's life the starter pack is added, so the page opens with puzzles. Deleting it is final. */
+export async function seedStarter() {
+  if (process.env.PUZZLE_STARTER === 'off') return;
+  await transaction(async db => {
+    await db.query("SELECT pg_advisory_xact_lock(hashtext('puzzle-starter'))");
+    const { rows } = await db.query("SELECT 1 FROM app_settings WHERE key='puzzle_starter'");
+    if (rows.length) return;
+    const text = await starterText();
+    await saveFile(db, parsePuzzleText(text, await readCatalog(db)), { text });
+    await db.query("INSERT INTO app_settings(key,value) VALUES('puzzle_starter','true'::jsonb)");
+  });
+}
+
+/* ---------- Learners ---------- */
+
+const PLAYER = `rating,peak,played,won,drawn,streak,best_streak AS "bestStreak",best_win AS "bestWin",since_rematch AS "sinceRematch",history`;
+export async function readPlayer(db, userId, { lock = false } = {}) {
+  const { rows } = await db.query(`SELECT ${PLAYER} FROM puzzle_players WHERE user_id=$1${lock ? ' FOR UPDATE' : ''}`, [userId]);
+  return rows[0] || null;
+}
+export async function writePlayer(db, userId, player) {
+  await db.query(
+    `INSERT INTO puzzle_players(user_id,rating,peak,played,won,drawn,streak,best_streak,best_win,since_rematch,history)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb)
+     ON CONFLICT(user_id) DO UPDATE SET rating=$2,peak=$3,played=$4,won=$5,drawn=$6,streak=$7,best_streak=$8,best_win=$9,since_rematch=$10,history=$11::jsonb,updated_at=NOW()`,
+    [userId, player.rating, player.peak, player.played, player.won, player.drawn, player.streak, player.bestStreak, player.bestWin, player.sinceRematch || 0, JSON.stringify(player.history)],
+  );
+}
+
+export const OPEN = 'k.published AND NOT p.hidden';
+const CARD = 'p.id,p.step,p.themes,p.rating,p.plays,p.wins';
+const FROM = 'FROM puzzles p JOIN puzzle_packs k ON k.id=p.pack_id';
+
+/** A new puzzle close to `target`, one the learner has not met. Their own language comes first, and in a
+ *  category the puzzles where it is the main idea. */
+export async function freshPuzzle(db, { userId, theme, language, target, seen }) {
+  const { rows } = await db.query(
+    `SELECT * FROM (
+       SELECT ${CARD},ABS(p.rating-$1)+(CASE WHEN p.language IN ('both',$2) THEN 0 ELSE 150 END)+(CASE WHEN $3::text IS NULL OR p.themes[1]=$3 THEN 0 ELSE 120 END) AS distance
+       ${FROM} WHERE ${OPEN} AND ($3::text IS NULL OR $3=ANY(p.themes)) AND NOT (p.id=ANY($4::uuid[]))
+         AND NOT EXISTS(SELECT 1 FROM puzzle_attempts a WHERE a.user_id=$5 AND a.puzzle_id=p.id)
+       ORDER BY distance LIMIT 8) near
+     ORDER BY distance + RANDOM()*60 LIMIT 1`,
+    [clampRating(target), language, theme, seen, userId],
+  );
+  return rows[0] || null;
+}
+/** Everything near has been played: one from before, for practice only. `last` is not repeated at once. */
+export async function oldPuzzle(db, { theme, target, last }) {
+  const { rows } = await db.query(
+    `SELECT * FROM (SELECT ${CARD},ABS(p.rating-$1) AS distance ${FROM} WHERE ${OPEN} AND ($2::text IS NULL OR $2=ANY(p.themes)) AND p.id IS DISTINCT FROM $3::uuid ORDER BY distance LIMIT 25) near ORDER BY RANDOM() LIMIT 1`,
+    [clampRating(target), theme, last],
+  );
+  return rows[0] || null;
+}
+/** A puzzle that beat the learner and still holds their points. Not one from the last ten minutes: that would be memory. */
+export async function rematchPuzzle(db, { userId, theme, seen }) {
+  const { rows } = await db.query(
+    `SELECT ${CARD},a.owed,a.created_at AS "lostAt" ${FROM} JOIN puzzle_attempts a ON a.puzzle_id=p.id AND a.user_id=$1
+     WHERE ${OPEN} AND a.owed>0 AND a.created_at<NOW()-INTERVAL '10 minutes' AND ($2::text IS NULL OR $2=ANY(p.themes)) AND NOT (p.id=ANY($3::uuid[])) ORDER BY a.created_at LIMIT 1`,
+    [userId, theme, seen],
+  );
+  return rows[0] || null;
+}
+export async function puzzleById(db, id) {
+  const { rows } = await db.query(`SELECT ${CARD},p.title,p.elo_min AS min,p.elo_max AS max ${FROM} WHERE ${OPEN} AND p.id=$1`, [id]);
+  return rows[0] || null;
+}
+export async function countRematches(db, userId) {
+  const { rows } = await db.query(
+    `SELECT COUNT(*)::int AS waiting,COUNT(*) FILTER (WHERE a.created_at<NOW()-INTERVAL '10 minutes')::int AS ready,COALESCE(SUM(a.owed),0)::int AS points
+     ${FROM} JOIN puzzle_attempts a ON a.puzzle_id=p.id AND a.user_id=$1 WHERE ${OPEN} AND a.owed>0`, [userId]);
+  return rows[0];
+}

@@ -12,7 +12,7 @@ import { formatMoney } from '../commerce/money.js';
 
 const KIND_ICON = { explain: FileText, exercise: Target, quiz: ListChecks, media: ImageIcon };
 
-function download(name, text) {
+export function download(name, text) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;

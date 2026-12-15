@@ -1,4 +1,5 @@
 import { isFinished, isTrainingPosition, makeGame } from '../lib/chess.js';
+import { shapeProblems } from '../lib/shapes.js';
 
 export const EXERCISE_VERSION = 1;
 export const DEFAULT_EXERCISE_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -116,6 +117,8 @@ export function validateExercise(exercise) {
       if (automatic) automaticCount += 1;
       assertText(node.explanation ?? '', 'Move explanation');
       assertText(node.feedback ?? '', 'Move feedback');
+      const drawings = shapeProblems(node.arrows, node.circles);
+      if (drawings.length) throw new ExerciseValidationError(`Board drawings: ${drawings[0]}`);
       if (node.terminal !== undefined && typeof node.terminal !== 'boolean') {
         throw new ExerciseValidationError('Terminal must be true or false.');
       }

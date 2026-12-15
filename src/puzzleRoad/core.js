@@ -3,8 +3,9 @@
  * promoted as the book's puzzles are solved. Pure rules, shared by the page, the server and the tests.
  */
 import { validateExercise } from '../chess/exercise.js';
-import { isPuzzleBlock, lessonPuzzleCount } from '../courses/puzzleCount.js';
-import { legacyPositionToExercise, stepsFromLesson } from '../courses/steps.js';
+import { lessonPuzzles } from '../courses/lessonPuzzles.js';
+import { lessonPuzzleCount } from '../courses/puzzleCount.js';
+import { legacyPositionToExercise } from '../courses/steps.js';
 
 /** The pieces on the road and the share of the book each one takes. */
 export const RANKS = [
@@ -23,7 +24,8 @@ export const TRIED = 1, SOLVED = 2, CLEAN = 3;
 
 /**
  * The puzzles this reader can open, in book order:
- * [{ key, step, number, lessonId, lessonIndex, stepIndex, lessonTitle, chapterIndex }].
+ * [{ key, step, number, at, lessonId, lessonIndex, stepIndex, lessonTitle, lessonOpen, chapterIndex }].
+ * A paid lesson is hidden but may carry the puzzles its author made free.
  */
 export function openPuzzles(book) {
   const out = [];
@@ -33,18 +35,14 @@ export function openPuzzles(book) {
   (book?.chapterList || []).forEach((chapter, chapterIndex) => {
     for (const lesson of chapter.lessons || []) {
       lessonIndex += 1;
-      const steps = lesson.puzzleCount === undefined ? stepsFromLesson(lesson) : [];
-      // blocks saved without an id get a random one each time they are read: their place is the stable key
-      const own = new Set([...(lesson.pages || []).flatMap(page => page?.blocks || []), ...(lesson.content || [])].map(block => block?.id).filter(Boolean));
-      steps.forEach((step, stepIndex) => {
-        if (!isPuzzleBlock(step)) return;
-        number += 1;
-        const key = own.has(step.id) ? String(step.id) : `${lesson.id}:${stepIndex}`;
-        if (seen.has(key)) return;
+      const hidden = lesson.puzzleCount !== undefined;
+      const found = hidden ? lesson.freePuzzles || [] : lessonPuzzles(lesson);
+      for (const { key, step, stepIndex, at } of found) {
+        if (seen.has(key)) continue;
         seen.add(key);
-        out.push({ key, step, number, lessonId: lesson.id, lessonIndex, stepIndex, lessonTitle: lesson.title, chapterIndex });
-      });
-      if (!steps.length) number += lessonPuzzleCount(lesson);
+        out.push({ key, step, number: number + at + 1, at, lessonId: lesson.id, lessonIndex, stepIndex, lessonTitle: lesson.title, lessonOpen: !hidden, chapterIndex });
+      }
+      number += hidden ? lessonPuzzleCount(lesson) : found.length;
     }
   });
   return out;

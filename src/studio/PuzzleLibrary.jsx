@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import { api } from '../app/api.js';
-import { translate } from '../i18n.js';
+import { translate } from '../i18n.arabic.js';
 import Art, { ART_KEYS, PALETTE } from '../puzzles/Art.jsx';
 import { CATEGORY_COLORS, RESERVED } from '../puzzles/themes.js';
 import { Dialog } from '../ui/common.jsx';

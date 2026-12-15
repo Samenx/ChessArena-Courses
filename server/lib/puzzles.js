@@ -1,11 +1,15 @@
 /** Puzzle packs (import, starter pack) and the choice of a learner's next puzzle. */
 import fs from 'node:fs/promises';
+import { Worker } from 'node:worker_threads';
 import { pool } from '../../db/pool.js';
 import { parsePuzzleText } from '../../src/import/puzzleText.js';
 import { clampRating } from '../../src/puzzles/rating.js';
 import { catalogOf } from '../../src/puzzles/themes.js';
 
 const STARTER = new URL('../data/starter-puzzles.txt', import.meta.url);
+/** The big sets that come with the site, one per category. A new file here is added to every site once. */
+export const SETS = ['finish', 'win', 'defend', 'think', 'stages'];
+export const setText = key => fs.readFile(new URL(`../data/sets/${key}.txt`, import.meta.url), 'utf8');
 export const starterText = () => fs.readFile(STARTER, 'utf8');
 
 /** The site's categories: the built-in ones, as changed in the Studio. */
@@ -75,17 +79,32 @@ export async function transaction(work) {
   } finally { client.release(); }
 }
 
-/** Once in a site's life the starter pack is added, so the page opens with puzzles. Deleting it is final. */
-export async function seedStarter() {
+const readApart = (text, categories) => new Promise((resolve, reject) => {
+  const worker = new Worker(new URL('./puzzleReader.js', import.meta.url), { workerData: { text, categories } });
+  worker.once('message', resolve); worker.once('error', reject);
+});
+/** The packs a site was given so far: 'starter' and the keys of SETS. */
+async function givenPacks(db) {
+  const { rows } = await db.query("SELECT key,value FROM app_settings WHERE key IN ('puzzle_starter','puzzle_sets')");
+  return [...(rows.some(row => row.key === 'puzzle_starter') ? ['starter'] : []), ...(rows.find(row => row.key === 'puzzle_sets')?.value || [])];
+}
+/** Once in a site's life the starter pack and each set are added, so the page opens with puzzles. Deleting one is final. */
+export async function seedPacks() {
   if (process.env.PUZZLE_STARTER === 'off') return;
-  await transaction(async db => {
-    await db.query("SELECT pg_advisory_xact_lock(hashtext('puzzle-starter'))");
-    const { rows } = await db.query("SELECT 1 FROM app_settings WHERE key='puzzle_starter'");
-    if (rows.length) return;
-    const text = await starterText();
-    await saveFile(db, parsePuzzleText(text, await readCatalog(db)), { text });
-    await db.query("INSERT INTO app_settings(key,value) VALUES('puzzle_starter','true'::jsonb)");
-  });
+  for (const key of ['starter', ...SETS]) {
+    if ((await givenPacks(pool)).includes(key)) continue;
+    const text = await (key === 'starter' ? starterText() : setText(key));
+    const { rows } = await pool.query("SELECT value FROM app_settings WHERE key='puzzle_categories'");
+    const parsed = await readApart(text, rows[0]?.value);
+    await transaction(async db => {
+      await db.query("SELECT pg_advisory_xact_lock(hashtext('puzzle-starter'))");
+      const given = await givenPacks(db); // another server may have been first
+      if (given.includes(key)) return;
+      await saveFile(db, parsed, { text });
+      const [name, value] = key === 'starter' ? ['puzzle_starter', true] : ['puzzle_sets', [...given.filter(k => k !== 'starter'), key]];
+      await db.query('INSERT INTO app_settings(key,value) VALUES($1,$2::jsonb) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value', [name, JSON.stringify(value)]);
+    });
+  }
 }
 
 /* ---------- Learners ---------- */

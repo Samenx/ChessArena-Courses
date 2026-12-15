@@ -28,3 +28,10 @@ test('the upcoming events section keeps its settings in range', () => {
   assert.equal(normalizeSections([{ type: 'events', content: { mode: 'moon' } }])[0].content.mode, 'all');
   assert.equal(normalizeSections([{ type: 'cta', content: { title: 'x', button: { label: 'Go', target: 'events' } } }])[0].content.button.target, 'events');
 });
+
+test('the feature slider is on for a new home page and stays off where nobody asked for it', () => {
+  assert.equal(defaultSections()[1].content.slider, true);
+  const [own, on] = normalizeSections([newSection('hero'), { type: 'hero', content: { title: 'x', showPuzzle: false, slider: true } }]);
+  assert.equal(own.content.slider, false);
+  assert.equal(on.content.slider, true);
+});

@@ -4,7 +4,7 @@
  * so nothing has to be configured. Sending is injectable for tests (setPushTransport).
  */
 import webpush from 'web-push';
-import { translate } from '../../src/i18n.js';
+import { translate } from '../../src/i18n.arabic.js';
 
 let keysPromise = null;
 

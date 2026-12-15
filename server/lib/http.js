@@ -1,3 +1,7 @@
+import fs from 'node:fs/promises';
+import { promisify } from 'node:util';
+import zlib from 'node:zlib';
+
 export const NOT_HANDLED = Symbol('not handled');
 export const mime = {
   '.html': 'text/html; charset=utf-8',
@@ -12,9 +16,43 @@ export const mime = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
 };
+const gzip = promisify(zlib.gzip);
+const brotli = promisify(zlib.brotliCompress);
+const SMALL = 1400; // one network packet: compressing less than this saves nothing
+
+/** 'br', 'gzip' or '' : the best compression this browser takes. */
+export function encodingFor(req) {
+  const accepts = String(req?.headers?.['accept-encoding'] || '');
+  return /\bbr\b/.test(accepts) ? 'br' : /\bgzip\b/.test(accepts) ? 'gzip' : '';
+}
+const squeeze = (data, encoding, quality) => (encoding === 'br'
+  ? brotli(data, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: quality, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: data.length } })
+  : gzip(data, { level: Math.min(9, quality) }));
+
+/** Answer with text (JSON or a page), compressed when the browser takes it. */
+export function sendText(res, status, text, headers) {
+  const data = Buffer.from(text);
+  const encoding = data.length > SMALL ? encodingFor(res.req) : '';
+  res.writeHead(status, { ...headers, ...(data.length > SMALL ? { vary: 'Accept-Encoding' } : {}), ...(encoding ? { 'content-encoding': encoding } : {}) });
+  if (!encoding) return res.end(data);
+  return squeeze(data, encoding, 4).then(body => res.end(body), () => res.destroy());
+}
 export function send(res, status, data, headers = {}) {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers });
-  res.end(JSON.stringify(data));
+  sendText(res, status, JSON.stringify(data), { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers });
+}
+
+/** Built files, compressed once and kept in memory. Pictures and fonts are already compressed. */
+const packed = new Map();
+export async function readPacked(file, encoding) {
+  const plain = { data: await fs.readFile(file), encoding: '' };
+  if (!encoding || plain.data.length <= SMALL || !/\.(js|css|svg|json|html|txt|webmanifest)$/.test(file)) return plain;
+  const key = `${encoding} ${file}`;
+  let kept = packed.get(key);
+  if (!kept || !kept.source.equals(plain.data)) {
+    kept = { source: plain.data, data: squeeze(plain.data, encoding, 9) };
+    packed.set(key, kept);
+  }
+  try { return { data: await kept.data, encoding }; } catch { packed.delete(key); return plain; }
 }
 export async function body(req, { max = 6_000_000 } = {}) {
   let s = '';

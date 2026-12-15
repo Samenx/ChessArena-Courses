@@ -7,7 +7,7 @@
  *   - nothing to suggest → a general nudge
  * On Sundays the weekly summary takes its place (sent even after studying that day).
  */
-import { translate } from '../../src/i18n.js';
+import { translate } from '../../src/i18n.arabic.js';
 import { streakStats, weekDays } from '../../src/progress/streak.js';
 import { dayIndex, puzzleOfTheDay } from '../../src/courses/dailyPuzzle.js';
 import { pushToUsers } from './push.js';

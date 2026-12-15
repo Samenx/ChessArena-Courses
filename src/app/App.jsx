@@ -7,7 +7,7 @@ import { DEFAULT_HOME, normalizeHome } from '../branding/home.js';
 import { appearanceVars, DEFAULT_APPEARANCE, DEFAULT_FOOTER } from '../branding/site.js';
 import SiteFooter from './SiteFooter.jsx';
 import LegalPage from '../legal/LegalPage.jsx';
-import { directionFor, t } from '../i18n.js';
+import { directionFor, loadArabic, t } from '../i18n.js';
 import { pageToStep, stepToPage } from '../courses/steps.js';
 import { courseCompletionPercent, completedLessonIds, recordExerciseCompletion, recordLessonCompletion } from '../progress/completion.js';
 import { Account, Auth, BookCard, Cart, Catalog, Home, Library, Product } from '../store/pages.jsx';
@@ -130,7 +130,12 @@ export default function App() {
   const [pageTitle, setPageTitle] = useState(''); // an event's or organizer's name, for the tab title
 
   const [dark, setDark] = useState(() => readStore('chessarena-theme') !== 'light');
-  const [language, setLanguage] = useState(() => (readStore('chessarena-language') === 'ar' ? 'ar' : 'en'));
+  const [language, setLanguageNow] = useState(() => (readStore('chessarena-language') === 'ar' ? 'ar' : 'en'));
+  const setLanguage = next => {
+    // t() reads the document's language, so it changes before the page is drawn again
+    const apply = () => { document.documentElement.lang = next; setLanguageNow(next); };
+    if (next === 'ar') loadArabic().then(apply, () => notify(t('Check your internet connection, then reload the page.'))); else apply();
+  };
   const [prefs, setPrefsState] = useState(() => { try { return JSON.parse(readStore('chessarena-prefs') || '{}'); } catch { return {}; } });
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');

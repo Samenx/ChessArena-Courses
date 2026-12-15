@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { directionFor, translate } from './i18n.js';
+import { directionFor, translate } from './i18n.arabic.js';
 
 test('English is the default and unknown authored copy stays intact', () => {
   assert.equal(translate('Courses'), 'Courses');

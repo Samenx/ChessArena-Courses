@@ -8,7 +8,7 @@
  * Arabic pages are the same addresses with ?lang=ar. Also builds robots.txt and sitemap.xml.
  */
 import { parsePath, pathFor, titleFor } from '../../src/app/routes.js';
-import { translate } from '../../src/i18n.js';
+import { translate } from '../../src/i18n.arabic.js';
 import { DEFAULT_CATALOG, wordsOf } from '../../src/puzzles/themes.js';
 import { appUrl } from './mail.js';
 

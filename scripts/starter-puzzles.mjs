@@ -1,17 +1,22 @@
 /*
- * Builds server/data/starter-puzzles.txt, a pack in the puzzle template's own format, from the public-domain
+ * Builds the puzzle packs that come with the site, in the puzzle template's own format, from the public-domain
  * (CC0) Lichess puzzle collection: https://database.lichess.org/#puzzles
  *
- *   node scripts/starter-puzzles.mjs puzzles.csv
+ *   node scripts/starter-puzzles.mjs puzzles.csv        server/data/starter-puzzles.txt
+ *   node scripts/starter-puzzles.mjs puzzles.csv sets   server/data/sets/*.txt, one set per category, 360 puzzles each,
+ *                                                       spread over the six ranks, none of them in the starter pack
  *
  * What each explanation says is worked out from the position (which pieces are forked, pinned or won).
  * A puzzle whose idea cannot be shown on the board is left out.
  */
 import fs from 'node:fs';
+import readline from 'node:readline';
 import { Chess } from 'chess.js';
 import { parsePuzzleText } from '../src/import/puzzleText.js';
 import { PUZZLE_TEMPLATE_HEADER } from '../src/import/puzzleTemplate.js';
+import { RANKS } from '../src/puzzles/ranks.js';
 import { DEFAULT_CATALOG } from '../src/puzzles/themes.js';
+import { MORE_NOTES } from './puzzle-notes.mjs';
 
 const THEMES = DEFAULT_CATALOG.themes;
 
@@ -133,7 +138,7 @@ function evidence(theme, moves, me) {
   }
   if (theme === 'promotion') return at(m => (m.promotion ? { en: `The pawn arrives on ${m.to} and becomes a ${EN[m.promotion]}.`, ar: `يصل البيدق إلى ${m.to} ويصبح ${AR[m.promotion].slice(2)}${'qrbn'.includes(m.promotion) ? 'ًا' : ''}.`, draw: [['G', m.from, m.to]] } : null));
   if (theme === 'trapped') { const m = last.color === me ? last : mine.at(-1); if (!m.captured || m.captured === 'p') return null; const t = { type: m.captured, square: m.to }; return { ply: m.i, en: `${cap(en(t))} ran out of safe squares.`, ar: `لم يبقَ أمام ${ar(t)} أي مربع آمن.`, draw: [['G', m.from, m.to]] }; }
-  if (theme === 'opening') { const m = mine[0]; return { ply: 0, en: `Only ${moves.number} moves into the game, ${m.san} already decides it.`, ar: `بعد ${moves.number} نقلة فقط، ${m.san} تحسم الأمر.`, draw: [['G', m.from, m.to]] }; }
+  if (theme === 'opening') { const m = mine[0]; return { ply: 0, en: `Only ${moves.number} moves into the game, ${m.san} already decides it.`, ar: `بعد ${moves.number} ${moves.number <= 10 ? 'نقلات' : 'نقلة'} فقط، ${m.san} تحسم الأمر.`, draw: [['G', m.from, m.to]] }; }
   if (theme === 'endgame') { const m = mine[0]; return { ply: 0, en: `With so few pieces left, every move counts. ${m.san} is the accurate one.`, ar: `مع بقاء قطع قليلة، كل نقلة مهمة. و${m.san} هي النقلة الدقيقة.`, draw: [['G', m.from, m.to]] }; }
   return null;
 }
@@ -169,60 +174,151 @@ function ending(line, me, tags) {
   const [side, sideAr] = SIDE[me];
   if (end.isCheckmate()) return line.length > 1 ? ['It ends in checkmate.', 'وتنتهي بكش مات.'] : null;
   const won = points(end, me) - points(new Chess(line[0].before), me);
-  if (won >= 2) return [`In the end ${side} has won ${won} points of material.`, `في النهاية كسب ${sideAr} مادة قيمتها ${won} نقاط.`];
+  if (won >= 2) return [`In the end ${side} has won ${won} points of material.`, `في النهاية كسب ${sideAr} مادة قيمتها ${won === 2 ? 'نقطتان' : `${won} ${won <= 10 ? 'نقاط' : 'نقطة'}`}.`];
   if (tags.includes('equality')) return [`${side} saves the game.`, `${sideAr} ينقذ المباراة.`];
   return tags.includes('crushing') ? [`${side} is winning.`, `${sideAr} في وضع فائز.`] : [`${side} comes out better.`, `${sideAr} يخرج بوضع أفضل.`];
 }
 
-function question(lead) {
+const ASK = {
+  took: [['Your answer?', 'ما ردك؟'], ['What now?', 'ماذا الآن؟'], ['Was that wise?', 'هل كان ذلك حكيمًا؟']],
+  check: [['Your answer?', 'ما ردك؟'], ['How do you get out?', 'كيف تخرج منه؟'], ['What is the right reply?', 'ما الرد الصحيح؟']],
+  quiet: [['What did it allow?', 'ماذا سمحت به هذه النقلة؟'], ['Find the best move.', 'جد أفضل نقلة.'], ['What did it miss?', 'ما الذي فاته؟'], ['How do you punish it?', 'كيف تعاقبه عليها؟']],
+};
+function question(lead, i = 0) {
   const [side, sideAr] = SIDE[lead.color];
-  if (lead.captured) return both(`${side} just took the ${EN[lead.captured]} on ${lead.to}. Your answer?`, `أخذ ${sideAr} للتو ${AR[lead.captured]} في ${lead.to}. ما ردك؟`);
-  if (/\+/.test(lead.san)) return both(`${side} gives check with ${lead.san}. Your answer?`, `أعطى ${sideAr} كشًا بـ ${lead.san}. ما ردك؟`);
-  return both(`${side} just played ${lead.san}. What did it allow?`, `لعب ${sideAr} للتو ${lead.san}. ماذا سمحت به هذه النقلة؟`);
+  const ask = new Chess(lead.before).inCheck() && i ? [['Find the best move.', 'جد أفضل نقلة.']] : ASK.quiet; // a forced move missed nothing
+  if (lead.captured) return both(`${side} just took the ${EN[lead.captured]} on ${lead.to}. ${ASK.took[i % 3][0]}`, `أخذ ${sideAr} للتو ${AR[lead.captured]} في ${lead.to}. ${ASK.took[i % 3][1]}`);
+  if (/\+/.test(lead.san)) return both(`${side} gives check with ${lead.san}. ${ASK.check[i % 3][0]}`, `أعطى ${sideAr} كشًا بـ ${lead.san}. ${ASK.check[i % 3][1]}`);
+  return both(`${side} just played ${lead.san}. ${ask[i % ask.length][0]}`, `لعب ${sideAr} للتو ${lead.san}. ${ask[i % ask.length][1]}`);
 }
 /** Online puzzle ratings run high at the bottom; this brings beginners' puzzles down to game ratings. */
 const elo = r => (r < 1500 ? Math.round(r - (1500 - r) * 0.35) : r);
 
-const rows = fs.readFileSync(process.argv[2], 'utf8').trim().split('\n').map(l => l.split(',')).filter(c => c[7]);
-const used = new Set(), boards = new Set(), out = [];
-for (const theme of THEMES) {
-  const pool = rows.filter(c => !used.has(c[0]) && TAGS[theme.key].some(tag => c[7].split(' ').includes(tag)) && c[2].split(' ').length <= 10).sort((a, b) => Number(b[5]) - Number(a[5]) || Number(b[6]) - Number(a[6]));
-  const bands = new Map();
-  let kept = 0, counted = 0;
-  // twelve bands from 300 to 2500, filled evenly, best-loved puzzles first
-  const want = Math.ceil(PER_THEME / 11);
-  for (const c of pool) {
-    const rating = elo(Number(c[3])), band = Math.floor(rating / 200);
-    const easy = rating < 600;
-    if (rating < 200 || rating > 2500 || (easy ? (bands.get(band) || 0) >= PER_EASY_BAND : counted >= PER_THEME || (bands.get(band) || 0) >= want)) continue;
-    const g = new Chess(c[1]);
-    const ucis = c[2].split(' ');
-    const play = u => { const before = g.fen(); const m = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); return { ...m, before, after: g.fen() }; };
-    const lead = play(ucis[0]);
-    const me = g.turn(), start = g.fen().split(' ');
-    const line = ucis.slice(1).map((u, i) => ({ ...play(u), i }));
-    line.lead = lead; line.number = Number(start[5]);
-    const key = start[0]; if (boards.has(key)) continue;
-    if (theme.key === 'opening' && line.number > 14) continue;
-    if (theme.key === 'endgame' && pieces(new Chess(g.fen())).length > 12) continue;
-    const proof = evidence(theme.key, line, me);
-    if (!proof) continue;
-    const tags = c[7].split(' ');
-    const extra = THEMES.filter(t => t.key !== theme.key && !['endgame', 'opening', 'decoy', 'sacrifice', 'defence', 'counter', 'stopmate', 'defcheck'].includes(t.key) && TAGS[t.key].some(tag => tags.includes(tag)) && evidence(t.key, line, me)).map(t => t.key).slice(0, 2);
-    const low = Math.floor(rating / 100) * 100;
-    const note = NOTES[theme.key][kept % 2];
-    const done = ending(line, me, tags);
-    const draw = ` [%cal ${proof.draw.map(d => d.join('')).join(',')}]`;
-    const moves = line.map((m, i) => `${m.san}${i === proof.ply ? ` {${draw.trim()}}` : ''}`).join(' ');
-    const source = `Lichess puzzle ${c[0]}`;
-    out.push(['', '## PUZZLE:', `CATEGORY: ${[theme.key, ...extra].map(k => THEMES.find(t => t.key === k).name).join(', ')}`, `ELO: ${low}-${low + 100}`, `POSITION: ${c[1]}`, `OPPONENT PLAYS: ${lead.san}`, `QUESTION: ${question(lead)}`, `LINE: ${moves}`,
-      `EXPLANATION: ${both([proof.en, done?.[0]].filter(Boolean).join(' '), [proof.ar, done?.[1]].filter(Boolean).join(' '))}`, `NOTE: ${both(...note)}`, `SOURCE: ${source}`].join('\n'));
-    used.add(c[0]); boards.add(key); bands.set(band, (bands.get(band) || 0) + 1); kept += 1; counted += easy ? 0 : 1;
-  }
-  console.log(theme.key.padEnd(12), kept, [...bands].sort((a, b) => a[0] - b[0]).map(([b, n]) => `${b * 200}:${n}`).join(' '));
+/** One puzzle of the collection in the template's format, or null when its idea cannot be shown on the board. */
+function write(c, theme, { i, rating, range, notes, vary = false }) {
+  const g = new Chess(c[1]);
+  const ucis = c[2].split(' ');
+  const play = u => { const before = g.fen(); const m = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); return { ...m, before, after: g.fen() }; };
+  const lead = play(ucis[0]);
+  const me = g.turn(), start = g.fen().split(' ');
+  const line = ucis.slice(1).map((u, n) => ({ ...play(u), i: n }));
+  line.lead = lead; line.number = Number(start[5]);
+  if (boards.has(start[0])) return null;
+  if (theme.key === 'opening' && line.number > 14) return null;
+  if (theme.key === 'endgame' && pieces(g).length > 12) return null;
+  // defending means an attack to defend against: not a plain recapture, nor a bare endgame
+  if (vary && ['defence', 'counter'].includes(theme.key) && (pieces(g).length < 16 || (lead.captured && line[0].to === lead.to))) return null;
+  const proof = evidence(theme.key, line, me);
+  if (!proof) return null;
+  const tags = c[7].split(' ');
+  const extra = THEMES.filter(t => t.key !== theme.key && !['endgame', 'opening', 'decoy', 'sacrifice', 'defence', 'counter', 'stopmate', 'defcheck'].includes(t.key) && TAGS[t.key].some(tag => tags.includes(tag)) && evidence(t.key, line, me)).map(t => t.key).slice(0, 2);
+  const done = ending(line, me, tags);
+  const draw = `[%cal ${proof.draw.map(d => d.join('')).join(',')}]`;
+  const moves = line.map((m, n) => `${m.san}${n === proof.ply ? ` {${draw}}` : ''}`).join(' ');
+  used.add(c[0]); boards.add(start[0]);
+  return ['', '## PUZZLE:', `CATEGORY: ${[theme.key, ...extra].map(k => THEMES.find(t => t.key === k).name).join(', ')}`, `ELO: ${range[0]}-${range[1]}`, `POSITION: ${c[1]}`, `OPPONENT PLAYS: ${lead.san}`, `QUESTION: ${question(lead, vary ? i : 0)}`, `LINE: ${moves}`,
+    `EXPLANATION: ${both([proof.en, done?.[0]].filter(Boolean).join(' '), [proof.ar, done?.[1]].filter(Boolean).join(' '))}`, `NOTE: ${both(...notes[i % notes.length])}`, `SOURCE: Lichess puzzle ${c[0]}`].join('\n');
 }
-const text = `${PUZZLE_TEMPLATE_HEADER}\n# PACK: Starter pack\nAUTHOR: Chess Arena\nDESCRIPTION: Positions from real games, in every category and for every level. Puzzles from the public-domain Lichess collection; explanations by Chess Arena.\nLANGUAGE: English\n${out.join('\n')}\n`;
-const parsed = parsePuzzleText(text);
-console.log('puzzles', parsed.puzzles.length, 'errors', parsed.errors.length, parsed.errors.slice(0, 8), 'warnings', parsed.warnings.length, `${Math.round(text.length / 1024)} KB`);
-if (parsed.errors.length) process.exit(1);
-fs.writeFileSync(new URL('../server/data/starter-puzzles.txt', import.meta.url), text);
+const used = new Set(), boards = new Set();
+const loved = (a, b) => Number(b[5]) - Number(a[5]) || Number(b[6]) - Number(a[6]);
+
+/** Checks a finished pack with the site's own reader and saves it. */
+function save(file, title, description, out) {
+  const text = `${PUZZLE_TEMPLATE_HEADER}\n# PACK: ${title}\nAUTHOR: Chess Arena\nDESCRIPTION: ${description} Puzzles from the public-domain Lichess collection; explanations by Chess Arena.\nLANGUAGE: English\n${out.join('\n')}\n`;
+  const parsed = parsePuzzleText(text);
+  console.log(title, parsed.puzzles.length, 'errors', parsed.errors.length, parsed.errors.slice(0, 8), 'warnings', parsed.warnings.length, `${Math.round(text.length / 1024)} KB`);
+  if (parsed.errors.length) process.exit(1);
+  fs.writeFileSync(new URL(`../server/data/${file}`, import.meta.url), text);
+}
+
+function starter() {
+  const rows = fs.readFileSync(process.argv[2], 'utf8').trim().split('\n').map(l => l.split(',')).filter(c => c[7]);
+  const out = [];
+  for (const theme of THEMES) {
+    const pool = rows.filter(c => !used.has(c[0]) && TAGS[theme.key].some(tag => c[7].split(' ').includes(tag)) && c[2].split(' ').length <= 10).sort(loved);
+    const bands = new Map();
+    let kept = 0, counted = 0;
+    // twelve bands from 300 to 2500, filled evenly, best-loved puzzles first
+    const want = Math.ceil(PER_THEME / 11);
+    for (const c of pool) {
+      const rating = elo(Number(c[3])), band = Math.floor(rating / 200);
+      const easy = rating < 600;
+      if (rating < 200 || rating > 2500 || (easy ? (bands.get(band) || 0) >= PER_EASY_BAND : counted >= PER_THEME || (bands.get(band) || 0) >= want)) continue;
+      const low = Math.floor(rating / 100) * 100;
+      const text = write(c, theme, { i: kept, rating, range: [low, low + 100], notes: NOTES[theme.key] });
+      if (!text) continue;
+      out.push(text); bands.set(band, (bands.get(band) || 0) + 1); kept += 1; counted += easy ? 0 : 1;
+    }
+    console.log(theme.key.padEnd(12), kept, [...bands].sort((a, b) => a[0] - b[0]).map(([b, n]) => `${b * 200}:${n}`).join(' '));
+  }
+  save('starter-puzzles.txt', 'Starter pack', 'Positions from real games, in every category and for every level.', out);
+}
+
+const SET_SIZE = 360, LOWEST = 250, HIGHEST = 2600, TRIES = 5000;
+/** How much of a set each rank gets, pawn to king: most learners are on the lower ranks. */
+const SHARE = [0.2, 0.2, 0.2, 0.17, 0.13, 0.1];
+/** How many puzzles of `n` each band of 100 Elo should hold. */
+function plan(n) {
+  const want = new Map();
+  RANKS.forEach((rank, i) => {
+    const low = Math.max(LOWEST, rank.from), high = Math.min(HIGHEST, RANKS[i + 1]?.from || HIGHEST);
+    const bands = []; for (let b = Math.floor(low / 100); b * 100 < high; b++) bands.push(b);
+    bands.forEach(b => want.set(b, n * SHARE[i] / bands.length));
+  });
+  let carry = 0; // whole puzzles, the same total
+  for (const [b, x] of want) { const whole = Math.round(x + carry); carry += x - whole; want.set(b, whole); }
+  return want;
+}
+
+async function sets() {
+  // nothing that is already in the starter pack, nor two puzzles from one game
+  const { puzzles } = parsePuzzleText(fs.readFileSync(new URL('../server/data/starter-puzzles.txt', import.meta.url), 'utf8'));
+  for (const puzzle of puzzles) { boards.add(puzzle.signature.split(' ')[0]); }
+  for (const [, id] of fs.readFileSync(new URL('../server/data/starter-puzzles.txt', import.meta.url), 'utf8').matchAll(/Lichess puzzle (\w+)/g)) used.add(id);
+  const games = new Set();
+  const pools = new Map(THEMES.map(theme => [theme.key, new Map()]));
+  const byTag = new Map();
+  for (const theme of THEMES) for (const tag of TAGS[theme.key]) byTag.set(tag, [...(byTag.get(tag) || []), theme.key]);
+  for await (const l of readline.createInterface({ input: fs.createReadStream(process.argv[2]) })) {
+    const c = l.split(',');
+    const rating = elo(Number(c[3]));
+    if (!c[7] || used.has(c[0]) || rating < LOWEST || rating > HIGHEST || c[2].split(' ').length > 10) continue;
+    const band = Math.floor(rating / 100);
+    for (const key of new Set(c[7].split(' ').flatMap(tag => byTag.get(tag) || []))) { const pool = pools.get(key); if (!pool.has(band)) pool.set(band, []); pool.get(band).push(l); }
+  }
+  fs.mkdirSync(new URL('../server/data/sets/', import.meta.url), { recursive: true });
+  for (const group of DEFAULT_CATALOG.categories) {
+    const themes = THEMES.filter(theme => theme.category === group.key);
+    const out = [], totals = RANKS.map(() => 0);
+    for (const theme of themes) {
+      const notes = [...NOTES[theme.key], ...MORE_NOTES[theme.key]];
+      const want = plan(SET_SIZE / themes.length), found = [], ready = new Map();
+      const take = band => { // the next good puzzle of this band, best loved first
+        if (!ready.has(band)) ready.set(band, { rows: (pools.get(theme.key).get(band) || []).map(l => l.split(',')).sort(loved).slice(0, TRIES), at: 0 });
+        const pool = ready.get(band);
+        while (pool.at < pool.rows.length) {
+          const c = pool.rows[pool.at++], game = c[8]?.match(/org\/(?:game\/)?(\w{8})/)?.[1];
+          if (used.has(c[0]) || games.has(game)) continue;
+          const rating = elo(Number(c[3]));
+          const text = write(c, theme, { i: found.length, rating, range: [rating - 50, rating + 50], notes, vary: true });
+          if (text) { games.add(game); found.push({ rating, text }); return true; }
+        }
+        return false;
+      };
+      const bands = [...want.keys()];
+      let short = 0;
+      for (const band of bands) for (let n = want.get(band); n > 0; n--) if (!take(band)) { short += n; break; }
+      // an idea that hardly exists at some level: its share goes to the nearest levels that have it
+      for (let i = 0, idle = 0; short && idle < bands.length; i = (i + 1) % bands.length) { if (take(bands[i])) { short -= 1; idle = 0; } else idle += 1; }
+      found.sort((a, b) => a.rating - b.rating);
+      out.push(...found.map(p => p.text));
+      const ranks = RANKS.map((rank, i) => found.filter(p => p.rating >= rank.from && p.rating < (RANKS[i + 1]?.from || 9999)).length);
+      ranks.forEach((n, i) => { totals[i] += n; });
+      console.log(theme.key.padEnd(12), found.length, ranks.join(' '), `(${found[0]?.rating}-${found.at(-1)?.rating})`);
+    }
+    console.log(group.name, 'by rank', totals.join(' '));
+    save(`sets/${group.key}.txt`, `${group.name}: ${out.length} puzzles`, `${themes.map(theme => theme.name).join(', ')}. Positions from real games, each with the rating it earned from the players who tried it, from beginner to expert.`, out);
+  }
+}
+
+if (process.argv[3] === 'sets') await sets(); else starter();

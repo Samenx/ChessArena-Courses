@@ -202,7 +202,7 @@ a.brand { color: var(--ink); }
 .search kbd { font: 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(--border); border-radius: 3px; color: var(--faint); }
 .cart-btn { position: relative; }
 .cart-btn span { position: absolute; top: 3px; inset-inline-end: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; line-height: 16px; }
-.lang { height: 30px; border: 0; background: transparent; color: var(--muted); font-weight: 600; font-size: 13px; cursor: pointer; }
+.lang { font-family: 'IBM Plex Sans', system-ui, sans-serif; height: 30px; border: 0; background: transparent; color: var(--muted); font-weight: 600; font-size: 13px; cursor: pointer; }
 .avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--ink); color: var(--bg); font-weight: 700; font-size: 14px; }
 .avatar-lg { width: 52px; height: 52px; font-size: 20px; }
 .account-menu { position: relative; margin-inline-start: 4px; }

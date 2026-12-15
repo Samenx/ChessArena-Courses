@@ -143,6 +143,7 @@ function ContentEditor({ section, onChange, books, setError, homeDraft, setHome,
           <ButtonFields label="Main button" value={c.primary} onChange={primary => set({ primary })} books={published} />
           <ButtonFields label="Second button" value={c.secondary} onChange={secondary => set({ secondary })} books={published} />
           <label className="check"><input type="checkbox" checked={c.showPuzzle} onChange={e => set({ showPuzzle: e.target.checked })} /> Show the interactive puzzle next to the text</label>
+          {!c.showPuzzle && <label className="check"><input type="checkbox" checked={c.slider === true} onChange={e => set({ slider: e.target.checked })} /> Show the feature slider instead of the text and buttons (first hero only; the headline stays on the Bots slide)</label>}
           <div className="field-row">
             <label className="field"><span className="field-label">Headline font</span>
               <select className="select" value={c.headlineFont || 'default'} onChange={e => set({ headlineFont: e.target.value })}>{Object.entries(HERO_FONTS).map(([key, font]) => <option key={key} value={key}>{font.name}</option>)}</select>

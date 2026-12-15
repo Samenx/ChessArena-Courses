@@ -4,7 +4,7 @@ import { api } from '../app/api.js';
 import { formatMoney } from '../commerce/money.js';
 import { LIMIT_RANGES, planLabel, savings } from '../bots/plans.js';
 import { CARDS, DEFAULT_COPY, MAX_LINES } from '../bots/planCopy.js';
-import { translate } from '../i18n.js';
+import { translate } from '../i18n.arabic.js';
 
 /** The lengths offered for Pro and Premium. Typing a price turns one on; clearing it turns it off. */
 const LENGTHS = [30, 90, 180, 365];

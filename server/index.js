@@ -11,7 +11,7 @@ import { runMigrations } from '../db/migrate.js';
 import { ensureInitialAdmin, ADMIN_MESSAGES } from '../db/admin.js';
 import { handleFeatureRoute } from './features.js';
 import { handleBotRoute } from './bots/routes.js';
-import { mime, send, body, NOT_HANDLED, listenAddress } from './lib/http.js';
+import { mime, send, sendText, encodingFor, readPacked, body, NOT_HANDLED, listenAddress } from './lib/http.js';
 import { assetLinks, serviceWorker, webManifest } from './lib/webApp.js';
 import { canonicalRedirect, guardRequest, productionProblems, securityHeaders } from './lib/security.js';
 import { injectMeta, metaFor, robotsTxt, sitemapXml } from './lib/seo.js';
@@ -68,8 +68,7 @@ async function sendPage(req, res, url) {
   } catch (error) {
     console.error('Page metadata failed:', error.message);
   }
-  res.writeHead(200, { 'content-type': mime['.html'], 'cache-control': 'no-cache' });
-  res.end(page);
+  return sendText(res, 200, page, { 'content-type': mime['.html'], 'cache-control': 'no-cache' });
 }
 import { scrypt, currentUser, requireUser, requireAdmin, requireCourseManager, issueSession } from './lib/auth.js';
 import { userCartKey } from './lib/cart.js';
@@ -88,7 +87,7 @@ import { handlePgnImportRoute } from './routes/pgnImport.js';
 import { handlePuzzleRoute, publicBooks } from './routes/puzzle.js';
 import { handlePuzzleRoadRoute } from './routes/puzzleRoad.js';
 import { handlePuzzlesRoute } from './routes/puzzles.js';
-import { readCatalog, seedStarter } from './lib/puzzles.js';
+import { readCatalog, seedPacks } from './lib/puzzles.js';
 import { handlePushRoute } from './routes/push.js';
 import { handleGuessEloRoute } from './routes/guessElo.js';
 import { eloUpkeep } from './lib/guessElo.js';
@@ -328,10 +327,10 @@ async function handleRequest(req, res) {
     return res.end('Forbidden');
   }
   try {
-    const data = await fs.readFile(file);
+    const { data, encoding } = await readPacked(file, encodingFor(req));
     // Built assets have content hashes in their names, so browsers may keep them for good.
     const cache = requested.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600';
-    res.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream', 'cache-control': cache });
+    res.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream', 'cache-control': cache, vary: 'Accept-Encoding', ...(encoding ? { 'content-encoding': encoding } : {}) });
     res.end(data);
   } catch {
     try {
@@ -388,8 +387,8 @@ setInterval(playJobs, 3_600_000).unref();
 const daily = () => sendDailyReminders(pool, { books: publicBooks }).catch(error => console.error('Daily reminders failed:', error.message));
 setTimeout(daily, 120_000).unref();
 setInterval(daily, 1_200_000).unref();
-// The Puzzles page opens with the starter pack: added once, the first time this version runs.
-seedStarter().catch(error => console.error('Starter puzzles not added:', error.message));
+// The Puzzles page opens with the starter pack and the sets, each added once.
+seedPacks().catch(error => console.error('Puzzle packs not added:', error.message));
 // Guess the Elo: today's and tomorrow's daily games, and new games for Pro, every 15 minutes.
 const eloJob = () => eloUpkeep(pool).catch(error => console.error('Guess the Elo upkeep failed:', error.message));
 setTimeout(eloJob, 30_000).unref();

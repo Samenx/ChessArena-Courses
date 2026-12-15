@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_PLANS, normalizePlans, planLabel, planName, savings } from './plans.js';
-import { translate } from '../i18n.js';
+import { translate } from '../i18n.arabic.js';
 
 test('plans: defaults, the old single price, and validation', () => {
   assert.deepEqual(normalizePlans({}), DEFAULT_PLANS.map(p => ({ ...p })));

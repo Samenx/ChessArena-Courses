@@ -8,6 +8,7 @@ import { t, tDeep } from '../i18n.js';
 import ExerciseStep from '../reader/ExerciseStep.jsx';
 import Prose, { InlineText } from '../ui/Prose.jsx';
 import { BookCover, EmptyState, Progress } from '../ui/common.jsx';
+import HeroShow from './HeroSlider.jsx';
 import HeroStage from './HeroStage.jsx';
 import { api } from '../app/api.js';
 import { inAppClick } from '../app/Nav.jsx';
@@ -167,25 +168,27 @@ export default function HomeSections({ home, books, user, owned = [], progressFo
         let inner = null;
         let fallbackImage = '';
         let hasScene = false;
+        let slider = false;
         if (section.type === 'hero') {
           const isFirst = firstHero;
           firstHero = false;
           // The first hero without a puzzle shows the hero image beside the text (Site settings → Hero image).
           const visual = isFirst && !content.showPuzzle;
           hasScene = visual && !heroImage; // floating 3D pieces fill the whole section behind the text
+          slider = hasScene && content.slider === true; // a picture for each feature, in place of the text
           if (isFirst && !visual) fallbackImage = heroImage || '';
           const showSecondary = content.secondary?.label && !(user && ['signup', 'signin'].includes(content.secondary.target));
           inner = (
-            <div className={`hero ${content.showPuzzle ? '' : hasScene ? 'hero-scene' : visual ? 'hero-visual' : 'hero-solo'}`} style={heroHeadlineStyle(content)}>
-              <div className="hero-copy">
+            <div className={`hero ${content.showPuzzle ? '' : hasScene ? `hero-scene ${slider ? 'has-slider' : ''}` : visual ? 'hero-visual' : 'hero-solo'}`} style={heroHeadlineStyle(content)}>
+              {slider ? <HeroShow headline={content.title} follow={follow} animate={content.imageMotion !== false} /> : <div className="hero-copy">
                 {content.title && <h1 dir="auto"><InlineText text={content.title} /></h1>}
                 {content.subtitle && <p className="lede" dir="auto">{content.subtitle}</p>}
                 <div className="hero-actions">
                   <ActionButton button={content.primary} follow={follow} primary />
                   {showSecondary && <ActionButton button={content.secondary} follow={follow} />}
                 </div>
-              </div>
-              {visual && (
+              </div>}
+              {visual && !slider && (
                 <HeroStage image={heroImage} animate={content.imageMotion !== false} />
               )}
               {content.showPuzzle && (
@@ -232,7 +235,7 @@ export default function HomeSections({ home, books, user, owned = [], progressFo
         return (
           <section
             key={section.id}
-            className={`hs hs-${section.type} ${hasScene ? 'hs-has-scene' : ''} ${section.style?.background || section.style?.backgroundImage || fallbackImage ? 'has-bg' : ''} ${preview && section.hidden ? 'is-hidden-preview' : ''} ${preview && selectedId === section.id ? 'is-selected' : ''}`}
+            className={`hs hs-${section.type} ${hasScene ? 'hs-has-scene' : ''} ${slider ? 'hs-show' : ''} ${section.style?.background || section.style?.backgroundImage || fallbackImage ? 'has-bg' : ''} ${preview && section.hidden ? 'is-hidden-preview' : ''} ${preview && selectedId === section.id ? 'is-selected' : ''}`}
             style={style}
             onClick={onSelect ? () => onSelect(section.id) : undefined}
           >

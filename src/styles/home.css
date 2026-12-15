@@ -1,0 +1,170 @@
+/* ---------------------------------------------------------------- home hero slider (HeroSlider.jsx) */
+/* One scene: coloured air, faint pieces drifting in it, the picture melting into it, then the words.
+   The hero is a dark room in both themes, so its text colours are set here. */
+.hs.hs-show { --ink: #f5f0e4; --ink-2: rgba(245, 240, 228, 0.74); --show-side: 90deg; color: var(--ink); padding-block: 0 !important; background: #15151c; }
+[dir='rtl'] .hs.hs-show { --show-side: 270deg; }
+.show-air, .show-air span { position: absolute; inset: 0; }
+.show-air { z-index: -3; }
+.show-air i { position: absolute; background: center / contain no-repeat; transform: rotate(var(--turn)); animation: show-drift 30s ease-in-out infinite alternate; }
+@keyframes show-drift { from { transform: translate3d(0, calc(var(--far) * -1), 0) rotate(var(--turn)); } to { transform: translate3d(var(--far), var(--far), 0) rotate(calc(var(--turn) * -0.35)); } }
+.show-air.is-still i { animation-play-state: paused; }
+.show-air span { opacity: 0; transition: opacity 1.3s ease; }
+.show-air span.is-on { opacity: 1; }
+:root[data-theme='dark'] .show-air::after { content: ''; position: absolute; inset: auto 0 0; height: 130px; background: linear-gradient(transparent, var(--bg)); }
+.hero.hero-scene.has-slider { grid-template-columns: minmax(0, 600px); align-items: end; min-height: clamp(600px, calc(100svh - 110px), 820px); }
+.hero-scene.has-slider .hsl { position: static; max-width: 600px; min-width: 0; padding-block: 0 34px; text-align: start; }
+.hsl-frame { position: absolute; z-index: 0; inset-block: 0 110px; inset-inline-start: 0; width: min(70%, 1240px); }
+.hsl-pictures { position: relative; display: block; height: 100%; overflow: hidden; isolation: isolate; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+  mask-image: linear-gradient(var(--show-side), #000 58%, transparent 99%), linear-gradient(180deg, #000 62%, transparent 99%); -webkit-mask-image: linear-gradient(var(--show-side), #000 58%, transparent 99%), linear-gradient(180deg, #000 62%, transparent 99%); mask-composite: intersect; -webkit-mask-composite: source-in; }
+.hsl-words, .hsl-tabs, .hsl-pause { position: relative; z-index: 2; }
+@media (min-width: 1800px) { .hsl-pictures { mask-image: linear-gradient(var(--show-side), transparent, #000 14%, #000 58%, transparent 99%), linear-gradient(180deg, #000 62%, transparent 99%); -webkit-mask-image: linear-gradient(var(--show-side), transparent, #000 14%, #000 58%, transparent 99%), linear-gradient(180deg, #000 62%, transparent 99%); } }
+.hsl-pictures img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; opacity: 0; }
+.hsl-pictures img.is-on, .hsl-pictures img.is-from { opacity: 1; }
+.hsl-pictures img.is-from { z-index: 1; }
+
+/* 8 by 6 squares of the new picture; the light squares of the board land first, then the dark ones */
+.hsl-tiles { position: absolute; inset: 0; z-index: 2; }
+.hsl-tile { position: absolute; width: calc(100% / 8 + 0.6px); height: calc(100% / 6 + 0.6px); inset-block-start: calc(var(--y) * 100% / 6); left: calc(var(--x) * 100% / 8);
+  animation: hsl-land 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc((var(--x) + var(--y)) * 26ms + var(--late) * 260ms); }
+@keyframes hsl-land { from { opacity: 0; transform: scale(0.3) rotate(-10deg); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
+
+.hsl-pause { position: absolute; inset-block-end: 30px; inset-inline-start: calc(max(var(--gutter), (100% - 1180px) / 2) + 612px); display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer; }
+.hsl-pause:hover { color: var(--ink); }
+
+.hsl-words { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 78px; text-shadow: 0 1px 18px rgba(0, 0, 0, 0.45); }
+.hsl-words h2 { margin: 0; max-width: 21ch; font-family: var(--font-hero); font-weight: 400; font-size: clamp(25px, 2.4vw, 35px); line-height: 1.12; letter-spacing: -0.01em; text-wrap: balance; color: var(--ink); }
+html:not([lang='ar']) .hero[style*='--hero-font:'] .hsl-words h2 { font-family: var(--hero-font); font-weight: var(--hero-weight, 400); }
+html[lang='ar'] .hsl-words h2 { font-family: 'Noto Sans Arabic', var(--font-display); font-weight: 600; line-height: 1.4; letter-spacing: 0; }
+html[lang='ar'] .hero[style*='--hero-font-ar:'] .hsl-words h2 { font-family: var(--hero-font-ar); font-weight: var(--hero-weight-ar, 400); }
+html[lang="ar"] .hsl-words { min-height: 98px; }
+.hsl-words > * { animation: hsl-words 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes hsl-words { from { opacity: 0; transform: translateY(8px); } }
+
+.hsl-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
+.hsl-tabs button { position: relative; min-height: 44px; padding: 12px 0 0; border: 0; background: none; color: var(--ink-2); font: 500 14px/1.2 var(--font-ui, inherit); text-align: start; cursor: pointer; transition: color 0.2s; }
+.hsl-tabs button::before, .hsl-tabs button::after { content: ''; position: absolute; inset: 0 0 auto; height: 2px; background: color-mix(in srgb, var(--ink) 26%, transparent); }
+.hsl-tabs button::after { background: #e9b95c; transform: scaleX(0); transform-origin: left; }
+[dir='rtl'] .hsl-tabs button::after { transform-origin: right; }
+.hsl-tabs button[aria-selected='true']::before { background: color-mix(in srgb, #e9b95c 55%, transparent); }
+.hsl-tabs button:hover, .hsl-tabs button[aria-selected='true'] { color: var(--ink); }
+.hsl-tabs button[aria-selected='true']::after { transform: none; }
+/* this line is also the clock: when it is full, the next picture comes. Held, it waits where it is. */
+.hsl-tabs:not(.is-stopped) button[aria-selected='true']::after { animation: hsl-fill var(--seconds) linear both; }
+.hsl.is-held .hsl-tabs button::after { animation-play-state: paused !important; }
+@keyframes hsl-fill { from { transform: scaleX(0); } }
+
+/* ---- the button of each picture (HeroAction.jsx): an object from it */
+.go { position: relative; isolation: isolate; flex: none; display: grid; place-items: center; min-height: 50px; padding: 0 22px; color: var(--go-ink); font: 650 15px/1.2 var(--font-ui, inherit); text-decoration: none; text-shadow: none; white-space: nowrap; border-radius: 6px; }
+.go:hover { color: var(--go-ink); }
+.go:focus-visible { outline: 2px solid #fff; outline-offset: 5px; }
+.go-art, .go-art > span { position: absolute; }
+.go-art { inset: 0; z-index: -1; pointer-events: none; }
+/* the place to click: the whole object, and it stays put while the parts move */
+.go::before { content: ""; position: absolute; inset: calc(var(--above, 20px) * -1) 0 0; }
+.go-label { position: relative; }
+.go:active .go-label { translate: 0 1px; }
+
+/* Puzzles: a slab of the moonlit stairs. The pawn climbs three steps and is a queen at the top. */
+.go-puzzleHome { --go-ink: #221a08; padding-inline: 20px 70px; }
+.go-puzzleHome .go-art { top: -21px; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.4)) drop-shadow(0 0 16px rgba(255, 214, 120, 0.28)); }
+[dir='rtl'] .go-puzzleHome .go-art { transform: scaleX(-1); }
+.go-puzzleHome .go-art::before, .go-puzzleHome .go-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, #f7dfa0, #ffeebd 55%, #eec469);
+  clip-path: polygon(0 21px, calc(100% - 48px) 21px, calc(100% - 48px) 14px, calc(100% - 32px) 14px, calc(100% - 32px) 7px, calc(100% - 16px) 7px, calc(100% - 16px) 0, 100% 0, 100% 100%, 0 100%); }
+/* the treads, dark and light like the marble in the picture, and the shadow each step throws on the next */
+.go-puzzleHome .go-art::after { --tread: linear-gradient(#2c2415, #2c2415); background:
+  var(--tread) calc(100% - 32px) 14px / 16px 4px, linear-gradient(#fffaf0, #fffaf0) calc(100% - 16px) 7px / 16px 4px, var(--tread) 100% 0 / 16px 4px,
+  linear-gradient(90deg, rgba(110, 68, 8, 0.16), transparent) calc(100% - 32px) 18px / 16px 100%, linear-gradient(90deg, rgba(110, 68, 8, 0.16), transparent) calc(100% - 16px) 11px / 16px 100%, linear-gradient(90deg, rgba(110, 68, 8, 0.16), transparent) 100% 4px / 16px 100%,
+  linear-gradient(#2c2415, #2c2415) 0 100% / 100% 4px; background-repeat: no-repeat; }
+.go-climb { inset: auto 48px 100% auto; width: 18px; height: 22px; margin-bottom: -21px; animation: go-climb 1.5s 0.9s cubic-bezier(0.5, 0, 0.3, 1) both; }
+.go-climb svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: #fff6dc; }
+.go-pawn { animation: go-leave 1.5s 0.9s both; }
+.go-queen { animation: go-swap 1.5s 0.9s both; }
+@keyframes go-climb {
+  0% { transform: none; } 14% { transform: translate(9px, -15px); } 28%, 34% { transform: translate(17px, -7px); }
+  48% { transform: translate(25px, -22px); } 60%, 66% { transform: translate(33px, -14px); } 82% { transform: translate(41px, -32px); } 100% { transform: translate(49px, -21px); }
+}
+@keyframes go-climb-2 {
+  0% { transform: none; } 14% { transform: translate(9px, -15px); } 28%, 34% { transform: translate(17px, -7px); }
+  48% { transform: translate(25px, -22px); } 60%, 66% { transform: translate(33px, -14px); } 82% { transform: translate(41px, -32px); } 100% { transform: translate(49px, -21px); }
+}
+@keyframes go-leave { 0%, 80% { opacity: 1; } 88%, 100% { opacity: 0; } }
+@keyframes go-leave-2 { 0%, 80% { opacity: 1; } 88%, 100% { opacity: 0; } }
+@keyframes go-swap { 0%, 80% { opacity: 0; } 88%, 100% { opacity: 1; } }
+@keyframes go-swap-2 { 0%, 80% { opacity: 0; } 88%, 100% { opacity: 1; } }
+.go-puzzleHome:hover .go-climb { animation-name: go-climb-2; animation-delay: 0s; }
+.go-puzzleHome:hover .go-pawn { animation: go-leave-2 1.5s both; } .go-puzzleHome:hover .go-queen { animation: go-swap-2 1.5s both; }
+
+/* Elodle and Bots: people at a chess table. The front of the table is the button. */
+.go-guess, .go-bots { --above: 62px; min-height: 48px; min-width: 176px; padding-inline: 20px; }
+.go-guess { --go-ink: #2d0b04; --front: linear-gradient(180deg, #ffb27a, #f4834a); --dark: #6d1d0c; }
+.go-bots { --go-ink: #0b2a22; --front: linear-gradient(180deg, #c4ebd9, #8fd0b6); --dark: #23614d; }
+.go-guess .go-art, .go-bots .go-art { direction: ltr; filter: drop-shadow(0 9px 13px rgba(0, 0, 0, 0.42)); }
+.go-table { inset: 0; border-radius: 3px 3px 8px 8px; background: repeating-linear-gradient(90deg, var(--dark) 0 11px, #fff3dd 11px 22px) 0 0 / 100% 6px no-repeat, var(--front); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16); }
+.go-person { bottom: calc(100% - 3px); width: 58px; height: 58px; transform-origin: 50% 100%; }
+.go-person .face-avatar { display: block; overflow: hidden; }
+/* only the person: no round frame, no background */
+.go-person .face-avatar > g { clip-path: none; } .go-person .face-avatar > g > rect:first-child { display: none; }
+
+/* two players, a pawn each, and a question over both heads */
+.go-left { left: 4px; transform: rotate(3deg); } .go-right { right: 4px; transform: rotate(-3deg); }
+.go-person b { position: absolute; top: -15px; left: 50%; display: grid; place-items: center; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; background: #fff3dd; color: #a82f10; font-size: 15px; line-height: 1; animation: go-ask 0.5s 0.9s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+.go-right b { animation-delay: 1.15s; }
+@keyframes go-ask { from { opacity: 0; transform: translateY(12px) scale(0.3); } to { opacity: 1; transform: none; } }
+@keyframes go-ask-2 { from { opacity: 0; transform: translateY(12px) scale(0.3); } to { opacity: 1; transform: none; } }
+.go-guess:hover .go-person b { animation-name: go-ask-2; animation-delay: 0s; } .go-guess:hover .go-right b { animation-delay: 0.15s; }
+.go-game { inset: auto 0 100%; height: 19px; }
+.go-game svg { position: absolute; bottom: 0; left: calc(50% - 20px); width: 15px; height: 18px; fill: #fff3dd; opacity: 1; animation: go-step 0.5s 1.8s ease-in-out both; }
+.go-game svg + svg { left: calc(50% + 5px); fill: #2a100a; stroke: #ffc79a; stroke-width: 2.4; paint-order: stroke; overflow: visible; animation: none; }
+@keyframes go-step { from { transform: translateX(-7px); } 50% { transform: translate(-3px, -6px); } to { transform: none; } }
+
+/* the player, and the double who steps out from behind */
+.go-person.go-real, .go-person.go-double { left: calc(50% - 29px); }
+.go-real { transform: translateX(-31px); animation: go-real 0.7s 0.8s cubic-bezier(0.4, 0, 0.2, 1) both; }
+.go-double { transform: translateX(31px); animation: go-double 0.7s 0.8s cubic-bezier(0.4, 0, 0.2, 1) both; }
+@keyframes go-real { from { transform: none; } } @keyframes go-double { from { transform: none; } }
+@keyframes go-real-2 { from { transform: none; } } @keyframes go-double-2 { from { transform: none; } }
+.go-bots:hover .go-real { animation: go-real-2 0.6s cubic-bezier(0.4, 0, 0.2, 1) both; } .go-bots:hover .go-double { animation: go-double-2 0.6s cubic-bezier(0.4, 0, 0.2, 1) both; }
+
+/* Courses: a small cloth-bound book with gold letters. The cover lifts and light comes out. */
+.go-store { --go-ink: #ffe7a8; min-height: 56px; padding-inline: 34px 24px; perspective: 520px; }
+.go-store .go-art { perspective: 520px; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.45)); }
+.go-page { inset: 5px -6px -5px 3px; border-radius: 2px 5px 5px 2px; background: linear-gradient(90deg, transparent 70%, rgba(255, 205, 100, 0.55)), repeating-linear-gradient(0deg, #fff4d6 0 1px, #d8c69c 1px 2px); box-shadow: 0 3px 0 -1px #12392f; }
+[dir='rtl'] .go-page { inset: 5px 3px -5px -6px; }
+.go-cover { inset: 0; border-radius: 3px 7px 7px 3px; transform-origin: 0 50%; background: linear-gradient(90deg, #0f3a30 0 13px, #0a2a23 13px 16px, transparent 0), linear-gradient(120deg, #2b7561, #1b5546 60%, #174a3d); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); animation: go-open 1.5s 0.8s ease-in-out both; }
+.go-cover::after { content: ''; position: absolute; inset: 5px 5px 5px 21px; border: 1px solid rgba(255, 219, 138, 0.6); border-radius: 2px; }
+[dir='rtl'] .go-cover { transform-origin: 100% 50%; --open: 1; background: linear-gradient(270deg, #0f3a30 0 13px, #0a2a23 13px 16px, transparent 0), linear-gradient(120deg, #2b7561, #1b5546 60%, #174a3d); border-radius: 7px 3px 3px 7px; }
+[dir='rtl'] .go-cover::after { inset: 5px 21px 5px 5px; }
+.go-store .go-label { transform-origin: -34px 50%; animation: go-open 1.5s 0.8s ease-in-out both; }
+[dir='rtl'] .go-store .go-label { --open: 1; transform-origin: calc(100% + 34px) 50%; }
+@keyframes go-open { 0%, 100% { transform: none; } 45%, 60% { transform: rotateY(calc(var(--open, -1) * 24deg)); } }
+.go-ribbon { top: calc(100% + 1px); inset-inline-end: 22px; width: 9px; height: 19px; background: #c8432f; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%); transform-origin: 50% 0; }
+.go-store:hover .go-cover, .go-store:hover .go-label { animation: none; transform: rotateY(calc(var(--open, -1) * 18deg)); transition: transform 0.35s ease; }
+
+/* Events: an admission ticket. The stub, seat e4, is torn off. */
+.go-events { --go-ink: #2a1247; --stub: 46px; min-height: 56px; padding-inline: 22px calc(var(--stub) + 18px); }
+.go-events .go-art { filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.42)) drop-shadow(0 0 14px rgba(214, 160, 255, 0.25)); }
+.go-ticket, .go-stub { inset-block: 0; --hole: radial-gradient(circle 7px at var(--at) 0, transparent 96%, #000), radial-gradient(circle 7px at var(--at) 100%, transparent 96%, #000); mask: var(--hole); -webkit-mask: var(--hole); mask-composite: intersect; -webkit-mask-composite: source-in; }
+.go-ticket { --at: 100%; inset-inline: 0 var(--stub); border-radius: 6px 0 0 6px; background: linear-gradient(0deg, #8f5fc9 4px, transparent 0), linear-gradient(180deg, #8f5fc9 4px, transparent 0), linear-gradient(110deg, #ecd9ff, #ffd9ec); }
+.go-stub { --at: 0%; inset-inline-end: 0; width: var(--stub); border-radius: 0 6px 6px 0; display: grid; place-items: center; transform-origin: 0 100%; background: repeating-linear-gradient(0deg, transparent 0 4px, #9c6ad3 4px 8px) 0 0 / 1.5px 100% no-repeat, linear-gradient(0deg, #8f5fc9 4px, transparent 0), linear-gradient(180deg, #8f5fc9 4px, transparent 0), linear-gradient(110deg, #ffd9ec, #ffc7a6); animation: go-tear 1.3s 0.9s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.go-stub b { font: 700 17px/1 var(--font-mono, ui-monospace, monospace); color: #6a2fa8; }
+[dir='rtl'] .go-ticket { --at: 0%; border-radius: 0 6px 6px 0; } [dir='rtl'] .go-stub { --at: 100%; --way: -1; transform-origin: 100% 100%; border-radius: 6px 0 0 6px; background-position: 100% 0, 0 0, 0 0, 0 0; }
+@keyframes go-tear { from { transform: none; } to { transform: translateX(calc(var(--way, 1) * 4px)) rotate(calc(var(--way, 1) * 7deg)); } }
+.go-events:hover .go-stub { animation: none; transform: translateX(calc(var(--way, 1) * 9px)) rotate(calc(var(--way, 1) * 14deg)); transition: transform 0.3s cubic-bezier(0.3, 1.5, 0.5, 1); }
+
+@media (max-width: 860px) {
+  /* phones: the picture first, right under the menu, and the words below it */
+  .hs .hero.hero-scene.has-slider { min-height: 0; grid-template-columns: minmax(0, 1fr); padding-block: 0; }
+  .show-air i { scale: 0.62; }
+  .hero-scene.has-slider .hsl { max-width: none; padding-block: calc(72vw - 6px) 22px; }
+  .hsl-frame { inset-block: 0 auto; width: 100%; height: 88vw; }
+  .hsl-pictures { mask-image: linear-gradient(180deg, #000 66%, transparent 99%); -webkit-mask-image: linear-gradient(180deg, #000 66%, transparent 99%); }
+  .hsl-words { gap: 12px; min-height: 98px; }
+  .hsl-words h2 { font-size: 22px; }
+  .go { padding-inline: 16px; font-size: 14.5px; } .go-puzzleHome { padding-inline: 14px 60px; } .go-guess, .go-bots { min-width: 160px; padding-inline: 15px; } .go-store { padding-inline: 30px 18px; } .go-events { --stub: 38px; padding-inline: 14px calc(var(--stub) + 12px); }
+  .hsl-tabs { gap: 6px; } .hsl-tabs button { font-size: 13px; }
+  .hsl-pause { inset-block: 12px auto; inset-inline: auto 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hsl-words > *, .show-air i { animation: none; }
+  .go *, .go:hover * { animation-duration: 1ms !important; animation-delay: 0s !important; }
+}

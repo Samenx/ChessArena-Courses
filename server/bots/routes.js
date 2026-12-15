@@ -23,7 +23,7 @@ import { defaultLimits } from './analysis.js';
 import { notifyBotReady } from '../lib/push.js';
 import { normalizeCopy } from '../../src/bots/planCopy.js';
 import { lookupPlayer } from './importers.js';
-import { translate } from '../../src/i18n.js';
+import { translate } from '../../src/i18n.arabic.js';
 import { paymentSettings } from '../lib/orders.js';
 import { findPromo, redeemPromo } from '../lib/promos.js';
 import { applyPromo, describePromo, normalizePromoCode, promoProblem, subscriptionPromoProblem } from '../../src/commerce/promo.js';

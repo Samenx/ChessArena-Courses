@@ -85,6 +85,7 @@ import { handleReviewRoute } from './routes/reviews.js';
 import { handleStatsRoute } from './routes/stats.js';
 import { handlePgnImportRoute } from './routes/pgnImport.js';
 import { handlePuzzleRoute, publicBooks } from './routes/puzzle.js';
+import { handlePuzzleRoadRoute } from './routes/puzzleRoad.js';
 import { handlePushRoute } from './routes/push.js';
 import { handleGuessEloRoute } from './routes/guessElo.js';
 import { eloUpkeep } from './lib/guessElo.js';
@@ -157,6 +158,7 @@ async function api(req, res, url) {
     if ((await handleStatsRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePgnImportRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePuzzleRoute(req, res, url)) !== NOT_HANDLED) return;
+    if ((await handlePuzzleRoadRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePushRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleGuessEloRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleAuthoringRoute(req, res, url)) !== NOT_HANDLED) return;

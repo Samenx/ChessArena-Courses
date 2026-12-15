@@ -30,6 +30,7 @@ const EventManage = lazy(() => import('../events/EventManage.jsx'));
 const MyEvents = lazy(() => import('../events/MyEvents.jsx'));
 const OrganizerPage = lazy(() => import('../events/OrganizerPage.jsx'));
 const GuessElo = lazy(() => import('../guessElo/GuessElo.jsx'));
+const PuzzleRoad = lazy(() => import('../puzzleRoad/PuzzleRoad.jsx'));
 /** Event pages only open for someone signed in. */
 const SIGNED_IN_EVENT_VIEWS = ['eventNew', 'myEvents', 'eventEdit', 'eventManage'];
 import { BadgeCard } from '../ui/Badge.jsx';
@@ -46,6 +47,8 @@ import { goodMoment } from './moments.js';
 import { KingGlyph } from '../ui/pieces.jsx';
 import PracticeButton from '../openingbot/PracticeButton.jsx';
 import LineCard from '../openingbot/LineCard.jsx';
+import RoadBanner from '../puzzleRoad/RoadBanner.jsx';
+import { openPuzzles } from '../puzzleRoad/core.js';
 
 function readStore(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function writeStore(key, value) { try { localStorage.setItem(key, value); } catch { /* private mode */ } }
@@ -290,8 +293,9 @@ export default function App() {
     if (loadState !== 'ready') return;
     if ([...['library', 'review', 'account', 'games'], ...SIGNED_IN_EVENT_VIEWS].includes(view) && !user) { setReturnAfterAuth(view); navigate('signin', {}, true); return; }
     if (view === 'editor' && user?.role !== 'admin') { navigate(user ? 'notfound' : 'signin', {}, true); if (!user) setReturnAfterAuth('editor'); return; }
-    if ((view === 'product' || view === 'learn' || view === 'practice') && !books.some(b => b.id === activeId)) { navigate('notfound', {}, true); return; }
+    if (['product', 'learn', 'practice', 'puzzles'].includes(view) && !books.some(b => b.id === activeId)) { navigate('notfound', {}, true); return; }
     if (view === 'practice' && !books.find(b => b.id === activeId)?.practice?.enabled) { navigate('product', {}, true); return; }
+    if (view === 'puzzles' && !openPuzzles(books.find(b => b.id === activeId)).length) { navigate('product', {}, true); return; }
     if (view === 'learn') {
       const target = books.find(b => b.id === activeId);
       const lesson = target?.lessons?.[lessonNo];
@@ -324,6 +328,8 @@ export default function App() {
   // The opening computer of a book: opened from the book page or a lesson, Back returns there.
   const [practiceFromApp, setPracticeFromApp] = useState(false);
   const openPractice = b => { setActiveId(b.id); setPracticeFromApp(true); setPracticeStart(null); track('practice_open', { bookId: b.id }); navigate('practice', { activeId: b.id, stepNo }); };
+  // Road to Queen: all the book's puzzles in one place.
+  const openRoad = b => { setActiveId(b.id); track('road_open', { bookId: b.id }); navigate('puzzles', { activeId: b.id }); };
   // One lesson's line, started at once in the chosen mode. `replace` swaps one line for the next.
   const openLine = (b, index, mode, replace = false) => {
     setActiveId(b.id); setLessonNo(index); setPracticeStart(mode); if (!replace) setPracticeFromApp(true);
@@ -596,8 +602,12 @@ export default function App() {
         openStudio={() => { setStudioBook(book.id); go('editor'); }} openBook={openBook}
         notes={notes[book.id] || []} openLessonAt={(index, step) => openLessonAt(index, step)} badge={badgeFor(book.id)} brand={brand} notify={notify} checkoutOn={Boolean(payments.whatsapp)} onReviewsChange={() => refreshBooks().catch(() => {})}
         practice={<PracticeButton book={book} clientId={clientId} onOpen={() => openPractice(book)} {...unlockFor(book)} />}
+        road={<RoadBanner key={`${book.id}-${user?.id || ''}`} book={book} user={user} onOpen={() => openRoad(book)} />}
       />
     );
+  } else if (view === 'puzzles' && book) {
+    page = <PuzzleRoad key={`${book.id}-${user?.id || ''}`} book={book} user={user} notify={notify} onBack={() => openBook(book)} onOpenLesson={openLessonAt}
+      onSignIn={() => { setReturnAfterAuth('puzzles'); navigate('signin'); }} onShare={() => track('share_result', { bookId: book.id })} />;
   } else if (view === 'practice' && book) {
     const lineLesson = practiceLine ? book.lessons?.[lessonNo] : null;
     page = <PracticeGame key={`${book.id}-${lineLesson?.id || 'book'}`} book={book} clientId={clientId} user={user} notify={notify}

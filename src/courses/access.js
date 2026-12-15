@@ -1,3 +1,5 @@
+import { lessonPuzzleCount } from './puzzleCount.js';
+
 function hideLessonContent(lesson) {
   // Free sample lessons stay readable so visitors can try the course before enrolling.
   if (lesson?.isPreview === true) return lesson;
@@ -9,6 +11,7 @@ function hideLessonContent(lesson) {
     fen: null,
     content: [],
     pages: [],
+    puzzleCount: lessonPuzzleCount(lesson), // only how many: Road to Queen shows what the full course holds
   };
 }
 

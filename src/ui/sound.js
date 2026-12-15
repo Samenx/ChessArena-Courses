@@ -88,14 +88,17 @@ export function playCompleteSound() {
 /**
  * A small, bright "ding-ding" for a right answer or a solved exercise: two soft bell notes
  * with a little sparkle on top. Short and quiet so it never gets tiring. The delay lets
- * the piece's own move sound finish first.
+ * the piece's own move sound finish first. `streak`: right answers in a row before this one; each
+ * lifts the bell one note of a pentatonic scale, so a good run is heard climbing.
  */
-export function playCorrectSound({ delay = 0.12 } = {}) {
+const SCALE = [0, 2, 4, 7, 9, 12];
+export function playCorrectSound({ delay = 0.12, streak = 0 } = {}) {
   const ac = audio();
   if (!ac) return;
-  tone(ac, { at: delay, freq: 1318.5, dur: 0.32, gain: 0.07 });
-  tone(ac, { at: delay + 0.09, freq: 1975.5, dur: 0.5, gain: 0.06 });
-  tone(ac, { at: delay + 0.09, freq: 3951, dur: 0.22, gain: 0.012, type: 'triangle' });
+  const up = 2 ** (SCALE[Math.min(Math.max(0, streak), SCALE.length - 1)] / 12);
+  tone(ac, { at: delay, freq: 1318.5 * up, dur: 0.32, gain: 0.07 });
+  tone(ac, { at: delay + 0.09, freq: 1975.5 * up, dur: 0.5, gain: 0.06 });
+  tone(ac, { at: delay + 0.09, freq: 3951 * up, dur: 0.22, gain: 0.012, type: 'triangle' });
 }
 
 /**

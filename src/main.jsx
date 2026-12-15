@@ -12,6 +12,7 @@ import './styles/bots.css';
 import './styles/openingbot.css';
 import './styles/events.css';
 import './styles/guess.css';
+import './styles/road.css';
 
 createRoot(document.getElementById('root')).render(<App />);
 

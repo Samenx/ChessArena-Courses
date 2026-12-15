@@ -872,6 +872,43 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     }
   });
 
+  await t.test('Road to Queen: results are saved per learner, only for puzzles they can open', async () => {
+    const enc = encodeURIComponent;
+    const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    const puzzle = key => ({ id: key, type: 'exercise', title: '', explanation: 'Solve it', exercise: { version: 1, startingFen: start, userColor: 'w', root: { id: 'root', children: [{ id: 'm1', san: 'e4', accepted: true, children: [] }] } } });
+    const road = (await call('POST', '/api/books', { cookie: admin, body: { title: 'Road course', price: 5, status: 'draft' } })).data.id;
+    const free = await call('POST', `/api/books/${enc(road)}/lessons`, { cookie: admin, body: { title: 'Free', content: [puzzle('free-1')] } });
+    assert.equal(free.status, 201, JSON.stringify(free.data));
+    await call('POST', `/api/books/${enc(road)}/lessons`, { cookie: admin, body: { title: 'Paid', content: [puzzle('paid-1'), puzzle('paid-2')] } });
+    await call('PATCH', `/api/books/${enc(road)}`, { cookie: admin, body: { status: 'published' } });
+    const pg = (await import('pg')).default;
+    const db = new pg.Client({ connectionString: DB });
+    await db.connect();
+    try { await db.query("UPDATE lessons SET is_preview=TRUE WHERE title='Free' AND chapter_id IN (SELECT id FROM chapters WHERE book_id=$1)", [road]); } finally { await db.end(); }
+    const path = `/api/books/${enc(road)}/road`;
+
+    const listed = (await call('GET', '/api/books', { cookie: student })).data.find(b => b.id === road);
+    assert.equal(listed.lessons.find(l => l.title === 'Paid').puzzleCount, 2, 'visitors see how many puzzles a paid lesson holds');
+    assert.equal(JSON.stringify(listed).includes('paid-1'), false);
+
+    assert.equal((await call('GET', path)).status, 401);
+    assert.equal((await call('POST', path, { body: { results: {} } })).status, 401);
+    const first = await call('POST', path, { cookie: student, body: { results: { 'free-1': { s: 3, a: false }, 'paid-1': { s: 3, a: false }, nonsense: { s: 2, a: true } } } });
+    assert.equal(first.status, 200);
+    assert.deepEqual(first.data.results, { 'free-1': { s: 3, a: false } }, 'paid and unknown puzzles are left out');
+    const worse = await call('POST', path, { cookie: student, body: { results: { 'free-1': { s: 1, a: true } } } });
+    assert.deepEqual(worse.data.results['free-1'], { s: 3, a: true }, 'the best result stays, the second chance is kept');
+    for (const body of [{ results: { 'free-1': { s: 9, a: true } } }, { run: { mode: 'other', score: 0, timeline: [] } }, { run: { mode: 'three_lives', score: 2, timeline: [5] } }, { run: { mode: 'three_lives', score: 2, timeline: [5, 9] } }])
+      assert.equal((await call('POST', path, { cookie: student, body })).status, 400, JSON.stringify(body));
+
+    await call('POST', path, { cookie: admin, body: { run: { mode: 'three_minutes', score: 2, timeline: [900, 2000] } } });
+    const runs = (await call('POST', path, { cookie: admin, body: { run: { mode: 'three_minutes', score: 1, timeline: [300] } } })).data.runs;
+    assert.deepEqual(runs.three_minutes, { best: 2, timeline: [900, 2000], plays: 2 }, 'a lower score keeps the best run');
+    assert.deepEqual((await call('GET', path, { cookie: student })).data.runs, {}, 'runs belong to one learner');
+    assert.equal((await call('POST', '/api/books/nope/road', { cookie: student, body: { results: {} } })).status, 404);
+    assert.equal((await fetch(`${base}/puzzles/${enc(road)}`)).status < 500, true);
+  });
+
   await t.test('the admin can delete the course', async () => {
     assert.equal((await call('DELETE', `/api/books/${encodeURIComponent(id)}`, { cookie: admin })).status, 200);
   });

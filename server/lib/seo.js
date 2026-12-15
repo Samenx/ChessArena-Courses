@@ -133,7 +133,7 @@ export async function metaFor(pathname, search, lookup, origin = appUrl()) {
       publisher: { '@id': organization },
     });
   }
-  if ((route.view === 'product' || route.view === 'learn') && route.activeId) {
+  if (['product', 'learn', 'puzzles'].includes(route.view) && route.activeId) {
     const book = await lookup.book(route.activeId);
     if (book) {
       meta.title = `${book.title}${book.author ? ` — ${book.author}` : ''} · ${brandName}`;
@@ -144,7 +144,7 @@ export async function metaFor(pathname, search, lookup, origin = appUrl()) {
       meta.path = `/courses/${encodeURIComponent(book.id)}`;
       meta.url = `${origin}${meta.path}`;
       meta.type = 'book';
-      meta.noindex = route.view === 'learn';
+      meta.noindex = route.view !== 'product';
       meta.crumbs = [[tr('Courses'), '/courses'], [book.title, meta.path]];
       meta.data.push({
         '@type': 'Course',
@@ -266,7 +266,7 @@ export function injectMeta(html, meta) {
 }
 
 export function robotsTxt(origin = appUrl()) {
-  return ['User-agent: *', 'Disallow: /studio', 'Disallow: /account', 'Disallow: /library', 'Disallow: /cart', 'Disallow: /review', 'Disallow: /learn/', 'Disallow: /api/', '', `Sitemap: ${origin}/sitemap.xml`, ''].join('\n');
+  return ['User-agent: *', 'Disallow: /studio', 'Disallow: /account', 'Disallow: /library', 'Disallow: /cart', 'Disallow: /review', 'Disallow: /learn/', 'Disallow: /puzzles/', 'Disallow: /api/', '', `Sitemap: ${origin}/sitemap.xml`, ''].join('\n');
 }
 
 /**

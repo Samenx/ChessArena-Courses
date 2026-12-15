@@ -154,7 +154,7 @@ export function LearningProgress({ book, progress, badge, brand }) {
   );
 }
 
-export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange, checkoutOn = false, practice = null, playBuy = null }) {
+export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange, checkoutOn = false, practice = null, road = null, playBuy = null }) {
   const lessons = book.lessons || [];
   const done = completedLessonIds(progress);
   const canRead = book.owned || book.canManage;
@@ -254,6 +254,8 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
         </div>
         <aside className="buy-box">{action}{sampleAction}</aside>
       </div>
+
+      {road}
 
       {book.owned && <LearningProgress book={book} progress={progress} badge={badge} brand={brand} />}
 

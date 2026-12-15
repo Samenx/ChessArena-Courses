@@ -70,4 +70,6 @@ test('Elodle lives at /elodle, and its first address still opens it', () => {
   assert.equal(pathFor({ view: 'guess' }), '/elodle');
   assert.equal(parsePath('/elodle').view, 'guess');
   assert.equal(parsePath('/guess-the-elo').view, 'guess');
+  assert.equal(pathFor({ view: 'puzzles', activeId: 'italian' }), '/puzzles/italian');
+  assert.equal(parsePath('/puzzles/italian').activeId, 'italian');
 });

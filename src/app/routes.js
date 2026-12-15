@@ -41,6 +41,7 @@ export function pathFor({ view, activeId = null, lessonNo = 0, stepNo = 0, line 
   if (view === 'eventEdit' && activeId) return `/events/${seg(activeId)}/edit`;
   if (view === 'eventManage' && activeId) return `/events/${seg(activeId)}/manage`;
   if (view === 'organizer' && activeId) return `/organizers/${seg(activeId)}`;
+  if (view === 'puzzles' && activeId) return `/puzzles/${seg(activeId)}`;
   if (view === 'practice' && activeId) return line ? `/practice/${seg(activeId)}/${Math.max(0, Number(lessonNo) || 0) + 1}` : `/practice/${seg(activeId)}`;
   if (view === 'learn' && activeId) {
     const lesson = Math.max(0, Number(lessonNo) || 0) + 1;
@@ -74,6 +75,7 @@ export function parsePath(pathname = '/') {
   if (parts[0] === 'events' && parts.length === 3 && id && parts[2] === 'edit') return { view: 'eventEdit', ...empty, activeId: id };
   if (parts[0] === 'events' && parts.length === 3 && id && parts[2] === 'manage') return { view: 'eventManage', ...empty, activeId: id };
   if (parts[0] === 'organizers' && parts.length === 2 && id) return { view: 'organizer', ...empty, activeId: id };
+  if (parts[0] === 'puzzles' && parts.length === 2 && id) return { view: 'puzzles', ...empty, activeId: id };
   if (parts[0] === 'practice' && parts.length === 2 && id) return { view: 'practice', ...empty, activeId: id };
   if (parts[0] === 'practice' && parts.length === 3 && id && positive(parts[2]) + 1 === Number(parts[2])) return { view: 'practice', ...empty, activeId: id, lessonNo: positive(parts[2]), line: true };
   if (parts[0] === 'learn' && parts.length >= 2 && parts.length <= 4 && id) {
@@ -96,6 +98,7 @@ export function titleFor(view, { brandName = 'Chess Arena', bookTitle = '', less
   if (['event', 'organizer'].includes(view) && pageTitle) label = pageTitle;
   if (view === 'product' && bookTitle) label = bookTitle;
   if (view === 'practice' && bookTitle) label = `${t('Practise the opening')} · ${bookTitle}`;
+  if (view === 'puzzles' && bookTitle) label = `${t('Road to Queen')} · ${bookTitle}`;
   if (view === 'learn' && bookTitle) label = lessonTitle ? `${lessonTitle} · ${bookTitle}` : bookTitle;
   return label ? `${label} · ${brandName}` : brandName;
 }

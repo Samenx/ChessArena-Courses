@@ -23,8 +23,11 @@ function loadExercise(step) {
  * "Your move" step. The student plays on the board and gets the author's response for that exact move:
  * a listed wrong move shows its own message, any other wrong move the general message, a correct move
  * its explanation — then the opponent's scripted reply plays and the next decision begins.
+ *
+ * Road to Queen plays the same step faster: `quick` leaves out hints, notes and the board's buttons,
+ * `locked` stops the board, `reveal` draws the right move after a miss, and `streak` raises the bell.
  */
-export default function ExerciseStep({ step, solvedBefore = false, onSolved, onMistake, onHint, renderLayout }) {
+export default function ExerciseStep({ step, solvedBefore = false, onSolved, onMistake, onHint, renderLayout, quick = false, locked = false, reveal = false, streak = 0 }) {
   const { exercise, error } = useMemo(() => loadExercise(step), [step]);
   const [state, setState] = useState(() => (exercise ? createExerciseState(exercise) : null));
   const [orientation, setOrientation] = useState(exercise?.userColor === 'b' ? 'black' : 'white');
@@ -55,6 +58,8 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
   if (!exercise || !state) {
     return renderLayout({
       board: null,
+      prompt: null,
+      feedback: null,
       text: <div className="callout callout-bad"><X size={16} /><div><b>{t('This exercise cannot be shown.')}</b><p>{t(error)}</p></div></div>,
     });
   }
@@ -76,7 +81,7 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
       setAttempt(null);
       const added = result.state.history.slice(state.history.length);
       if (added.length > 1) setPending({ fen: added[0].fenAfter, count: state.history.length + 1, squares: [from, to] });
-      if (result.state.complete && !state.complete) { playCorrectSound({ delay: added.length > 1 ? 0.7 : 0.12 }); onSolved?.(step.id, result.state.totalMistakes === 0); }
+      if (result.state.complete && !state.complete) { playCorrectSound({ delay: added.length > 1 ? 0.7 : 0.12, streak }); onSolved?.(step.id, result.state.totalMistakes === 0); }
       return true;
     }
     setAttempt({ san: result.playedMove, message: result.error, squares: [from, to], authored: result.authoredMistake });
@@ -91,37 +96,42 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
   if (attempt?.squares) { marks[attempt.squares[0]] = 'bad'; marks[attempt.squares[1]] = 'bad'; }
   if (hint && shown.includes('piece')) marks[hint.from] = 'hint';
   if (hint && shown.includes('square')) marks[hint.to] = 'hint';
-  const arrows = hint && shown.includes('move') ? [[hint.from, hint.to, 'rgba(210, 166, 83, 0.85)']] : [];
+  const answer = reveal && !state.complete ? moveHint(exercise, state) : null;
+  const shownMove = answer || (hint && shown.includes('move') ? hint : null);
+  const arrows = shownMove ? [[shownMove.from, shownMove.to, 'rgba(210, 166, 83, 0.85)']] : [];
 
   const board = (
     <>
       <Board
         fen={pending ? pending.fen : state.fen}
         orientation={orientation}
-        movable={state.complete || pending ? false : exercise.userColor}
+        movable={state.complete || pending || locked ? false : exercise.userColor}
         onMove={play}
         lastMove={attempt ? null : lastSquares}
         marks={marks}
         arrows={arrows}
         label={t('Exercise board')}
       />
-      <div className="board-bar">
+      {!quick && <div className="board-bar">
         <button className="icon-btn" disabled={!state.history.length || state.complete} onClick={() => { setState(stepBackExercise(state, exercise)); setAttempt(null); }} title={t('Take back')} aria-label={t('Take back')}><ChevronLeft size={18} /></button>
         <button className="icon-btn" disabled={!state.history.length && !attempt} onClick={() => { setState(resetExercise(exercise)); setAttempt(null); setHintLevel(0); }} title={t('Start again')} aria-label={t('Start again')}><RotateCcw size={16} /></button>
         <span className="board-bar-spacer" />
         <button className="btn btn-quiet btn-sm" onClick={() => setOrientation(o => (o === 'white' ? 'black' : 'white'))}>{t('Flip board')}</button>
-      </div>
+      </div>}
     </>
   );
 
   const startFen = exercise.startingFen;
   const solvedCleanly = state.complete && state.totalMistakes === 0;
-  const text = (
+  const prompt = (
     <>
       <div className="step-kicker"><SideDot color={exercise.userColor} /> {t('Your move')} · {exercise.userColor === 'w' ? t('White to play') : t('Black to play')}</div>
       <h2 className="step-title" dir="auto">{step.title || t('Find the best move')}</h2>
       <Prose text={step.explanation || (step.type === 'position' ? '' : (exercise.userColor === 'w' ? t('Find the best move for White.') : t('Find the best move for Black.')))} />
-
+    </>
+  );
+  const feedback = (
+    <>
       {visibleHistory.length > 0 && (
         <ol className="move-log" aria-label={t('Moves played')}>
           {visibleHistory.map((entry, index) => {
@@ -183,5 +193,5 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
     </>
   );
 
-  return renderLayout({ board, text, solved: state.complete });
+  return renderLayout({ board, text: <>{prompt}{feedback}</>, prompt, feedback: quick ? null : feedback, answer, attempt, solved: state.complete && !pending });
 }

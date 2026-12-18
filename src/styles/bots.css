@@ -226,23 +226,12 @@
   .bot-home.is-play > .bot-tabs button.is-on { background: var(--surface-2); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 0 0 1px var(--border-strong); }
   .bot-head .bot-access { margin-inline-start: 12px; }
 
-  /* the game room uses the monitor, not the reading column: the board fills the screen height and the
-     room is as wide as board + panel (about 100vh + 400px), so nothing is left empty beside them */
-  .bot-page:has(.bot-home.is-play) { max-width: calc(clamp(960px, 100vh + 400px, 1800px) + 2 * var(--gutter)); }
-  /* player bars in the side panel (like lichess): the board takes the whole height */
+  /* player bars in the side panel (like lichess), beside a board of the app's usual size */
   .play.is-beside .play-panel { margin-top: 0; }
-  .play.is-beside .play-board-col { scroll-margin-top: calc(var(--topbar-h, 56px) + 10px); }
-  .play.is-beside { scroll-margin-top: calc(var(--topbar-h, 56px) + 10px); }
   .play-panel-bar { padding: 10px 16px; background: var(--surface-2); }
   .play-panel-bar.is-top { border-bottom: 1px solid var(--border); }
   .play-panel-bar.is-bottom { border-top: 1px solid var(--border); }
   .play-panel-bar .play-player { height: 40px; }
-  /* in a game: the bot switcher, the description and the access note make way for the board */
-  .bot-page:has(.play-panel.is-playing) .bot-topbar,
-  .bot-home:has(.play-panel.is-playing) .bot-head-text p,
-  .bot-home:has(.play-panel.is-playing) .bot-head .bot-access { display: none; }
-  .bot-page:has(.play-panel.is-playing) { padding-top: 10px; }
-  .bot-home:has(.play-panel.is-playing) > .bot-head, .bot-home:has(.play-panel.is-playing) > .bot-tabs { margin-bottom: 8px; }
 }
 .bot-head { margin-bottom: 8px; }
 .bot-head-text h2 { font: 700 22px/1.2 var(--font-ui); letter-spacing: -0.01em; }

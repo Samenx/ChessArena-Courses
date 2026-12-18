@@ -144,7 +144,7 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
   const [hint, setHint] = useState(null);
   const [openings, setOpenings] = useState(null);
   // Wide screens: the player bars sit in the side panel, so the board gets the whole screen height in a game.
-  const board = useBoardSize(0, { beside: true, fill: Boolean(game && (game.status === 'active' || game.keep)) });
+  const board = useBoardSize(0, { beside: true });
 
   // a picture of the result to send to friends, with the link to play the same bot
   const boardWrap = useRef(null);
@@ -440,8 +440,10 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
   );
 }
 
-const SIZE_KEY = 'chessarena-board-size-2'; // new key: sizes saved for the old, smaller layout are not reused
+const SIZE_KEY = 'chessarena-board-size-3'; // new key: sizes saved for the earlier, oversized board are not reused
 const MIN_BOARD = 280;
+/** The board's usual size, the same as in lessons (reader.css .stage-board): at most 640px. */
+const USUAL_BOARD = 640;
 const PANEL = 340 + 28; // the side panel and the gap beside the board (see .play-panel)
 
 /**
@@ -452,10 +454,9 @@ const PANEL = 340 + 28; // the side panel and the gap beside the board (see .pla
 /**
  * `reserve`: extra height (px) the page shows above the board, such as the review's engine lines.
  * `beside`: on wide screens the player bars are in the side panel, not above and below the board.
- * `fill` (with `beside`): a game is on, so the board fills the screen under the site's top bar and the
- * page scrolls to it.
+ * Unless the person drags it larger, the board keeps the app's usual size (USUAL_BOARD).
  */
-export function useBoardSize(reserve = 0, { beside = false, fill = false } = {}) {
+export function useBoardSize(reserve = 0, { beside = false } = {}) {
   // A callback ref: the game renders nothing until it has loaded, so measuring must start when the row appears.
   const [layoutEl, layout] = useState(null);
   const [saved, setSaved] = useState(() => { try { const v = Number(localStorage.getItem(SIZE_KEY)); return v >= MIN_BOARD ? v : null; } catch { return null; } });
@@ -471,8 +472,7 @@ export function useBoardSize(reserve = 0, { beside = false, fill = false } = {})
       const byWidth = el.clientWidth - (wide ? PANEL : 0);
       // Fit the screen height: from where the board row starts, leave room for both player bars and a little air.
       const top = Math.min(320, Math.max(0, el.getBoundingClientRect().top + window.scrollY));
-      const bar = document.querySelector('.topbar')?.offsetHeight ?? 56;
-      const byHeight = beside && wide ? window.innerHeight - (fill ? bar : top) - 20 - reserve : window.innerHeight - top - 98 - reserve;
+      const byHeight = window.innerHeight - top - (beside && wide ? 20 : 98) - reserve;
       setRoom({ max: Math.max(MIN_BOARD, Math.floor(wide ? Math.min(byWidth, byHeight) : byWidth)), wide });
     };
     measure();
@@ -480,17 +480,10 @@ export function useBoardSize(reserve = 0, { beside = false, fill = false } = {})
     ro.observe(el);
     window.addEventListener('resize', measure);
     return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
-  }, [layoutEl, reserve, beside, fill]);
-
-  // the game starts (or is reopened): bring the board up under the top bar
-  useEffect(() => {
-    if (!layoutEl || !beside || !fill || !window.matchMedia('(min-width: 1001px)').matches) return;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    requestAnimationFrame(() => layoutEl.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' }));
-  }, [layoutEl, beside, fill]);
+  }, [layoutEl, reserve, beside]);
 
   const clampSize = v => Math.round(Math.min(room.max, Math.max(MIN_BOARD, v)));
-  const current = clampSize(live ?? saved ?? room.max);
+  const current = clampSize(live ?? saved ?? Math.min(room.max, USUAL_BOARD));
   const store = v => { setSaved(v); try { if (v) localStorage.setItem(SIZE_KEY, String(v)); else localStorage.removeItem(SIZE_KEY); } catch { /* private mode */ } };
 
   const onPointerDown = e => {

@@ -19,7 +19,7 @@ import { playerNames } from '../../src/botcore/pgn.js';
 import { buildProblem, decisionsProblem, gamesForBuild, ingestGames, settings as analysisSettings, storeBuild, storeDecisions } from './analysis.js';
 import { normalizeCurrency } from '../../src/commerce/money.js';
 import { whatsappLink } from '../../src/commerce/whatsapp.js';
-import { BOT_TIERS, DEFAULT_PLANS, DEFAULT_PREMIUM_PLANS, FREE_BOTS, SUB_TIERS, normalizeLimits, normalizePlans, planLabel, tierAtLeast } from '../../src/bots/plans.js';
+import { BOT_TIERS, DEFAULT_PLANS, DEFAULT_PREMIUM_PLANS, SUB_TIERS, botLimit, normalizeLimits, normalizePlans, planLabel, tierAtLeast } from '../../src/bots/plans.js';
 import { defaultLimits } from './analysis.js';
 import { notifyBotReady } from '../lib/push.js';
 import { normalizeCopy } from '../../src/bots/planCopy.js';
@@ -322,7 +322,7 @@ export async function handleBotRoute(req, res, url, ctx) {
     for (const b of ownRows) bots.push({ ...(await botView(db, b)), access: await accessFor(db, user, b, known), shareToken: b.share_token });
     const shared = [];
     for (const b of sharedRows) shared.push({ ...(await botView(db, b)), access: await accessFor(db, user, b, known) });
-    const limit = user.role === 'admin' || subscription ? s.limits.maxBots : FREE_BOTS;
+    const limit = botLimit({ admin: user.role === 'admin', subscription, limits: s.limits });
     send(res, 200, { bots, shared, subscription, pending, limit, settings: s, minGames: analysisSettings().minGames, games: { fast: s.limits.fastGames, deep: s.limits.deepGames, master: s.limits.masterGames } });
     return true;
   }
@@ -360,8 +360,9 @@ export async function handleBotRoute(req, res, url, ctx) {
     const isAdmin = user.role === 'admin';
     const subscription = await activeSubscription(db, user.id);
     const { rows: [{ count, picks }] } = await db.query('SELECT COUNT(*)::int AS count,COUNT(*) FILTER (WHERE is_free_pick)::int AS picks FROM bots WHERE owner_id=$1', [user.id]);
-    if (!isAdmin && count >= (subscription ? s.limits.maxBots : FREE_BOTS)) {
+    if (!isAdmin && count >= botLimit({ subscription, limits: s.limits })) {
       if (!subscription) { send(res, 402, { error: 'More than one bot needs a subscription.', upgrade: 'pro' }); return true; }
+      if (!tierAtLeast(subscription, 'premium') && count < s.limits.maxBots) { send(res, 402, { error: 'More bots need a Premium subscription.', upgrade: 'premium' }); return true; }
       send(res, 409, { error: `You have ${count} bots, the most an account can keep. Delete one to make another.` }); return true;
     }
     const needs = BOT_TIERS[tier].needs;

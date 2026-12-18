@@ -2,8 +2,8 @@
  * Subscriptions and what they open. Shared by the server (rules, settings, checkout) and the app.
  *
  *   Free     one Fast bot (latest 50 games), unlimited games
- *   Pro      up to 10 bots, Fast or In-depth (200 games)
- *   Premium  everything in Pro, Master bots (the newest 200 games in full, openings and tactics from up to 2,000) and every course
+ *   Pro      up to 3 bots, Fast or In-depth (200 games)
+ *   Premium  everything in Pro, up to 10 bots, Master bots (the newest 200 games in full, openings and tactics from up to 2,000) and every course
  *
  * Each paid tier is sold in several lengths at different prices (monthly, 3 months, yearly...).
  */
@@ -28,15 +28,24 @@ export const botTierName = tier => BOT_TIERS[tier]?.name || 'In-depth';
 
 /** Bots one account may keep without a subscription (its free pick). */
 export const FREE_BOTS = 1;
+export const PRO_BOTS = 3;
 export const SUBSCRIBER_BOTS = 10;
 
 /**
  * What each plan includes, set by the admin in Site settings → Pricing: how many games each kind of bot
- * learns from, and how many bots a subscriber can keep. Ranges keep builds possible on a phone.
+ * learns from, and how many bots a subscriber can keep: `proBots` on Pro, `maxBots` on Premium (and for
+ * admins). Ranges keep builds possible on a phone.
  */
-export const DEFAULT_LIMITS = Object.freeze({ fastGames: 50, deepGames: 200, masterGames: 2000, maxBots: SUBSCRIBER_BOTS });
-export const LIMIT_RANGES = Object.freeze({ fastGames: [20, 200], deepGames: [50, 500], masterGames: [200, 2000], maxBots: [1, 50] });
-export const LIMIT_LABELS = Object.freeze({ fastGames: 'Fast bot games', deepGames: 'In-depth bot games', masterGames: 'Master bot games', maxBots: 'Bots per subscriber' });
+export const DEFAULT_LIMITS = Object.freeze({ fastGames: 50, deepGames: 200, masterGames: 2000, proBots: PRO_BOTS, maxBots: SUBSCRIBER_BOTS });
+export const LIMIT_RANGES = Object.freeze({ fastGames: [20, 200], deepGames: [50, 500], masterGames: [200, 2000], proBots: [1, 50], maxBots: [1, 50] });
+export const LIMIT_LABELS = Object.freeze({ fastGames: 'Fast bot games', deepGames: 'In-depth bot games', masterGames: 'Master bot games', proBots: 'Bots per Pro subscriber', maxBots: 'Bots per Premium subscriber' });
+
+/** How many bots an account may keep: 1 free, `proBots` on Pro, `maxBots` on Premium and for admins. */
+export function botLimit({ admin = false, subscription = null, limits = DEFAULT_LIMITS } = {}) {
+  if (admin || tierAtLeast(subscription, 'premium')) return limits.maxBots ?? SUBSCRIBER_BOTS;
+  if (subscription) return limits.proBots ?? PRO_BOTS;
+  return FREE_BOTS;
+}
 
 export function normalizeLimits(input = {}, defaults = DEFAULT_LIMITS) {
   const out = {};

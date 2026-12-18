@@ -40,9 +40,9 @@ export function PlanOption({ plan, plans, currency, checked, onChange, name = 'b
 }
 
 /** What Pro and Premium include, with the numbers from Site settings → Pricing. Each item: [text, params]. */
-export const tierPerks = (L = { deepGames: 200, masterGames: 2000, maxBots: 10 }) => ({
-  pro: [['Up to {n} bots', { n: L.maxBots }], ['In-depth bots: built from {n} games', { n: L.deepGames }], ['Unlimited games with every bot you can open']],
-  premium: [['Everything in Pro'], ['Master bots: up to {n} games analysed', { n: Number(L.masterGames).toLocaleString('en-US') }], ['Every chess course included']],
+export const tierPerks = (L = { deepGames: 200, masterGames: 2000, proBots: 3, maxBots: 10 }) => ({
+  pro: [['Up to {n} bots', { n: L.proBots ?? 3 }], ['In-depth bots: built from {n} games', { n: L.deepGames }], ['Unlimited games with every bot you can open']],
+  premium: [['Everything in Pro'], ['Up to {n} bots', { n: L.maxBots }], ['Master bots: up to {n} games analysed', { n: Number(L.masterGames).toLocaleString('en-US') }], ['Every chess course included']],
 });
 
 const plansFor = (settings, tier, play = null) => {

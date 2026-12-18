@@ -28,10 +28,12 @@ async function getService(win = globalThis.window) {
 
 const APP_FLAG = 'chessarena-play-app';
 /**
- * Whether the page was opened by the Android app: it starts at /?source=app and Chrome gives it an
- * android-app:// referrer. Remembered for the visit, as the address changes while people browse.
- * The app counts as the app even when Google Play billing fails to start, so it never shows the
- * website's checkout.
+ * Whether the page was opened by our Android app from Google Play: it starts at /?source=app, and
+ * Chrome gives it an android-app://games.chessarenas.app referrer (the package in
+ * android/twa-manifest.json). A link opened from any other app
+ * (WhatsApp, Gmail…) is a normal Chrome visit. Remembered for the visit, as the address changes
+ * while people browse. The app counts as the app even when Google Play billing fails to start, so
+ * it never shows the website's checkout.
  */
 export function openedFromApp(win = globalThis.window) {
   if (!win) return false;
@@ -40,7 +42,7 @@ export function openedFromApp(win = globalThis.window) {
   try { if (store?.getItem(APP_FLAG) === '1') return true; } catch { /* storage blocked */ }
   const search = String(win.location?.search || '');
   const referrer = String(win.document?.referrer || '');
-  const fromApp = /[?&]source=app(&|$)/.test(search) || referrer.startsWith('android-app://');
+  const fromApp = /[?&]source=app(&|$)/.test(search) || /^android-app:\/\/games\.chessarenas\.app(\/|$)/.test(referrer);
   if (fromApp) try { store?.setItem(APP_FLAG, '1'); } catch { /* storage blocked */ }
   return fromApp;
 }
@@ -60,7 +62,9 @@ let started = null;
 export function startPlayBilling(win = globalThis.window) {
   return (started ||= (async () => {
     const fromApp = openedFromApp(win);
-    service = await getService(win);
+    // only our Play app pays with Google Play; normal Chrome keeps the card checkout, even where
+    // Chrome itself offers the Play billing service
+    service = fromApp ? await getService(win) : null;
     // the app without Google Play billing: still the app (no website checkout), but nothing for sale
     if (!service) { set({ checked: true, inApp: fromApp, enabled: false, problem: fromApp ? serviceProblem : '' }); return state; }
     set({ inApp: true });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_PLANS, normalizePlans, planLabel, planName, savings } from './plans.js';
+import { DEFAULT_LIMITS, DEFAULT_PLANS, botLimit, normalizeLimits, normalizePlans, planLabel, planName, savings } from './plans.js';
 import { translate } from '../i18n.arabic.js';
 
 test('plans: defaults, the old single price, and validation', () => {
@@ -29,4 +29,15 @@ test('savings are measured against the shortest plan', () => {
   const plans = normalizePlans({});
   assert.deepEqual(plans.map(p => savings(p, plans)), [0, 20, 34]);
   assert.equal(savings({ days: 60, price: 9.8 }, plans), 0); // 2% is not worth a badge
+});
+
+test('bots per account: 1 free, 3 on Pro, 10 on Premium and for admins', () => {
+  assert.equal(botLimit({}), 1);
+  assert.equal(botLimit({ subscription: { tier: 'pro' } }), 3);
+  assert.equal(botLimit({ subscription: { tier: 'premium' } }), 10);
+  assert.equal(botLimit({ admin: true }), 10);
+  const limits = normalizeLimits({ proBots: 2, maxBots: 7 });
+  assert.equal(botLimit({ subscription: { tier: 'pro' }, limits }), 2);
+  assert.equal(botLimit({ subscription: { tier: 'premium' }, limits }), 7);
+  assert.equal(normalizeLimits({ maxBots: 10 }).proBots, DEFAULT_LIMITS.proBots, 'settings saved before Pro had its own limit keep 3');
 });

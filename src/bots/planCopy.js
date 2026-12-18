@@ -19,8 +19,8 @@ export const DEFAULT_COPY = Object.freeze({
 /** The lines with numbers, from the limits. Each: [text, params]. */
 export const numberLines = L => ({
   free: [['Fast bots: built from the latest {n} games', { n: L.fastGames }], ['One Elodle game a day']],
-  pro: [['Up to {n} bots', { n: L.maxBots }], ['In-depth bots: built from {n} games', { n: L.deepGames }], ['Unlimited Elodle games']],
-  premium: [['Master bots: up to {n} games analysed', { n: Number(L.masterGames).toLocaleString('en-US') }], ['Unlimited Elodle games']],
+  pro: [['Up to {n} bots', { n: L.proBots ?? 3 }], ['In-depth bots: built from {n} games', { n: L.deepGames }], ['Unlimited Elodle games']],
+  premium: [['Up to {n} bots', { n: L.maxBots }], ['Master bots: up to {n} games analysed', { n: Number(L.masterGames).toLocaleString('en-US') }], ['Unlimited Elodle games']],
 });
 
 const text = v => String(v ?? '').trim().slice(0, MAX_TEXT);

@@ -143,7 +143,8 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
   const [locked, setLocked] = useState(false);
   const [hint, setHint] = useState(null);
   const [openings, setOpenings] = useState(null);
-  const board = useBoardSize();
+  // Wide screens: the player bars sit in the side panel, so the board gets the whole screen height in a game.
+  const board = useBoardSize(0, { beside: true, fill: Boolean(game && (game.status === 'active' || game.keep)) });
 
   // a picture of the result to send to friends, with the link to play the same bot
   const boardWrap = useRef(null);
@@ -326,20 +327,21 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
   const flippedView = flipped !== (userColor === 'b');
 
   return (
-    <div className="play" ref={board.layout} style={board.width ? { '--board-w': `${board.width}px` } : undefined}>
+    <div className={`play ${board.wide ? 'is-beside' : ''}`} ref={board.layout} style={board.width ? { '--board-w': `${board.width}px` } : undefined}>
       <div className={`play-board-col ${board.dragging ? 'is-resizing' : ''}`} style={board.width ? { width: `${board.width}px` } : undefined}>
-        {flippedView ? userBar : botBar}
+        {!board.wide && (flippedView ? userBar : botBar)}
         <div className="play-board" ref={boardWrap}>
           {board.handle}
           <Board fen={fen} orientation={flippedView ? 'black' : 'white'} movable={userTurn ? game.userColor : false} onMove={onMove} lastMove={lastMove} marks={marks}
             arrows={hint ? [[hint.from, hint.to, 'rgba(47,102,144,0.7)']] : []} label={t('Board against {name}', { name: bot.name })} size="lg" />
         </div>
-        {flippedView ? botBar : userBar}
+        {!board.wide && (flippedView ? botBar : userBar)}
       </div>
 
       <aside className={`play-panel ${playing ? 'is-playing' : 'is-setup'}`}>
         {playing ? (
           <>
+            {board.wide && <div className="play-panel-bar is-top">{flippedView ? userBar : botBar}</div>}
             <header className="play-panel-head">
               <span className="play-panel-title">{finished ? t('Game over') : t('Game in progress')}</span>
               <span className="play-opening" dir="ltr" title={opening || undefined}>{opening || (sans.length ? t('Opening') : t('Starting position'))}</span>
@@ -380,6 +382,7 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
                 <span className="play-tools-meta">{sans.length ? tn(Math.ceil(sans.length / 2), '{n} move', '{n} moves') : ''}</span>
               </div>
             </footer>
+            {board.wide && <div className="play-panel-bar is-bottom">{flippedView ? botBar : userBar}</div>}
           </>
         ) : canPlay ? (
           <>
@@ -437,7 +440,7 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
   );
 }
 
-const SIZE_KEY = 'chessarena-board-size';
+const SIZE_KEY = 'chessarena-board-size-2'; // new key: sizes saved for the old, smaller layout are not reused
 const MIN_BOARD = 280;
 const PANEL = 340 + 28; // the side panel and the gap beside the board (see .play-panel)
 
@@ -446,8 +449,13 @@ const PANEL = 340 + 28; // the side panel and the gap beside the board (see .pla
  * its bottom corner resizes it when dragged. The size is remembered; double-click the handle to fit the screen.
  * On narrow screens (panel below the board) the board simply fills the width.
  */
-/** `reserve`: extra height (px) the page shows above the board, such as the review's engine lines. */
-export function useBoardSize(reserve = 0) {
+/**
+ * `reserve`: extra height (px) the page shows above the board, such as the review's engine lines.
+ * `beside`: on wide screens the player bars are in the side panel, not above and below the board.
+ * `fill` (with `beside`): a game is on, so the board fills the screen under the site's top bar and the
+ * page scrolls to it.
+ */
+export function useBoardSize(reserve = 0, { beside = false, fill = false } = {}) {
   // A callback ref: the game renders nothing until it has loaded, so measuring must start when the row appears.
   const [layoutEl, layout] = useState(null);
   const [saved, setSaved] = useState(() => { try { const v = Number(localStorage.getItem(SIZE_KEY)); return v >= MIN_BOARD ? v : null; } catch { return null; } });
@@ -463,7 +471,8 @@ export function useBoardSize(reserve = 0) {
       const byWidth = el.clientWidth - (wide ? PANEL : 0);
       // Fit the screen height: from where the board row starts, leave room for both player bars and a little air.
       const top = Math.min(320, Math.max(0, el.getBoundingClientRect().top + window.scrollY));
-      const byHeight = window.innerHeight - top - 98 - reserve;
+      const bar = document.querySelector('.topbar')?.offsetHeight ?? 56;
+      const byHeight = beside && wide ? window.innerHeight - (fill ? bar : top) - 20 - reserve : window.innerHeight - top - 98 - reserve;
       setRoom({ max: Math.max(MIN_BOARD, Math.floor(wide ? Math.min(byWidth, byHeight) : byWidth)), wide });
     };
     measure();
@@ -471,7 +480,14 @@ export function useBoardSize(reserve = 0) {
     ro.observe(el);
     window.addEventListener('resize', measure);
     return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
-  }, [layoutEl, reserve]);
+  }, [layoutEl, reserve, beside, fill]);
+
+  // the game starts (or is reopened): bring the board up under the top bar
+  useEffect(() => {
+    if (!layoutEl || !beside || !fill || !window.matchMedia('(min-width: 1001px)').matches) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    requestAnimationFrame(() => layoutEl.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' }));
+  }, [layoutEl, beside, fill]);
 
   const clampSize = v => Math.round(Math.min(room.max, Math.max(MIN_BOARD, v)));
   const current = clampSize(live ?? saved ?? room.max);
@@ -520,7 +536,7 @@ export function useBoardSize(reserve = 0) {
     </span>
   ) : null;
 
-  return { layout, width: room.wide && room.max ? current : null, dragging: live != null, handle };
+  return { layout, wide: room.wide, width: room.wide && room.max ? current : null, dragging: live != null, handle };
 }
 
 export function resultLine(game, playerName = null) {

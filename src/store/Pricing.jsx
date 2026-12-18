@@ -10,7 +10,7 @@ import { passPlayOffer, playPriceLabel, usePlay } from '../commerce/playBilling.
 
 import { cardText, numberLines } from '../bots/planCopy.js';
 
-const LIMITS = { fastGames: 50, deepGames: 200, masterGames: 2000, maxBots: 10 };
+const LIMITS = { fastGames: 50, deepGames: 200, masterGames: 2000, proBots: 3, maxBots: 10 };
 
 /** Public pricing: Free, Pro and Premium (paid by card or CliQ), and courses. */
 export default function Pricing({ user, go, notify }) {

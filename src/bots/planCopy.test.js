@@ -23,7 +23,8 @@ test('copy is bounded', () => {
 });
 
 test('lines with numbers follow the limits', () => {
-  const lines = numberLines({ fastGames: 30, deepGames: 150, masterGames: 1500, maxBots: 4 });
+  const lines = numberLines({ fastGames: 30, deepGames: 150, masterGames: 1500, proBots: 4, maxBots: 9 });
   assert.deepEqual(lines.pro.map(([s, p]) => t(s, p)), ['Up to 4 bots', 'In-depth bots: built from 150 games', 'Unlimited Elodle games']);
-  assert.equal(t(...lines.premium[0]), 'Master bots: up to 1,500 games analysed');
+  assert.equal(t(...lines.premium[0]), 'Up to 9 bots');
+  assert.equal(t(...lines.premium[1]), 'Master bots: up to 1,500 games analysed');
 });

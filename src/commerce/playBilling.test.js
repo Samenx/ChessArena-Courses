@@ -12,7 +12,7 @@ function playWindow({ owned = [] } = {}) {
     getDetails: async ids => ids.filter(id => prices[id]).map(itemId => ({ itemId, price: prices[itemId] })),
     listPurchases: async () => owned,
   };
-  return { calls, win: { getDigitalGoodsService: async url => { assert.equal(url, 'https://play.google.com/billing'); return service; } } };
+  return { calls, win: { location: { search: '?source=app' }, getDigitalGoodsService: async url => { assert.equal(url, 'https://play.google.com/billing'); return service; } } };
 }
 
 function serve(routes) {
@@ -125,4 +125,19 @@ test('the app without Google Play billing is still the app: no website checkout,
   assert.equal((await startPlayBilling({ location: { search: '' }, document: { referrer: 'android-app://games.chessarenas.app/' } })).inApp, true);
   resetPlayBilling();
   assert.equal((await startPlayBilling({ location: { search: '?q=1' }, document: { referrer: 'https://google.com/' } })).inApp, false);
+});
+
+test('phone Chrome is not the app: links from other apps and Chrome\'s own billing service keep the card checkout', async () => {
+  // a link opened from WhatsApp or Gmail
+  resetPlayBilling();
+  assert.equal((await startPlayBilling({ location: { search: '' }, document: { referrer: 'android-app://com.whatsapp/' } })).inApp, false);
+  resetPlayBilling();
+  assert.equal((await startPlayBilling({ location: { search: '' }, document: { referrer: 'android-app://games.chessarenas.app.evil/' } })).inApp, false);
+  // Chrome offers the billing service, but the page was not opened by our app
+  resetPlayBilling();
+  const seen = serve({ enabled: true, courses: [], passes: [] });
+  const s = await startPlayBilling({ location: { search: '' }, document: { referrer: '' }, getDigitalGoodsService: async () => ({ getDetails: async () => [] }) });
+  assert.equal(s.inApp, false);
+  assert.equal(s.enabled, false);
+  assert.equal(seen.length, 0);
 });

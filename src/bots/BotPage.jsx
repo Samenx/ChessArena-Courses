@@ -376,6 +376,26 @@ function AccessLine({ access }) {
   return <p className="bot-access is-ok"><Check size={15} /> {t('Free · unlimited games')}</p>;
 }
 
+/** One click on the bot's home screen: makes the share link if there is none, then opens the phone's share sheet or copies the link. */
+function ShareButton({ bot, notify, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const share = async () => {
+    setBusy(true);
+    try {
+      let token = bot.shareToken;
+      if (!token) { ({ shareToken: token } = await api(`/api/bots/${enc(bot.id)}/share`, { method: 'POST' })); onChange(); }
+      const link = `${window.location.origin}/bots?bot=${token}`;
+      const text = t('Play against {name}, a bot that plays like {player}.', { name: bot.name, player: bot.username });
+      if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+        try { await navigator.share({ title: bot.name, text, url: link }); } catch { /* closed */ }
+      } else {
+        try { await navigator.clipboard.writeText(link); notify(t('Link copied.')); } catch { notify(link); }
+      }
+    } catch (e) { notify(e.message); } finally { setBusy(false); }
+  };
+  return <button type="button" className="btn btn-sm bot-share-btn" onClick={share} disabled={busy}><Share2 size={15} aria-hidden="true" /> {t('Share')}</button>;
+}
+
 function ShareBox({ bot, notify, onChange }) {
   const [confirm, confirmDialog] = useConfirm();
   const link = bot.shareToken ? `${window.location.origin}/bots?bot=${bot.shareToken}` : '';
@@ -485,6 +505,7 @@ function BotHome({ bot, me, user, notify, reload, onSubscribe, onBack, actions }
           <p className="muted">{t('Plays like')} <span dir="ltr">{bot.username}</span> · <PlatformName platform={bot.platform} />{a ? ` · ${t('{n} games studied', { n: a.gameCount })}` : ''}{!bot.access.isOwner && bot.ownerName ? ` · ${t('shared by {name}', { name: bot.ownerName })}` : ''}</p>
         </div>
         <AccessLine access={bot.access} />
+        {(bot.access.isOwner || bot.access.isAdmin) && !bot.access.locked && <ShareButton bot={bot} notify={notify} onChange={reload} />}
       </section>
       {building(bot) && bot.active && <p className="callout bot-rebuilding"><RefreshCw size={15} /> {t('A new version is being built ({pct}%). You can keep playing this one.', { pct: bot.latest.progress })}</p>}
       {bot.access.isOwner && !bot.access.locked && tier === 'fast' && !building(bot) && (
@@ -551,14 +572,16 @@ function BotShelf({ me, openId, onOpen, onNew, onSubscribe }) {
       </span>
     </button>
   );
+  // at the limit: no subscription → Pro; Pro with fewer bots than Premium allows → Premium
+  const upgrade = canAdd ? null : !me.subscription ? 'pro' : !tierAtLeast(me.subscription, 'premium') && me.bots.length < (me.settings?.limits?.maxBots ?? 0) ? 'premium' : null;
   return (
     <nav className="bot-shelf" aria-label={t('Your bots')}>
       {me.bots.map(b => card(b))}
       {me.shared.map(b => card(b, true))}
-      <button type="button" className={`bot-shelf-card is-new ${openId === 'new' ? 'is-on' : ''}`} onClick={() => (canAdd ? onNew() : !me.subscription ? onSubscribe('pro') : null)} disabled={!canAdd && Boolean(me.subscription)}>
+      <button type="button" className={`bot-shelf-card is-new ${openId === 'new' ? 'is-on' : ''}`} onClick={() => (canAdd ? onNew() : upgrade ? onSubscribe(upgrade) : null)} disabled={!canAdd && !upgrade}>
         <span className="bot-shelf-plus">{canAdd ? <Plus size={18} /> : <Lock size={16} />}</span>
         <span className="bot-shelf-text"><b>{t('New bot')}</b>
-          <small>{canAdd ? t('{n} of {max} used', { n: me.bots.length, max: me.limit }) : me.subscription ? t('{max} bots is the most', { max: me.limit }) : t('More bots with a subscription')}</small>
+          <small>{canAdd ? t('{n} of {max} used', { n: me.bots.length, max: me.limit }) : upgrade === 'premium' ? t('More bots with Premium') : me.subscription ? t('{max} bots is the most', { max: me.limit }) : t('More bots with a subscription')}</small>
         </span>
       </button>
     </nav>

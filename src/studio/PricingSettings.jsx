@@ -176,15 +176,16 @@ export default function PricingSettings({ notify }) {
           <h4><Sparkles size={17} aria-hidden="true" /> Pro</h4>
           <PriceRows plan={draft.pro} currency={currency} onChange={pro => set({ pro })} />
           <p className="price-edit-line">Bots learn from <InlineNumber value={L.deepGames} range={LIMIT_RANGES.deepGames} label="Games an In-depth bot learns from" onChange={v => limit('deepGames', v)} /> games</p>
-          <p className="price-edit-line">Up to <InlineNumber value={L.maxBots} range={LIMIT_RANGES.maxBots} label="Bots per subscriber" onChange={v => limit('maxBots', v)} /> bots</p>
-          {words('pro', [autoLine(`Up to ${L.maxBots} bots`, translate('Up to {n} bots', 'ar', { n: L.maxBots })), autoLine(`In-depth bots: built from ${L.deepGames} games`, translate('In-depth bots: built from {n} games', 'ar', { n: L.deepGames }))])}
+          <p className="price-edit-line">Up to <InlineNumber value={L.proBots} range={LIMIT_RANGES.proBots} label="Bots per Pro subscriber" onChange={v => limit('proBots', v)} /> bots</p>
+          {words('pro', [autoLine(`Up to ${L.proBots} bots`, translate('Up to {n} bots', 'ar', { n: L.proBots })), autoLine(`In-depth bots: built from ${L.deepGames} games`, translate('In-depth bots: built from {n} games', 'ar', { n: L.deepGames }))])}
         </article>
 
         <article className="price-edit is-premium">
           <h4><Crown size={17} aria-hidden="true" /> Premium</h4>
           <PriceRows plan={draft.premium} currency={currency} onChange={premium => set({ premium })} />
           <p className="price-edit-line">Bots learn from up to <InlineNumber value={L.masterGames} range={LIMIT_RANGES.masterGames} label="Games a Master bot learns from" onChange={v => limit('masterGames', v)} /> games</p>
-          {words('premium', [autoLine(`Master bots: up to ${Number(L.masterGames).toLocaleString('en-US')} games analysed`, translate('Master bots: up to {n} games analysed', 'ar', { n: Number(L.masterGames).toLocaleString('en-US') }))])}
+          <p className="price-edit-line">Up to <InlineNumber value={L.maxBots} range={LIMIT_RANGES.maxBots} label="Bots per Premium subscriber" onChange={v => limit('maxBots', v)} /> bots</p>
+          {words('premium', [autoLine(`Up to ${L.maxBots} bots`, translate('Up to {n} bots', 'ar', { n: L.maxBots })), autoLine(`Master bots: up to ${Number(L.masterGames).toLocaleString('en-US')} games analysed`, translate('Master bots: up to {n} games analysed', 'ar', { n: Number(L.masterGames).toLocaleString('en-US') }))])}
         </article>
       </div>
 

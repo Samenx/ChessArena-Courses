@@ -242,7 +242,7 @@ export const AR_BOTS = {
   'Your {kind} version is kept.': 'نسختك {kind} محفوظة.',
   'Want it to play more like {name}? Upgrade to In-depth: {n} games, {time}.': 'تريده أن يلعب أكثر مثل {name}؟ رقِّه إلى معمّق: {n} مباراة، {time}.',
   'Building {pct}%': 'قيد البناء {pct}%', 'Played {date}': 'آخر لعب {date}', 'Not built': 'لم يُبنَ', 'New bot': 'بوت جديد', '{n} of {max} used': '{n} من {max} مستخدمة',
-  '{max} bots is the most': '{max} بوتات هو الحد الأقصى', 'More bots with a subscription': 'بوتات أكثر مع الاشتراك',
+  '{max} bots is the most': '{max} بوتات هو الحد الأقصى', 'More bots with a subscription': 'بوتات أكثر مع الاشتراك', 'More bots with Premium': 'بوتات أكثر مع بريميوم', 'Play against {name}, a bot that plays like {player}.': 'العب ضد {name}، بوت يلعب مثل {player}.', 'More bots need a Premium subscription.': 'المزيد من البوتات يتطلب اشتراك بريميوم.',
   'Building the {kind} version. You can keep playing meanwhile.': 'جارٍ بناء نسخة {kind}. يمكنك مواصلة اللعب في الأثناء.', '{kind} version restored.': 'استُعيدت نسخة {kind}.',
   '{name} is now your free bot.': '{name} الآن بوتك المجاني.', 'Switch {name} to Fast?': 'تحويل {name} إلى سريع؟',
   'A free Fast bot is built from the latest {n} games. Your {kind} version is kept and you can restore it when you renew.': 'يُبنى بوت سريع مجاني من آخر {n} مباراة. نسختك {kind} محفوظة ويمكنك استعادتها عند التجديد.',

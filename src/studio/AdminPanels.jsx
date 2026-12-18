@@ -468,24 +468,24 @@ export function PaymentsPanel({ notify }) {
 }
 
 const CARD_STATES = { revoked: 'Refunded', review: 'Needs a look' };
-/** Card payments on the website through Paddle. Hidden while they are off and there are none. */
+/** Card payments on the website through Polar. Hidden while they are off and there are none. */
 function CardPayments({ money, notify }) {
   const [data, setData] = useState(null);
-  const load = () => api('/api/admin/paddle-payments').then(setData).catch(e => notify(e.message));
+  const load = () => api('/api/admin/card-payments').then(setData).catch(e => notify(e.message));
   useEffect(() => { load(); }, []);
   if (!data || (!data.enabled && !data.payments.length)) return null;
   return (
     <section className="panel">
-      <header className="panel-head"><div><h3>{data.environment === 'sandbox' ? 'Cards (Paddle sandbox)' : 'Cards (Paddle)'}</h3><p className="muted small">{data.environment === 'sandbox' ? 'Test payments only: no real money moves. ' : ''}Access is given when Paddle confirms the payment, and taken back when a refund is approved. Refund in the Paddle dashboard.</p></div>
+      <header className="panel-head"><div><h3>{data.environment === 'sandbox' ? 'Cards (Polar sandbox)' : 'Cards (Polar)'}</h3><p className="muted small">{data.environment === 'sandbox' ? 'Test payments only: no real money moves. ' : ''}Access is given when Polar confirms the payment, and taken back when a refund is approved. Refund in the Polar dashboard.</p></div>
         <button className="btn btn-sm btn-quiet" onClick={load}><RefreshCw size={14} /> Refresh</button></header>
       {data.payments.length ? (
         <ul className="payment-list">
           {data.payments.map(p => (
             <li key={p.id} className="payment-row">
               <div className="payment-main">
-                <b dir="ltr">{p.transactionId}</b>
+                <b dir="ltr">{p.paymentId}</b>
                 <span>{p.userName || 'Deleted account'}{p.userEmail ? <> · <span dir="ltr">{p.userEmail}</span></> : null}</span>
-                <small dir="auto">{p.lines.map(line => `${line.title}${p.refundedBooks.includes(line.id) && p.state !== 'revoked' ? ' (refunded)' : ''}`).join(' · ')}</small>
+                <small dir="auto">{p.lines.map(line => line.title).join(' · ')}</small>
                 <small className="muted">{when(p.grantedAt || p.createdAt)}{p.revokedAt ? ` · refunded ${when(p.revokedAt)}` : ''}</small>
               </div>
               <b className="payment-total">{money(p.amount, p.currency)}</b>

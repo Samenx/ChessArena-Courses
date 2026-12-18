@@ -4,7 +4,7 @@
  * sections: { heading, paragraphs: [string] }. `{brand}` and `{contact}` are filled in when shown.
  *
  * These texts are a starting point written for this site's real behaviour (card payments through
- * Paddle, CliQ arranged on WhatsApp, Google Play in the Android app, Google sign-in, bots built from public games). Have them reviewed by a lawyer in Jordan
+ * Polar, CliQ arranged on WhatsApp, Google Play in the Android app, Google sign-in, bots built from public games). Have them reviewed by a lawyer in Jordan
  * before relying on them, and update LEGAL_UPDATED whenever the wording changes.
  */
 
@@ -26,7 +26,7 @@ const en = {
         'You may not copy, download in bulk, resell, share your account, or publish course content elsewhere.',
       ] },
       { heading: 'Payment', paragraphs: [
-        'Prices are shown in Jordanian dinars (JOD) unless stated otherwise. On the website, cards are charged in US dollars, and the amount is shown before you pay. For card payments, our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our card orders: it takes the payment and handles payment questions and refunds. In the Android app, Google Play takes the payment. Where we also offer CliQ, you pay us directly in Jordanian dinars: you send your order on WhatsApp, pay by CliQ, and we check the transfer. The item unlocks once the payment is confirmed.',
+        'Prices are shown in Jordanian dinars (JOD) unless stated otherwise. On the website, cards are charged in US dollars, and the amount is shown before you pay. For card payments, our order process is conducted by our online reseller Polar. Polar is the Merchant of Record for all our card orders: it takes the payment and handles payment questions and refunds. In the Android app, Google Play takes the payment. Where we also offer CliQ, you pay us directly in Jordanian dinars: you send your order on WhatsApp, pay by CliQ, and we check the transfer. The item unlocks once the payment is confirmed.',
         'Nothing is unlocked until the payment is confirmed. Orders waiting for a CliQ transfer expire after 7 days. A promo code counts as used once the payment is confirmed.',
       ] },
       { heading: 'Chess bots', paragraphs: [
@@ -58,7 +58,7 @@ const en = {
       { heading: 'What we collect', paragraphs: [
         'Account details: your name, email address, password (stored only as a one-way hash), avatar choice, and, if you sign in with Google, your Google account ID, name and email.',
         'Learning activity: courses you own, lessons and exercises completed, practice history, notes, bookmarks, reviews, bot games and the chess usernames you enter to build bots.',
-        'Orders: what you bought, the price, the order reference, promo codes and the order status. Payment itself happens with Paddle for cards, Google Play in the Android app, and your bank for CliQ; we never see your card number or banking login.',
+        'Orders: what you bought, the price, the order reference, promo codes and the order status. Payment itself happens with Polar for cards, Google Play in the Android app, and your bank for CliQ; we never see your card number or banking login.',
         'Messages: what you send through the help form or the report-a-problem form, and messages you send us directly, including on WhatsApp about a CliQ payment.',
         'Usage: pages and lessons opened and steps such as “added to cart”, linked to your account or to a random browser ID, so we can see which parts of the site work. Our server also handles your IP address to block abuse; it is not stored with your account.',
         'Notifications: if you allow notifications, we keep the address your browser or phone gives us for sending them, with your time zone and language, so the daily reminder arrives in your evening. Turn notifications off in Account settings or in your phone settings; signing out removes the device.',
@@ -72,7 +72,7 @@ const en = {
         'To run your account and give you what you bought; to confirm payments; to send account emails (address confirmation, password reset); to answer support requests; to keep the site secure; and to improve the courses and site. We do not sell your personal data.',
       ] },
       { heading: 'Who receives it', paragraphs: [
-        'Our hosting provider, which stores the site and database; our email provider, to send account emails; Paddle, which takes card payments and receives your email address, what you buy and your payment details; Google, if you use Google sign-in, and because the site loads fonts from Google Fonts; WhatsApp (Meta), when you contact us there; YouTube and Lichess, when a lesson shows a video or study from them; Lichess and Chess.com, which we ask for public games when you build a bot.',
+        'Our hosting provider, which stores the site and database; our email provider, to send account emails; Polar, which takes card payments and receives your email address, what you buy and your payment details; Google, if you use Google sign-in, and because the site loads fonts from Google Fonts; WhatsApp (Meta), when you contact us there; YouTube and Lichess, when a lesson shows a video or study from them; Lichess and Chess.com, which we ask for public games when you build a bot.',
         'We share data with authorities only when the law requires it.',
       ] },
       { heading: 'How long we keep it', paragraphs: [
@@ -106,7 +106,7 @@ const en = {
         'If a technical problem on our side stops you from using what you bought and we cannot fix it, we refund you.',
       ] },
       { heading: 'How to ask', paragraphs: [
-        'Send your order reference (for example CA-7K3QX) to {contact}. Approved refunds go back the way you paid, through Paddle to your card or by CliQ to your account, and access to the refunded item ends. For something bought in the Android app, ask for the refund through Google Play.',
+        'Send your order reference (for example CA-7K3QX) to {contact}. Approved refunds go back the way you paid, through Polar to your card or by CliQ to your account, and access to the refunded item ends. For something bought in the Android app, ask for the refund through Google Play.',
       ] },
     ],
   },
@@ -127,7 +127,7 @@ const ar = {
         'لا يجوز نسخ المحتوى أو تنزيله بكميات كبيرة أو إعادة بيعه أو مشاركة حسابك أو نشر محتوى الدورات في مكان آخر.',
       ] },
       { heading: 'الدفع', paragraphs: [
-        'الأسعار بالدينار الأردني ما لم يُذكر غير ذلك. على الموقع تُحصَّل مدفوعات البطاقات بالدولار الأمريكي، ويظهر لك المبلغ قبل الدفع. عند الدفع بالبطاقة تتم عملية الطلب عبر الموزّع الإلكتروني Paddle.com، وهو البائع المسجّل (Merchant of Record) لجميع طلبات البطاقات: يستلم الدفعة ويتولى استفسارات الدفع والاسترداد. وفي تطبيق أندرويد يستلم Google Play الدفعة. وحيث نوفّر الدفع عبر كليك (CliQ) أيضًا، تدفع لنا مباشرة بالدينار الأردني: ترسل طلبك على واتساب وتدفع عبر كليك ثم نتحقق من التحويل. يُفتح العنصر بعد تأكيد الدفع.',
+        'الأسعار بالدينار الأردني ما لم يُذكر غير ذلك. على الموقع تُحصَّل مدفوعات البطاقات بالدولار الأمريكي، ويظهر لك المبلغ قبل الدفع. عند الدفع بالبطاقة تتم عملية الطلب عبر الموزّع الإلكتروني Polar، وهو البائع المسجّل (Merchant of Record) لجميع طلبات البطاقات: يستلم الدفعة ويتولى استفسارات الدفع والاسترداد. وفي تطبيق أندرويد يستلم Google Play الدفعة. وحيث نوفّر الدفع عبر كليك (CliQ) أيضًا، تدفع لنا مباشرة بالدينار الأردني: ترسل طلبك على واتساب وتدفع عبر كليك ثم نتحقق من التحويل. يُفتح العنصر بعد تأكيد الدفع.',
         'لا يُفتح أي شيء قبل تأكيد الدفع. تنتهي صلاحية الطلبات التي تنتظر تحويل كليك بعد 7 أيام، ويُحتسب رمز الخصم مستخدمًا عند تأكيد الدفع.',
       ] },
       { heading: 'روبوتات الشطرنج', paragraphs: [
@@ -159,7 +159,7 @@ const ar = {
       { heading: 'ما نجمعه', paragraphs: [
         'بيانات الحساب: اسمك وبريدك الإلكتروني وكلمة المرور (تُحفظ بتجزئة أحادية الاتجاه فقط) والصورة الرمزية، وإن سجّلت الدخول عبر Google فمعرّف حسابك في Google واسمك وبريدك.',
         'نشاط التعلّم: الدورات التي تملكها والدروس والتمارين المكتملة وسجل التمرين والملاحظات والإشارات المرجعية والتقييمات ومباريات الروبوتات وأسماء المستخدمين في الشطرنج التي تدخلها لبناء الروبوتات.',
-        'الطلبات: ما اشتريته والسعر والرقم المرجعي ورموز الخصم وحالة الطلب. يتم الدفع نفسه عبر Paddle للبطاقات، وعبر Google Play في تطبيق أندرويد، وعبر مصرفك عند الدفع بكليك، ولا نرى رقم بطاقتك أو بيانات دخولك إلى المصرف أبدًا.',
+        'الطلبات: ما اشتريته والسعر والرقم المرجعي ورموز الخصم وحالة الطلب. يتم الدفع نفسه عبر Polar للبطاقات، وعبر Google Play في تطبيق أندرويد، وعبر مصرفك عند الدفع بكليك، ولا نرى رقم بطاقتك أو بيانات دخولك إلى المصرف أبدًا.',
         'الرسائل: ما ترسله عبر نموذج المساعدة أو نموذج الإبلاغ عن مشكلة، والرسائل التي ترسلها إلينا مباشرة، ومنها رسائل واتساب بخصوص الدفع عبر كليك.',
         'الاستخدام: الصفحات والدروس التي تفتحها وخطوات مثل «أُضيف إلى السلة»، مرتبطة بحسابك أو بمعرّف عشوائي للمتصفح، لنعرف أي أجزاء الموقع تعمل جيدًا. ويتعامل خادمنا أيضًا مع عنوان IP الخاص بك لمنع إساءة الاستخدام، دون أن يُحفظ مع حسابك.',
         'الإشعارات: إن سمحت بالإشعارات نحتفظ بالعنوان الذي يعطينا إياه متصفحك أو هاتفك لإرسالها، مع منطقتك الزمنية ولغتك، ليصلك التذكير اليومي في مسائك. يمكنك إيقاف الإشعارات من إعدادات الحساب أو من إعدادات هاتفك، وتسجيل الخروج يزيل الجهاز.',
@@ -173,7 +173,7 @@ const ar = {
         'لتشغيل حسابك وتقديم ما اشتريته، وتأكيد المدفوعات، وإرسال رسائل الحساب (تأكيد البريد واستعادة كلمة المرور)، والرد على طلبات المساعدة، وحماية الموقع، وتحسين الدورات والموقع. لا نبيع بياناتك الشخصية.',
       ] },
       { heading: 'من يتلقاها', paragraphs: [
-        'مزوّد الاستضافة الذي يخزّن الموقع وقاعدة البيانات؛ ومزوّد البريد لإرسال رسائل الحساب؛ وPaddle الذي يستلم مدفوعات البطاقات ويصله بريدك الإلكتروني وما تشتريه وبيانات الدفع؛ وGoogle إن استخدمت الدخول عبرها ولأن الموقع يحمّل الخطوط من Google Fonts؛ وواتساب (Meta) عند تواصلك معنا عبره؛ وYouTube وLichess عندما يعرض درس فيديو أو دراسة منهما؛ وLichess وChess.com اللذين نطلب منهما المباريات العامة عند بناء روبوت.',
+        'مزوّد الاستضافة الذي يخزّن الموقع وقاعدة البيانات؛ ومزوّد البريد لإرسال رسائل الحساب؛ وPolar التي يستلم مدفوعات البطاقات ويصله بريدك الإلكتروني وما تشتريه وبيانات الدفع؛ وGoogle إن استخدمت الدخول عبرها ولأن الموقع يحمّل الخطوط من Google Fonts؛ وواتساب (Meta) عند تواصلك معنا عبره؛ وYouTube وLichess عندما يعرض درس فيديو أو دراسة منهما؛ وLichess وChess.com اللذين نطلب منهما المباريات العامة عند بناء روبوت.',
         'لا نشارك البيانات مع الجهات الرسمية إلا عندما يلزمنا القانون بذلك.',
       ] },
       { heading: 'مدة الاحتفاظ', paragraphs: [
@@ -207,7 +207,7 @@ const ar = {
         'وإن منعك عطل تقني من جهتنا من استخدام ما اشتريته ولم نتمكن من إصلاحه، نردّ لك المبلغ.',
       ] },
       { heading: 'كيف تطلب الاسترداد', paragraphs: [
-        'أرسل الرقم المرجعي لطلبك (مثل CA-7K3QX) إلى {contact}. تُعاد المبالغ الموافق عليها بالطريقة التي دفعت بها، عبر Paddle إلى بطاقتك أو عبر كليك إلى حسابك، وينتهي الوصول إلى العنصر المسترد. أما ما اشتريته في تطبيق أندرويد فاطلب استرداده عبر Google Play.',
+        'أرسل الرقم المرجعي لطلبك (مثل CA-7K3QX) إلى {contact}. تُعاد المبالغ الموافق عليها بالطريقة التي دفعت بها، عبر Polar إلى بطاقتك أو عبر كليك إلى حسابك، وينتهي الوصول إلى العنصر المسترد. أما ما اشتريته في تطبيق أندرويد فاطلب استرداده عبر Google Play.',
       ] },
     ],
   },

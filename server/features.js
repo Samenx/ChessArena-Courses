@@ -315,7 +315,7 @@ export async function handleFeatureRoute(req, res, url, ctx) {
         if (target.error) { await client.query('ROLLBACK'); send(res, 409, { error: target.error }); return true; }
         price = applyPromo(subtotal, promo, target.eligible);
       }
-      // settled here: a code that covers everything, or an order waiting for a CliQ transfer. Cards go through /api/paddle/checkout
+      // settled here: a code that covers everything, or an order waiting for a CliQ transfer. Cards go through /api/card/checkout
       if (price.total > 0 && !whatsapp) {
         await client.query('ROLLBACK');
         send(res, 409, { error: 'Paid courses are bought by card. Your cart is saved.' });

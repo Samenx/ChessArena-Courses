@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BookOpen, Check, Crown, Sparkles, Zap } from 'lucide-react';
-import { api } from '../app/api.js';
+import { api, PLAN_CHANGED } from '../app/api.js';
 import { formatMoney } from '../commerce/money.js';
 import { useCards } from '../commerce/cardPayments.js';
 import { t } from '../i18n.js';
@@ -29,6 +29,8 @@ export default function Pricing({ user, go, notify }) {
     if (user) api('/api/bots/me').then(setMe).catch(() => {});
   };
   useEffect(load, [user?.id]);
+  // a plan can start while this page is open, such as after coming back from the card checkout
+  useEffect(() => { window.addEventListener(PLAN_CHANGED, load); return () => window.removeEventListener(PLAN_CHANGED, load); }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const plans = settings?.plans || [];
   const premiumPlans = settings?.premiumPlans || [];
   const currency = settings?.currency;
@@ -115,7 +117,7 @@ export default function Pricing({ user, go, notify }) {
         <ol className="pricing-steps">
           <li><b>{t('Choose a plan or a course')}</b><span>{t('Courses go into your cart. A plan opens straight away.')}</span></li>
           {cards || !cliq ? <>
-            <li><b>{t('Pay by card')}</b><span>{t('A secure window from Paddle takes the payment, in US dollars. We never see your card.')}</span></li>
+            <li><b>{t('Pay by card')}</b><span>{t('You pay on a secure Polar page, in US dollars. We never see your card.')}</span></li>
             <li><b>{t('It unlocks')}</b><span>{t('Your course or plan opens as soon as the payment goes through, usually within seconds.')}</span></li>
           </> : <>
             <li><b>{t('Transfer by CliQ')}</b><span>{t('WhatsApp opens with your order. We reply with our CliQ alias, and you send the total from your bank app.')}</span></li>

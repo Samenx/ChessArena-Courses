@@ -83,7 +83,7 @@ import { handleAccountRoute } from './routes/account.js';
 import { handlePlayBillingRoute, playMaintenance } from './routes/playBilling.js';
 import { createUpkeep } from './lib/upkeep.js';
 import { forgetLessons } from './lib/catalog.js';
-import { handlePaddleRoute } from './routes/paddle.js';
+import { handleCardPaymentRoute } from './routes/cardPayments.js';
 import { handleCommerceRoute } from './routes/commerce.js';
 import { handleAuthoringRoute } from './routes/authoring.js';
 import { handleReviewRoute } from './routes/reviews.js';
@@ -170,7 +170,7 @@ async function api(req, res, url) {
     if ((await handleChessEventRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleAccountRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePlayBillingRoute(req, res, url)) !== NOT_HANDLED) return;
-    if ((await handlePaddleRoute(req, res, url)) !== NOT_HANDLED) return;
+    if ((await handleCardPaymentRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleReviewRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleStatsRoute(req, res, url)) !== NOT_HANDLED) return;
     if (req.method !== 'GET' && url.pathname.startsWith('/api/books')) forgetLessonsOnSave(res);

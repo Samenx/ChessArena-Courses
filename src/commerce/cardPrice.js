@@ -1,13 +1,13 @@
 /**
- * Card prices. Paddle cannot charge Jordanian dinars, so cards are charged in US dollars. The same
+ * Card prices. Cards are charged in US dollars. The same
  * functions run on the server (what is charged) and in the browser (what the button says).
  * All results are in whole US cents.
  */
 
 /** US dollars for one unit of the site currency. The dinar is pegged at 0.709 to the dollar. Other currencies: no card payments. */
 const USD_RATES = { USD: 1, JOD: 1 / 0.709 };
-/** Paddle refuses to charge less than this. */
-export const MIN_CARD_CENTS = 70;
+/** Polar refuses to charge less than this. */
+export const MIN_CARD_CENTS = 50;
 
 export const cardCurrencySupported = code => Object.hasOwn(USD_RATES, code);
 export const usdCents = (amount, code) => Math.round(Math.round(Number(amount || 0) * 100) * USD_RATES[code]);

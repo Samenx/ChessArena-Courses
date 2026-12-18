@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { api, enc, PLAN_CHANGED } from './api.js';
 import Nav from './Nav.jsx';
@@ -40,7 +40,7 @@ import { Dialog, EmptyState } from '../ui/common.jsx';
 import ErrorBoundary from '../ui/ErrorBoundary.jsx';
 import { editionFor, localizeBooks } from '../courses/editions.js';
 import { DEFAULT_CURRENCY, formatMoney, setCurrency } from '../commerce/money.js';
-import { payByCard, startCardPayments } from '../commerce/cardPayments.js';
+import { payByCard, readCardReturn, waitForUnlock, startCardPayments } from '../commerce/cardPayments.js';
 import { buyWithPlay, coursePlayOffer, openedFromApp, playPriceLabel, restorePlayPurchases, startPlayBilling, usePlay } from '../commerce/playBilling.js';
 import { pageKeyFor, pageSections } from '../branding/pages.js';
 import HomeSections from '../store/HomeSections.jsx';
@@ -67,8 +67,8 @@ function readLaunchParams() {
   if (typeof window === 'undefined') return {};
   openedFromApp(window); // remembers ?source=app before the address is tidied
   const params = new URLSearchParams(window.location.search);
-  const launch = { reset: params.get('reset') || '', google: params.get('signed_in') === 'google', isNew: params.get('new') === '1', authError: params.get('auth_error') || '', verify: params.get('verify') || '', bot: /^[A-Za-z0-9_-]{16,64}$/.test(params.get('bot') || '') ? params.get('bot') : '' };
-  if (launch.reset || launch.google || launch.authError || launch.bot || launch.verify) window.history.replaceState(null, '', window.location.pathname);
+  const launch = { reset: params.get('reset') || '', google: params.get('signed_in') === 'google', isNew: params.get('new') === '1', authError: params.get('auth_error') || '', verify: params.get('verify') || '', bot: /^[A-Za-z0-9_-]{16,64}$/.test(params.get('bot') || '') ? params.get('bot') : '', card: readCardReturn(window.location.search) };
+  if (launch.reset || launch.google || launch.authError || launch.bot || launch.verify || launch.card) window.history.replaceState(null, '', window.location.pathname);
   launch.route = parsePath(window.location.pathname);
   return launch;
 }
@@ -421,6 +421,28 @@ export default function App() {
     try { await api(`/api/notes/${enc(id)}`, { method: 'DELETE' }); setNotes(old => ({ ...old, [bookId]: (old[bookId] || []).filter(item => item.id !== id) })); } catch (e) { notify(e.message); }
   };
 
+  // Back from the card checkout: wait until the server has heard from Polar, then show what was bought.
+  const cardReturn = useRef(launch.card);
+  useEffect(() => {
+    const back = cardReturn.current;
+    if (!back || loadState !== 'ready') return;
+    cardReturn.current = null;
+    if (back.failed) { notify(t('The card payment did not go through. You can try again.')); return; }
+    if (!user) return;
+    notify(t('Confirming your payment…'));
+    waitForUnlock(back.id).then(async ({ granted, kind }) => {
+      if (granted) window.dispatchEvent(new Event(PLAN_CHANGED)); // reloads the courses and the cart
+      if (kind === 'course') {
+        await refreshBooks().catch(() => {});
+        api('/api/orders').then(setOrders).catch(() => {});
+        navigate('library');
+      }
+      if (granted && kind === 'course') celebrate();
+      notify(!granted ? t('Your payment went through. It unlocks here as soon as it is confirmed.')
+        : kind === 'pass' ? t('Your subscription is active. Enjoy the bots.') : t('The courses are in your library.'));
+    });
+  }, [loadState, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ---- Google Play (only inside the Android app) ----
   useEffect(() => { startPlayBilling(); startCardPayments(); }, []);
   // the Android app opened: counted once per visit
@@ -500,19 +522,10 @@ export default function App() {
     } catch (e) { notify(e.message); return false; }
   };
 
-  // Card checkout: Paddle's window opens over the cart, and the courses unlock once Paddle has told the server.
+  // Card checkout: the buyer pays on Polar's page and comes back to /cart or /pricing (see the effect below).
   const cardCheckout = async promoCode => {
     track('checkout_start');
-    try {
-      const paid = await payByCard({ kind: 'course', promoCode: promoCode || undefined }, { email: user?.email, language });
-      if (!paid) return;
-      await refreshBooks();
-      api(`/api/cart?clientId=${enc(clientId)}`).then(setCart).catch(() => {});
-      api('/api/orders').then(setOrders).catch(() => {});
-      if (paid.granted) celebrate();
-      notify(paid.granted ? t('The courses are in your library.') : t('Your payment went through. It unlocks here as soon as it is confirmed.'));
-      navigate('library');
-    } catch (e) { notify(e.message); }
+    try { await payByCard({ kind: 'course', promoCode: promoCode || undefined, language }); } catch (e) { notify(e.message); }
   };
 
   // Paying by CliQ: the server saves a waiting order and returns a WhatsApp link holding it. The tab is

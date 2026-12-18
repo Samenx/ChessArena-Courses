@@ -1,12 +1,12 @@
 /**
- * Card payments, end to end: a real server, a THROWAWAY database and a fake Paddle that signs its webhooks.
+ * Card payments, end to end: a real server, a THROWAWAY database and a fake Polar that signs its webhooks.
  * Skipped unless TEST_DATABASE_URL is set. Never point it at a database you care about.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
-import { createHmac } from 'node:crypto';
+import { Webhook } from 'standardwebhooks';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -17,7 +17,7 @@ const port = 3500 + Math.floor(Math.random() * 240);
 const base = `http://127.0.0.1:${port}`;
 const adminEmail = 'integration-admin@example.test';
 const adminPassword = 'integration-password-123';
-const SECRET = 'pdl_ntfset_test_secret';
+const SECRET = `whsec_${Buffer.from('integration-test-secret-key!').toString('base64')}`;
 const DAY = 86_400_000;
 
 async function call(method, url, { cookie = '', body, at = base } = {}) {
@@ -27,23 +27,28 @@ async function call(method, url, { cookie = '', body, at = base } = {}) {
   return { status: response.status, data: await response.json().catch(() => null), cookie: (response.headers.get('set-cookie') || '').split(';')[0] };
 }
 
-test('card payments through Paddle', { skip: !DB && 'set TEST_DATABASE_URL to a throwaway database' }, async t => {
+test('card payments through Polar', { skip: !DB && 'set TEST_DATABASE_URL to a throwaway database' }, async t => {
   const stamp = Date.now();
-  const transactions = new Map();
-  const paddle = http.createServer((req, res) => {
+  const checkouts = new Map(), orders = new Map();
+  const polar = http.createServer((req, res) => {
     let raw = ''; req.on('data', chunk => { raw += chunk; });
     req.on('end', () => {
-      if (req.url === '/ips') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"data":{"ipv4_cidrs":["34.237.3.244/32"]}}'); }
-      assert.equal(req.headers.authorization, 'Bearer pdl_sdbx_apikey_test');
-      const id = `txn_${stamp}n${transactions.size}`;
-      transactions.set(id, JSON.parse(raw));
-      res.writeHead(201, { 'content-type': 'application/json' }); res.end(JSON.stringify({ data: { id } }));
+      assert.equal(req.headers.authorization, 'Bearer polar_oat_test');
+      const reply = (status, data) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
+      if (req.method === 'POST' && req.url === '/v1/checkouts/') {
+        const id = `chk_${stamp}n${checkouts.size}`;
+        checkouts.set(id, JSON.parse(raw));
+        return reply(201, { id, url: `https://sandbox.polar.sh/checkout/${id}` });
+      }
+      const order = /^\/v1\/orders\/([^/]+)$/.exec(req.url);
+      if (req.method === 'GET' && order) return orders.has(order[1]) ? reply(200, { id: order[1], checkout_id: orders.get(order[1]) }) : reply(404, { detail: 'Not found' });
+      reply(500, {});
     });
   });
-  await new Promise(resolve => paddle.listen(0, '127.0.0.1', resolve));
+  await new Promise(resolve => polar.listen(0, '127.0.0.1', resolve));
   const env = {
     ...process.env, NODE_ENV: 'test', APP_URL: '', DATABASE_URL: DB, API_HOST: '127.0.0.1', ADMIN_EMAIL: adminEmail, ADMIN_PASSWORD: adminPassword, SMTP_URL: '', PAYMENTS_MODE: 'disabled', GUESS_ELO_FETCH: 'off',
-    PADDLE_ENV: 'sandbox', PADDLE_API_KEY: 'pdl_sdbx_apikey_test', PADDLE_CLIENT_TOKEN: 'test_client', PADDLE_WEBHOOK_SECRET: SECRET, PADDLE_API_BASE: `http://127.0.0.1:${paddle.address().port}`,
+    POLAR_ENVIRONMENT: 'sandbox', POLAR_ACCESS_TOKEN: 'polar_oat_test', POLAR_WEBHOOK_SECRET: SECRET, POLAR_PRODUCT_COURSES: 'prd_courses', POLAR_PRODUCT_PASSES: 'prd_passes', POLAR_API_BASE: `http://127.0.0.1:${polar.address().port}`,
   };
   execFileSync(process.execPath, ['db/setup.js'], { cwd: root, env, stdio: 'ignore' });
   const db = new pg.Pool({ connectionString: DB });
@@ -53,7 +58,7 @@ test('card payments through Paddle', { skip: !DB && 'set TEST_DATABASE_URL to a 
     for (const server of servers) server.kill();
     if (currency) await db.query("UPDATE app_settings SET value=$1::jsonb WHERE key='currency'", [JSON.stringify(currency)]);
     await db.end();
-    paddle.closeAllConnections(); paddle.close();
+    polar.closeAllConnections(); polar.close();
   });
   const start = async (onPort, extra = {}) => {
     const server = spawn(process.execPath, ['server/index.js'], { cwd: root, env: { ...env, API_PORT: String(onPort), ...extra }, stdio: process.env.TEST_VERBOSE ? 'inherit' : 'ignore' });
@@ -79,108 +84,119 @@ test('card payments through Paddle', { skip: !DB && 'set TEST_DATABASE_URL to a 
   };
   const [one, two] = [await course('Card one', 7.09), await course('Card two', 5)];
   const owns = async (cookie, id) => (await call('GET', '/api/books', { cookie })).data.find(b => b.id === id)?.owned;
-  const clientId = `paddle-test-${stamp}`;
+  const clientId = `polar-test-${stamp}`;
   const fill = async (cookie, ids) => { for (const bookId of ids) assert.equal((await call('POST', '/api/cart', { cookie, body: { clientId, bookId } })).status, 200); };
-  const checkout = (cookie, body) => call('POST', '/api/paddle/checkout', { cookie, body });
+  const checkout = (cookie, body) => call('POST', '/api/card/checkout', { cookie, body });
 
-  const post = async (event, { secret = SECRET, ts = Math.floor(Date.now() / 1000), at = base, headers = {} } = {}) => {
-    const raw = JSON.stringify(event);
-    const h1 = createHmac('sha256', secret).update(`${ts}:${raw}`).digest('hex');
-    return (await fetch(`${at}/api/paddle/webhook`, { method: 'POST', headers: { 'content-type': 'application/json', 'paddle-signature': `ts=${ts};h1=${h1}`, ...headers }, body: raw })).status;
+  let hookNumber = 0;
+  const post = async (event, { secret = SECRET, at = base, when = new Date(), headers = {}, sign = true } = {}) => {
+    const raw = JSON.stringify(event), id = `msg_${stamp}_${hookNumber++}`;
+    const signed = sign ? { 'webhook-id': id, 'webhook-timestamp': String(Math.floor(when / 1000)), 'webhook-signature': new Webhook(secret).sign(id, when, raw) } : {};
+    return (await fetch(`${at}/api/card/webhook`, { method: 'POST', headers: { 'content-type': 'application/json', ...signed, ...headers }, body: raw })).status;
   };
-  /** What Paddle sends for a paid transaction. */
-  const completed = (id, totals = {}) => {
-    const { items } = transactions.get(id);
-    return { event_type: 'transaction.completed', data: {
-      id, status: 'completed', currency_code: 'USD', customer_id: 'ctm_01abc',
-      items: items.map((item, i) => ({ quantity: 1, price: { ...item.price, id: `pri_${i}` } })),
-      details: { totals: { total: String(items.reduce((n, item) => n + Number(item.price.unit_price.amount), 0)), ...totals }, line_items: items.map((_, i) => ({ id: `txnitm_${i}`, price_id: `pri_${i}` })) },
-    } };
+  let orderCount = 0;
+  /** What Polar sends for a paid order: the checkout it was opened for, and what the buyer paid. */
+  const paid = (checkoutId, over = {}) => {
+    const sent = checkouts.get(checkoutId) || { amount: 100 };
+    const id = over.id || `ord_${stamp}_${orderCount++}`;
+    orders.set(id, checkoutId);
+    return { type: 'order.paid', data: { id, status: 'paid', paid: true, checkout_id: checkoutId, currency: 'usd', subtotal_amount: sent.amount, total_amount: sent.amount, ...over } };
   };
-  const adjustment = (id, over = {}) => ({ event_type: 'adjustment.updated', data: { id: `adj_${id}_${over.n || 0}`, action: 'refund', status: 'approved', type: 'full', transaction_id: id, totals: { total: '0' }, items: [], ...over } });
+  const orderOf = event => event.data.id;
+  const refunded = (event, over = {}) => ({ type: 'order.refunded', data: { ...event.data, status: 'refunded', refunded_amount: event.data.total_amount, ...over } });
+  const lost = (event, over = {}) => ({ type: 'dispute.updated', data: { id: `dsp_${orderOf(event)}`, status: 'lost', order_id: orderOf(event), amount: event.data.total_amount, ...over } });
+  const sessionOf = r => new URL(r.data.url).pathname.split('/').pop();
   const subscription = async cookie => (await call('GET', '/api/bots/me', { cookie })).data.subscription;
   const daysLeft = sub => (new Date(sub.endsAt) - Date.now()) / DAY;
   const near = (value, expected) => assert.ok(Math.abs(value - expected) < 0.1, `about ${expected} days, got ${value}`);
-  const buyPass = async (cookie, tier, planId) => { const r = await checkout(cookie, { kind: 'pass', tier, planId }); assert.equal(r.status, 201); assert.equal(await post(completed(r.data.transactionId)), 200); return r.data.transactionId; };
+  const buyPass = async (cookie, tier, planId) => { const r = await checkout(cookie, { kind: 'pass', tier, planId }); assert.equal(r.status, 201); const event = paid(sessionOf(r)); assert.equal(await post(event), 200); return event; };
 
   const buyer = await signup('cardbuyer'), other = await signup('cardother');
-  let txn;
+  let session, event;
 
   await t.test('checkout charges dollars for a dinar price, once, and unlocks nothing', async () => {
-    assert.equal((await call('GET', '/api/paddle/config')).data.clientToken, 'test_client');
+    assert.deepEqual((await call('GET', '/api/card/config')).data, { enabled: true });
     assert.equal((await checkout('', { kind: 'course' })).status, 401);
     assert.equal((await checkout(buyer, { kind: 'course' })).status, 400, 'empty cart');
     await fill(buyer, [one, two]);
     const r = await checkout(buyer, { kind: 'course' });
     assert.equal(r.status, 201);
     assert.equal(r.data.total, 17.05);
-    txn = r.data.transactionId;
-    const sent = transactions.get(txn);
-    assert.equal(sent.currency_code, 'USD');
-    assert.deepEqual(sent.items.map(item => [item.price.unit_price.amount, item.price.billing_cycle]), [['1000', null], ['705', null]]);
+    session = sessionOf(r);
+    const sent = checkouts.get(session);
+    assert.deepEqual([sent.products, sent.amount, sent.currency, sent.allow_discount_codes], [['prd_courses'], 1705, 'usd', false]);
+    assert.match(sent.success_url, new RegExp(`/cart\\?card=${r.data.id}$`));
     assert.equal(await owns(buyer, one), false);
-    assert.equal((await call('GET', `/api/paddle/payments/${txn}`, { cookie: buyer })).data.state, 'open');
-    assert.equal((await call('GET', `/api/paddle/payments/${txn}`, { cookie: other })).status, 404);
+    assert.equal((await call('GET', `/api/card/payments/${r.data.id}`, { cookie: buyer })).data.state, 'open');
+    assert.equal((await call('GET', `/api/card/payments/${r.data.id}`, { cookie: other })).status, 404);
     assert.equal((await call('GET', '/api/orders', { cookie: buyer })).data.length, 0, 'an unpaid checkout leaves no order behind');
+    event = paid(session);
+    event.paymentId = r.data.id;
   });
 
-  await t.test('only a fresh webhook signed by Paddle unlocks', async () => {
-    assert.equal(await post(completed(txn), { secret: 'guess' }), 401);
-    assert.equal(await post(completed(txn), { ts: Math.floor(Date.now() / 1000) - 600 }), 401);
-    assert.equal((await call('POST', '/api/paddle/webhook', { body: completed(txn) })).status, 401);
+  await t.test('only a fresh webhook signed by Polar unlocks', async () => {
+    assert.equal(await post(event, { secret: `whsec_${Buffer.from('another-secret-key-of-polar').toString('base64')}` }), 401);
+    assert.equal(await post(event, { when: new Date(Date.now() - 600_000) }), 401);
+    assert.equal(await post(event, { sign: false }), 401);
     assert.equal(await owns(buyer, one), false);
-    const unknown = completed(txn); unknown.data.id = 'txn_someoneelse';
-    assert.equal(await post(unknown), 200, 'not ours: accepted and ignored');
+    assert.equal(await post(paid('chk_someoneelse')), 200, 'not ours: accepted and ignored');
 
-    assert.deepEqual(await Promise.all([post(completed(txn)), post(completed(txn))]), [200, 200], 'delivered twice at once');
+    assert.deepEqual(await Promise.all([post(event), post(event)]), [200, 200], 'delivered twice at once');
     assert.equal(await owns(buyer, one), true);
     assert.equal(await owns(buyer, two), true);
     const orders = (await call('GET', '/api/orders', { cookie: buyer })).data;
     assert.equal(orders.length, 1);
     assert.deepEqual([orders[0].status, orders[0].currency, orders[0].amount], ['paid', 'USD', 17.05]);
     assert.deepEqual((await call('GET', `/api/cart?clientId=${clientId}`, { cookie: buyer })).data, []);
-    assert.equal((await call('GET', `/api/paddle/payments/${txn}`, { cookie: buyer })).data.state, 'granted');
+    assert.equal((await call('GET', `/api/card/payments/${event.paymentId}`, { cookie: buyer })).data.state, 'granted');
+    // a secret made before September 2026 is the whole text, not the part after whsec_
+    const old = paid(session);
+    assert.equal(await post(old, { secret: Buffer.from(SECRET).toString('base64') }), 200);
   });
 
-  await t.test('refunds: waiting or part of a price keeps access, a whole course or everything takes it back', async () => {
-    assert.equal(await post(adjustment(txn, { status: 'pending_approval' })), 200);
-    assert.equal(await post(adjustment(txn, { n: 1, type: 'partial', totals: { total: '100' }, items: [{ item_id: 'txnitm_0', type: 'partial' }] })), 200);
+  await t.test('a part of the price paid back keeps access, everything takes it back', async () => {
+    assert.equal(await post(refunded(event, { status: 'partially_refunded', refunded_amount: 100 })), 200);
     assert.equal(await owns(buyer, one), true);
-    const whole = adjustment(txn, { n: 2, type: 'partial', totals: { total: '705' }, items: [{ item_id: 'txnitm_1', type: 'full' }] });
-    assert.equal(await post(whole), 200);
-    assert.equal(await post(whole), 200, 'sent twice, counted once');
-    assert.deepEqual([await owns(buyer, one), await owns(buyer, two)], [true, false]);
-    assert.equal(await post(adjustment(txn, { n: 3, type: 'partial', totals: { total: '900' } })), 200);
-    assert.equal(await owns(buyer, one), false, 'the refunds reached the amount paid');
+    assert.equal(await post(lost(event, { status: 'needs_response' })), 200);
+    assert.equal(await post(lost(event, { status: 'won' })), 200);
+    assert.deepEqual([await owns(buyer, one), await owns(buyer, two)], [true, true]);
+    assert.equal(await post(refunded(event)), 200);
+    assert.equal(await post(refunded(event)), 200, 'sent twice, counted once');
+    assert.deepEqual([await owns(buyer, one), await owns(buyer, two)], [false, false]);
     assert.equal((await call('GET', '/api/orders', { cookie: buyer })).data[0].status, 'refunded');
-    assert.equal(await post(completed(txn)), 200);
+    assert.equal(await post(event), 200);
     assert.equal(await owns(buyer, one), false, 'a late delivery does not bring it back');
   });
 
-  await t.test('paid twice by mistake: refunding one payment keeps the course', async () => {
+  await t.test('paid twice by mistake: refunding one payment keeps the course, a lost dispute on the other does not', async () => {
     await fill(other, [one]);
-    const [a, b] = [(await checkout(other, { kind: 'course' })).data.transactionId, (await checkout(other, { kind: 'course' })).data.transactionId];
-    await post(completed(a)); await post(completed(b));
-    await post(adjustment(a));
+    const [a, b] = [paid(sessionOf(await checkout(other, { kind: 'course' }))), paid(sessionOf(await checkout(other, { kind: 'course' })))];
+    await post(a); await post(b);
+    await post(refunded(a));
     assert.equal(await owns(other, one), true);
-    await post(adjustment(b, { action: 'chargeback' }));
+    // Polar's dispute event does not name the checkout: the server asks Polar
+    assert.equal(await post(lost(b)), 200);
     assert.equal(await owns(other, one), false);
   });
 
   await t.test('events out of order, and a payment that does not match', async () => {
     const user = await signup('cardorder');
     await fill(user, [one, two]);
-    const early = (await checkout(user, { kind: 'course' })).data.transactionId;
-    assert.equal(await post(adjustment(early, { type: 'partial', totals: { total: '705' }, items: [{ item_id: 'txnitm_1', type: 'full' }] })), 500, 'Paddle will send it again');
-    assert.equal(await post(adjustment(early, { n: 1 })), 200);
-    await post(completed(early));
+    const early = paid(sessionOf(await checkout(user, { kind: 'course' })));
+    assert.equal(await post(refunded(early)), 200);
+    await post(early);
     assert.equal(await owns(user, one), false, 'refunded before the payment event came');
-    const cheap = (await checkout(user, { kind: 'course' })).data.transactionId;
-    assert.equal(await post(completed(cheap, { total: '100' })), 200);
+    const cheapSession = sessionOf(await checkout(user, { kind: 'course' }));
+    const cheap = paid(cheapSession, { subtotal_amount: 100, total_amount: 100 });
+    assert.equal(await post(cheap), 200);
     assert.equal(await owns(user, one), false);
-    const { data } = await call('GET', '/api/admin/paddle-payments', { cookie: admin });
-    assert.equal(data.payments.find(p => p.transactionId === cheap).state, 'review');
-    assert.equal((await call('GET', '/api/admin/paddle-payments', { cookie: user })).status, 403);
+    const { data } = await call('GET', '/api/admin/card-payments', { cookie: admin });
+    assert.equal(data.payments.find(p => p.paymentId === cheap.data.id).state, 'review');
+    assert.equal((await call('GET', '/api/admin/card-payments', { cookie: user })).status, 403);
+    // tax on top of the price is fine: the price before tax is what counts
+    const taxed = sessionOf(await checkout(user, { kind: 'course' }));
+    assert.equal(await post(paid(taxed, { total_amount: 99999 })), 200);
+    assert.equal(await owns(user, one), true, 'the price before tax was paid');
   });
 
   await t.test('a promo code lowers the card price and is used up by the payment', async () => {
@@ -189,10 +205,8 @@ test('card payments through Paddle', { skip: !DB && 'set TEST_DATABASE_URL to a 
     await fill(user, [one, two]);
     const r = await checkout(user, { kind: 'course', promoCode: code });
     assert.equal(r.status, 201, JSON.stringify(r.data));
-    assert.deepEqual(transactions.get(r.data.transactionId).items.map(item => item.price.unit_price.amount), ['1000', '352']);
-    assert.equal(r.data.customerId, null);
-    await post(completed(r.data.transactionId));
-    assert.equal((await checkout(user, { kind: 'pass', tier: 'pro', planId: 'd30' })).data.customerId, 'ctm_01abc', 'known to Paddle after paying');
+    assert.equal(checkouts.get(sessionOf(r)).amount, 1352);
+    await post(paid(sessionOf(r)));
     assert.equal(await owns(user, two), true);
     assert.equal((await call('POST', '/api/promo/check', { cookie: user, body: { code, clientId } })).status, 409);
   });
@@ -202,15 +216,16 @@ test('card payments through Paddle', { skip: !DB && 'set TEST_DATABASE_URL to a 
     const pro = plans[0], premium = premiumPlans[0];
     const a = await signup('cardpass');
     const r = await checkout(a, { kind: 'pass', tier: 'pro', planId: pro.id });
+    assert.deepEqual(checkouts.get(sessionOf(r)).products, ['prd_passes']);
     assert.equal(await subscription(a), null);
-    await post(completed(r.data.transactionId));
+    await post(paid(sessionOf(r)));
     near(daysLeft(await subscription(a)), pro.days);
 
     // upgrade: the Pro days move into Premium; refunding Premium gives them back as Pro
     const up = await buyPass(a, 'premium', premium.id);
     assert.equal((await subscription(a)).tier, 'premium');
     near(daysLeft(await subscription(a)), premium.days + pro.days);
-    await post(adjustment(up));
+    await post(refunded(up));
     assert.equal((await subscription(a)).tier, 'pro');
     near(daysLeft(await subscription(a)), pro.days);
 
@@ -218,35 +233,24 @@ test('card payments through Paddle', { skip: !DB && 'set TEST_DATABASE_URL to a 
     const b = await signup('cardpassb');
     const first = await buyPass(b, 'pro', pro.id);
     const second = await buyPass(b, 'premium', premium.id);
-    await post(adjustment(first));
+    await post(refunded(first));
     near(daysLeft(await subscription(b)), premium.days);
-    await post(adjustment(second));
+    await post(lost(second));
     assert.equal(await subscription(b), null);
 
     // a renewal bought early moves forward when the running period is refunded
     const c = await signup('cardpassc');
     const running = await buyPass(c, 'pro', pro.id);
     await buyPass(c, 'pro', pro.id);
-    await post(adjustment(running));
+    await post(refunded(running));
     near(daysLeft(await subscription(c)), pro.days);
-  });
-
-  await t.test('live: webhooks only from the addresses Paddle lists', async () => {
-    const at = `http://127.0.0.1:${port + 480}`;
-    await start(port + 480, { PADDLE_ENV: 'live', PADDLE_API_KEY: 'pdl_live_apikey_test', PADDLE_CLIENT_TOKEN: 'live_client', TRUST_PROXY: 'true' });
-    assert.deepEqual((await call('GET', '/api/paddle/config', { at })).data, { enabled: true, environment: 'live', clientToken: 'live_client' });
-    const from = ip => post(completed(txn), { at, headers: { 'x-forwarded-for': ip } });
-    assert.equal(await from('34.237.3.244:5123'), 200);
-    assert.equal(await from('203.0.113.9'), 403);
-    assert.equal(await from('34.237.3.244, 203.0.113.9'), 403, 'an address the sender wrote does not count');
-    assert.equal(await post(completed(txn), { at, secret: 'guess', headers: { 'x-forwarded-for': '34.237.3.244' } }), 401);
   });
 
   await t.test('in production everything stays off, even with the sandbox settings', async () => {
     const live = `http://127.0.0.1:${port + 240}`;
     await start(port + 240, { NODE_ENV: 'production', APP_URL: live.replace('http:', 'https:'), COOKIE_SECURE: 'true', PORT: '', WEBSITE_SITE_NAME: '' });
-    assert.deepEqual((await call('GET', '/api/paddle/config', { at: live })).data, { enabled: false });
-    assert.equal((await call('POST', '/api/paddle/checkout', { at: live, cookie: buyer, body: { kind: 'course' } })).status, 503);
-    assert.equal(await post(completed(txn), { at: live }), 503);
+    assert.deepEqual((await call('GET', '/api/card/config', { at: live })).data, { enabled: false });
+    assert.equal((await call('POST', '/api/card/checkout', { at: live, cookie: buyer, body: { kind: 'course' } })).status, 503);
+    assert.equal(await post(event, { at: live }), 503);
   });
 });

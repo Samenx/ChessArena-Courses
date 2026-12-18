@@ -1,38 +1,35 @@
-# Card payments (Paddle)
+# Card payments (Polar)
 
-Cards are the main checkout on the website, in the cart and in the subscribe window. CliQ, arranged on WhatsApp and approved by hand in Studio → Payments, is offered next to them while a WhatsApp number is set there; each works without the other. Card payments are one-time payments in US dollars (Paddle has no JOD): dinar prices are converted at the peg, 0.709 JD to the dollar, in `src/commerce/cardPrice.js`. Nothing renews. The Android app never shows them: it sells through Google Play.
+Cards are the main checkout on the website, in the cart and in the subscribe window. CliQ, arranged on WhatsApp and approved by hand in Studio → Payments, is offered next to them while a WhatsApp number is set there; each works without the other. Card payments are one-time payments in US dollars: dinar prices are converted at the peg, 0.709 JD to the dollar, in `src/commerce/cardPrice.js`. Nothing renews. The Android app never shows them: it sells through Google Play.
 
-Prices come from the site, not from Paddle's catalog, so there are no Paddle price IDs in the code.
+Polar is the merchant of record: it takes the card, handles the taxes and pays the site. Everything is sold as one of two "pay what you want" products (courses, and Pro/Premium), and the server sets the price of each checkout, so the site's prices are the only price list. Discount codes are off on Polar's page; the site's own promo codes are applied before the checkout opens.
 
-The server settings decide which Paddle account is used: `PADDLE_ENV` is `live` or `sandbox`, and the key and token must belong to the same one. Without all four settings, cards are off. **The sandbox never runs while `NODE_ENV=production`**: its test cards are public, so it would give courses away.
+Without all five settings in `.env.example`, cards are off. **The sandbox never runs while `NODE_ENV=production`**: its test card is public, so it would give courses away.
 
 ## How it works
 
-1. `POST /api/paddle/checkout` prices the cart or plan and opens a Paddle transaction. The row in `paddle_payments` is `open`; nothing is unlocked.
-2. Paddle's window takes the payment.
-3. Paddle calls `POST /api/paddle/webhook`. The live site first checks that the request comes from one of Paddle's addresses (read from `https://api.paddle.com/ips`, refreshed hourly, `server/lib/paddleIps.js`). After checking the signature, `transaction.completed` creates a paid order (courses) or starts the plan.
-4. An approved refund or a chargeback takes the access back. Refunding one whole course of an order takes back that course. A partial refund keeps the access until the refunds add up to the full price.
+1. `POST /api/card/checkout` prices the cart or plan and opens a Polar checkout. The row in `card_payments` is `open`; nothing is unlocked.
+2. The buyer pays on Polar's page and returns to `/cart` or `/pricing`, which waits for step 3.
+3. Polar calls `POST /api/card/webhook`. After checking the signature (Standard Webhooks), `order.paid` creates a paid order (courses) or starts the plan. The order is matched to our row by its checkout id, and its price before tax must reach what was quoted; otherwise the row is marked "Needs a look".
+4. A full refund (`order.refunded`), or a dispute that is lost (`dispute.updated` with status `lost`), takes the access back. A partial refund keeps it.
 
-A payment marked "Needs a look" in Studio → Payments was paid but did not match (a different amount, or a deleted account): check it in Paddle and refund it or grant access by hand. A chargeback that is later reversed is not restored by itself either.
+A payment marked "Needs a look" in Studio → Payments was paid but did not match (a different amount, or a deleted account): check it in Polar and refund it or grant access by hand.
 
-## Set up the sandbox (sandbox-vendors.paddle.com)
+## Set up
 
-1. **Checkout → Checkout settings → Default payment link**: set `https://localhost:5173` (the API accepts only https). The site opens checkout in its own window and never uses this link, but without it Paddle refuses every checkout.
-2. **Developer tools → Authentication**: create an API key with *Transactions: write*, and a client-side token.
-3. **Developer tools → Notifications**: add a webhook destination `https://YOUR-TUNNEL/api/paddle/webhook` with the events `transaction.completed`, `adjustment.created` and `adjustment.updated`. Paddle cannot reach localhost, so run a tunnel to port 3001, for example `cloudflared tunnel --url http://localhost:3001`. Copy the destination's secret key. The tunnel must answer within 5 seconds, and its address changes each time: update the destination when it does, or paid test orders will not unlock.
-4. Put the four `PADDLE_*` settings from `.env.example` in `.env` and restart the server.
+1. In Polar, install the CLI (`npm i -g @polar-sh/cli`), run `polar auth login`, then `polar auth token --scope checkouts:write --scope products:write --scope webhooks:write --scope orders:read --scope organizations:read` (add `--help` if the names differ). Keep the token to yourself.
+2. Run `node scripts/polar-setup.mjs`. It asks for the token without showing it, creates the two products and the webhook (`order.paid`, `order.refunded`, `dispute.updated`), and saves the settings: to `.env` for the sandbox, to Azure for production.
+3. In Polar → Settings → Payments, check "Default tax behavior". The site compares the price before tax, so either choice works.
+4. Sandbox test card: 4242 4242 4242 4242, any future expiry, any CVC, with an email on a real domain.
 
-Test card: 4242 4242 4242 4242, any future date, CVC 100. Refund from the transaction's page in Paddle; the sandbox approves refunds every ten minutes.
+For a sandbox test on your own computer Polar needs a public address for the webhook, so run a tunnel to port 3001, for example `cloudflared tunnel --url http://localhost:3001`, and give the script that address.
 
 ## Go live
 
-Until the settings in step 5 are on Azure, the site sells by CliQ only.
+Until the production settings are on Azure, the site sells by CliQ only.
 
-1. In vendors.paddle.com: finish verification, and get `chessarenas.games` approved under **My account → Settings → Website approval**.
-2. **Checkout → Checkout settings → Default payment link**: an address on the approved domain, for example `https://chessarenas.games/pricing`.
-3. Create a live API key (*Transactions: write*) and a live client-side token (`live_...`).
-4. Add the webhook destination `https://chessarenas.games/api/paddle/webhook` with the events `transaction.completed`, `adjustment.created` and `adjustment.updated`, and copy its secret.
-5. In Azure → Web App → Environment variables, set `PADDLE_ENV=live`, `PADDLE_API_KEY`, `PADDLE_CLIENT_TOKEN` and `PADDLE_WEBHOOK_SECRET`. `TRUST_PROXY` must be `true`, or every webhook is refused because Azure's own address is seen. To turn cards off, remove `PADDLE_ENV`.
-6. Buy something with a real card, check that it unlocks, then refund it and check that the access ends.
+1. Finish Polar's organization review.
+2. Run `node scripts/polar-setup.mjs` with a production token, and answer `yes` when it asks to turn cards on.
+3. Buy something with a real card, check that it unlocks, then refund it in Polar and check that the access ends.
 
-Paddle Retain gets the buyer's Paddle customer ID (`pwCustomer`) from their second checkout on. It recovers failed renewals, so it has nothing to do while nothing renews.
+To turn cards off, remove `POLAR_ENVIRONMENT` in Azure → Web App → Environment variables.

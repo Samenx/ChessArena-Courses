@@ -14,7 +14,7 @@
     "start:prod": "node server/index.js",
     "db:setup": "node db/setup.js",
     "bots:selftest": "node server/bots/selftest.js",
-    "test:integration": "node --test --test-concurrency=1 server/integration.test.js server/playBilling.integration.test.js server/paddle.integration.test.js",
+    "test:integration": "node --test --test-concurrency=1 server/integration.test.js server/playBilling.integration.test.js server/cardPayments.integration.test.js",
     "db:backup": "node scripts/backup.js"
   },
   "dependencies": {
@@ -26,6 +26,7 @@
     "react": "^18.3.1",
     "react-chessboard": "^4.7.3",
     "react-dom": "^18.3.1",
+    "standardwebhooks": "^1.4.2",
     "stockfish": "^19.0.1",
     "three": "^0.186.1",
     "web-push": "^3.6.7"

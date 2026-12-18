@@ -82,8 +82,7 @@ export default function SubscribeDialog({ settings, initialPlan, initialTier = '
   const payCard = async () => {
     setBusy(true);
     try {
-      const paid = await payByCard({ kind: 'pass', tier, planId: plan.id, promoCode: tierPromo?.code }, { language: language() });
-      if (paid) onSent({ activated: paid.granted });
+      await payByCard({ kind: 'pass', tier, planId: plan.id, promoCode: tierPromo?.code, language: language() });
     } catch (error) { notify(error.message); } finally { setBusy(false); }
   };
   const applyCode = async event => {

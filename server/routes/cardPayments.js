@@ -1,10 +1,10 @@
 /**
- * Card payments on the website through Paddle (see server/lib/paddle.js). The Android app
+ * Card payments on the website through Polar (see server/lib/polar.js). The Android app
  * never uses this: it sells through Google Play.
  *
- * Checkout prices the cart or the plan in US dollars, opens a Paddle transaction and remembers what it
- * was for. Nothing is unlocked here or by the browser. Paddle's signed webhook does it, once per
- * transaction, and an approved refund or a chargeback takes the access back.
+ * Checkout prices the cart or the plan in US dollars, opens a checkout at Polar and remembers what it was
+ * for. Nothing is unlocked here or by the browser. Polar's signed webhook does it, once per checkout, and
+ * a full refund or a lost dispute takes the access back.
  */
 import { randomUUID } from 'node:crypto';
 import { pool } from '../../db/pool.js';
@@ -13,8 +13,7 @@ import { requireUser, requireAdmin } from '../lib/auth.js';
 import { userCartKey } from '../lib/cart.js';
 import { createOrder, fulfilOrder } from '../lib/orders.js';
 import { findPromo } from '../lib/promos.js';
-import { paddleClient, PaddleError, verifySignature } from '../lib/paddle.js';
-import { clientIp } from '../lib/security.js';
+import { polarClient, PolarError } from '../lib/polar.js';
 import { revokePass } from '../lib/passRefund.js';
 import { activate, botSettings, subscriptionPromo } from '../bots/routes.js';
 import { cartSubtotal, promoTarget, track } from '../features.js';
@@ -76,7 +75,10 @@ async function quotePass(user, data, settings) {
   return { ...cardQuote([item], { discount, code: settings.currency.code }), promoId: promo?.id || null, tier, planId: plan.id, days: plan.days };
 }
 
-async function checkout(req, res, user, paddle) {
+/** The site's address as the buyer sees it. Without APP_URL (a developer's computer) it is where the page came from. */
+const siteAddress = req => String(process.env.APP_URL || req.headers.origin || `http://${req.headers.host || 'localhost'}`).replace(/\/+$/, '');
+
+async function checkout(req, res, user, polar) {
   const data = await body(req);
   const settings = await botSettings(pool);
   if (!cardCurrencySupported(settings.currency.code)) return send(res, 503, { error: 'Card payments are not available.' });
@@ -85,161 +87,145 @@ async function checkout(req, res, user, paddle) {
   if (quote.total < MIN_CARD_CENTS) return send(res, 409, { error: 'This total is too small to pay by card.' });
 
   const id = randomUUID();
-  let transactionId;
+  const site = siteAddress(req);
+  const back = `${site}/${kind === 'pass' ? 'pricing' : 'cart'}`;
+  let session;
   try {
-    // a course the promo code makes free is not a line to pay; it is still granted with the others
-    transactionId = await paddle.createTransaction({ lines: quote.lines.filter(line => line.cents > 0), paymentId: id, label: kind === 'pass' ? 'Subscription' : 'Course' });
+    session = await polar.createCheckout({
+      kind, cents: quote.total, reference: id, email: user.email, name: user.name, language: data.language,
+      successUrl: `${back}?card=${id}`, returnUrl: back,
+    });
   } catch (error) {
-    if (!(error instanceof PaddleError)) throw error;
+    if (!(error instanceof PolarError)) throw error;
     console.error(error.message);
     return send(res, 502, { error: 'The card checkout could not be opened. Please try again.' });
   }
-  await pool.query('INSERT INTO paddle_payments(id,user_id,transaction_id,kind,quote,amount) VALUES($1,$2,$3,$4,$5::jsonb,$6)',
-    [id, user.id, transactionId, kind, JSON.stringify(quote), dollars(quote.total)]);
-  // who this is at Paddle, once they have paid before
-  const { rows: [known] } = await pool.query('SELECT customer_id FROM paddle_payments WHERE user_id=$1 AND customer_id IS NOT NULL ORDER BY created_at DESC LIMIT 1', [user.id]);
-  return send(res, 201, { transactionId, total: dollars(quote.total), customerId: known?.customer_id || null });
+  await pool.query('INSERT INTO card_payments(id,user_id,session_id,kind,quote,amount) VALUES($1,$2,$3,$4,$5::jsonb,$6)',
+    [id, user.id, session.id, kind, JSON.stringify(quote), dollars(quote.total)]);
+  return send(res, 201, { id, url: session.url, total: dollars(quote.total) });
 }
 
 // ---------------------------------------------------------------- webhook
 
-/** Gives what a completed transaction paid for. Returns the books granted, or null when there was nothing to do. */
-async function grant(client, transaction) {
-  const { rows: [payment] } = await client.query('SELECT * FROM paddle_payments WHERE transaction_id=$1 FOR UPDATE', [transaction.id]);
+/** Gives what a successful payment paid for. Returns the books granted, or null when there was nothing to do. */
+async function grant(client, order) {
+  const { rows: [payment] } = await client.query('SELECT * FROM card_payments WHERE session_id=$1 FOR UPDATE', [order.checkout_id]);
   // not ours, already granted by an earlier delivery, or refunded before this arrived
   if (!payment || payment.state !== 'open') return null;
-  if (/^ctm_[a-z0-9]+$/.test(transaction.customer_id || '')) await client.query('UPDATE paddle_payments SET customer_id=$2 WHERE id=$1', [payment.id, transaction.customer_id]);
   const { quote } = payment;
   const { rows: [user] } = await client.query('SELECT id,email FROM users WHERE id=$1', [payment.user_id]);
-  const totals = transaction.details?.totals;
-  if (!user || transaction.currency_code !== 'USD' || !(Number(totals?.total) >= quote.total)) {
-    console.error(`Paddle payment ${transaction.id} needs a look: ${user ? `paid ${totals?.total} ${transaction.currency_code}, expected ${quote.total} USD` : 'the account was deleted'}.`);
-    await client.query("UPDATE paddle_payments SET state='review' WHERE id=$1", [payment.id]);
+  // the price before tax, since a code or a tax can change what the buyer pays
+  if (!user || String(order.currency).toLowerCase() !== 'usd' || !(Number(order.subtotal_amount) >= quote.total)) {
+    console.error(`Card order ${order.id} needs a look: ${user ? `paid ${order.subtotal_amount} ${order.currency}, expected ${quote.total} USD` : 'the account was deleted'}.`);
+    await client.query("UPDATE card_payments SET state='review',payment_id=$2 WHERE id=$1", [payment.id, order.id]);
     return null;
   }
 
-  const itemOf = new Map((transaction.items || []).map(item => [item.price?.id, item.price?.custom_data?.item_id]));
-  const lineItems = Object.fromEntries((transaction.details.line_items || []).filter(line => itemOf.get(line.price_id)).map(line => [line.id, itemOf.get(line.price_id)]));
   let orderId = null, subscriptionId = null, bookIds = [];
   if (payment.kind === 'course') {
     const clientKey = userCartKey(user, '');
-    const order = await createOrder(client, {
+    const created = await createOrder(client, {
       user, clientKey, items: quote.lines.map(line => ({ id: line.id, title: line.title, price: dollars(line.list) })),
       price: { subtotal: dollars(quote.subtotal), discount: dollars(quote.discount), total: dollars(quote.total) },
       promoId: await promoStillThere(client, quote.promoId), currency: { code: 'USD' },
     });
-    ({ bookIds } = await fulfilOrder(client, order.id, null));
-    orderId = order.id;
+    ({ bookIds } = await fulfilOrder(client, created.id, null));
+    orderId = created.id;
     await client.query('DELETE FROM cart_items WHERE client_key=$1 AND book_id=ANY($2)', [clientKey, bookIds]);
   } else {
     // started with the same rules as every other paid period
     const { rows: [sub] } = await client.query(
       `INSERT INTO bot_subscriptions(user_id,status,amount,currency,days,reference,plan,tier,promo_id,list_price,discount,starts_at,ends_at)
        VALUES($1,'active',$2,'USD',$3,$4,$5,$6,$7,$8,$9,NOW(),NOW()) RETURNING *`,
-      [user.id, dollars(quote.total), quote.days, transaction.id, quote.planId, quote.tier, await promoStillThere(client, quote.promoId), dollars(quote.subtotal), dollars(quote.discount)]);
+      [user.id, dollars(quote.total), quote.days, order.id, quote.planId, quote.tier, await promoStillThere(client, quote.promoId), dollars(quote.subtotal), dollars(quote.discount)]);
     await activate(client, sub, null);
     subscriptionId = sub.id;
   }
-  await client.query("UPDATE paddle_payments SET state='granted',granted_at=NOW(),order_id=$2,subscription_id=$3,line_items=$4::jsonb WHERE id=$1", [payment.id, orderId, subscriptionId, JSON.stringify(lineItems)]);
+  await client.query("UPDATE card_payments SET state='granted',granted_at=NOW(),payment_id=$2,order_id=$3,subscription_id=$4 WHERE id=$1", [payment.id, order.id, orderId, subscriptionId]);
   return { userId: user.id, bookIds };
 }
 
 /** A code deleted between the checkout and the payment must not stop the purchase. */
 const promoStillThere = async (client, promoId) => (promoId && (await client.query('SELECT 1 FROM promo_codes WHERE id=$1', [promoId])).rowCount ? promoId : null);
 
-/** Removes courses bought with this payment, unless another paid order of the same person holds them too. */
-async function takeBack(client, payment, bookIds) {
+/** Removes the courses bought with this payment, unless another paid order of the same person holds them too. */
+async function takeBack(client, payment) {
+  const bookIds = payment.quote.lines.map(line => line.id);
   await client.query('DELETE FROM purchases WHERE order_id=$1 AND book_id=ANY($2)', [payment.order_id, bookIds]);
   await client.query(
     `INSERT INTO purchases(client_key,user_id,book_id,order_id)
      SELECT DISTINCT ON (oi.book_id) o.client_key,o.user_id,oi.book_id,o.id FROM orders o JOIN order_items oi ON oi.order_id=o.id
      WHERE o.user_id=$1 AND o.status='paid' AND o.id<>$2 AND oi.book_id=ANY($3)
-       AND NOT EXISTS(SELECT 1 FROM paddle_payments pp WHERE pp.order_id=o.id AND pp.refunded_books ? oi.book_id)
      ORDER BY oi.book_id,o.created_at ON CONFLICT DO NOTHING`, [payment.user_id, payment.order_id, bookIds]);
+  await client.query("UPDATE orders SET status='refunded' WHERE id=$1", [payment.order_id]);
 }
 
-/**
- * An approved refund or a chargeback. A full one takes everything back; refunding one whole course of a
- * larger order takes back that course. Part of a price (a goodwill refund) leaves the access, until
- * the refunds together reach the amount paid.
- */
-async function refund(client, adjustment) {
-  if (!['refund', 'chargeback'].includes(adjustment.action) || adjustment.status !== 'approved') return;
-  const { rows: [payment] } = await client.query('SELECT * FROM paddle_payments WHERE transaction_id=$1 FOR UPDATE', [adjustment.transaction_id]);
+/** Everything was paid back (or a dispute was lost): the courses leave the account and the plan ends. */
+async function revoke(client, checkoutId) {
+  const { rows: [payment] } = await client.query('SELECT * FROM card_payments WHERE session_id=$1 FOR UPDATE', [checkoutId]);
   if (!payment || payment.state === 'revoked') return;
-
-  const refunds = { ...payment.refunds, [adjustment.id]: Number(adjustment.totals?.total) || 0 };
-  const full = adjustment.type === 'full' || Object.values(refunds).reduce((sum, cents) => sum + cents, 0) >= payment.quote.total;
-  // Events can arrive out of order. Without the purchase there is no telling which course this was: ask Paddle to send it again.
-  if (!full && payment.state === 'open') throw new Error(`Refund ${adjustment.id} arrived before its payment.`);
-
-  const bought = payment.kind === 'course' ? payment.quote.lines.map(line => line.id) : [];
-  const named = (adjustment.items || []).filter(item => item.type === 'full').map(item => payment.line_items[item.item_id]);
-  const gone = full ? bought : bought.filter(id => named.includes(id) || payment.refunded_books.includes(id));
-  if (payment.order_id) await takeBack(client, payment, gone);
-  if (full) {
-    if (payment.order_id) await client.query("UPDATE orders SET status='refunded' WHERE id=$1", [payment.order_id]);
-    if (payment.subscription_id) await revokePass(client, payment.subscription_id);
-  }
-  await client.query('UPDATE paddle_payments SET refunds=$2::jsonb,refunded_books=$3::jsonb,state=CASE WHEN $4 THEN \'revoked\' ELSE state END,revoked_at=CASE WHEN $4 THEN NOW() ELSE revoked_at END WHERE id=$1',
-    [payment.id, JSON.stringify(refunds), JSON.stringify(gone), full]);
+  if (payment.order_id) await takeBack(client, payment);
+  if (payment.subscription_id) await revokePass(client, payment.subscription_id);
+  await client.query("UPDATE card_payments SET state='revoked',revoked_at=NOW() WHERE id=$1", [payment.id]);
 }
 
-/** Paddle sends an event again until it gets a 2xx, so everything here can safely run twice. */
-async function webhook(req, res, paddle) {
-  const allowed = await paddle.fromPaddle(clientIp(req));
-  if (allowed === null) return send(res, 503, { error: 'Please send this again later.' });
-  if (!allowed) return send(res, 403, { error: 'This address is not allowed.' });
+/** Polar sends an event again until it gets a 2xx, and in any order, so everything here can safely run twice. */
+async function webhook(req, res, polar) {
   // the signature covers the exact bytes, so it is checked before anything reads them
   const chunks = []; let size = 0;
   for await (const chunk of req) { size += chunk.length; if (size <= 1_000_000) chunks.push(chunk); }
   if (size > 1_000_000) return send(res, 413, { error: 'The request is too large.' });
-  const raw = Buffer.concat(chunks);
-  if (!verifySignature(raw, req.headers['paddle-signature'], paddle.secret)) return send(res, 401, { error: 'The signature is not valid.' });
+  const event = polar.readWebhook(Buffer.concat(chunks), req.headers);
+  if (!event) return send(res, 401, { error: 'The signature is not valid.' });
 
-  const event = JSON.parse(raw.toString('utf8'));
-  if (event.event_type === 'transaction.completed') {
-    const done = await withTransaction(client => grant(client, event.data));
+  const { type, data } = event;
+  if (type === 'order.paid' && data.checkout_id) {
+    const done = await withTransaction(client => grant(client, data));
     for (const bookId of done?.bookIds || []) await track(pool, 'purchase', { userId: done.userId, bookId });
-  } else if (event.event_type === 'adjustment.created' || event.event_type === 'adjustment.updated') {
-    await withTransaction(client => refund(client, event.data));
+  }
+  // a refund of everything (a part of the price leaves the access), or a dispute the site lost
+  const orderId = type === 'order.refunded' && data.status === 'refunded' ? data.id : type === 'dispute.updated' && data.status === 'lost' ? data.order_id : null;
+  if (orderId) {
+    // a refund can arrive before its payment, so Polar is asked which checkout it belongs to
+    const { rows: [known] } = await pool.query('SELECT session_id FROM card_payments WHERE payment_id=$1', [orderId]);
+    const checkoutId = known?.session_id || data.checkout_id || await polar.checkoutOfOrder(orderId);
+    if (checkoutId) await withTransaction(client => revoke(client, checkoutId));
   }
   return send(res, 200, { received: true });
 }
 
 // ---------------------------------------------------------------- routes
 
-export async function handlePaddleRoute(req, res, url) {
+export async function handleCardPaymentRoute(req, res, url) {
   const { pathname } = url;
-  if (!pathname.startsWith('/api/paddle/') && pathname !== '/api/admin/paddle-payments') return NOT_HANDLED;
-  const paddle = paddleClient();
+  if (!pathname.startsWith('/api/card/') && pathname !== '/api/admin/card-payments') return NOT_HANDLED;
+  const polar = polarClient();
 
-  if (req.method === 'GET' && pathname === '/api/paddle/config')
-    return send(res, 200, paddle.enabled ? { enabled: true, environment: paddle.environment, clientToken: paddle.clientToken } : { enabled: false });
+  if (req.method === 'GET' && pathname === '/api/card/config') return send(res, 200, { enabled: polar.enabled });
 
-  if (req.method === 'GET' && pathname === '/api/admin/paddle-payments') {
+  if (req.method === 'GET' && pathname === '/api/admin/card-payments') {
     if (!await requireAdmin(req, res)) return;
     const { rows } = await pool.query(
-      `SELECT p.id,p.kind,p.transaction_id AS "transactionId",p.amount::float AS amount,p.currency,p.state,p.quote->'lines' AS lines,p.refunded_books AS "refundedBooks",
+      `SELECT p.id,p.kind,p.payment_id AS "paymentId",p.amount::float AS amount,p.currency,p.state,p.quote->'lines' AS lines,
          p.created_at AS "createdAt",p.granted_at AS "grantedAt",p.revoked_at AS "revokedAt",u.display_name AS "userName",u.email AS "userEmail"
-       FROM paddle_payments p LEFT JOIN users u ON u.id=p.user_id WHERE p.state<>'open' ORDER BY p.created_at DESC LIMIT 300`);
-    return send(res, 200, { enabled: paddle.enabled, environment: paddle.environment, payments: rows });
+       FROM card_payments p LEFT JOIN users u ON u.id=p.user_id WHERE p.state<>'open' ORDER BY p.created_at DESC LIMIT 300`);
+    return send(res, 200, { enabled: polar.enabled, environment: polar.environment, payments: rows });
   }
 
-  if (!paddle.enabled) return send(res, 503, { error: 'Card payments are not available.' });
+  if (!polar.enabled) return send(res, 503, { error: 'Card payments are not available.' });
 
-  if (req.method === 'POST' && pathname === '/api/paddle/webhook') return webhook(req, res, paddle);
+  if (req.method === 'POST' && pathname === '/api/card/webhook') return webhook(req, res, polar);
 
-  if (req.method === 'POST' && pathname === '/api/paddle/checkout') {
+  if (req.method === 'POST' && pathname === '/api/card/checkout') {
     const user = await requireUser(req, res); if (!user) return;
-    return checkout(req, res, user, paddle);
+    return checkout(req, res, user, polar);
   }
 
   // what the page asks after paying, while it waits for the webhook
-  const m = /^\/api\/paddle\/payments\/(txn_[a-z0-9]+)$/.exec(pathname);
+  const m = /^\/api\/card\/payments\/([0-9a-f-]{36})$/.exec(pathname);
   if (req.method === 'GET' && m) {
     const user = await requireUser(req, res); if (!user) return;
-    const { rows: [payment] } = await pool.query('SELECT state FROM paddle_payments WHERE transaction_id=$1 AND user_id=$2', [m[1], user.id]);
+    const { rows: [payment] } = await pool.query('SELECT state,kind FROM card_payments WHERE id::text=$1 AND user_id=$2', [m[1], user.id]);
     return payment ? send(res, 200, payment) : send(res, 404, { error: 'This payment was not found.' });
   }
   return send(res, 404, { error: 'API route not found.' });

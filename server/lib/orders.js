@@ -1,6 +1,6 @@
 /**
  * Course orders. A verified payment (Google Play in server/routes/playBilling.js, cards in
- * server/routes/paddle.js) or a promo code that covers everything creates an order and fulfils it in the
+ * server/routes/cardPayments.js) or a promo code that covers everything creates an order and fulfils it in the
  * same transaction. An order paid by CliQ (arranged on WhatsApp) waits until an admin approves it.
  */
 import { randomBytes, randomInt } from 'node:crypto';

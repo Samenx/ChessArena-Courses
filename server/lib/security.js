@@ -21,8 +21,8 @@ export const RULES = [
   { method: 'POST', path: /^\/api\/puzzles\/[0-9a-f-]{36}\/result$/i, limit: 120, windowMs: MINUTE, max: 2_000 },
   { method: 'POST', path: '/api/push/subscribe', limit: 30, windowMs: 10 * MINUTE, max: 4_000 },
   { method: 'POST', path: '/api/play/verify', limit: 60, windowMs: 10 * MINUTE, max: 10_000 },
-  { method: 'POST', path: '/api/paddle/checkout', limit: 30, windowMs: 10 * MINUTE, max: 10_000 },
-  { method: 'POST', path: '/api/paddle/webhook', limit: 600, windowMs: MINUTE, max: 1_000_000 },
+  { method: 'POST', path: '/api/card/checkout', limit: 30, windowMs: 10 * MINUTE, max: 10_000 },
+  { method: 'POST', path: '/api/card/webhook', limit: 600, windowMs: MINUTE, max: 1_000_000 },
   { method: 'POST', path: '/api/support', limit: 6, windowMs: HOUR, max: 50_000 },
   { method: 'POST', path: '/api/promo/check', limit: 30, windowMs: 10 * MINUTE, max: 10_000 },
   // Subscribing with a code checks it too, so both routes are limited like the cart's check: no guessing codes.

@@ -6,7 +6,7 @@
  *    subscription they are kept but locked until it is renewed.
  *  - One bot per account without a subscription (its "free pick"); up to 10 with one. When the
  *    subscription ends, only the free pick keeps playing (if it is a Fast bot).
- * Subscriptions are paid by card (server/routes/paddle.js), by CliQ (arranged on WhatsApp, confirmed by an admin)
+ * Subscriptions are paid by card (server/routes/cardPayments.js), by CliQ (arranged on WhatsApp, confirmed by an admin)
  * or in the Android app (server/routes/playBilling.js). Admins are never locked out.
  */
 import { randomBytes } from 'node:crypto';
@@ -723,7 +723,7 @@ export async function handleBotRoute(req, res, url, ctx) {
       }
       const price = applyPromo(plan.price, promo);
       const free = Boolean(promo) && price.total === 0;
-      // a code that covers everything starts the plan here, a CliQ request waits. Cards go through /api/paddle/checkout
+      // a code that covers everything starts the plan here, a CliQ request waits. Cards go through /api/card/checkout
       if (!free && !viaWhatsapp) { await client.query('ROLLBACK'); send(res, 409, { error: 'Subscriptions are paid by card.' }); return true; }
       const { rows: [sub] } = await client.query(
         'INSERT INTO bot_subscriptions(user_id,amount,currency,days,reference,plan,tier,promo_id,list_price,discount) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *',

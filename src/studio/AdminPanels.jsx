@@ -389,6 +389,10 @@ export function PaymentsPanel({ notify }) {
   };
   useEffect(() => { api('/api/admin/payments/settings').then(s => { setSettings(s); setNumber(s.whatsapp ? `+${s.whatsapp}` : ''); }).catch(e => notify(e.message)); }, []);
   useEffect(() => { const id = setTimeout(load, query ? 250 : 0); return () => clearTimeout(id); }, [status, query]);
+  const saveNumber = async event => {
+    event.preventDefault();
+    try { const s = await api('/api/admin/payments/settings', { method: 'PUT', body: { whatsapp: number } }); setSettings(s); setNumber(s.whatsapp ? `+${s.whatsapp}` : ''); notify(s.whatsapp ? 'WhatsApp checkout is on.' : 'WhatsApp checkout is off.'); } catch (e) { notify(e.message); }
+  };
   const review = async (order, action) => {
     if (action === 'reject' && !window.confirm(`Reject order ${order.reference}? The buyer gets nothing and has to check out again.`)) return;
     setBusy(order.id);

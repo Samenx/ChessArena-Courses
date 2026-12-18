@@ -39,7 +39,8 @@ import { celebrate } from '../ui/celebrate.js';
 import { Dialog, EmptyState } from '../ui/common.jsx';
 import ErrorBoundary from '../ui/ErrorBoundary.jsx';
 import { editionFor, localizeBooks } from '../courses/editions.js';
-import { DEFAULT_CURRENCY, formatMoney, setCurrency } from '../commerce/money.js';
+import { DEFAULT_CURRENCY, formatMoney, setCurrency, setDisplayCurrency } from '../commerce/money.js';
+import { currencyForCountry, detectCountry, inJordan, saveCurrency, savedCurrency } from '../commerce/region.js';
 import { payByCard, readCardReturn, waitForUnlock, startCardPayments } from '../commerce/cardPayments.js';
 import { buyWithPlay, coursePlayOffer, openedFromApp, playPriceLabel, restorePlayPurchases, startPlayBilling, usePlay } from '../commerce/playBilling.js';
 import { pageKeyFor, pageSections } from '../branding/pages.js';
@@ -110,6 +111,10 @@ export default function App() {
   const [currency, setCurrencyState] = useState(DEFAULT_CURRENCY);
   const [pages, setPages] = useState({});
   setCurrency(currency); // prices below render in the site currency
+  const [chosenCurrency, setChosenCurrency] = useState(savedCurrency);
+  // what this visitor reads prices in: their choice, else their country's currency (the Studio always shows the site currency)
+  const readIn = chosenCurrency || currencyForCountry(detectCountry());
+  const chooseCurrency = code => { saveCurrency(code); setChosenCurrency(code); };
   const [googleAuth, setGoogleAuth] = useState(false);
   const [mailOn, setMailOn] = useState(false);
   const [payments, setPayments] = useState({ whatsapp: '' }); // the store's number, when paying by CliQ is on
@@ -121,6 +126,7 @@ export default function App() {
   const [report, setReport] = useState(null);
 
   const [view, setView] = useState(() => (launch.reset ? 'reset' : launch.authError ? 'signin' : launch.bot ? 'bots' : launch.route?.view === 'reset' ? 'home' : launch.route?.view || 'home'));
+  setDisplayCurrency(view === 'editor' ? null : readIn);
   const [botShare, setBotShare] = useState(launch.bot);
   const [activeId, setActiveId] = useState(() => launch.route?.activeId || null);
   const [lessonNo, setLessonNo] = useState(() => launch.route?.lessonNo || 0);
@@ -192,7 +198,8 @@ export default function App() {
         if (settings.pages) setPages(settings.pages);
         setGoogleAuth(Boolean(settings.googleAuth));
         setMailOn(Boolean(settings.mail));
-        if (settings.payments) setPayments(settings.payments);
+        // CliQ is a Jordanian bank transfer: only visitors in Jordan are offered it
+        if (settings.payments) setPayments(inJordan() ? settings.payments : { ...settings.payments, whatsapp: '' });
         if (!readStore('chessarena-theme')) setDark(nextBrand.theme === 'dark');
         setLoadState('ready');
         if (launch.verify) {
@@ -680,7 +687,7 @@ export default function App() {
     );
   } else if (view === 'library' && user) page = <Library owned={owned} progressFor={progressFor} orders={orders} startBook={startBook} go={go} openBook={openBook} badges={badges} brand={brand} payments={payments} user={user} inApp={play.inApp} />;
   else if (view === 'cart') page = <Cart items={cartBooks} removeItem={removeCart} go={go} openBook={openBook} clientId={clientId} user={user} onPromoCheckout={promoCheckout} onCardCheckout={cardCheckout} payments={payments} onCliqCheckout={cliqCheckout} inApp={play.inApp} />;
-  else if (view === 'account' && user) page = <Account user={user} go={go} signOut={signOut} notify={notify} badges={badges} onUser={setUser} mailOn={mailOn} language={language} />;
+  else if (view === 'account' && user) page = <Account user={user} go={go} signOut={signOut} notify={notify} badges={badges} onUser={setUser} mailOn={mailOn} language={language} currency={{ code: readIn, chosen: chosenCurrency, choose: chooseCurrency }} />;
   else if (view === 'signin' || view === 'signup') page = <Auth mode={view} form={authForm} setForm={setAuthForm} error={authError} busy={authBusy} onSubmit={submitAuth} go={go} googleAuth={googleAuth} />;
   else if (view === 'recover') page = <RecoverPage go={go} support={support} language={language} />;
   else if (view === 'reset') page = <ResetPage token={launch.reset} onDone={async next => { setUser(next); await refreshBooks(); navigate('library', {}, true); notify(t('Your new password is saved. Welcome back.')); }} />;

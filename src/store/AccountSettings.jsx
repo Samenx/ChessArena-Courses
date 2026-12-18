@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, Flame, LifeBuoy, LogOut, Shield, ShoppingBag, Trash2, UserRound } from 'lucide-react';
+import { Banknote, Bell, Flame, LifeBuoy, LogOut, Shield, ShoppingBag, Trash2, UserRound } from 'lucide-react';
 import { api } from '../app/api.js';
 import { t } from '../i18n.js';
 import Avatar from '../ui/Avatar.jsx';
 import { Dialog } from '../ui/common.jsx';
 import AvatarEditor from '../ui/AvatarEditor.jsx';
 import LearningStats from './LearningStats.jsx';
+import { CURRENCIES, RATES_PER_USD } from '../commerce/money.js';
 import { usePlay } from '../commerce/playBilling.js';
 import { notificationPermission, turnOnNotifications } from '../app/push.js';
 
@@ -13,6 +14,7 @@ const SECTIONS = [
   ['profile', UserRound, 'Profile'],
   ['security', Shield, 'Sign-in and security'],
   ['learning', Flame, 'Learning'],
+  ['currency', Banknote, 'Currency'],
   ['notifications', Bell, 'Notifications'],
 ];
 
@@ -159,7 +161,7 @@ function NotificationSettings({ notify }) {
 }
 
 /** Account settings: profile, sign-in and learning, one section under another with a menu beside them. */
-export default function AccountSettings({ user, go, signOut, notify, onUser, mailOn = false, language = 'en' }) {
+export default function AccountSettings({ user, go, signOut, notify, onUser, mailOn = false, language = 'en', currency }) {
   const { inApp } = usePlay(); // the Android app has no cart
   const [editingAvatar, setEditingAvatar] = useState(false);
   const [savingAvatar, setSavingAvatar] = useState(false);
@@ -266,6 +268,17 @@ export default function AccountSettings({ user, go, signOut, notify, onUser, mai
           <Section id="learning" title={t('Learning')} hint={t('Your streak, your weekly goal and everything you have done so far.')}>
             <LearningStats notify={notify} />
           </Section>
+
+          {currency && (
+            <Section id="currency" title={t('Currency')} hint={t('Prices on the site are shown in this currency.')}>
+              <Row label={t('Show prices in')} hint={t('Cards are always charged in US dollars, and the amount is shown before you pay.')}>
+                <select className="input" aria-label={t('Show prices in')} value={currency.chosen} onChange={e => currency.choose(e.target.value)}>
+                  <option value="">{t('Automatic, by my country')}</option>
+                  {CURRENCIES.filter(item => RATES_PER_USD[item.code]).map(item => <option key={item.code} value={item.code}>{item.code} · {item.name}</option>)}
+                </select>
+              </Row>
+            </Section>
+          )}
 
           <Section id="notifications" title={t('Notifications')} hint={t('A daily reminder, and a message when your bot is ready.')}>
             <NotificationSettings notify={notify} />

@@ -41,11 +41,37 @@ export function setCurrency(currency) {
 }
 export const currentCurrency = () => current;
 
+/**
+ * What visitors see. Prices are stored in the site currency; a visitor can read them in another currency instead.
+ * Units of each currency for one US dollar. Pegged currencies are exact; the others are rounded rates, only for
+ * showing prices: card payments are always charged in US dollars (see cardPrice.js). Edit a rate here when it drifts.
+ */
+export const RATES_PER_USD = {
+  USD: 1, JOD: 0.709, SAR: 3.75, AED: 3.6725, QAR: 3.64, BHD: 0.376, OMR: 0.3845,
+  KWD: 0.307, EUR: 0.92, GBP: 0.79, EGP: 50, TRY: 40, CAD: 1.37, AUD: 1.52,
+};
+/** Currencies that read better as whole numbers. */
+const WHOLE = new Set(['EGP', 'TRY']);
+
+let display = null;
+/** The currency this visitor reads prices in (a code), or null for the site currency. The Studio always uses null. */
+export function setDisplayCurrency(code) {
+  const known = CURRENCIES.find(item => item.code === code);
+  display = known && known.code !== current.code && RATES_PER_USD[known.code] && RATES_PER_USD[current.code] ? known : null;
+}
+export const displayCurrency = () => display || current;
+
 /** A currency by its code: the site's own way of writing it, or the usual one. For orders paid in another currency. */
 export const currencyOf = code => (!code || code === current.code ? current : CURRENCIES.find(item => item.code === code) || { code, symbol: code, position: 'after' });
 
 /** "$19.99" or "19.99 JD". */
 export function formatMoney(amount, currency = current) {
+  // only the site's own prices are converted; an order paid in another currency keeps its own
+  if (display && currency.code === current.code) {
+    const converted = Number(amount || 0) / RATES_PER_USD[current.code] * RATES_PER_USD[display.code];
+    const value = WHOLE.has(display.code) ? String(Math.round(converted)) : (Math.round(converted * 100) / 100).toFixed(2);
+    return display.position === 'after' ? `${value} ${display.symbol}` : `${display.symbol}${value}`;
+  }
   const value = (Math.round(Number(amount || 0) * 100) / 100).toFixed(2);
   return currency.position === 'after' ? `${value} ${currency.symbol}` : `${currency.symbol}${value}`;
 }

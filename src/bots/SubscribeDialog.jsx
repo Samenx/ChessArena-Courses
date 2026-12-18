@@ -4,6 +4,7 @@ import { api, PLAN_CHANGED } from '../app/api.js';
 import { Dialog } from '../ui/common.jsx';
 import { formatMoney } from '../commerce/money.js';
 import { whatsappLink } from '../commerce/whatsapp.js';
+import { inJordan } from '../commerce/region.js';
 import { applyPromo, subscriptionPromoProblem } from '../commerce/promo.js';
 import { t } from '../i18n.js';
 import { planLabel, savings, SUB_TIER_NAMES } from './plans.js';
@@ -78,7 +79,7 @@ export default function SubscribeDialog({ settings, initialPlan, initialTier = '
   const cardCents = cardsOn && plan.id && cardCurrencySupported(settings.currency?.code)
     ? cardQuote([plan], { discount: tierPromo ? applyPromo(plan.price, tierPromo).discount : 0, code: settings.currency.code }).total : 0;
   const card = cardCents >= MIN_CARD_CENTS;
-  const cliq = Boolean(settings.whatsapp) && !free && !inApp;
+  const cliq = Boolean(settings.whatsapp) && inJordan() && !free && !inApp;
   const payCard = async () => {
     setBusy(true);
     try {

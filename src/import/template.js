@@ -2,7 +2,7 @@
  * The single specification for text book import.
  * The parser (bookText.js), the downloadable files, and the in-app reference all read from here.
  */
-export const TEMPLATE_VERSION = '1.2';
+export const TEMPLATE_VERSION = '1.3';
 export const TEMPLATE_HEADER = `TEMPLATE: Chess Arena Book Template ${TEMPLATE_VERSION}`;
 
 /** Labels that start a step inside a lesson, with the labels each step accepts. */
@@ -98,6 +98,18 @@ export const SYNTAX = [
       { label: 'On MOVES', use: 'ARROWS and CIRCLES on a MOVES block are shown on the starting position, before the first move. When the student plays the first move they disappear.' },
       { label: '{[%cal Gc4f7] [%csl Rf7]}', use: 'Drawings after a particular move go inside that move’s {comment}, written as on Lichess: [%cal …] for arrows and [%csl …] for circles. Each item is a colour letter — G green, R red, B blue, Y yellow — then the squares: "Gc4f7" is a green arrow from c4 to f7, "Rf7" a red circle on f7. Several items are separated by commas: [%cal Gc4f7,Rd8h4]. The tags are not shown in the note text. PGN exported from a Lichess study already contains them.' },
       { label: 'In the Studio', use: 'You can also draw after importing: open the step, choose the "Arrows & circles" tab, then right-click a square for a circle or right-drag for an arrow (Shift = red, Alt = blue, Shift+Alt = yellow).' },
+    ],
+  },
+  {
+    title: 'Plan boards — show the plan with arrows',
+    items: [
+      { label: 'What it is', use: 'Whenever a lesson explains a plan (where the pieces should go, which pawn to push, what to attack), the plan paragraph is followed by a BOARD that shows the position the plan starts from, with arrows. The board has no moves: the student reads the plan and sees it drawn on the position.' },
+      { label: 'The plan paragraph', use: 'Write it first, in plain words: your strengths, the opponent’s chances, and then "Your plan:" with the general idea and the concrete steps in order (for example: develop the bishop, castle, put a rook on the open file).' },
+      { label: 'The board', use: 'BOARD: with the position after the line you just showed, TITLE: The plan on the board, PLAYER: the side the plan is for, ARROWS: one arrow per step of the plan, and an EXPLANATION: that says in one or two sentences what each arrow means.' },
+      { label: 'Arrow colours', use: 'Green: your own plan, one arrow from where the piece stands now to where it should go (a piece with two steps gets two arrows, the second starting where the first ends). Red: the opponent’s idea or a target. Blue: a later step or an alternative. Use three to five arrows; more than that is hard to read.' },
+      { label: 'Circles', use: 'CIRCLES: marks the squares that matter: a weak pawn or the enemy king in red, a pawn or square you want to keep in green.' },
+      { label: 'Where it goes', use: 'Right after the plan paragraph. If the paragraph comes before the MOVES that play the plan, show the board of the position the plan starts from before those moves; if it comes after, show the position at the end of the moves.' },
+      { label: 'Check it', use: 'Every arrow must start on a piece of the right side (or where the previous arrow ended). Do not draw arrows for moves that are impossible or lose material.' },
     ],
   },
   {
@@ -284,6 +296,17 @@ TITLE: A position you set up yourself
 ARROWS: e4-e5, e1-d2 blue
 CIRCLES: e5 red
 Explain what the student should see on this board.
+
+%% A plan board: the plan paragraph first, then the position it starts from with arrows and no moves.
+TEXT:
+Your plan: develop the knight to c3 and the bishop to e2, then castle. Black's pawn on d5 is the target.
+
+BOARD: White: Ke1, Qd1, Ra1, Rh1, Bf1, Nb1, Ng1, a2, b2, c2, d2, e4, f2, g2, h2; Black: Ke8, Qd8, Ra8, Rh8, Bc8, Bf8, Nb8, Ng8, a7, b7, c7, d5, e7, f7, g7, h7; White to move
+TITLE: The plan on the board
+PLAYER: White
+ARROWS: b1-c3, f1-e2, e1-g1, d5-e4 red
+CIRCLES: d5 red
+Green arrows: the knight to c3, the bishop to e2, then castle. The red circle is the pawn on d5. The red arrow is Black's pawn attacking e4.
 
 %% A single piece on an empty board. The side with no pieces skips its turn.
 MOVES:

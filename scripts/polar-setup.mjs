@@ -44,7 +44,7 @@ async function product(name, description) {
   const found = items.find(item => item.name === name);
   if (found) return found.id;
   return (await polar('POST', '/v1/products/', {
-    name, description, organization_id: organization.id,
+    name, description,
     prices: [{ amount_type: 'custom', price_currency: 'usd', minimum_amount: 50, preset_amount: 1000 }],
   })).id;
 }
@@ -63,7 +63,7 @@ if (site) {
   const old = hooks.find(item => item.url === url);
   // the secret is only shown when an endpoint is made, so an old one is replaced
   if (old) await polar('DELETE', `/v1/webhooks/endpoints/${old.id}`);
-  settings.POLAR_WEBHOOK_SECRET = (await polar('POST', '/v1/webhooks/endpoints', { url, format: 'raw', events: EVENTS, organization_id: organization.id })).secret;
+  settings.POLAR_WEBHOOK_SECRET = (await polar('POST', '/v1/webhooks/endpoints', { url, format: 'raw', events: EVENTS })).secret;
   console.log('The webhook is ready.');
 }
 

@@ -219,7 +219,7 @@
 
 /* the text beside the scene */
 .hero-scene .hero-copy { position: relative; max-width: 560px; padding-block: 24px; }
-.hero-scene .hero-copy h1 { font-family: var(--font-hero); font-weight: 400; font-size: calc(clamp(46px, 6.2vw, 86px) * var(--hero-scale, 1)); line-height: 1.08; letter-spacing: -0.02em; max-width: 12ch; text-wrap: balance; font-kerning: normal; color: var(--ink); }
+.hero-scene .hero-copy h1 { font-family: var(--font-hero); font-weight: 700; font-size: calc(clamp(46px, 6.2vw, 86px) * var(--hero-scale, 1)); line-height: 1.08; letter-spacing: -0.03em; max-width: 12ch; text-wrap: balance; font-kerning: normal; color: var(--ink); }
 .hero-scene .hero-copy .lede { font-size: clamp(17px, 1.35vw, 19.5px); line-height: 1.6; max-width: 38ch; margin-top: 26px; color: var(--ink-2); }
 .hero-scene .hero-actions { margin-top: 38px; gap: 12px; }
 .hero-scene .hero-actions .btn { min-height: 50px; padding: 0 26px; font-size: 15.5px; border-radius: var(--r); }

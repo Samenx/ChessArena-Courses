@@ -59,7 +59,7 @@ export const SYNTAX = [
       { label: 'LEVEL:', use: 'Beginner, Intermediate or Advanced.' },
       { label: 'LANGUAGE:', use: 'English or Arabic.' },
       { label: 'PRICE:', use: 'A number in USD. 0 or empty means free.' },
-      { label: 'HOURS:', use: 'Optional. Expected hours to finish the book, e.g. 6 or 2.5.' },
+      { label: 'HOURS:', use: 'Optional. Honest hours to finish the book, e.g. 6 or 2.5: reading, playing every line, exercises and quizzes, plus some review. The importer works out its own estimate and warns you when yours is far off.' },
       { label: 'LEARN:', use: 'What students will learn — one "- item" per line.' },
     ],
   },
@@ -138,6 +138,19 @@ export const SYNTAX = [
       { label: 'HINT:', use: 'Offered behind a "Show a hint" button.' },
       { label: 'CONTINUE:', use: 'Text shown as the next step, after the quiz.' },
       { label: 'POSITION:', use: 'Optional. Leave it out for a question without a board, or give any position (see "Positions") to show a board with the question.' },
+    ],
+  },
+  {
+    title: 'Writing a professional book — the checklist',
+    items: [
+      { label: 'A board for every position question', use: 'Any QUIZ that asks about a position must have POSITION:, so the board appears with the question. Never write “above”, “the last exercise” or “the board”: the student may not see that board. The importer warns about this.' },
+      { label: 'Spread the correct answers', use: 'Do not make A (or any one letter) the right answer every time. Mix A, B, C and D. The importer warns when one letter is the answer to more than 60% of the quizzes.' },
+      { label: 'A verdict on every line', use: 'Start the EXPLANATION of every MOVES block with who stands better and why: “The position is equal”, “White is slightly better”, “Black is winning”, then the reason. Check the verdict with an engine; never guess.' },
+      { label: 'Check every position with an engine', use: 'Run every MOVES line and every exercise through an engine before you publish. CORRECT MOVES should be the engine’s top choices, and every WRONG MOVE clearly worse. Do not list a move as wrong if the engine rates it well.' },
+      { label: 'Exercises that cannot be guessed', use: 'Give every exercise two or three plausible WRONG MOVES, each with the reason it fails, and a HINT that does not give the move away.' },
+      { label: 'Every move gets a note', use: 'Put a short {comment} on every move of a MOVES line: what it does and why. The same move in the same position gets the same note everywhere in the book.' },
+      { label: 'Show, then say', use: 'Explain nothing with words alone. A board comes first, the text points at it. Titles, summaries and LEARN items use plain words, never move notation.' },
+      { label: 'Honest levels and length', use: 'LEVEL must match the hardest lesson in the book. A professional book is as long as its subject needs: cover every important line, then end each chapter with practice and the book with a test where every question has its own board.' },
     ],
   },
   {

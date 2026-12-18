@@ -239,3 +239,18 @@ test('files written with template 1.1 still import', () => {
   const result = parseBookText(book('TEXT: Hello.').replace(TEMPLATE_HEADER, 'TEMPLATE: Chess Arena Book Template 1.1'));
   assert.deepEqual(result.errors, []);
 });
+
+test('a quiz that points at a board without a POSITION gets a warning, and one with a POSITION does not', () => {
+  const quiz = pos => book(`BOARD: After 1. e4 e5\nTITLE: Start\nLook at the pawns.\n\nQUIZ:\n${pos}QUESTION: On the board above, which pawn moved two squares?\nOPTIONS:\nA. e4\nB. a3\nCORRECT ANSWER: A\nEXPLANATION: The e-pawn.\n`);
+  assert.ok(parseBookText(quiz('')).warnings.some(w => /no POSITION/.test(w.message)));
+  assert.ok(!parseBookText(quiz('POSITION: After 1. e4 e5\n')).warnings.some(w => /no POSITION/.test(w.message)));
+});
+
+test('quizzes whose answer is always the same letter, and an unrealistic HOURS, are flagged', () => {
+  const quizzes = Array.from({ length: 9 }, (_, i) => `QUIZ:\nQUESTION: Question ${i}?\nOPTIONS:\nA. Yes\nB. No\nCORRECT ANSWER: A\nEXPLANATION: Yes.\n`).join('\n');
+  const text = book(quizzes).replace('DESCRIPTION:', 'HOURS: 40\nDESCRIPTION:');
+  const result = parseBookText(text);
+  assert.ok(result.warnings.some(w => /answer “A”/.test(w.message)));
+  assert.ok(result.warnings.some(w => /HOURS is 40/.test(w.message)));
+  assert.ok(result.stats.estimatedHours >= 0.5);
+});

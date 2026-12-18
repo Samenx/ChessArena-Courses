@@ -6,6 +6,7 @@
  */
 import { validateExercise } from '../chess/exercise.js';
 import { quizIssues } from '../courses/quiz.js';
+import { estimateHours } from './bookHours.js';
 import { looksLikeSetup, parseSetup } from './setup.js';
 import { extractCommentShapes, parseArrowList, parseCircleList, withShapes } from '../lib/shapes.js';
 import { isFinished, makeGame, positionProblem, safeGame, START_FEN, turnOf, uuid } from '../lib/chess.js';
@@ -321,6 +322,8 @@ export function buildExercise(f, fen, seg, fail) {
  * Parse a book. Returns { book, chapters, errors, warnings, stats }.
  * `chapters[].lessons[].steps` are ready-to-save step blocks; import only when `errors` is empty.
  */
+const QUIZ_POINTS_AT_BOARD = /\b(above|below|this board|this position|the diagram|the last exercise|the first exercise|the previous (exercise|board|position)|on the (first|second|third|last) board|in the line (above|you))\b/i;
+
 export function parseBookText(text) {
   const errors = [];
   const warnings = [];
@@ -576,6 +579,7 @@ export function parseBookText(text) {
       };
       const issues = quizIssues(quiz);
       if (issues.length) { fail(s.seg.line, issues.join(' ')); return; }
+      if (!fen && QUIZ_POINTS_AT_BOARD.test(quiz.explanation)) warn(s.seg.line, 'This quiz points at a board (“above”, “the board”, “the last exercise”…) but has no POSITION:. Add POSITION: so the student sees the board with the question.');
       push(quiz);
       if (continueText) push({ id: uuid(), type: 'text', title: '', explanation: continueText });
     }
@@ -718,6 +722,17 @@ export function parseBookText(text) {
     boards: allSteps.filter(b => b.fen || b.type === 'exercise').length,
     moves: allSteps.reduce((n, b) => n + (b.moves?.length || 0), 0),
   };
+  const quizzes = allSteps.filter(b => b.type === 'quiz' && b.correct.length === 1);
+  if (quizzes.length >= 8) {
+    const spread = {};
+    for (const q of quizzes) spread[q.correct[0]] = (spread[q.correct[0]] || 0) + 1;
+    const [letter, count] = Object.entries(spread).sort((a, b) => b[1] - a[1])[0];
+    if (count / quizzes.length > 0.6) warnings.push({ line: 1, where: 'Quizzes', message: `${count} of ${quizzes.length} quizzes have the answer “${letter.toUpperCase()}”. Students will learn to guess it. Spread the correct answer over A, B, C and D.` });
+  }
+  stats.estimatedHours = estimateHours(chapters);
+  if (book.expectedHours && (book.expectedHours > stats.estimatedHours * 2 || book.expectedHours < stats.estimatedHours / 2)) {
+    warnings.push({ line: 1, where: 'Book information', message: `HOURS is ${book.expectedHours}, but the content takes about ${stats.estimatedHours} hours (reading, playing every line, exercises and quizzes). Use a realistic number so students trust the estimate.` });
+  }
   errors.sort((a, b) => a.line - b.line);
   return {
     book,

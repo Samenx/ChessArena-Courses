@@ -108,6 +108,19 @@ function softmax(scores) {
   return e.map(x => x / z);
 }
 
+const QUALITY = new Set(['loss', 'loss_open', 'loss_end', 'loss_low_clock', 'win_drop', 'drop_small', 'drop_medium', 'blunder', 'engine_best', 'engine_top3', 'engine_best_open', 'engine_best_end']);
+
+/**
+ * How much each candidate fits the player's own taste, between 0.2 and 1: the learned weights without the
+ * ones that measure move quality (strength is set separately, in level.js), so the player's liking for
+ * checks, captures, their own lines and so on shapes the choice without making the bot stronger or weaker.
+ */
+export function styleFactors(weights, xs) {
+  const z = xs.map(x => { let s = 0; for (let i = 0; i < x.length; i++) if (!QUALITY.has(FEATURES[i])) s += weights[i] * x[i]; return s; });
+  const top = Math.max(...z);
+  return z.map(v => Math.exp(Math.max(-1.6, Math.min(0, v - top))));
+}
+
 /** Probabilities over a decision's candidates. */
 export function probabilities(weights, xs, temperature = 1) {
   return softmax(xs.map(x => dot(weights, x) / temperature));

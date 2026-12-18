@@ -71,7 +71,7 @@ export function obviousSet(cands) {
   if (sound.length > 3 || sound.length === cands.length) return [];
   const gap = Math.min(...sev.filter((x, i) => !sound.includes(i)));
   if (gap >= 35) return sound;
-  const forcing = i => { const f = cands[i].facts || {}; return Boolean(f.capture || f.recapture || f.check || f.promotion || String(cands[i].san || '').includes('+')); };
+  const forcing = i => { const f = cands[i].facts || {}; const san = String(cands[i].san || ''); return Boolean(f.capture || f.recapture || f.check || f.promotion || /[x+=]/.test(san)); };
   if (gap >= 20 && sound.some(forcing)) return sound;
   return [];
 }

@@ -13,7 +13,9 @@
  */
 import { Chess } from 'chess.js';
 import { MATE_LOSS, qualify, severityOf } from '../botcore/model.js';
-import { BANDS, KINDS, naturalness, profileFor, roll, sillyMove } from '../botcore/humanize.js';
+import { naturalness, roll, sillyMove } from '../botcore/humanize.js';
+import { levelProbs, targetAcpl } from '../botcore/level.js';
+import { ratingLimits } from '../botcore/strength.js';
 
 const keyOf = fen => fen.split(' ').slice(0, 4).join(' ');
 
@@ -37,7 +39,7 @@ export const linesFor = rating => (rating <= 400 ? 24 : rating < 1200 ? 16 : rat
 /** The first moves out of the book: no mistakes beyond an inaccuracy (good moves only from 1000 up). */
 export const EARLY_MOVES = 12;
 
-export { KINDS, BANDS, profileFor, naturalness } from '../botcore/humanize.js';
+export { naturalness } from '../botcore/humanize.js';
 
 /**
  * `lines` are engine lines best first: [{ move, cp }], cp for the side to move. `context` may give
@@ -48,7 +50,6 @@ export { KINDS, BANDS, profileFor, naturalness } from '../botcore/humanize.js';
 export function pickAtStrength(lines, rating, random = Math.random, context = {}) {
   const usable = (lines || []).filter(l => l?.move);
   if (usable.length <= 1) return usable[0] || null;
-  const { kinds, maxDrop, obviousMiss } = profileFor(rating);
   // How bad each move is, as if the position were level: a hanging piece is a hanging piece even when far ahead.
   const [q0, ...rest] = qualify(usable.map(l => ({ cp: l.cp })));
   const quality = [q0, ...rest];
@@ -89,14 +90,6 @@ export function pickAtStrength(lines, rating, random = Math.random, context = {}
     return silly.line;
   }
 
-  // The obvious: one to three sound moves and everything else far worse (mate, a recapture, a piece
-  // to save). Players find one of them nearly always.
-  const sound = scored.filter(c => c.drop <= 6);
-  if (sound.length <= 3 && sound.some(c => c.visible) && scored.every(c => c.drop <= 6 || c.drop >= 20) && random() >= obviousMiss) {
-    if (context.trace) context.trace.path = 'obvious';
-    return sound[roll(sound.map(c => 1 / (1 + c.rank)), random)].line;
-  }
-
   // The opening: players play the moves they know, as long as they are sound.
   const known = scored.filter(c => c.theory && c.drop <= 5 && c.natural > 0);
   if (known.length && random() < 0.95) {
@@ -104,17 +97,22 @@ export function pickAtStrength(lines, rating, random = Math.random, context = {}
     return known[roll(known.map(c => 1 / (1 + c.rank)), random)].line;
   }
 
-  scored = scored.filter(c => c.drop <= maxDrop);
-  // What kind of move this one is; when the position has no natural move of that kind, the next better kind.
+  // Every move gets a weight from how much it gives away (calibrated so the computer's average loss per move is
+  // that of its rating, see botcore/level.js) and how natural it looks. A free piece is not left, and no move
+  // is one nobody would play. Early in the game players make small slips, not blunders.
   const moveNo = context.fen ? Number(context.fen.split(' ')[5]) || 1 : 99;
-  const maxKind = moveNo <= EARLY_MOVES ? (rating < 1000 ? 2 : 1) : 4;
-  for (let kind = Math.min(roll(kinds, random), maxKind); kind >= 0; kind -= 1) {
-    const [lo, hi] = BANDS[kind];
-    const band = scored.filter(c => (kind === 0 ? c.drop <= hi : c.drop > lo && c.drop <= hi) && c.natural >= (kind === 0 ? 0.01 : 0.3));
-    // Natural moves, and moves the engine ranks higher, are likelier: a winning position is still won.
-    if (band.length) { if (context.trace) context.trace.path = KINDS[kind]; return band[roll(band.map(c => c.natural / (1 + c.rank / 3)), random)].line; }
-  }
-  return usable[0];
+  const items = scored.map(c => ({ sev: c.drop, natural: c.natural, mated: c.line.cp <= MATE_LOSS }));
+  const early = moveNo <= EARLY_MOVES ? (rating < 1000 ? 20 : 12) : Infinity;
+  const allowed = items.map(x => x.sev <= early);
+  const pool = allowed.some(Boolean) ? items.map((x, i) => (allowed[i] ? x : { ...x, mated: true })) : items;
+  // The obvious: one to three sound moves, everything else far worse (mate, a recapture, a piece to save).
+  const soundIdx = scored.map((c, j) => (c.drop <= 6 ? j : -1)).filter(j => j >= 0);
+  const obvious = soundIdx.length <= 3 && soundIdx.some(j => scored[j].visible) && scored.every(c => c.drop <= 6 || c.drop >= 20) ? soundIdx : [];
+  const p = levelProbs(pool, { rating, acpl: targetAcpl(rating), obvious, miss: ratingLimits(rating).obviousMiss });
+  let r = random(), i = 0;
+  for (; i < p.length - 1; i++) { r -= p[i]; if (r <= 0) break; }
+  if (context.trace) context.trace.path = scored[i].drop <= 1.5 ? 'best' : scored[i].drop <= 6 ? 'good' : 'error';
+  return scored[i].line;
 }
 
 /** Author's range, made safe: whole steps of 50 inside PRACTICE_MIN..PRACTICE_MAX, min ≤ max. */

@@ -8,9 +8,10 @@ import { Chess } from 'chess.js';
 import { positionContext, posKey, uciOf } from './chessFeatures.js';
 import { evaluateCandidates } from './candidates.js';
 import { HistoryIndex, OPENING_PLY } from './history.js';
-import { choiceProbs, features, MATE_LOSS, probabilities, sample, severityOf, weightsFromNames } from './model.js';
-import { obviousIndex, obviousSet, strengthFor } from './strength.js';
-import { BANDS, blendKinds, naturalness, profileFor, roll, sillyMove } from './humanize.js';
+import { choiceProbs, features, MATE_LOSS, sample, severityOf, styleFactors, weightsFromNames } from './model.js';
+import { botAcpl, levelProbs, targetAcpl } from './level.js';
+import { obviousIndex, obviousSet, ratingLimits, strengthFor } from './strength.js';
+import { naturalness, roll, sillyMove } from './humanize.js';
 
 /** Each candidate's severity, whether it gets mated, and how natural it looks on the board. */
 function describe({ candidates, fen, moves = [] }) {
@@ -34,31 +35,25 @@ export const sillyIndex = ({ candidates, rating, fen, moves, random = Math.rando
 
 /**
  * The move the player would make. In a position the player has played themselves (their opening,
- * their habits) their own model decides. Elsewhere the bot rolls the kind of move (best, good,
- * inaccuracy, mistake, blunder) with the player's own chances (`kinds`, measured in their games; the
- * rating's when there are too few) and picks one of that kind the player's model likes and that looks
- * natural. An obvious move (a recapture, free material, mate) is found almost always, and no move
- * gives away more than the rating allows. Moves are judged by severity: a hanging piece counts as a
- * hanging piece even when the game is already won.
+ * their habits) their own model decides. Elsewhere every candidate gets a weight from how much it gives
+ * away (see level.js: the tail is calibrated so the bot's average loss per move is the player's), how natural
+ * it looks, and how well it fits the player's style. Nothing is random: a free piece is not left hanging, no
+ * move gives away more than the rating allows, and a bad move is only as rare as it is for that player.
+ * Moves are judged by severity: a hanging piece counts as a hanging piece even when the game is already won.
+ * `acpl` is the average loss per move to play at (botAcpl); `style` is one 0..1 factor per candidate.
  */
-export function humanIndex({ candidates, probs, raw, rating, fen, moves = [], random = Math.random, maxKind = 4, kinds = null, obviousMiss = null }) {
+export function humanIndex({ candidates, probs, rating, acpl = null, fen, moves = [], random = Math.random, maxKind = 4, style = null, obviousMiss = null, record = null }) {
   // (the opening's history is openingIndex's: what reaches here there is out of the player's lines)
   if (maxKind >= 4 && candidates.some(c => (c.hist?.exact || 0) >= 1)) return sample(probs, random);
-  const human = profileFor(rating);
-  const miss = Number.isFinite(obviousMiss) ? Math.min(obviousMiss, human.obviousMiss) : human.obviousMiss;
-  const info = describe({ candidates, fen, moves }).map(x => ({ ...x, ok: !x.mated && x.drop <= human.maxDrop }));
-  const weight = x => ((raw?.[x.i] ?? 0) + 0.02) * Math.max(x.natural, 0.01);
-  const obvious = obviousSet(candidates);
-  if (obvious.length && random() >= miss) {
-    const set = info.filter(x => obvious.includes(x.i));
-    return set[roll(set.map(weight), random)].i;
-  }
-  for (let kind = Math.min(roll(kinds || human.kinds, random), maxKind); kind >= 0; kind -= 1) {
-    const [lo, hi] = BANDS[kind];
-    const band = info.filter(x => x.ok && (kind === 0 ? x.drop <= hi : x.drop > lo && x.drop <= hi) && x.natural >= (kind === 0 ? 0.01 : 0.3));
-    if (band.length) return band[roll(band.map(weight), random)].i;
-  }
-  return candidates.reduce((b, c, i) => (c.cp > candidates[b].cp ? i : b), 0);
+  const info = describe({ candidates, fen, moves });
+  const items = info.map(x => ({ sev: x.drop, natural: x.natural, style: style?.[x.i] ?? 1, mated: x.mated, loss: candidates[x.i].loss }));
+  const early = maxKind < 4 ? (rating < 1000 ? 20 : 12) : Infinity; // early in the game players make small slips, not blunders
+  const allowed = items.map(x => x.sev <= early);
+  const pool = allowed.some(Boolean) ? items.map((x, i) => (allowed[i] ? x : { ...x, mated: true })) : items;
+  const obvious = obviousSet(candidates), miss = obviousMiss ?? ratingLimits(rating).obviousMiss;
+  record?.({ items: pool, obvious, miss });
+  const p = levelProbs(pool, { rating, acpl: acpl ?? targetAcpl(rating), obvious, miss });
+  return sample(p, random);
 }
 
 /** Share of the time the bot plays a sound opening-theory move when one fits (out of the player's lines). */
@@ -131,7 +126,10 @@ export const historyIndex = rows => new HistoryIndex(rows);
 /** The least and the most search depth for a bot's move while playing. */
 export const PLAY_DEPTH = 12, MAX_PLAY_DEPTH = 14;
 
-export async function chooseMove({ engines, version, history, moves, timeClass, openings = null, random = Math.random }) {
+/** The player's own average loss per move for a time class, as stored by the build: { acpl, moves } or null. */
+const personalAcplFor = (model, timeClass) => model.strength?.acpl?.[timeClass] ?? model.strength?.acpl?.all ?? null;
+
+export async function chooseMove({ engines, version, history, moves, timeClass, openings = null, random = Math.random, record = null }) {
   const chess = new Chess();
   let previous = null;
   for (const uci of moves) previous = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
@@ -146,8 +144,11 @@ export async function chooseMove({ engines, version, history, moves, timeClass, 
   // Deep enough that a move it calls good is good: a shallow search makes blunders look sound.
   // Below master level, look at more moves, so its rare mistakes are moves people play.
   // In-depth and Master bots were analysed deeper and look deeper while playing, within what a phone answers quickly.
-  const depth = Math.min(Math.max(model.depth || PLAY_DEPTH, PLAY_DEPTH), MAX_PLAY_DEPTH);
-  const multipv = strength.rating < 2200 ? Math.max(model.multipv || 4, 12) : Math.max(model.multipv || 4, 6);
+  // Weaker levels search less deep and compare more moves: cheaper, and a shallow look is what makes their mistakes the ones
+  // that level makes. (Calibrated with level.js on these settings.)
+  const depth = strength.rating < 1000 ? 9 : strength.rating < 1500 ? 10 : Math.min(Math.max(model.depth || PLAY_DEPTH, PLAY_DEPTH), MAX_PLAY_DEPTH);
+  // Weaker players choose among more moves, so the bot's mistakes are the ones that level makes (calibrated in level.js).
+  const multipv = Math.max(model.multipv || 4, strength.rating < 1000 ? 22 : strength.rating < 1500 ? 18 : strength.rating < 2200 ? 12 : 8);
   const habits = ply < OPENING_PLY && history?.topHabits
     ? history.topHabits(chess.turn(), new Set(chess.moves({ verbose: true }).map(m => m.from + m.to + (m.promotion || ''))), ply)
     : [];
@@ -157,16 +158,15 @@ export async function chooseMove({ engines, version, history, moves, timeClass, 
   const temperature = model.temperatures?.[timeClass] || model.temperatures?.all || 1;
   const xs = candidates.map(c => features(c, ctx));
   const probs = choiceProbs(weights, xs, candidates, temperature, model.guard?.[ctx.phase] ?? 40, strength);
-  const raw = probabilities(weights, xs, temperature);
   const opening = ply < OPENING_PLY;
   const fromRepertoire = opening ? openingIndex({ candidates, history, fen, moves, random }) : -1;
   const fromSilly = fromRepertoire < 0 ? sillyIndex({ candidates, rating: strength.rating, fen, moves, random }) : -1;
   // out of the player's lines in the opening: known theory, else sound moves (an obvious capture comes first)
   const fromTheory = opening && fromRepertoire < 0 && fromSilly < 0 && !obviousSet(candidates).length ? theoryIndex({ candidates, fen, openings, random }) : -1;
-  const mix = model.strength?.kinds;
-  const kinds = blendKinds(mix?.[ctx.phase] || mix?.all || null, profileFor(strength.rating).kinds);
+  const acpl = botAcpl(strength.rating, personalAcplFor(model, timeClass));
+  const style = styleFactors(weights, xs);
   const index = fromRepertoire >= 0 ? fromRepertoire : fromSilly >= 0 ? fromSilly : fromTheory >= 0 ? fromTheory
-    : humanIndex({ candidates, probs, raw, rating: strength.rating, fen, moves, random, kinds, obviousMiss: strength.obviousMiss, maxKind: opening ? (strength.rating < 1000 ? 2 : 1) : 4 });
+    : humanIndex({ candidates, probs, rating: strength.rating, acpl, style, obviousMiss: strength.obviousMiss, fen, moves, random, maxKind: opening ? (strength.rating < 1000 ? 2 : 1) : 4, record });
   const pick = candidates[index];
   const allowed = candidates.filter((_, i) => probs[i] > 0);
   return {
@@ -178,6 +178,7 @@ export async function chooseMove({ engines, version, history, moves, timeClass, 
       similar: pick.hist.similar,
       trap: pick.hist.trap,
       engineRank: pick.rank,
+      loss: pick.loss,
       motifs: pick.facts.motifs,
       probability: Math.round(probs[index] * 100),
       candidates: allowed.length,

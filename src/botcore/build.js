@@ -20,6 +20,7 @@ import { cachedAnalyse, evaluateCandidates, hashBytes } from './candidates.js';
 import { HistoryIndex } from './history.js';
 import { calibrateTemperature, choiceProbs, features, guardLimits, qualify, severityOf, train, weightsByName } from './model.js';
 import { personalKinds } from './humanize.js';
+import { personalAcpl } from './level.js';
 import { buildProfile } from './profile.js';
 import { obviousIndex, personalObviousMiss, ratingsFromGames, strengthFor } from './strength.js';
 
@@ -374,6 +375,12 @@ export async function runBuild({ games, engines, tier = 'deep', book = null, sto
   const obviousMiss = { all: personalObviousMiss(trainRows) };
   // how often the player plays the best move, a good one, an inaccuracy, a mistake or a blunder (all their analysed games)
   const kinds = personalKinds(designRows(analysed, index, { leaveOut: false }).map(r => ({ phase: r.d.phase, severity: severityOf(r.cands[r.y]) })));
+  // how many centipawns the player's moves give away on average (the level the bot plays at, see level.js)
+  const lossRows = designRows(analysed, index, { leaveOut: false }).map(r => ({ phase: r.d.phase, timeClass: r.d.timeClass, loss: r.cands[r.y].loss }));
+  const acpl = {};
+  const acplAll = personalAcpl(lossRows);
+  if (acplAll) acpl.all = acplAll;
+  for (const cls of new Set(lossRows.map(r => r.timeClass))) { const own = personalAcpl(lossRows.filter(r => r.timeClass === cls)); if (own) acpl[cls] = own; }
   for (const [cls, rows] of Object.entries(byClass)) { const rate = personalObviousMiss(rows); if (rate !== null) obviousMiss[cls] = rate; }
   const strengthOf = d => strengthFor(ratings, d.timeClass, obviousMiss[d.timeClass] ?? obviousMiss.all);
   const temperatures = { all: calibrateTemperature(fit.weights, trainRows, guard, strengthOf) };
@@ -387,7 +394,7 @@ export async function runBuild({ games, engines, tier = 'deep', book = null, sto
   validation.trainDecisions = trainRows.length;
 
   const profile = buildProfile({ games, decisions: analysed, gameById });
-  const model = { weights: weightsByName(fit.weights), temperatures, guard, strength: { ratings, obviousMiss, ...(kinds ? { kinds } : {}) }, depth: cfg.depth, multipv: cfg.multipv, analysis: plan.adaptive ? `adaptive-${cfg.quickDepth}/${cfg.depth}` : `full-${cfg.depth}`, tier, trainLogLoss: fit.logLoss, timeClasses: Object.keys(byClass).sort((a, b) => byClass[b].length - byClass[a].length), version: 3 };
+  const model = { weights: weightsByName(fit.weights), temperatures, guard, strength: { ratings, obviousMiss, ...(Object.keys(acpl).length ? { acpl } : {}), ...(kinds ? { kinds } : {}) }, depth: cfg.depth, multipv: cfg.multipv, analysis: plan.adaptive ? `adaptive-${cfg.quickDepth}/${cfg.depth}` : `full-${cfg.depth}`, tier, trainLogLoss: fit.logLoss, timeClasses: Object.keys(byClass).sort((a, b) => byClass[b].length - byClass[a].length), version: 3 };
 
   // What live play needs from each decision (the server stores these; full candidate lists stay here)
   const rows = analysed.map(d => {

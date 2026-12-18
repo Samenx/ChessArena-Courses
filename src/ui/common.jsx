@@ -6,6 +6,10 @@ import { percentOff } from '../commerce/discount.js';
 import { t } from '../i18n.js';
 import { formatMoney } from '../commerce/money.js';
 
+/** Book covers keep the original fonts (IBM Plex Sans and Libre Caslon Text), whatever the site uses. */
+const COVER_SANS = "'IBM Plex Sans', 'Noto Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif";
+const COVER_SERIF = "'Libre Caslon Text', 'Noto Sans Arabic', Georgia, 'Times New Roman', serif";
+
 /** Style for one positioned cover layer (percentages of the cover; text sized in container units). */
 export function layerStyle(layer) {
   const base = { left: `${layer.x}%`, top: `${layer.y}%`, width: `${layer.w}%`, opacity: layer.opacity ?? 1 };
@@ -13,7 +17,7 @@ export function layerStyle(layer) {
   return {
     ...base,
     fontSize: `${layer.size}cqw`,
-    fontFamily: layer.font === 'sans' ? 'var(--font-ui)' : 'var(--font-read)',
+    fontFamily: layer.font === 'sans' ? COVER_SANS : COVER_SERIF,
     fontWeight: layer.weight,
     fontStyle: layer.italic ? 'italic' : 'normal',
     color: layer.color,

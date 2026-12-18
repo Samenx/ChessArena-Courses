@@ -670,7 +670,7 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
 
   await t.test('admins set every plan in one place: prices, lengths and what each plan includes', async () => {
     const current = (await call('GET', '/api/bot-settings')).data;
-    const body = { enabled: true, plans: [{ days: 30, price: 6 }, { days: 365, price: 50, featured: true }], premiumPlans: [{ days: 30, price: 15, featured: true }], limits: { fastGames: 25, deepGames: 150, masterGames: 1000, maxBots: 3 } };
+    const body = { enabled: true, plans: [{ days: 30, price: 6 }, { days: 365, price: 50, featured: true }], premiumPlans: [{ days: 30, price: 15, featured: true }], limits: { fastGames: 25, deepGames: 150, masterGames: 1000, proBots: 2, maxBots: 3 } };
     assert.equal((await call('PUT', '/api/admin/bot-settings', { cookie: student, body })).status, 403, 'only admins');
     const saved = await call('PUT', '/api/admin/bot-settings', { cookie: admin, body });
     assert.equal(saved.status, 200, JSON.stringify(saved.data));

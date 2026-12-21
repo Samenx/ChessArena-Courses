@@ -15,7 +15,7 @@ export function webManifest(name = '') {
     name: full,
     short_name: full.length > 12 ? full.split(/\s+/)[0].slice(0, 12) : full,
     description: 'Interactive chess books, bots that play like real people, and chess events.',
-    start_url: '/?source=app',
+    start_url: '/?source=homescreen', // the website on the home screen; ?source=app is the Google Play app's (android/twa-manifest.json)
     scope: '/',
     display: 'standalone',
     orientation: 'any',

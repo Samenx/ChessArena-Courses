@@ -26,26 +26,36 @@ async function getService(win = globalThis.window) {
   catch (error) { serviceProblem = `play: ${error?.message || error?.name || 'unavailable'}`.slice(0, 120); return null; }
 }
 
-const APP_FLAG = 'chessarena-play-app';
+// renamed: a mark left by the older, looser check (any ?source=app visit) is not trusted
+const APP_FLAG = 'chessarena-play-app-2';
+const APP_REFERRER = /^android-app:\/\/games\.chessarenas\.app(\/|$)/; // the package in android/twa-manifest.json
+
+// sessionStorage belongs to one tab, so the mark never reaches Chrome (localStorage and cookies are
+// shared between the app and Chrome on the same phone, so they are never used for this)
+const sessionStore = win => { try { return win.sessionStorage || null; } catch { return null; } };
+const remember = win => { try { sessionStore(win)?.setItem(APP_FLAG, '1'); } catch { /* storage blocked */ } };
+
 /**
- * Whether the page was opened by our Android app from Google Play: it starts at /?source=app, and
- * Chrome gives it an android-app://games.chessarenas.app referrer (the package in
- * android/twa-manifest.json). A link opened from any other app
- * (WhatsApp, Gmail…) is a normal Chrome visit. Remembered for the visit, as the address changes
- * while people browse. The app counts as the app even when Google Play billing fails to start, so
- * it never shows the website's checkout.
+ * The app and the website are told apart by two proofs only, which Chrome cannot fake:
+ *  1. Chrome opened the page for our Android app: the first page has the referrer
+ *     android-app://games.chessarenas.app (checked here), or
+ *  2. Google Play billing works on the page, which happens only inside our app installed from
+ *     Google Play (checked in startPlayBilling).
+ * Either one is remembered for the rest of the visit in this tab. Nothing else counts: not the
+ * address (?source=app), not a home-screen shortcut of the website, not a link opened from another
+ * app (WhatsApp, Gmail… have their own android-app referrer).
  */
 export function openedFromApp(win = globalThis.window) {
   if (!win) return false;
-  let store = null;
-  try { store = win.sessionStorage || null; } catch { store = null; }
-  try { if (store?.getItem(APP_FLAG) === '1') return true; } catch { /* storage blocked */ }
-  const search = String(win.location?.search || '');
-  const referrer = String(win.document?.referrer || '');
-  const fromApp = /[?&]source=app(&|$)/.test(search) || /^android-app:\/\/games\.chessarenas\.app(\/|$)/.test(referrer);
-  if (fromApp) try { store?.setItem(APP_FLAG, '1'); } catch { /* storage blocked */ }
+  try { if (sessionStore(win)?.getItem(APP_FLAG) === '1') return true; } catch { /* storage blocked */ }
+  const fromApp = APP_REFERRER.test(String(win.document?.referrer || ''));
+  if (fromApp) remember(win);
   return fromApp;
 }
+
+// known from the very first screen when Chrome says our app opened the page, so the website's
+// checkout never flashes in the app while Google Play is being asked
+if (openedFromApp()) state = { ...state, inApp: true };
 
 /** A Google price ({ currency, value }) written the reader's way. */
 export function playPriceLabel(price, language = 'en') {
@@ -62,9 +72,9 @@ let started = null;
 export function startPlayBilling(win = globalThis.window) {
   return (started ||= (async () => {
     const fromApp = openedFromApp(win);
-    // only our Play app pays with Google Play; normal Chrome keeps the card checkout, even where
-    // Chrome itself offers the Play billing service
-    service = fromApp ? await getService(win) : null;
+    // proof 2: Google Play billing answers only inside our app from Google Play
+    service = await getService(win);
+    if (service && !fromApp) remember(win);
     // the app without Google Play billing: still the app (no website checkout), but nothing for sale
     if (!service) { set({ checked: true, inApp: fromApp, enabled: false, problem: fromApp ? serviceProblem : '' }); return state; }
     set({ inApp: true });
@@ -142,4 +152,4 @@ export async function restorePlayPurchases() {
 }
 
 /** For tests: start over. */
-export function resetPlayBilling() { started = null; service = null; serviceProblem = ''; set({ checked: false, inApp: false, enabled: false, problem: '', courses: new Map(), passes: [], prices: new Map() }); }
+export function resetPlayBilling() { started = null; service = null; /* tests: inApp starts false */ serviceProblem = ''; set({ checked: false, inApp: false, enabled: false, problem: '', courses: new Map(), passes: [], prices: new Map() }); }

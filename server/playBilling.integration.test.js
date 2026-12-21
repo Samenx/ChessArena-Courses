@@ -142,13 +142,14 @@ test('Google Play purchases and account deletion', { skip: !DB && 'set TEST_DATA
     assert.equal(await owns(buyer.cookie), false);
   });
 
-  await t.test('a paid course is granted once, acknowledged, and stays with the buyer', async () => {
+  await t.test('a paid course is granted once, consumed on Google, and stays with the buyer', async () => {
     google.add(`course-token-1-${stamp}`, productId);
     const first = await call('POST', '/api/play/verify', { cookie: buyer.cookie, body: { productId, purchaseToken: `course-token-1-${stamp}`, price: { currency: 'USD', value: '4.99' } } });
     assert.equal(first.status, 201);
     assert.equal(first.data.bookId, bookId);
     assert.equal(await owns(buyer.cookie), true);
-    assert.equal(google.purchases.get(`course-token-1-${stamp}`).acknowledgementState, 1);
+    // consumed: the course belongs to this Chess Arena account, and the Google account may buy it again
+    assert.equal(google.purchases.get(`course-token-1-${stamp}`).consumptionState, 1);
     const again = await call('POST', '/api/play/verify', { cookie: buyer.cookie, body: { productId, purchaseToken: `course-token-1-${stamp}` } });
     assert.equal(again.status, 200);
     assert.equal(again.data.already, true);
@@ -206,5 +207,15 @@ test('Google Play purchases and account deletion', { skip: !DB && 'set TEST_DATA
     const kept = data.purchases.filter(p => p.productId === productId || p.productId === 'premium_d90');
     assert.ok(kept.length >= 2, 'purchase records stay');
     assert.ok(kept.every(p => p.userEmail === null), 'without the person');
+  });
+
+  await t.test('another account on the same phone (same Google account) buys the course with its own purchase', async () => {
+    const second = await signup('second-account');
+    assert.equal(await owns(second.cookie), false);
+    google.add(`course-token-2-${stamp}`, productId);
+    const bought = await call('POST', '/api/play/verify', { cookie: second.cookie, body: { productId, purchaseToken: `course-token-2-${stamp}` } });
+    assert.equal(bought.status, 201, JSON.stringify(bought.data));
+    assert.equal(await owns(second.cookie), true);
+    assert.equal(google.purchases.get(`course-token-2-${stamp}`).consumptionState, 1);
   });
 });

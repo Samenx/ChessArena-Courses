@@ -3,7 +3,9 @@
  *
  * The app pays through Google Play, then sends the purchase token here. The server asks Google
  * whether the purchase is real and paid, grants it once per token, then tells Google it was
- * delivered (acknowledge a course, consume a pass). If that last step fails, an hourly job retries it,
+ * delivered by consuming it. Courses are consumed too: a course belongs to the Chess Arena account that
+ * bought it, not to the Google account, so another Chess Arena account on the same phone can buy it
+ * as well (an unconsumed purchase makes Google answer "already owned"). If that last step fails, an hourly job retries it,
  * because Google refunds purchases that are not acknowledged within three days. The same job revokes
  * purchases Google reports as refunded or charged back.
  */
@@ -35,12 +37,11 @@ async function siteCurrency(db) {
 /** Tells Google the purchase was delivered. Returns true once it is (or already was). */
 export async function settle(row, play = playClient()) {
   try {
-    if (row.kind === 'pass') await play.consume(row.product_id, row.purchase_token);
-    else await play.acknowledge(row.product_id, row.purchase_token);
+    await play.consume(row.product_id, row.purchase_token); // consuming also acknowledges
   } catch (error) {
     // a second attempt fails when the first one worked: check before giving up
     const state = await play.getProduct(row.product_id, row.purchase_token).catch(() => null);
-    const done = row.kind === 'pass' ? state?.consumptionState === 1 : state?.acknowledgementState === 1;
+    const done = state?.consumptionState === 1;
     if (!done) { console.error('Google Play acknowledge failed:', error.message); return false; }
   }
   await pool.query('UPDATE play_purchases SET settled=TRUE WHERE id=$1', [row.id]);
@@ -81,9 +82,10 @@ async function verify(req, res, user, play) {
 
   const known = async () => (await pool.query('SELECT * FROM play_purchases WHERE purchase_token=$1', [purchaseToken])).rows[0];
   const answerKnown = async row => {
+    // finish the delivery first, whoever asks: until it is consumed, Google blocks buying it again
+    if (!row.settled && row.state !== 'revoked') { await settle(row, play); row.settled = true; }
     if (row.user_id !== user.id) return send(res, 409, { error: 'This purchase belongs to another account.' });
     if (row.state === 'revoked') return send(res, 409, { error: 'This purchase was refunded.' });
-    if (!row.settled) await settle(row, play);
     return send(res, 200, { granted: true, kind: row.kind, bookId: row.book_id, already: true });
   };
   const existing = await known();

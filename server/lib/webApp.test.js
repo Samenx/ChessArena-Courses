@@ -8,7 +8,7 @@ const PRINT = Array.from({ length: 32 }, (_, i) => (i * 7 % 256).toString(16).pa
 test('the manifest is installable and named after the site', () => {
   const m = webManifest('Chess Arena');
   assert.equal(m.display, 'standalone');
-  assert.equal(m.start_url, '/?source=app');
+  assert.equal(m.start_url, '/?source=homescreen', 'never the Google Play app address');
   for (const size of ['192x192', '512x512']) assert.ok(m.icons.some(icon => icon.sizes === size && icon.purpose === 'any'), size);
   assert.ok(m.icons.some(icon => icon.purpose === 'maskable'));
   for (const icon of m.icons) assert.ok(fs.existsSync(new URL(`../../public${icon.src}`, import.meta.url)), `${icon.src} exists`);

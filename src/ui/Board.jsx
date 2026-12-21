@@ -70,7 +70,9 @@ export default function Board({
     if (sound) (move.captured ? playCaptureSound : playMoveSound)();
   }, [fen, free, sound]);
   const game = useMemo(() => (free ? null : safeGame(fen)), [fen, free]);
-  useEffect(() => setSelected(null), [fen]);
+  // a pawn move to the last row waits here while the player picks the piece: { from, to }
+  const [promo, setPromo] = useState(null);
+  useEffect(() => { setSelected(null); setPromo(null); }, [fen]);
 
   const canMove = color => movable === 'both' || movable === color;
   const targets = useMemo(() => {
@@ -83,13 +85,18 @@ export default function Board({
     if (!onMove) return false;
     return onMove(from, to, promotion) !== false;
   };
+  /** A legal move: a promotion first asks which piece (queen, rook, bishop or knight). */
+  const play = (from, to, move) => {
+    if (move.promotion) { setSelected(null); setPromo({ from, to }); return true; }
+    return attempt(from, to);
+  };
 
   const handleSquareClick = square => {
     if (justDropped.current) { justDropped.current = false; return; }
     if (onSquareClick) { onSquareClick(square); return; }
     if (free || !game || !movable) return;
     const target = targets.find(move => move.to === square);
-    if (selected && target) { attempt(selected, square, target.promotion ? 'q' : undefined); return; }
+    if (selected && target) { play(selected, square, target); return; }
     const piece = game.get(square);
     if (piece && piece.color === game.turn() && canMove(piece.color)) setSelected(square === selected ? null : square);
     else setSelected(null);
@@ -188,7 +195,7 @@ export default function Board({
       if (!to || to === d.from) return; // dropped back: the piece stays selected, as after a tap
       let target = null;
       try { target = game.moves({ square: d.from, verbose: true }).find(move => move.to === to); } catch { target = null; }
-      if (target) attempt(d.from, to, target.promotion ? 'q' : undefined);
+      if (target) play(d.from, to, target);
       else setSelected(null);
     },
     onPointerCancel: () => { if (drag.current) endDrag(); },
@@ -227,11 +234,19 @@ export default function Board({
         isDraggablePiece={({ piece }) => free || (game ? piece[0] === game.turn() && canMove(piece[0]) : false)}
         onPieceDragBegin={(piece, square) => { if (!free && game) setSelected(square); }}
         onPieceDrop={(from, to, piece) => {
-          if (from === to) return false;
+          if (!from || from === to) return false;
           if (free) return attempt(from, to);
           return attempt(from, to, piece?.[1] === 'P' && /[18]$/.test(to) ? piece[1].toLowerCase() : undefined);
         }}
-        onPromotionPieceSelect={(piece, from, to) => (piece && from && to ? attempt(from, to, piece[1].toLowerCase()) : false)}
+        onPromotionPieceSelect={(piece, from, to) => {
+          const move = promo || (from && to ? { from, to } : null);
+          setPromo(null);
+          if (piece && move) attempt(move.from, move.to, piece[1].toLowerCase()); // no piece: cancelled
+          return false; // the new position comes back through `fen`; the board must not move a piece itself
+        }}
+        showPromotionDialog={Boolean(promo)}
+        promotionToSquare={promo?.to ?? null}
+        promotionDialogVariant="vertical"
         onPromotionCheck={(from, to, piece) => !free && piece?.[1] === 'P' && ((piece[0] === 'w' && from[1] === '7' && to[1] === '8') || (piece[0] === 'b' && from[1] === '2' && to[1] === '1'))}
         onSquareClick={handleSquareClick}
         dropOffBoardAction={free && onDropOff ? 'trash' : 'snapback'}

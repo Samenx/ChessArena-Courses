@@ -66,7 +66,7 @@ const withObjectives = rows => rows.map(b => ({ ...b, objectives: b.objectives |
 /** One-time values carried in the address bar (Google sign-in result, password reset link). */
 function readLaunchParams() {
   if (typeof window === 'undefined') return {};
-  openedFromApp(window); // remembers ?source=app before the address is tidied
+  openedFromApp(window); // the app's referrer is read on the first page, before the address changes
   const params = new URLSearchParams(window.location.search);
   const launch = { reset: params.get('reset') || '', google: params.get('signed_in') === 'google', isNew: params.get('new') === '1', authError: params.get('auth_error') || '', verify: params.get('verify') || '', bot: /^[A-Za-z0-9_-]{16,64}$/.test(params.get('bot') || '') ? params.get('bot') : '', card: readCardReturn(window.location.search) };
   if (launch.reset || launch.google || launch.authError || launch.bot || launch.verify || launch.card) window.history.replaceState(null, '', window.location.pathname);
@@ -470,9 +470,11 @@ export default function App() {
    * Google Play's rules apply, so it is bought on the spot through Google Play.
    */
   const buyCourse = async b => {
-    if (!play.inApp) { if (cart.includes(b.id)) { go('cart'); return; } const ok = await addToLibrary(b); if (ok) go('cart'); return; }
+    // never decide app or website before the check has finished
+    const now = play.checked ? play : await startPlayBilling();
+    if (!now.inApp) { if (cart.includes(b.id)) { go('cart'); return; } const ok = await addToLibrary(b); if (ok) go('cart'); return; }
     if (!user) { setReturnAfterAuth('product'); navigate('signin'); notify(t('Sign in to buy this course.')); return; }
-    const offer = coursePlayOffer(b.id, play);
+    const offer = coursePlayOffer(b.id, now);
     if (!offer) { notify(t('This course is not sold in the app.')); return; }
     try {
       await buyWithPlay(offer);

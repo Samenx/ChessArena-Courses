@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, CreditCard, MessageCircle, Tag, X } from 'lucide-react';
 import { api, PLAN_CHANGED } from '../app/api.js';
 import { Dialog } from '../ui/common.jsx';
@@ -12,7 +12,7 @@ import { dateLabel } from './format.js';
 import Agreement from '../legal/Agreement.jsx';
 import { payByCard, useCards } from '../commerce/cardPayments.js';
 import { cardCurrencySupported, cardPriceText, cardQuote, MIN_CARD_CENTS } from '../commerce/cardPrice.js';
-import { buyWithPlay, passPlayOffer, playPriceLabel, usePlay } from '../commerce/playBilling.js';
+import { buyWithPlay, passPlayOffer, playPriceLabel, startPlayBilling, usePlay } from '../commerce/playBilling.js';
 
 const language = () => (document.documentElement.lang === 'ar' ? 'ar' : 'en');
 
@@ -59,11 +59,13 @@ export default function SubscribeDialog({ settings, initialPlan, initialTier = '
   const onSent = data => { if (data?.activated) window.dispatchEvent(new Event(PLAN_CHANGED)); sent(data); };
   const play = usePlay();
   const inApp = play.inApp;
+  useEffect(() => { startPlayBilling(); }, []);
   const [tier, setTier] = useState(initialTier === 'premium' ? 'premium' : 'pro');
   const plans = plansFor(settings, tier, play);
   const [planId, setPlanId] = useState(() => (plans.some(p => p.id === initialPlan) ? initialPlan : plans.find(p => p.featured)?.id || plans[0].id));
   const pickTier = next => { setTier(next); const list = plansFor(settings, next, play); if (!list.some(p => p.id === planId)) setPlanId(list.find(p => p.featured)?.id || list[0].id); };
   const [busy, setBusy] = useState(false);
+  const waiting = busy || !play.checked; // no payment button works before app or website is known
   // promo code: checked once on Apply, then priced here for every plan it covers
   const [code, setCode] = useState('');
   const [promo, setPromo] = useState(null);
@@ -117,11 +119,11 @@ export default function SubscribeDialog({ settings, initialPlan, initialTier = '
   return (
     <Dialog title={t('Subscribe')} onClose={onClose} footer={<>
       <button className="btn btn-quiet" onClick={onClose}>{t('Cancel')}</button>
-      {inApp ? <button className="btn btn-primary" disabled={busy || !offer} onClick={buyInApp}>{t('Subscribe with Google Play')}</button>
-        : free ? <button className="btn btn-primary" disabled={busy} onClick={startFree}>{t('Start my subscription')}</button>
+      {inApp ? <button className="btn btn-primary" disabled={waiting || !offer} onClick={buyInApp}>{t('Subscribe with Google Play')}</button>
+        : free ? <button className="btn btn-primary" disabled={waiting} onClick={startFree}>{t('Start my subscription')}</button>
           : <>
-            {cliq && <button className={`btn ${card ? '' : 'btn-primary'}`} disabled={busy} onClick={payCliq}><MessageCircle size={16} /> {t('Pay by CliQ')}</button>}
-            {(card || !cliq) && <button className="btn btn-primary" disabled={busy || !card} onClick={payCard}>{card ? <><CreditCard size={16} /> {t('Pay {price} by card', { price: cardPriceText(cardCents) })}</> : t('Checkout unavailable')}</button>}
+            {cliq && <button className={`btn ${card ? '' : 'btn-primary'}`} disabled={waiting} onClick={payCliq}><MessageCircle size={16} /> {t('Pay by CliQ')}</button>}
+            {(card || !cliq) && <button className="btn btn-primary" disabled={waiting || !card} onClick={payCard}>{card ? <><CreditCard size={16} /> {t('Pay {price} by card', { price: cardPriceText(cardCents) })}</> : t('Checkout unavailable')}</button>}
           </>}
     </>}>
       <div className="bot-sub">

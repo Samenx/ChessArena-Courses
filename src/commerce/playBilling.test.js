@@ -109,35 +109,55 @@ test('the app without Google Play billing is still the app: no website checkout,
   resetPlayBilling();
   const seen = serve({});
   const store = new Map();
-  const win = { location: { search: '?source=app' }, document: { referrer: '' }, sessionStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } };
+  const win = { location: { search: '?source=app' }, document: { referrer: 'android-app://games.chessarenas.app/' }, sessionStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } };
   const s = await startPlayBilling(win);
   assert.equal(s.inApp, true);
   assert.equal(s.enabled, false);
   assert.equal(s.problem, 'no-digital-goods');
   assert.equal(seen.length, 0);
-  // later pages of the same visit, without ?source=app, are still the app
+  // later pages of the same visit (same tab), without the referrer, are still the app
   resetPlayBilling();
-  const later = await startPlayBilling({ ...win, location: { search: '' }, getDigitalGoodsService: async () => { throw new Error('Billing unavailable'); } });
+  const later = await startPlayBilling({ ...win, location: { search: '' }, document: { referrer: '' }, getDigitalGoodsService: async () => { throw new Error('Billing unavailable'); } });
   assert.equal(later.inApp, true);
   assert.equal(later.problem, 'play: Billing unavailable');
-  // an android-app referrer counts too; a normal visit does not
-  resetPlayBilling();
-  assert.equal((await startPlayBilling({ location: { search: '' }, document: { referrer: 'android-app://games.chessarenas.app/' } })).inApp, true);
-  resetPlayBilling();
-  assert.equal((await startPlayBilling({ location: { search: '?q=1' }, document: { referrer: 'https://google.com/' } })).inApp, false);
 });
 
-test('phone Chrome is not the app: links from other apps and Chrome\'s own billing service keep the card checkout', async () => {
-  // a link opened from WhatsApp or Gmail
+test('working Google Play billing proves the app, even without the referrer (a page opened by a notification)', async () => {
   resetPlayBilling();
-  assert.equal((await startPlayBilling({ location: { search: '' }, document: { referrer: 'android-app://com.whatsapp/' } })).inApp, false);
+  serve({ '/api/play/config': json(200, config) });
+  const store = new Map();
+  const s = await startPlayBilling({ ...playWindow().win, location: { search: '' }, document: { referrer: '' }, sessionStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } });
+  assert.equal(s.inApp, true);
+  assert.equal(s.enabled, true);
+  assert.equal(store.get('chessarena-play-app-2'), '1', 'remembered for this tab');
+});
+
+test('Chrome on a phone is never the app, whatever the address, referrer or saved marks say', async () => {
+  const chrome = (over = {}) => {
+    const store = new Map(over.marks || []);
+    return { location: { search: over.search ?? '' }, document: { referrer: over.referrer ?? '' },
+      sessionStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
+      // Chrome has the API, but Google Play billing refuses outside our app
+      getDigitalGoodsService: async () => { throw new Error('unsupported context'); }, store };
+  };
+  const cases = [
+    ['a normal visit', chrome({ referrer: 'https://google.com/' })],
+    ['the website on the home screen (?source=app, the old shortcut address)', chrome({ search: '?source=app' })],
+    ['the website on the home screen (new address)', chrome({ search: '?source=homescreen' })],
+    ['a link from WhatsApp', chrome({ referrer: 'android-app://com.whatsapp/' })],
+    ['a look-alike package', chrome({ referrer: 'android-app://games.chessarenas.app.evil/' })],
+    ['a mark saved by the older check', chrome({ marks: [['chessarena-play-app', '1']] })],
+  ];
+  for (const [name, win] of cases) {
+    resetPlayBilling();
+    const seen = serve({});
+    const s = await startPlayBilling(win);
+    assert.equal(s.inApp, false, name);
+    assert.equal(s.problem, '', `${name}: no Google Play note`);
+    assert.equal(seen.length, 0, `${name}: no Google Play request`);
+    assert.equal(win.store.has('chessarena-play-app-2'), false, `${name}: nothing remembered`);
+  }
+  // a browser without the API at all
   resetPlayBilling();
-  assert.equal((await startPlayBilling({ location: { search: '' }, document: { referrer: 'android-app://games.chessarenas.app.evil/' } })).inApp, false);
-  // Chrome offers the billing service, but the page was not opened by our app
-  resetPlayBilling();
-  const seen = serve({ enabled: true, courses: [], passes: [] });
-  const s = await startPlayBilling({ location: { search: '' }, document: { referrer: '' }, getDigitalGoodsService: async () => ({ getDetails: async () => [] }) });
-  assert.equal(s.inApp, false);
-  assert.equal(s.enabled, false);
-  assert.equal(seen.length, 0);
+  assert.equal((await startPlayBilling({ location: { search: '?source=app' }, document: { referrer: '' } })).inApp, false);
 });

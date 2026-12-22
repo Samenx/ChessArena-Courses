@@ -1,9 +1,14 @@
-# Deploys main to Azure App Service (Linux, Node) after the tests and the build pass.
+# Deploys main to Azure Container Apps after the tests and the build pass.
 #
-# One-time setup (no secrets live in the repository):
-#   - Repository variable  AZURE_WEBAPP_NAME             the Web App's name
-#   - Repository secret    AZURE_WEBAPP_PUBLISH_PROFILE  the Web App's publish profile (Azure portal → Download publish profile)
-# Until both exist, the workflow tests and builds but skips the deploy step with a warning.
+# The container runs the stock node:24-slim image. Each release is one archive on the app's Azure file share
+# (release/app-<date>-<commit>.tgz, so the names sort by age); the container unpacks the archive named by its RELEASE setting and starts the
+# server. So a deploy uploads the archive, then points RELEASE at it, which starts a new revision. To roll
+# back, point RELEASE at an earlier commit that is still on the share (the last 3 are kept).
+#
+# One-time setup (no secrets live in the repository; GitHub signs in to Azure with OpenID Connect):
+#   - Repository variables  AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID   the deploy identity
+#   - Repository variables  AZURE_RESOURCE_GROUP, AZURE_CONTAINER_APP, AZURE_STORAGE_ACCOUNT
+# Until they exist, the workflow tests and builds but skips the deploy step with a warning.
 name: Deploy to Azure
 
 on:
@@ -17,6 +22,7 @@ concurrency:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   tests:
@@ -26,6 +32,10 @@ jobs:
     needs: tests
     runs-on: ubuntu-latest
     environment: production
+    env:
+      RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+      APP: ${{ vars.AZURE_CONTAINER_APP }}
+      SA: ${{ vars.AZURE_STORAGE_ACCOUNT }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,25 +49,59 @@ jobs:
         run: npm prune --omit=dev
 
       - name: Package
-        run: zip -qry release.zip package.json package-lock.json server db src public dist node_modules
+        run: |
+          echo "RELEASE=$(date -u +%Y%m%d%H%M)-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          tar czf release.tgz package.json package-lock.json server db src public dist node_modules
 
       - name: Check the Azure settings
         id: azure
-        env:
-          PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
-          APP: ${{ vars.AZURE_WEBAPP_NAME }}
         run: |
-          if [ -z "$PROFILE" ] || [ -z "$APP" ]; then
-            echo "::warning::AZURE_WEBAPP_NAME (variable) or AZURE_WEBAPP_PUBLISH_PROFILE (secret) is not set; skipping the deploy."
+          if [ -z "${{ vars.AZURE_CLIENT_ID }}" ] || [ -z "$RG" ] || [ -z "$APP" ] || [ -z "$SA" ]; then
+            echo "::warning::The Azure variables are not set; skipping the deploy."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Deploy to Azure App Service
+      - name: Sign in to Azure
         if: steps.azure.outputs.ready == 'true'
-        uses: azure/webapps-deploy@v3
+        uses: azure/login@v2
         with:
-          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
-          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
-          package: release.zip
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Upload the release
+        if: steps.azure.outputs.ready == 'true'
+        run: |
+          KEY=$(az storage account keys list -g "$RG" -n "$SA" --query "[0].value" -o tsv)
+          echo "::add-mask::$KEY"
+          az storage file upload --account-name "$SA" --account-key "$KEY" -s chessarena \
+            --source release.tgz --path "release/app-$RELEASE.tgz" --no-progress -o none
+
+      - name: Start the new release
+        if: steps.azure.outputs.ready == 'true'
+        run: |
+          az extension add --name containerapp --upgrade --only-show-errors
+          az containerapp update -g "$RG" -n "$APP" --set-env-vars "RELEASE=$RELEASE" -o none
+          for i in $(seq 1 40); do
+            STATE=$(az containerapp revision list -g "$RG" -n "$APP" --query "[?properties.active] | [0].properties.runningState" -o tsv)
+            HEALTH=$(az containerapp revision list -g "$RG" -n "$APP" --query "[?properties.active] | [0].properties.healthState" -o tsv)
+            echo "revision: $STATE / $HEALTH"
+            [ "$HEALTH" = "Healthy" ] && [ "$STATE" = "Running" ] && exit 0
+            [ "$STATE" = "Failed" ] && exit 1
+            sleep 15
+          done
+          echo "::error::The new release did not become healthy in 10 minutes."
+          exit 1
+
+      - name: Keep the last 3 releases
+        if: steps.azure.outputs.ready == 'true'
+        run: |
+          KEY=$(az storage account keys list -g "$RG" -n "$SA" --query "[0].value" -o tsv)
+          echo "::add-mask::$KEY"
+          az storage file list --account-name "$SA" --account-key "$KEY" -s chessarena -p release \
+            --query "[?ends_with(name,'.tgz')].name" -o tsv | sort | head -n -3 |
+          while read -r f; do
+            az storage file delete --account-name "$SA" --account-key "$KEY" -s chessarena -p "release/$f" -o none
+          done

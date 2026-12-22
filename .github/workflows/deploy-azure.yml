@@ -86,8 +86,8 @@ jobs:
           az containerapp update -g "$RG" -n "$APP" --set-env-vars "RELEASE=$RELEASE" -o none
           REVISION=$(az containerapp show -g "$RG" -n "$APP" --query properties.latestRevisionName -o tsv)
           for i in $(seq 1 40); do
-            read -r STATE HEALTH < <(az containerapp revision show -g "$RG" -n "$APP" --revision "$REVISION" \
-              --query "[properties.runningState, properties.healthState]" -o tsv | tr '\n' ' ')
+            STATE=$(az containerapp revision show -g "$RG" -n "$APP" --revision "$REVISION" --query properties.runningState -o tsv)
+            HEALTH=$(az containerapp revision show -g "$RG" -n "$APP" --revision "$REVISION" --query properties.healthState -o tsv)
             echo "$REVISION: $STATE / $HEALTH"
             # Running, or RunningAtMaxScale once every replica is up
             case "$STATE" in Running*) [ "$HEALTH" = "Healthy" ] && exit 0 ;; Failed|Degraded) exit 1 ;; esac

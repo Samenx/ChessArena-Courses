@@ -84,12 +84,13 @@ jobs:
         run: |
           az extension add --name containerapp --upgrade --only-show-errors
           az containerapp update -g "$RG" -n "$APP" --set-env-vars "RELEASE=$RELEASE" -o none
+          REVISION=$(az containerapp show -g "$RG" -n "$APP" --query properties.latestRevisionName -o tsv)
           for i in $(seq 1 40); do
-            STATE=$(az containerapp revision list -g "$RG" -n "$APP" --query "[?properties.active] | [0].properties.runningState" -o tsv)
-            HEALTH=$(az containerapp revision list -g "$RG" -n "$APP" --query "[?properties.active] | [0].properties.healthState" -o tsv)
-            echo "revision: $STATE / $HEALTH"
-            [ "$HEALTH" = "Healthy" ] && [ "$STATE" = "Running" ] && exit 0
-            [ "$STATE" = "Failed" ] && exit 1
+            read -r STATE HEALTH < <(az containerapp revision show -g "$RG" -n "$APP" --revision "$REVISION" \
+              --query "[properties.runningState, properties.healthState]" -o tsv | tr '\n' ' ')
+            echo "$REVISION: $STATE / $HEALTH"
+            # Running, or RunningAtMaxScale once every replica is up
+            case "$STATE" in Running*) [ "$HEALTH" = "Healthy" ] && exit 0 ;; Failed|Degraded) exit 1 ;; esac
             sleep 15
           done
           echo "::error::The new release did not become healthy in 10 minutes."

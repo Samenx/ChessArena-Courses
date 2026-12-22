@@ -1,6 +1,7 @@
 import { AR_EXTRA, AR_PATTERNS } from './i18n.ar.js';
 import { AR_BOTS, AR_BOTS_PATTERNS } from './i18n.bots.ar.js';
 import { AR_EVENTS, AR_EVENTS_PATTERNS } from './i18n.events.ar.js';
+import { AR_EVALUATE } from './i18n.evaluate.ar.js';
 import { countedArabic } from './i18n.count.ar.js';
 import { setArabic } from './i18n.js';
 
@@ -36,6 +37,7 @@ Object.assign(ar, AR_EXTRA);
 // bot phrases never replace an existing translation used elsewhere
 for (const [key, value] of Object.entries(AR_BOTS)) if (!(key in ar)) ar[key] = value;
 for (const [key, value] of Object.entries(AR_EVENTS)) if (!(key in ar)) ar[key] = value;
+for (const [key, value] of Object.entries(AR_EVALUATE)) if (!(key in ar)) ar[key] = value;
 const PATTERNS = [...AR_PATTERNS, ...AR_BOTS_PATTERNS, ...AR_EVENTS_PATTERNS];
 setArabic(ar, PATTERNS, countedArabic);
 

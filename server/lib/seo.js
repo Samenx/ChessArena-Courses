@@ -22,6 +22,7 @@ const DESCRIPTIONS = {
   privacy: 'What personal data we collect, why, who receives it, and your rights.',
   refunds: 'When and how you can get a refund for a course or a chess bot subscription.',
   guess: 'Elodle is the daily Guess the Elo chess game: watch a real game with the names hidden and guess both players’ ratings.',
+  evaluate: 'A calm position from a real master game. Judge who stands better, then find the quiet strategic move. A new one every day.',
   puzzleHome: 'Free chess puzzles with a rating: checkmates, forks, pins, sacrifices and endgames. Pick an idea or play them mixed, and get harder puzzles as you improve.',
   events: 'Chess tournaments, simuls, camps and online arenas. Find one near you and sign up in a minute.',
 };
@@ -300,7 +301,7 @@ export function sitemapXml(books, origin = appUrl(), events = [], catalog = DEFA
     const mod = lastmod ? `<lastmod>${new Date(lastmod).toISOString().slice(0, 10)}</lastmod>` : '';
     return [loc, withLang(loc, 'ar')].map(url => `  <url><loc>${escapeHtml(url)}</loc>${mod}${alt}</url>`).join('\n');
   };
-  const pages = ['/', '/courses', '/bots', '/puzzles', ...catalog.themes.filter(theme => theme.open).map(theme => `/puzzles/play/${theme.key}`), '/elodle', '/events', '/pricing', '/get-started', '/terms', '/privacy', '/refunds'];
+  const pages = ['/', '/courses', '/bots', '/puzzles', ...catalog.themes.filter(theme => theme.open).map(theme => `/puzzles/play/${theme.key}`), '/elodle', '/evaluate', '/events', '/pricing', '/get-started', '/terms', '/privacy', '/refunds'];
   const urls = [
     ...pages.map(p => entry(`${origin}${p}`)),
     ...books.map(book => entry(`${origin}/courses/${encodeURIComponent(book.id)}`, book.updated_at)),

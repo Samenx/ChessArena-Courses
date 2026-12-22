@@ -14,6 +14,7 @@ import './styles/bots.css';
 import './styles/openingbot.css';
 import './styles/events.css';
 import './styles/guess.css';
+import './styles/evaluate.css';
 import './styles/road.css';
 import './styles/puzzles.css';
 import './styles/home.css';

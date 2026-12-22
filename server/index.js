@@ -96,6 +96,8 @@ import { readCatalog, seedPacks } from './lib/puzzles.js';
 import { handlePushRoute } from './routes/push.js';
 import { handleGuessEloRoute } from './routes/guessElo.js';
 import { eloUpkeep } from './lib/guessElo.js';
+import { handleEvaluateRoute } from './routes/evaluate.js';
+import { evalUpkeep } from './lib/evalPositions.js';
 import { sendDailyReminders } from './lib/dailyReminder.js';
 import { handlePaymentRoute } from './routes/payments.js';
 import { handleChessEventRoute, sendEventReminders } from './routes/chessEvents.js';
@@ -180,6 +182,7 @@ async function api(req, res, url) {
     if ((await handlePuzzlesRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePushRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleGuessEloRoute(req, res, url)) !== NOT_HANDLED) return;
+    if ((await handleEvaluateRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleAuthoringRoute(req, res, url)) !== NOT_HANDLED) return;
     send(res, 404, { error: 'API route not found.' });
   } catch (error) {
@@ -388,6 +391,7 @@ const upkeep = createUpkeep({
     'Google Play upkeep': () => playMaintenance(), // finish deliveries and take back refunds
     'Daily reminders': () => sendDailyReminders(pool, { books: publicBooks }), // sent once, in the learner's evening
     'Guess the Elo upkeep': () => eloUpkeep(pool), // the next daily games, and new games for Pro
+    'Evaluate upkeep': () => evalUpkeep(pool), // the next daily positions, and new positions while the pool is small
   },
 });
 function clearExpiredSessionsSoon() {

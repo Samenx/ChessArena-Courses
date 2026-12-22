@@ -40,7 +40,7 @@ html[lang="ar"] .hsl-words { min-height: 98px; }
 .hsl-words > * { animation: hsl-words 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @keyframes hsl-words { from { opacity: 0; transform: translateY(8px); } }
 
-.hsl-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
+.hsl-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
 .hsl-tabs button { position: relative; min-height: 44px; padding: 12px 0 0; border: 0; background: none; color: var(--ink-2); font: 500 14px/1.2 var(--font-ui, inherit); text-align: start; cursor: pointer; transition: color 0.2s; }
 .hsl-tabs button::before, .hsl-tabs button::after { content: ''; position: absolute; inset: 0 0 auto; height: 2px; background: color-mix(in srgb, var(--ink) 26%, transparent); }
 .hsl-tabs button::after { background: #e9b95c; transform: scaleX(0); transform-origin: left; }
@@ -95,6 +95,26 @@ html[lang="ar"] .hsl-words { min-height: 98px; }
 .go-puzzleHome:hover .go-pawn { animation: go-leave-2 1.5s both; } .go-puzzleHome:hover .go-queen { animation: go-swap-2 1.5s both; }
 
 /* Elodle and Bots: people at a chess table. The front of the table is the button. */
+/* evaluate: an ivory slab with the board's edge along its top; a knight hops along a brass arc onto it, then the verdict */
+.go-evaluate { --go-ink: #15202e; --above: 40px; min-height: 50px; min-width: 196px; padding-inline: 22px; }
+.go-evaluate .go-art { filter: drop-shadow(0 9px 14px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 18px rgba(240, 178, 108, 0.22)); }
+[dir='rtl'] .go-evaluate .go-art { transform: scaleX(-1); }
+.go-slab { inset: 0; border-radius: 4px 4px 7px 7px; background: repeating-linear-gradient(90deg, #2c3a3a 0 12px, #f4ead4 12px 24px) 0 0 / 100% 5px no-repeat, linear-gradient(180deg, #fbf3e1, #e6d5b3); box-shadow: inset 0 -3px 0 rgba(60, 40, 10, 0.16); }
+.go-route { position: absolute; bottom: calc(100% - 2px); left: 12px; width: 70px; height: 30px; overflow: visible; }
+.go-route path { fill: none; stroke: #f0b26c; stroke-width: 2px; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 0; animation: go-route 0.8s 0.9s linear both; }
+.go-hop { bottom: calc(100% - 1px); left: 4px; width: 19px; height: 23px; animation: go-hop-x 0.8s 0.9s linear both; }
+.go-hop svg { width: 100%; height: 100%; fill: #fff6e2; stroke: #2a2420; stroke-width: 1.1px; paint-order: stroke; transform: scaleX(-1); animation: go-hop-y 0.8s 0.9s both; }
+.go-verdict { position: absolute; top: -12px; right: -9px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #13213a; color: #f0b26c; box-shadow: 0 0 0 2px #f0b26c; font: 700 15px/1 'Libre Caslon Text', Georgia, serif; animation: go-ask 0.45s 1.75s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+@keyframes go-route { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes go-route-2 { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes go-hop-x { from { transform: none; } to { transform: translateX(64px); } }
+@keyframes go-hop-x-2 { from { transform: none; } to { transform: translateX(64px); } }
+@keyframes go-hop-y { 0% { translate: 0 0; animation-timing-function: cubic-bezier(0.3, 0.6, 0.6, 1); } 50% { translate: 0 -21px; animation-timing-function: cubic-bezier(0.4, 0, 0.7, 0.4); } 100% { translate: 0 0; } }
+@keyframes go-hop-y-2 { 0% { translate: 0 0; animation-timing-function: cubic-bezier(0.3, 0.6, 0.6, 1); } 50% { translate: 0 -21px; animation-timing-function: cubic-bezier(0.4, 0, 0.7, 0.4); } 100% { translate: 0 0; } }
+.go-evaluate:hover .go-route path { animation-name: go-route-2; animation-delay: 0s; }
+.go-evaluate:hover .go-hop { animation-name: go-hop-x-2; animation-delay: 0s; } .go-evaluate:hover .go-hop svg { animation-name: go-hop-y-2; animation-delay: 0s; }
+.go-evaluate:hover .go-verdict { animation-name: go-ask-2; animation-delay: 0.75s; }
+
 .go-guess, .go-bots { --above: 62px; min-height: 48px; min-width: 176px; padding-inline: 20px; }
 .go-guess { --go-ink: #2d0b04; --front: linear-gradient(180deg, #ffb27a, #f4834a); --dark: #6d1d0c; }
 .go-bots { --go-ink: #0b2a22; --front: linear-gradient(180deg, #c4ebd9, #8fd0b6); --dark: #23614d; }
@@ -161,7 +181,8 @@ html[lang="ar"] .hsl-words { min-height: 98px; }
   .hsl-words { gap: 12px; min-height: 98px; }
   .hsl-words h2 { font-size: 22px; }
   .go { padding-inline: 16px; font-size: 14.5px; } .go-puzzleHome { padding-inline: 14px 60px; } .go-guess, .go-bots { min-width: 160px; padding-inline: 15px; } .go-store { padding-inline: 30px 18px; } .go-events { --stub: 38px; padding-inline: 14px calc(var(--stub) + 12px); }
-  .hsl-tabs { gap: 6px; } .hsl-tabs button { font-size: 13px; }
+  .hsl-tabs { gap: 5px; } .hsl-tabs button { font-size: 12px; }
+  .go-evaluate { min-width: 178px; padding-inline: 16px; }
   .hsl-pause { inset-block: 12px auto; inset-inline: auto 10px; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -9,6 +9,8 @@ import puzzles from '../assets/hero/puzzles.webp';
 import puzzlesSmall from '../assets/hero/puzzles-s.webp';
 import elodle from '../assets/hero/elodle.webp';
 import elodleSmall from '../assets/hero/elodle-s.webp';
+import evaluate from '../assets/hero/evaluate.webp';
+import evaluateSmall from '../assets/hero/evaluate-s.webp';
 import bots from '../assets/hero/bots.webp';
 import botsSmall from '../assets/hero/bots-s.webp';
 import courses from '../assets/hero/courses.webp';
@@ -25,6 +27,7 @@ import pawn from '../assets/hero/piece-pawn.webp';
 const AIR = {
   puzzleHome: 'linear-gradient(180deg, #1c2036 0%, #262840 46%, #5c4a3e 78%, #3d322d 100%)',
   guess: 'radial-gradient(ellipse 90% 100% at 45% 40%, #5c1c0f 0%, #35100a 55%, #1c0907 100%)',
+  evaluate: 'linear-gradient(180deg, #0c1424 0%, #1a2238 34%, #6a4134 52%, #2f2530 74%, #1b1720 100%)',
   bots: 'linear-gradient(100deg, #223128 0%, #1a2620 50%, #101713 100%)',
   store: 'radial-gradient(ellipse 80% 90% at 40% 35%, #1b3b3d 0%, #11282b 52%, #0d1516 100%)',
   events: 'linear-gradient(100deg, #4a2c66 0%, #37285c 48%, #1f2450 100%)',
@@ -43,6 +46,7 @@ const DRIFT = [
 const SLIDES = [
   { view: 'puzzleHome', name: 'Puzzles', line: 'From pawn to queen, one puzzle at a time.', action: 'Solve a puzzle', image: puzzles, small: puzzlesSmall },
   { view: 'guess', name: 'Elodle', line: 'How strong is this player, really?', action: 'Guess today’s Elo', image: elodle, small: elodleSmall },
+  { view: 'evaluate', name: 'Evaluate', line: 'Find the quiet move a master would play.', action: 'Evaluate today’s position', image: evaluate, small: evaluateSmall },
   { view: 'bots', name: 'Bots', line: 'Play the player, not the engine.', action: 'Make a bot', image: bots, small: botsSmall },
   { view: 'store', name: 'Courses', line: 'Books you play, not just read.', action: 'Open a book', image: courses, small: coursesSmall },
   { view: 'events', name: 'Events', line: 'Take your seat at the next tournament.', action: 'Find a tournament', image: events, small: eventsSmall },

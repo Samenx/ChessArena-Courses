@@ -14,6 +14,7 @@ import PgnImport from './PgnImport.jsx';
 import { AnalyticsPanel, PaymentsPanel, PromoPanel, ReviewReports, SupportInbox } from './AdminPanels.jsx';
 import BotAdmin from './BotAdmin.jsx';
 import EventsPanel from './EventsPanel.jsx';
+import EvaluatePanel from './EvaluatePanel.jsx';
 import PuzzlesPanel from './PuzzlesPanel.jsx';
 
 const STATE_LABEL = { empty: 'Empty', incomplete: 'Needs attention', ready: 'Ready' };
@@ -310,6 +311,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
           {isAdmin && tab('reviews', 'Reported reviews')}
           {isAdmin && tab('bots', 'Chess bots')}
           {isAdmin && tab('events', 'Events')}
+          {isAdmin && tab('evaluate', 'Evaluate')}
           {isAdmin && tab('site', 'Site settings')}
         </div>
         {area === 'books' && <Shelf books={studioBooks(books)} allBooks={books} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onNew={() => setDialog('new')} onImport={() => setArea('importer')} />}
@@ -323,6 +325,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
         {area === 'reviews' && isAdmin && <ReviewReports notify={notify} />}
         {area === 'bots' && isAdmin && <BotAdmin notify={notify} />}
         {area === 'events' && isAdmin && <EventsPanel notify={notify} />}
+        {area === 'evaluate' && isAdmin && <EvaluatePanel notify={notify} />}
         {area === 'site' && isAdmin && <SiteSettings {...site} notify={notify} />}
         {dialog === 'new' && <NewBookDialog user={user} onClose={() => setDialog(null)} onCreate={createBook} />}
       </div>

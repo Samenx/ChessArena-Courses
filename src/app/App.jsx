@@ -30,6 +30,7 @@ const EventManage = lazy(() => import('../events/EventManage.jsx'));
 const MyEvents = lazy(() => import('../events/MyEvents.jsx'));
 const OrganizerPage = lazy(() => import('../events/OrganizerPage.jsx'));
 const GuessElo = lazy(() => import('../guessElo/GuessElo.jsx'));
+const EvaluatePage = lazy(() => import('../evaluate/EvaluatePage.jsx'));
 const Puzzles = lazy(() => import('../puzzles/Puzzles.jsx'));
 const PuzzleRoad = lazy(() => import('../puzzleRoad/PuzzleRoad.jsx'));
 /** Event pages only open for someone signed in. */
@@ -325,7 +326,7 @@ export default function App() {
   const go = next => {
     if (next === 'editor' && !canAuthor) { notify('Admin access required.'); return; }
     if ((next === 'review' || next === 'library' || next === 'games' || SIGNED_IN_EVENT_VIEWS.includes(next)) && !user) { setReturnAfterAuth(next); navigate('signin'); return; }
-    if (next === 'signin' || next === 'signup') { setAuthError(''); if (!['signin', 'signup', 'recover'].includes(view)) setReturnAfterAuth(view === 'product' ? 'product' : view === 'start' ? 'start' : view === 'bots' ? 'bots' : view === 'guess' ? 'guess' : view === 'puzzleHome' || view === 'puzzlePlay' ? 'puzzleHome' : view === 'pricing' ? 'pricing' : 'home'); }
+    if (next === 'signin' || next === 'signup') { setAuthError(''); if (!['signin', 'signup', 'recover'].includes(view)) setReturnAfterAuth(view === 'product' ? 'product' : view === 'start' ? 'start' : view === 'bots' ? 'bots' : view === 'guess' ? 'guess' : view === 'evaluate' ? 'evaluate' : view === 'puzzleHome' || view === 'puzzlePlay' ? 'puzzleHome' : view === 'pricing' ? 'pricing' : 'home'); }
     if (next === 'signup') track('signup_view');
     if (next === 'cart') track('cart_view');
     if (next === 'help') track('help_open');
@@ -713,6 +714,7 @@ export default function App() {
   else if (view === 'eventManage' && user && activeId) page = <EventManage key={activeId} slug={activeId} {...eventProps} />;
   else if (view === 'myEvents' && user) page = <MyEvents {...eventProps} />;
   else if (view === 'guess') page = <GuessElo user={user} go={go} notify={notify} clientId={clientId} />;
+  else if (view === 'evaluate') page = <EvaluatePage user={user} go={go} notify={notify} clientId={clientId} />;
   else if (view === 'puzzleHome' || view === 'puzzlePlay') {
     page = <Puzzles key={user?.id || 'visitor'} user={user} view={view === 'puzzlePlay' ? 'play' : 'home'} play={activeId} language={language} go={go} notify={notify}
       open={id => { setActiveId(id); track('puzzles_open', { stepId: id }); navigate('puzzlePlay', { activeId: id }); }} onSignIn={id => { setActiveId(id); setReturnAfterAuth('puzzlePlay'); setAuthError(''); navigate('signin', { activeId: id }); }} />;

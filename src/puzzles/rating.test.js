@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RANKS, placeOf } from './ranks.js';
-import { START_RATING, applyResult, freshPlayer, puzzleDrift, ratingChange, targetRating } from './rating.js';
+import { MIN_RD, START_RATING, START_RD, applyResult, freshPlayer, puzzleDrift, ratingChange, seedDeviation, targetRating } from './rating.js';
 import { DEFAULT_CATALOG, catalogOf, checkCatalog } from './themes.js';
 import { localizeStep, pickLanguage } from './text.js';
 
@@ -51,15 +51,30 @@ test('each reader gets their language, whichever comes first', () => {
   const step = localizeStep({ title: 'A || ب', exercise: { hint: '', incorrectFeedback: '', root: { children: [{ explanation: 'C || ج', feedback: '', children: [] }] } } }, 'ar');
   assert.deepEqual([step.title, step.exercise.root.children[0].explanation], ['ب', 'ج']);
 });
-test('everyone starts at the bottom, and a strong player climbs out of it fast', () => {
+test('everyone starts at the bottom; a strong player climbs out of it fast, and the top is a long way up', () => {
   assert.equal(placeOf(START_RATING).index, 0);
-  let player = freshPlayer(START_RATING), wins = 0;
-  while (player.rating < 1300) { ({ player } = applyResult(player, { puzzle: player.rating + 20, result: 'win' })); wins += 1; }
-  assert.ok(wins <= 20, `${wins} wins in a row to reach 1300`);
-  const steady = { rating: 1000, puzzle: 1000, played: 50, result: 'win' };
-  assert.equal(ratingChange({ ...steady, streak: 9 }), ratingChange(steady), 'later on a run of wins pays nothing extra');
-  const early = { rating: 400, puzzle: 400, played: 10, result: 'loss' };
-  assert.equal(ratingChange({ ...early, streak: 9 }), ratingChange(early), 'and a loss never costs more');
+  const winsTo = goal => { let player = freshPlayer(START_RATING), wins = 0; while (player.rating < goal) { ({ player } = applyResult(player, { puzzle: player.rating + 20, result: 'win' })); wins += 1; } return wins; };
+  const [low, high] = [winsTo(1300), winsTo(2000)];
+  assert.ok(low <= 22, `${low} wins in a row to reach 1300`);
+  assert.ok(high >= 55, `${high} wins in a row to reach 2000`);
+});
+test('Glicko-2: the first results move a lot, then the steps settle', () => {
+  const first = applyResult(freshPlayer(START_RATING), { puzzle: START_RATING, result: 'win' });
+  assert.ok(first.delta > 100, `first win ${first.delta}`);
+  assert.ok(first.player.rd < START_RD);
+  let player = freshPlayer(START_RATING);
+  for (let i = 0; i < 80; i++) ({ player } = applyResult(player, { puzzle: player.rating, result: i % 2 ? 'win' : 'loss' }));
+  assert.ok(player.rd >= MIN_RD && player.rd < 80, `rd ${player.rd}`);
+  const step = ratingChange({ ...player, puzzle: player.rating, result: 'win' });
+  assert.ok(step >= 6 && step <= 16, `a settled win ${step}`);
+  assert.equal(ratingChange({ ...player, puzzle: player.rating, result: 'draw' }), 0, 'a hint against an equal puzzle is a draw');
+});
+test('players from before stored deviations get one from how much they played', () => {
+  assert.equal(seedDeviation(0), START_RD);
+  assert.ok(seedDeviation(10) < seedDeviation(2) && seedDeviation(500) < MIN_RD + 2);
+  const veteran = ratingChange({ rating: 1000, played: 300, puzzle: 1000, result: 'win' });
+  const newcomer = ratingChange({ rating: 1000, played: 0, puzzle: 1000, result: 'win' });
+  assert.ok(newcomer > veteran * 4, `${newcomer} against ${veteran}`);
 });
 test('the ranks follow each other, and the last one has no next', () => {
   for (const [i, rank] of RANKS.entries()) { assert.equal(placeOf(rank.from).index, i); if (i) assert.equal(placeOf(rank.from - 1).index, i - 1); }

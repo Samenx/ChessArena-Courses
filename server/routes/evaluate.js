@@ -77,7 +77,7 @@ const playerSummary = p => (p ? {
 function stakesOf(player, p, owed = 0) {
   if (!player) return null;
   if (owed > 0) return { win: owed, draw: 0, loss: 0 };
-  const base = { rating: player.rating, puzzle: p.rating, played: player.played || 0, streak: player.streak || 0 };
+  const base = { rating: player.rating, rd: player.rd, vol: player.vol, puzzle: p.rating, played: player.played || 0 };
   return { win: ratingChange({ ...base, result: 'win' }), draw: ratingChange({ ...base, result: 'draw' }), loss: ratingChange({ ...base, result: 'loss' }) };
 }
 const staked = (p, player, options = {}, owed = 0) => ({ ...publicPosition(p, { ...options, rematch: options.rematch || owed > 0 }), stakes: stakesOf(player, p, owed) });

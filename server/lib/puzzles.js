@@ -8,7 +8,7 @@ import { catalogOf } from '../../src/puzzles/themes.js';
 
 const STARTER = new URL('../data/starter-puzzles.txt', import.meta.url);
 /** The big sets that come with the site, one per category. A new file here is added to every site once. */
-export const SETS = ['finish', 'win', 'defend', 'think', 'stages'];
+export const SETS = ['finish', 'win', 'defend', 'think', 'stages', 'finish-2', 'win-2', 'defend-2', 'think-2', 'stages-2'];
 export const setText = key => fs.readFile(new URL(`../data/sets/${key}.txt`, import.meta.url), 'utf8');
 export const starterText = () => fs.readFile(STARTER, 'utf8');
 
@@ -109,17 +109,17 @@ export async function seedPacks() {
 
 /* ---------- Learners ---------- */
 
-const PLAYER = `rating,peak,played,won,drawn,streak,best_streak AS "bestStreak",best_win AS "bestWin",since_rematch AS "sinceRematch",history`;
+const PLAYER = `rating,rd,vol,peak,played,won,drawn,streak,best_streak AS "bestStreak",best_win AS "bestWin",since_rematch AS "sinceRematch",history`;
 export async function readPlayer(db, userId, { lock = false } = {}) {
   const { rows } = await db.query(`SELECT ${PLAYER} FROM puzzle_players WHERE user_id=$1${lock ? ' FOR UPDATE' : ''}`, [userId]);
   return rows[0] || null;
 }
 export async function writePlayer(db, userId, player) {
   await db.query(
-    `INSERT INTO puzzle_players(user_id,rating,peak,played,won,drawn,streak,best_streak,best_win,since_rematch,history)
-     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb)
-     ON CONFLICT(user_id) DO UPDATE SET rating=$2,peak=$3,played=$4,won=$5,drawn=$6,streak=$7,best_streak=$8,best_win=$9,since_rematch=$10,history=$11::jsonb,updated_at=NOW()`,
-    [userId, player.rating, player.peak, player.played, player.won, player.drawn, player.streak, player.bestStreak, player.bestWin, player.sinceRematch || 0, JSON.stringify(player.history)],
+    `INSERT INTO puzzle_players(user_id,rating,peak,played,won,drawn,streak,best_streak,best_win,since_rematch,history,rd,vol)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13)
+     ON CONFLICT(user_id) DO UPDATE SET rating=$2,peak=$3,played=$4,won=$5,drawn=$6,streak=$7,best_streak=$8,best_win=$9,since_rematch=$10,history=$11::jsonb,rd=$12,vol=$13,updated_at=NOW()`,
+    [userId, player.rating, player.peak, player.played, player.won, player.drawn, player.streak, player.bestStreak, player.bestWin, player.sinceRematch || 0, JSON.stringify(player.history), player.rd ?? null, player.vol ?? null],
   );
 }
 

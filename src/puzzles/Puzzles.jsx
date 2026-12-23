@@ -9,7 +9,7 @@ import Prose from '../ui/Prose.jsx';
 import { playCompleteSound, playMissSound } from '../ui/sound.js';
 import Art, { Lineup, Piece, Summit } from './Art.jsx';
 import { RANKS, placeOf, rankIndex } from './ranks.js';
-import { climbBoost, ratingChange } from './rating.js';
+import { ratingChange } from './rating.js';
 import { localizeStep } from './text.js';
 import { wordsOf } from './themes.js';
 import usePuzzles from './usePuzzles.js';
@@ -207,12 +207,11 @@ function Game({ play, theme, puzzles, language, onBack, notify }) {
   };
 
   const name = theme ? say(theme, 'name', language) : mode ? t('Rematches') : t('Mixed puzzles');
-  const boost = climbBoost(puzzles.me.played, puzzles.me.streak);
   const bar = (
     <div className="road-bar">
       <button type="button" className="btn btn-quiet btn-sm" onClick={onBack}><ArrowLeft size={15} className="flip-rtl" /> {t('All puzzles')}</button>
       <h1 className="road-where">{name}</h1>
-      {puzzles.me.streak >= 2 ? <span key={puzzles.me.streak} className="road-combo">{t('{n} in a row', { n: puzzles.me.streak })}{boost > 1 && <b dir="ltr">×{boost}</b>}</span> : <span />}
+      {puzzles.me.streak >= 2 ? <span key={puzzles.me.streak} className="road-combo">{t('{n} in a row', { n: puzzles.me.streak })}</span> : <span />}
     </div>
   );
   let body;
@@ -253,7 +252,7 @@ function Round({ round, puzzles, language, theme, busy, settle, onNext, notify }
   const hinted = useRef(false), over = useRef(false), button = useRef(null);
   useEffect(() => { if (done) button.current?.focus({ preventScroll: true }); }, [done]);
 
-  const stake = result => ratingChange({ rating: before.rating, puzzle: puzzle.rating, played: before.played, streak: before.streak, result, called });
+  const stake = result => ratingChange({ rating: before.rating, rd: before.rd, vol: before.vol, puzzle: puzzle.rating, played: before.played, result, called });
   const stakes = replay ? null : rematch ? { win: rematch.owed, loss: 0 } : { win: stake('win'), loss: stake('loss') };
   const finish = async result => {
     if (over.current) return;

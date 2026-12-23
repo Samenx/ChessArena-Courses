@@ -5,6 +5,8 @@
  *   node scripts/starter-puzzles.mjs puzzles.csv        server/data/starter-puzzles.txt
  *   node scripts/starter-puzzles.mjs puzzles.csv sets   server/data/sets/*.txt, one set per category, 360 puzzles each,
  *                                                       spread over the six ranks, none of them in the starter pack
+ *   node scripts/starter-puzzles.mjs puzzles.csv more   server/data/sets/*-2.txt, a second set per category, 600 each,
+ *                                                       none of them in the starter pack or the first sets
  *
  * What each explanation says is worked out from the position (which pieces are forked, pinned or won).
  * A puzzle whose idea cannot be shown on the board is left out.
@@ -270,11 +272,15 @@ function plan(n) {
   return want;
 }
 
-async function sets() {
-  // nothing that is already in the starter pack, nor two puzzles from one game
-  const { puzzles } = parsePuzzleText(fs.readFileSync(new URL('../server/data/starter-puzzles.txt', import.meta.url), 'utf8'));
-  for (const puzzle of puzzles) { boards.add(puzzle.signature.split(' ')[0]); }
-  for (const [, id] of fs.readFileSync(new URL('../server/data/starter-puzzles.txt', import.meta.url), 'utf8').matchAll(/Lichess puzzle (\w+)/g)) used.add(id);
+async function sets({ size = SET_SIZE, suffix = '', part = '' } = {}) {
+  // nothing that is already in a pack of the site, nor two puzzles from one game
+  const shipped = ['starter-puzzles.txt', ...(suffix ? SET_FILES : [])];
+  for (const file of shipped) {
+    const text = fs.readFileSync(new URL(`../server/data/${file}`, import.meta.url), 'utf8');
+    for (const puzzle of parsePuzzleText(text).puzzles) boards.add(puzzle.signature.split(' ')[0]);
+    for (const [, id] of text.matchAll(/Lichess puzzle (\w+)/g)) used.add(id);
+  }
+  console.log('already on the site:', used.size, 'puzzles');
   const games = new Set();
   const pools = new Map(THEMES.map(theme => [theme.key, new Map()]));
   const byTag = new Map();
@@ -292,7 +298,7 @@ async function sets() {
     const out = [], totals = RANKS.map(() => 0);
     for (const theme of themes) {
       const notes = [...NOTES[theme.key], ...MORE_NOTES[theme.key]];
-      const want = plan(SET_SIZE / themes.length), found = [], ready = new Map();
+      const want = plan(size / themes.length), found = [], ready = new Map();
       const take = band => { // the next good puzzle of this band, best loved first
         if (!ready.has(band)) ready.set(band, { rows: (pools.get(theme.key).get(band) || []).map(l => l.split(',')).sort(loved).slice(0, TRIES), at: 0 });
         const pool = ready.get(band);
@@ -317,8 +323,11 @@ async function sets() {
       console.log(theme.key.padEnd(12), found.length, ranks.join(' '), `(${found[0]?.rating}-${found.at(-1)?.rating})`);
     }
     console.log(group.name, 'by rank', totals.join(' '));
-    save(`sets/${group.key}.txt`, `${group.name}: ${out.length} puzzles`, `${themes.map(theme => theme.name).join(', ')}. Positions from real games, each with the rating it earned from the players who tried it, from beginner to expert.`, out);
+    save(`sets/${group.key}${suffix}.txt`, `${group.name}${part}: ${out.length} puzzles`, `${themes.map(theme => theme.name).join(', ')}. Positions from real games, each with the rating it earned from the players who tried it, from beginner to expert.`, out);
   }
 }
 
-if (process.argv[3] === 'sets') await sets(); else starter();
+const SET_FILES = DEFAULT_CATALOG.categories.map(group => `sets/${group.key}.txt`);
+if (process.argv[3] === 'sets') await sets();
+else if (process.argv[3] === 'more') await sets({ size: 600, suffix: '-2', part: ', part 2' });
+else starter();

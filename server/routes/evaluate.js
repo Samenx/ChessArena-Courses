@@ -274,7 +274,8 @@ const adminRow = p => ({
   line: sanLine(p.fen, p.lines?.[0]?.pv || [], 8), createdAt: p.created_at,
 });
 
-function validImport(x) {
+/** One position from an import file, checked like Studio's import; null when it is not usable. */
+export function validImport(x) {
   try {
     if (!x || typeof x.fen !== 'string' || !Array.isArray(x.lines) || !x.lines.length) return null;
     new Chess(x.fen);

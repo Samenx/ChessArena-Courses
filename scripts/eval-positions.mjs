@@ -79,8 +79,20 @@ try {
     }));
     await fs.writeFile(file, JSON.stringify({ kind: 'chess-arena-eval-positions', version: 1, positions }, null, 1));
     console.log(`Wrote ${positions.length} positions to ${file}.`);
+  } else if (command === 'import') {
+    // the same checks as Studio → Evaluate → Import
+    const { validImport } = await import('../server/routes/evaluate.js');
+    const { savePosition } = await import('../server/lib/evalPositions.js');
+    const file = JSON.parse(await fs.readFile(rest[0] || 'eval-positions.json', 'utf8'));
+    let added = 0, skipped = 0;
+    for (const x of (file.positions || []).slice(0, 5000)) {
+      const p = validImport(x);
+      if (p && await savePosition(db, p, p.game)) added++; else skipped++;
+    }
+    const { rows } = await db.query('SELECT status,COUNT(*)::int AS n FROM eval_positions GROUP BY status');
+    console.log(`Imported ${added}, skipped ${skipped}.`, Object.fromEntries(rows.map(r => [r.status, r.n])));
   } else {
-    console.error('Commands: find, rerate, export');
+    console.error('Commands: find, rerate, export, import');
     process.exitCode = 1;
   }
 } finally { await db.end(); }

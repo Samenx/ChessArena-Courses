@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { pool } from '../../db/pool.js';
+import { rewardsByBook } from './rewards.js';
 import { validateExercise } from '../../src/chess/exercise.js';
 import { projectBookForViewer } from '../../src/courses/access.js';
 import { normalizeCategories, normalizeHours, normalizeObjectives } from '../../src/courses/metadata.js';
@@ -82,6 +83,7 @@ export async function booksList(includeDrafts = false, clientKey = '', userId = 
     `SELECT b.id,ROUND(AVG(r.rating)::numeric,1)::float AS average,COUNT(r.id)::int AS count FROM books b JOIN books f ON f.id=b.id OR (b.edition_group IS NOT NULL AND f.edition_group=b.edition_group) JOIN course_reviews r ON r.book_id=f.id GROUP BY b.id`,
   );
   const ratings = new Map(ratingRows.map(row => [row.id, row]));
+  const rewards = await rewardsByBook(pool);
   const books = bookRows.map(b => {
     const chapters = chaptersOf.get(b.id) || [];
     const book = {
@@ -122,6 +124,7 @@ export async function booksList(includeDrafts = false, clientKey = '', userId = 
   });
   return books.map(book => ({
     ...book,
+    reward: rewards.get(book.id) || null,
     editions: book.editionGroup
       ? books
           .filter(other => other.editionGroup === book.editionGroup && other.id !== book.id)

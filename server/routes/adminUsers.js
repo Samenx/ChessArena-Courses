@@ -22,7 +22,7 @@ const EVENT_GROUP = {
   visit: 'browsing', course_view: 'browsing', search: 'browsing', help_open: 'browsing', app_open: 'browsing',
   puzzles_open: 'browsing', road_open: 'browsing', practice_open: 'learning',
   preview_start: 'learning', enroll: 'learning', lesson_start: 'learning', lesson_complete: 'learning', course_complete: 'learning',
-  badge_earned: 'learning', exercise_wrong: 'learning', exercise_skip: 'learning', hint_used: 'learning', problem_report: 'learning',
+  badge_earned: 'learning', voucher_earned: 'learning', exercise_wrong: 'learning', exercise_skip: 'learning', hint_used: 'learning', problem_report: 'learning',
   add_to_cart: 'shop', cart_view: 'shop', checkout_start: 'shop', purchase: 'shop',
   elodle_share: 'play', share_result: 'play', rate_prompt: 'browsing', rate_click: 'browsing',
 };

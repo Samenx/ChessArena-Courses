@@ -29,6 +29,7 @@ export function describe(row) {
     case 'lesson_complete': return `Finished ${lesson} in ${book}`;
     case 'course_complete': return `Finished the whole course ${book}`;
     case 'badge_earned': return `Earned the badge for ${book}`;
+    case 'voucher_earned': return `Earned the finishing voucher for ${book}`;
     case 'exercise_wrong': return `Got an exercise wrong in ${lesson}`;
     case 'exercise_skip': return `Skipped an exercise in ${lesson}`;
     case 'hint_used': return `Opened a hint in ${lesson}`;

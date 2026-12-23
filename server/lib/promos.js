@@ -4,7 +4,8 @@
 export async function findPromo(db, code, lock = false) {
   const { rows } = await db.query(
     `SELECT id,code,discount_type AS type,discount_value AS value,expires_at AS "expiresAt",max_uses AS "maxUses",used_count AS "usedCount",active,
-       book_id AS "bookId",(SELECT b.title FROM books b WHERE b.id=promo_codes.book_id) AS "bookTitle",applies_to AS "appliesTo",sub_tier AS "subTier"
+       book_id AS "bookId",(SELECT b.title FROM books b WHERE b.id=promo_codes.book_id) AS "bookTitle",applies_to AS "appliesTo",sub_tier AS "subTier",
+       one_book AS "oneBook",owner_id AS "ownerId"
      FROM promo_codes WHERE UPPER(code)=UPPER($1)${lock ? ' FOR UPDATE' : ''}`, [code]);
   return rows[0] ? { ...rows[0], value: Number(rows[0].value) } : null;
 }

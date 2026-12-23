@@ -16,7 +16,7 @@ test('a code limited to one course discounts only that course', () => {
 
 test('validates admin promo input', () => {
   assert.deepEqual(normalizePromoInput({ code: ' spring-25 ', type: 'percent', value: '25', maxUses: '10', expiresAt: '2030-01-01' }),
-    { code: 'SPRING-25', type: 'percent', value: 25, expiresAt: '2030-01-01T00:00:00.000Z', maxUses: 10, active: true, appliesTo: 'courses', bookId: null, subTier: null });
+    { code: 'SPRING-25', type: 'percent', value: 25, expiresAt: '2030-01-01T00:00:00.000Z', maxUses: 10, active: true, appliesTo: 'courses', bookId: null, subTier: null, oneBook: false });
   assert.throws(() => normalizePromoInput({ code: 'x', value: 10 }), /3–40/);
   assert.throws(() => normalizePromoInput({ code: 'ABC', value: 120 }), /at most 100%/);
   assert.throws(() => normalizePromoInput({ code: 'ABC', value: 0 }), /more than zero/);
@@ -56,4 +56,29 @@ test('a code can cover courses, bot subscriptions, or both', () => {
   assert.equal(promoForCourses({ appliesTo: 'all' }), true);
   assert.equal(promoForCourses(sub), false);
   assert.equal(describePromo({ type: 'percent', value: 20, appliesTo: 'subscriptions', subTier: 'premium' }), '20% off Premium plans');
+});
+
+test('an any-one-course code discounts only the most expensive course in the cart', async () => {
+  const { normalizeRewardInput, ownerProblem } = await import('./promo.js');
+  const items = [{ id: 'a', price: 10 }, { id: 'b', price: 25 }, { id: 'c', price: 15 }];
+  const promo = { type: 'percent', value: 100, oneBook: true };
+  assert.deepEqual(eligibleItems(items, promo).map(i => i.id), ['b']);
+  assert.deepEqual(applyPromo(50, promo, 25), { subtotal: 50, discount: 25, total: 25 });
+  assert.equal(describePromo({ type: 'percent', value: 20, oneBook: true }), '20% off one course');
+  // a code limited to one named course is never also "any one course"
+  assert.equal(normalizePromoInput({ code: 'ONE20', value: 20, bookId: 'x', oneBook: true }).oneBook, false);
+  assert.equal(normalizePromoInput({ code: 'ONE20', value: 20, oneBook: true }).oneBook, true);
+  assert.equal(normalizePromoInput({ code: 'ONE20', value: 20, appliesTo: 'subscriptions', oneBook: true }).oneBook, false);
+
+  assert.deepEqual(normalizeRewardInput({ bookId: 'b1', type: 'amount', value: '5', validDays: '30' }),
+    { bookId: 'b1', type: 'amount', value: 5, targetBookId: null, oneBook: false, validDays: 30, active: true });
+  assert.equal(normalizeRewardInput({ bookId: 'b1', value: 10, oneBook: true, targetBookId: 'b2' }).oneBook, false);
+  assert.throws(() => normalizeRewardInput({ value: 10 }), /Choose the course/);
+  assert.throws(() => normalizeRewardInput({ bookId: 'b1', value: 120 }), /at most 100%/);
+  assert.throws(() => normalizeRewardInput({ bookId: 'b1', value: 10, validDays: 0 }), /Days valid/);
+
+  assert.equal(ownerProblem({ ownerId: null }, 'u1'), '');
+  assert.equal(ownerProblem({ ownerId: 'u1' }, 'u1'), '');
+  assert.match(ownerProblem({ ownerId: 'u1' }, 'u2'), /another account/);
+  assert.match(ownerProblem({ ownerId: 'u1' }, null), /Sign in/);
 });

@@ -153,14 +153,16 @@ function Funnel({ steps, of = 'the first step' }) {
 
 // ---------------------------------------------------------------- promo codes
 
-const EMPTY_PROMO = { code: '', type: 'percent', value: '', expiresAt: '', maxUses: '', active: true, appliesTo: 'courses', bookId: '', subTier: '' };
+const EMPTY_PROMO = { code: '', type: 'percent', value: '', expiresAt: '', maxUses: '', active: true, appliesTo: 'courses', bookId: '', subTier: '', oneBook: false };
 // "Works on" is one select: what the code covers, then which course or which plans.
-const scopeValue = form => (form.appliesTo === 'subscriptions' ? `subscriptions:${form.subTier || ''}` : form.appliesTo === 'all' ? 'all:' : `courses:${form.bookId || ''}`);
+const scopeValue = form => (form.appliesTo === 'subscriptions' ? `subscriptions:${form.subTier || ''}` : form.appliesTo === 'all' ? 'all:' : form.oneBook ? 'one:' : `courses:${form.bookId || ''}`);
 const fromScope = value => {
-  const [appliesTo, target] = value.split(':');
-  return { appliesTo, bookId: appliesTo === 'courses' ? target : '', subTier: appliesTo === 'subscriptions' ? target : '' };
+  const [scope, target] = value.split(':');
+  if (scope === 'one') return { appliesTo: 'courses', bookId: '', subTier: '', oneBook: true };
+  return { appliesTo: scope, bookId: scope === 'courses' ? target : '', subTier: scope === 'subscriptions' ? target : '', oneBook: false };
 };
 const SCOPE_HINTS = {
+  one: 'The discount comes off one course only. If the cart has several, it comes off the most expensive one.',
   course: 'The discount applies only to this course (in either language). In a cart without it, the code is declined.',
   subscriptions: 'Learners type the code when they subscribe to the chess bots. A 100% code starts the subscription at once, with no payment to confirm.',
   all: 'Works in the cart for any course, and when subscribing to the chess bots.',
@@ -223,6 +225,7 @@ export function PromoPanel({ notify, books = [] }) {
           <select className="select" value={scopeValue(form)} onChange={e => setForm({ ...form, ...fromScope(e.target.value) })}>
             <optgroup label="Courses">
               <option value="courses:">All courses — the whole cart</option>
+              <option value="one:">Any one course — the learner picks</option>
               {form.bookId && !courses.some(book => book.id === form.bookId) && <option value={`courses:${form.bookId}`}>{list?.find(p => p.bookId === form.bookId)?.bookTitle || 'Selected course'}</option>}
               {courses.map(book => <option key={book.id} value={`courses:${book.id}`}>Only “{book.title}”{book.status !== 'published' ? ' (draft)' : ''}</option>)}
             </optgroup>
@@ -235,7 +238,7 @@ export function PromoPanel({ notify, books = [] }) {
               <option value="all:">All courses and every subscription plan</option>
             </optgroup>
           </select>
-          {(form.bookId || form.appliesTo !== 'courses') && <span className="field-hint">{form.bookId ? SCOPE_HINTS.course : SCOPE_HINTS[form.appliesTo]}</span>}
+          {(form.bookId || form.oneBook || form.appliesTo !== 'courses') && <span className="field-hint">{form.bookId ? SCOPE_HINTS.course : form.oneBook ? SCOPE_HINTS.one : SCOPE_HINTS[form.appliesTo]}</span>}
         </label>
         <label className="check"><input type="checkbox" checked={form.active} onChange={e => setForm({ ...form, active: e.target.checked })} /> Active</label>
         <div className="inline-form">
@@ -254,13 +257,13 @@ export function PromoPanel({ notify, books = [] }) {
                 <tr key={promo.id}>
                   <td><code>{promo.code}</code></td>
                   <td>{describePromo({ ...promo, bookTitle: null, appliesTo: null })}</td>
-                  <td>{scopeLabel(promo) || (promo.bookId ? <span dir="auto">{promo.bookTitle}</span> : <span className="muted">All courses</span>)}</td>
+                  <td>{scopeLabel(promo) || (promo.bookId ? <span dir="auto">{promo.bookTitle}</span> : promo.oneBook ? 'Any one course' : <span className="muted">All courses</span>)}</td>
                   <td>{promo.expiresAt ? new Date(promo.expiresAt).toLocaleDateString() : 'Never'}</td>
                   <td className="num">{promo.usedCount}{promo.maxUses ? ` / ${promo.maxUses}` : ''}</td>
                   <td>{problem ? <span className="badge badge-draft">{problem.replace('That promo code ', '').replace(/\.$/, '')}</span> : <span className="badge badge-published"><Check size={11} /> Usable</span>}</td>
                   <td className="row-actions">
                     <button className="btn btn-sm btn-quiet" onClick={() => toggle(promo)}>{promo.active ? 'Deactivate' : 'Activate'}</button>
-                    <button className="btn btn-sm btn-quiet" onClick={() => { setEditing(promo.id); setForm({ code: promo.code, type: promo.type, value: promo.value, expiresAt: dateInput(promo.expiresAt), maxUses: promo.maxUses ?? '', active: promo.active, appliesTo: promo.appliesTo || 'courses', bookId: promo.bookId || '', subTier: promo.subTier || '' }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</button>
+                    <button className="btn btn-sm btn-quiet" onClick={() => { setEditing(promo.id); setForm({ code: promo.code, type: promo.type, value: promo.value, expiresAt: dateInput(promo.expiresAt), maxUses: promo.maxUses ?? '', active: promo.active, appliesTo: promo.appliesTo || 'courses', bookId: promo.bookId || '', subTier: promo.subTier || '', oneBook: promo.oneBook === true }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</button>
                     <button className="icon-btn icon-btn-sm danger-text" onClick={() => remove(promo)} aria-label={`Delete ${promo.code}`}><Trash2 size={14} /></button>
                   </td>
                 </tr>
@@ -269,7 +272,124 @@ export function PromoPanel({ notify, books = [] }) {
           </table></div>
         ) : <EmptyState glyph="%" title="No promo codes yet">Create one above.</EmptyState>}
       </section>
+      <RewardPanel notify={notify} courses={courses} />
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- course-finish vouchers
+
+const EMPTY_REWARD = { bookId: '', type: 'percent', value: '', use: 'all', targetBookId: '', validDays: '', active: true };
+const rewardUse = r => (r.targetBookId ? 'Only “' + (r.targetTitle || 'a course') + '”' : r.oneBook ? 'Any one course' : 'All courses in the cart');
+const rewardOff = r => (r.type === 'amount' ? `${formatMoney(r.value)} off` : `${Number(r.value)}% off`);
+
+/** Courses that give each learner a personal one-use voucher when they finish every lesson. */
+function RewardPanel({ notify, courses }) {
+  const [list, setList] = useState(null);
+  const [form, setForm] = useState(EMPTY_REWARD);
+  const [editing, setEditing] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api('/api/admin/rewards').then(setList).catch(e => notify(e.message)); }, []);
+  const toBody = f => ({ bookId: f.bookId, type: f.type, value: f.value, oneBook: f.use === 'one', targetBookId: f.use === 'course' ? f.targetBookId : '', validDays: f.validDays, active: f.active });
+  const submit = async event => {
+    event.preventDefault();
+    if (form.use === 'course' && !form.targetBookId) { notify('Choose the course the voucher is for.'); return; }
+    setBusy(true);
+    try {
+      const saved = editing
+        ? await api(`/api/admin/rewards/${enc(editing)}`, { method: 'PATCH', body: toBody(form) })
+        : await api('/api/admin/rewards', { method: 'POST', body: toBody(form) });
+      setList(old => (editing ? old.map(r => (r.id === saved.id ? saved : r)) : [saved, ...old]));
+      setForm(EMPTY_REWARD); setEditing(null);
+      notify(editing ? 'Voucher updated.' : `Finishing “${saved.bookTitle}” now gives a voucher.`);
+    } catch (e) { notify(e.message); } finally { setBusy(false); }
+  };
+  const edit = r => {
+    setEditing(r.id);
+    setForm({ bookId: r.bookId, type: r.type, value: r.value, use: r.targetBookId ? 'course' : r.oneBook ? 'one' : 'all', targetBookId: r.targetBookId || '', validDays: r.validDays ?? '', active: r.active });
+  };
+  const toggle = async r => {
+    try {
+      const saved = await api(`/api/admin/rewards/${enc(r.id)}`, { method: 'PATCH', body: { ...toBody({ ...r, use: r.targetBookId ? 'course' : r.oneBook ? 'one' : 'all', validDays: r.validDays ?? '' }), active: !r.active } });
+      setList(old => old.map(item => (item.id === saved.id ? saved : item)));
+    } catch (e) { notify(e.message); }
+  };
+  const remove = async r => {
+    if (!window.confirm(`Stop giving a voucher for finishing “${r.bookTitle}”? Vouchers learners already earned keep working.`)) return;
+    try { await api(`/api/admin/rewards/${enc(r.id)}`, { method: 'DELETE' }); setList(old => old.filter(item => item.id !== r.id)); } catch (e) { notify(e.message); }
+  };
+  const taken = new Set((list || []).filter(r => r.id !== editing).map(r => r.bookId));
+  return (
+    <>
+      <form className="panel stack" onSubmit={submit}>
+        <header className="panel-head"><div>
+          <h3>{editing ? 'Edit finishing voucher' : 'Voucher for finishing a course'}</h3>
+          <p className="muted small">When a learner finishes every lesson of the course, in either language, they get their own code. It works once, only on their account. The course page shows the offer under the price.</p>
+        </div></header>
+        <label className="field"><span className="field-label">Course they finish</span>
+          <select className="select" required value={form.bookId} onChange={e => setForm({ ...form, bookId: e.target.value })}>
+            <option value="">Choose a course…</option>
+            {courses.map(book => <option key={book.id} value={book.id} disabled={taken.has(book.id)}>{book.title}{book.status !== 'published' ? ' (draft)' : ''}{taken.has(book.id) ? ' — already has one' : ''}</option>)}
+          </select>
+        </label>
+        <div className="field-row">
+          <label className="field"><span className="field-label">Discount</span>
+            <span className="inline-form">
+              <input className="input" required type="number" min="0.01" step="0.01" max={form.type === 'percent' ? 100 : undefined} value={form.value} onChange={e => setForm({ ...form, value: e.target.value })} />
+              <select className="select" value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}><option value="percent">% off</option><option value="amount">{currentCurrency().symbol} off</option></select>
+            </span>
+          </label>
+          <label className="field"><span className="field-label">Days it stays valid <i>from when they earn it · empty = always</i></span><input className="input" type="number" min="1" max="3650" step="1" value={form.validDays} onChange={e => setForm({ ...form, validDays: e.target.value })} /></label>
+        </div>
+        <div className="field-row">
+          <label className="field"><span className="field-label">The voucher works on</span>
+            <select className="select" value={form.use} onChange={e => setForm({ ...form, use: e.target.value })}>
+              <option value="all">All courses — the whole cart</option>
+              <option value="one">Any one course — the learner picks</option>
+              <option value="course">One course I choose</option>
+            </select>
+          </label>
+          {form.use === 'course' && (
+            <label className="field"><span className="field-label">Which course</span>
+              <select className="select" required value={form.targetBookId} onChange={e => setForm({ ...form, targetBookId: e.target.value })}>
+                <option value="">Choose a course…</option>
+                {courses.map(book => <option key={book.id} value={book.id}>{book.title}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+        {form.use === 'one' && <span className="field-hint">{SCOPE_HINTS.one}</span>}
+        <label className="check"><input type="checkbox" checked={form.active} onChange={e => setForm({ ...form, active: e.target.checked })} /> Active</label>
+        {editing && <p className="muted small">Changes apply to vouchers earned from now on. Codes already given keep their discount.</p>}
+        <div className="inline-form">
+          <button className="btn btn-primary" disabled={busy}>{editing ? 'Save changes' : 'Add voucher'}</button>
+          {editing && <button type="button" className="btn btn-quiet" onClick={() => { setEditing(null); setForm(EMPTY_REWARD); }}>Cancel</button>}
+        </div>
+      </form>
+      <section className="panel">
+        <header className="panel-head"><div><h3>Finishing vouchers</h3></div><span className="muted small">{list?.length || 0} courses</span></header>
+        {list?.length ? (
+          <div className="table-wrap"><table className="table">
+            <thead><tr><th>Course they finish</th><th>Voucher</th><th>Works on</th><th>Valid</th><th className="num">Earned</th><th className="num">Used</th><th /></tr></thead>
+            <tbody>{list.map(r => (
+              <tr key={r.id}>
+                <td dir="auto">{r.bookTitle}{!r.active && <> <span className="badge badge-draft">Off</span></>}</td>
+                <td>{rewardOff(r)}</td>
+                <td dir="auto">{rewardUse(r)}</td>
+                <td>{r.validDays ? `${r.validDays} days` : 'Always'}</td>
+                <td className="num">{r.earned}</td>
+                <td className="num">{r.used}</td>
+                <td className="row-actions">
+                  <button className="btn btn-sm btn-quiet" onClick={() => toggle(r)}>{r.active ? 'Turn off' : 'Turn on'}</button>
+                  <button className="btn btn-sm btn-quiet" onClick={() => edit(r)}>Edit</button>
+                  <button className="icon-btn icon-btn-sm danger-text" onClick={() => remove(r)} aria-label={`Delete the voucher for ${r.bookTitle}`}><Trash2 size={14} /></button>
+                </td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        ) : <EmptyState glyph="★" title="No finishing vouchers yet">Pick a course above to reward learners who finish it.</EmptyState>}
+      </section>
+    </>
   );
 }
 

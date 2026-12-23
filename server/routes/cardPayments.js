@@ -17,7 +17,7 @@ import { polarClient, PolarError } from '../lib/polar.js';
 import { revokePass } from '../lib/passRefund.js';
 import { activate, botSettings, subscriptionPromo } from '../bots/routes.js';
 import { cartSubtotal, promoTarget, track } from '../features.js';
-import { applyPromo, normalizePromoCode, promoProblem } from '../../src/commerce/promo.js';
+import { applyPromo, normalizePromoCode, ownerProblem, promoProblem } from '../../src/commerce/promo.js';
 import { cardCurrencySupported, cardQuote, MIN_CARD_CENTS } from '../../src/commerce/cardPrice.js';
 
 const dollars = cents => cents / 100;
@@ -47,7 +47,7 @@ async function quoteCart(user, data, code) {
   if (data.promoCode) {
     let promoCode; try { promoCode = normalizePromoCode(data.promoCode); } catch (error) { throw new InputError(error.message); }
     promo = await findPromo(pool, promoCode);
-    const problem = promoProblem(promo);
+    const problem = promoProblem(promo) || ownerProblem(promo, user.id);
     if (problem) throw new InputError(problem, 409);
     const used = await pool.query('SELECT 1 FROM promo_redemptions WHERE promo_id=$1 AND user_id=$2', [promo.id, user.id]);
     if (used.rowCount) throw new InputError('You have already used this promo code.', 409);

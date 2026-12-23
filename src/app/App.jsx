@@ -121,6 +121,7 @@ export default function App() {
   const [payments, setPayments] = useState({ whatsapp: '' }); // the store's number, when paying by CliQ is on
   const [adminUsers, setAdminUsers] = useState([]);
   const [badges, setBadges] = useState([]);
+  const [vouchers, setVouchers] = useState([]);
   const [dueCount, setDueCount] = useState(0);
   const [notes, setNotes] = useState({});
   const [earnedBadge, setEarnedBadge] = useState(null);
@@ -236,10 +237,11 @@ export default function App() {
       api('/api/progress').then(p => { if (live) setCourseProgress(p); }).catch(() => {});
       api('/api/orders').then(o => { if (live) setOrders(o); }).catch(() => {});
       api('/api/badges').then(b => { if (live) setBadges(b); }).catch(() => {});
+      api('/api/vouchers').then(v => { if (live) setVouchers(v); }).catch(() => {});
       api('/api/review/due').then(d => { if (live) setDueCount(d.due || 0); }).catch(() => {});
       if (user.role === 'admin') api('/api/admin/users').then(u => { if (live) setAdminUsers(u); }).catch(() => {});
       refreshNotifications(); // this device stays on file for the signed-in account
-    } else { setCourseProgress({}); setOrders([]); setAdminUsers([]); setBadges([]); setNotes({}); setDueCount(0); }
+    } else { setCourseProgress({}); setOrders([]); setAdminUsers([]); setBadges([]); setVouchers([]); setNotes({}); setDueCount(0); }
     return () => { live = false; };
   }, [clientId, user?.id]);
 
@@ -378,8 +380,9 @@ export default function App() {
     setCourseProgress(old => ({ ...old, [target.id]: entry }));
     api(`/api/progress/${enc(target.id)}`, { method: 'PUT', body: { lessonIndex: index, lessonId: lesson.id, pageIndex, ...(pageId ? { pageId } : {}), completed, ...(exerciseId ? { exerciseId, exerciseCompleted: true } : {}) } })
       .then(data => {
-        const { badge, ...saved } = data;
+        const { badge, voucher, ...saved } = data;
         setCourseProgress(old => ({ ...old, [target.id]: { ...old[target.id], ...saved } }));
+        if (voucher) { setVouchers(list => [voucher, ...list]); notify(t('You finished the course and earned a voucher: {code}. Find it on the course page.', { code: voucher.code })); }
         if (badge) { setBadges(list => [badge, ...list.filter(item => item.bookId !== badge.bookId)]); setEarnedBadge(badge); celebrate({ particles: 220, duration: 3200 }); }
       })
       .catch(e => notify(t('Progress could not be saved: {reason}', { reason: e.message })));
@@ -525,6 +528,7 @@ export default function App() {
       setCart([]);
       await refreshBooks();
       api('/api/orders').then(setOrders).catch(() => {});
+      api('/api/vouchers').then(setVouchers).catch(() => {});
       celebrate();
       notify(t('The courses are in your library.'));
       navigate('library');
@@ -627,6 +631,8 @@ export default function App() {
   const progressFor = id => courseProgress[id];
   const cartBooks = cart.map(id => books.find(b => b.id === id)).filter(Boolean);
   const badgeFor = id => badges.find(item => item.bookId === id) || null;
+  // The voucher earned by finishing this course, in either language edition.
+  const voucherFor = b => { const ids = [b.id, ...(b.editions || []).map(e => e.id)]; return vouchers.find(v => ids.includes(v.earnedFrom)) || null; };
   const homeProps = { books: shelfBooks, user, owned, progressFor, heroImage, home, go, openBook, prefs, continueBook: b => startBook(b), openEvent: eventProps.openEvent };
 
   // Pages edited in Site settings → Pages: sections the admin added around the page's own content.
@@ -653,7 +659,7 @@ export default function App() {
         book={book} books={books} progress={progressFor(book.id)} inCart={cart.includes(book.id)} go={go} startBook={startBook} addToLibrary={addToLibrary}
         playBuy={play.inApp ? { offer: coursePlayOffer(book.id, play), checked: play.checked, buy: () => buyCourse(book) } : null}
         openStudio={() => { setStudioBook(book.id); go('editor'); }} openBook={openBook}
-        notes={notes[book.id] || []} openLessonAt={(index, step) => openLessonAt(index, step)} badge={badgeFor(book.id)} brand={brand} notify={notify} cliqOn={Boolean(payments.whatsapp)} onReviewsChange={() => refreshBooks().catch(() => {})}
+        notes={notes[book.id] || []} openLessonAt={(index, step) => openLessonAt(index, step)} badge={badgeFor(book.id)} voucher={voucherFor(book)} brand={brand} notify={notify} cliqOn={Boolean(payments.whatsapp)} onReviewsChange={() => refreshBooks().catch(() => {})}
         practice={<PracticeButton book={book} clientId={clientId} onOpen={() => openPractice(book)} {...unlockFor(book)} />}
         road={<RoadBanner key={`${book.id}-${user?.id || ''}`} book={book} user={user} onOpen={() => openRoad(book)} />}
       />
@@ -696,7 +702,7 @@ export default function App() {
       />
     );
   } else if (view === 'library' && user) page = <Library owned={owned} progressFor={progressFor} orders={orders} startBook={startBook} go={go} openBook={openBook} badges={badges} brand={brand} payments={payments} user={user} inApp={play.inApp} />;
-  else if (view === 'cart') page = <Cart items={cartBooks} removeItem={removeCart} go={go} openBook={openBook} clientId={clientId} user={user} onPromoCheckout={promoCheckout} onCardCheckout={cardCheckout} payments={payments} onCliqCheckout={cliqCheckout} inApp={play.inApp} />;
+  else if (view === 'cart') page = <Cart items={cartBooks} removeItem={removeCart} go={go} openBook={openBook} clientId={clientId} user={user} onPromoCheckout={promoCheckout} onCardCheckout={cardCheckout} payments={payments} onCliqCheckout={cliqCheckout} inApp={play.inApp} vouchers={vouchers} />;
   else if (view === 'account' && user) page = <Account user={user} go={go} signOut={signOut} notify={notify} badges={badges} onUser={setUser} mailOn={mailOn} language={language} currency={{ code: readIn, chosen: chosenCurrency, choose: chooseCurrency }} />;
   else if (view === 'signin' || view === 'signup') page = <Auth mode={view} form={authForm} setForm={setAuthForm} error={authError} busy={authBusy} onSubmit={submitAuth} go={go} googleAuth={googleAuth} />;
   else if (view === 'recover') page = <RecoverPage go={go} support={support} language={language} />;

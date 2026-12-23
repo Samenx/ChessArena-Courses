@@ -4,7 +4,7 @@
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { badgeStatus } from '../src/courses/badge.js';
-import { applyPromo, describePromo, eligibleItems, normalizePromoCode, normalizePromoInput, promoForCourses, promoProblem } from '../src/commerce/promo.js';
+import { applyPromo, describePromo, eligibleItems, normalizePromoCode, normalizePromoInput, ownerProblem, promoForCourses, promoProblem } from '../src/commerce/promo.js';
 import { normalizeCurrency } from '../src/commerce/money.js';
 import { normalizeAvatar } from '../src/ui/avatar.js';
 import { appUrl, composeEmail, mailEnabled, sendMail } from './lib/mail.js';
@@ -16,7 +16,7 @@ import { premiumSql } from './lib/catalog.js';
 export const EVENT_NAMES = new Set([
   'visit', 'signup_view', 'signup_complete', 'signin_complete', 'onboarding_pick', 'search',
   'course_view', 'preview_start', 'add_to_cart', 'enroll', 'cart_view', 'checkout_start', 'purchase',
-  'lesson_start', 'lesson_complete', 'course_complete', 'badge_earned',
+  'lesson_start', 'lesson_complete', 'course_complete', 'badge_earned', 'voucher_earned',
   'exercise_wrong', 'exercise_skip', 'hint_used', 'help_open', 'problem_report', 'practice_open',
   'app_open', 'elodle_share', 'rate_prompt', 'rate_click', 'share_result', 'road_open', 'puzzles_open',
 ]);
@@ -93,7 +93,7 @@ async function siteCurrency(db) {
 }
 
 
-const PROMO_COLUMNS = `id,code,discount_type AS type,discount_value::float AS value,expires_at AS "expiresAt",max_uses AS "maxUses",used_count AS "usedCount",active,created_at AS "createdAt",book_id AS "bookId",(SELECT b.title FROM books b WHERE b.id=promo_codes.book_id) AS "bookTitle",applies_to AS "appliesTo",sub_tier AS "subTier"`;
+const PROMO_COLUMNS = `id,code,discount_type AS type,discount_value::float AS value,expires_at AS "expiresAt",max_uses AS "maxUses",used_count AS "usedCount",active,created_at AS "createdAt",book_id AS "bookId",(SELECT b.title FROM books b WHERE b.id=promo_codes.book_id) AS "bookTitle",applies_to AS "appliesTo",sub_tier AS "subTier",one_book AS "oneBook"`;
 
 /**
  * The part of the cart a promo may discount. A code limited to one course covers that course in
@@ -101,7 +101,10 @@ const PROMO_COLUMNS = `id,code,discount_type AS type,discount_value::float AS va
  */
 export async function promoTarget(db, promo, items) {
   if (!promoForCourses(promo)) return { error: 'This promo code is for chess bot subscriptions. It cannot be used on courses.' };
-  if (!promo.bookId) return { eligible: items.reduce((sum, row) => sum + Number(row.price), 0), ids: items.map(row => row.id) };
+  if (!promo.bookId) {
+    const matching = eligibleItems(items, promo); // the whole cart, or its most expensive course
+    return { eligible: matching.reduce((sum, row) => sum + Number(row.price), 0), ids: matching.map(row => row.id) };
+  }
   const { rows } = await db.query(
     'SELECT id FROM books WHERE id=$1 OR (edition_group IS NOT NULL AND edition_group=(SELECT edition_group FROM books WHERE id=$1))', [promo.bookId]);
   const matching = eligibleItems(items, promo, rows.map(row => row.id));
@@ -242,7 +245,7 @@ export async function handleFeatureRoute(req, res, url, ctx) {
   // ---------------------------------------------------------------- promo codes
   if (method === 'GET' && pathname === '/api/admin/promos') {
     if (!await requireAdmin(req, res)) return true;
-    const { rows } = await pool.query(`SELECT ${PROMO_COLUMNS} FROM promo_codes ORDER BY created_at DESC`);
+    const { rows } = await pool.query(`SELECT ${PROMO_COLUMNS} FROM promo_codes WHERE owner_id IS NULL ORDER BY created_at DESC`);
     send(res, 200, rows);
     return true;
   }
@@ -252,7 +255,7 @@ export async function handleFeatureRoute(req, res, url, ctx) {
     const bookError = await promoBookError(pool, promo.bookId); if (bookError) { send(res, 400, { error: bookError }); return true; }
     const taken = await pool.query('SELECT 1 FROM promo_codes WHERE UPPER(code)=UPPER($1)', [promo.code]);
     if (taken.rowCount) { send(res, 409, { error: `The code ${promo.code} already exists.` }); return true; }
-    const { rows } = await pool.query(`INSERT INTO promo_codes(code,discount_type,discount_value,expires_at,max_uses,active,book_id,applies_to,sub_tier) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${PROMO_COLUMNS}`, [promo.code, promo.type, promo.value, promo.expiresAt, promo.maxUses, promo.active, promo.bookId, promo.appliesTo, promo.subTier]);
+    const { rows } = await pool.query(`INSERT INTO promo_codes(code,discount_type,discount_value,expires_at,max_uses,active,book_id,applies_to,sub_tier,one_book) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING ${PROMO_COLUMNS}`, [promo.code, promo.type, promo.value, promo.expiresAt, promo.maxUses, promo.active, promo.bookId, promo.appliesTo, promo.subTier, promo.oneBook]);
     send(res, 201, rows[0]);
     return true;
   }
@@ -266,7 +269,7 @@ export async function handleFeatureRoute(req, res, url, ctx) {
     }
     let promo; try { promo = normalizePromoInput(await body(req)); } catch (error) { send(res, 400, { error: error.message }); return true; }
     const bookError = await promoBookError(pool, promo.bookId); if (bookError) { send(res, 400, { error: bookError }); return true; }
-    const { rows } = await pool.query(`UPDATE promo_codes SET code=$2,discount_type=$3,discount_value=$4,expires_at=$5,max_uses=$6,active=$7,book_id=$8,applies_to=$9,sub_tier=$10 WHERE id=$1 RETURNING ${PROMO_COLUMNS}`, [m[1], promo.code, promo.type, promo.value, promo.expiresAt, promo.maxUses, promo.active, promo.bookId, promo.appliesTo, promo.subTier]);
+    const { rows } = await pool.query(`UPDATE promo_codes SET code=$2,discount_type=$3,discount_value=$4,expires_at=$5,max_uses=$6,active=$7,book_id=$8,applies_to=$9,sub_tier=$10,one_book=$11 WHERE id=$1 AND owner_id IS NULL RETURNING ${PROMO_COLUMNS}`, [m[1], promo.code, promo.type, promo.value, promo.expiresAt, promo.maxUses, promo.active, promo.bookId, promo.appliesTo, promo.subTier, promo.oneBook]);
     rows.length ? send(res, 200, rows[0]) : send(res, 404, { error: 'Promo code not found.' });
     return true;
   }
@@ -275,7 +278,7 @@ export async function handleFeatureRoute(req, res, url, ctx) {
     if (clientId.length < 8 || clientId.length > 100) { send(res, 400, { error: 'A valid cart session is required.' }); return true; }
     let code; try { code = normalizePromoCode(data.code); } catch (error) { send(res, 400, { error: error.message }); return true; }
     const promo = await findPromo(pool, code);
-    const problem = promoProblem(promo);
+    const problem = promoProblem(promo) || ownerProblem(promo, user?.id);
     if (problem) { send(res, 404, { error: problem }); return true; }
     if (user) {
       const used = await pool.query('SELECT 1 FROM promo_redemptions WHERE promo_id=$1 AND user_id=$2', [promo.id, user.id]);
@@ -284,7 +287,7 @@ export async function handleFeatureRoute(req, res, url, ctx) {
     const { items, subtotal } = await cartSubtotal(pool, userCartKey(user, clientId));
     const target = await promoTarget(pool, promo, items);
     if (target.error) { send(res, 409, { error: target.error }); return true; }
-    send(res, 200, { code: promo.code, type: promo.type, value: promo.value, bookId: promo.bookId, bookTitle: promo.bookTitle, description: describePromo(promo), bookIds: target.ids, ...applyPromo(subtotal, promo, target.eligible) });
+    send(res, 200, { code: promo.code, type: promo.type, value: promo.value, bookId: promo.bookId, bookTitle: promo.bookTitle, oneBook: promo.oneBook, description: describePromo(promo), bookIds: target.ids, ...applyPromo(subtotal, promo, target.eligible) });
     return true;
   }
   if (method === 'POST' && pathname === '/api/orders') {
@@ -302,7 +305,7 @@ export async function handleFeatureRoute(req, res, url, ctx) {
       let promo = null;
       if (code) {
         promo = await findPromo(client, code, true);
-        const problem = promoProblem(promo);
+        const problem = promoProblem(promo) || ownerProblem(promo, user.id);
         if (problem) { await client.query('ROLLBACK'); send(res, 409, { error: problem }); return true; }
         const used = await client.query('SELECT 1 FROM promo_redemptions WHERE promo_id=$1 AND user_id=$2', [promo.id, user.id]);
         if (used.rowCount) { await client.query('ROLLBACK'); send(res, 409, { error: 'You have already used this promo code.' }); return true; }

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, Bot, BookmarkCheck, Check, Clock, CreditCard, Crown, Globe, Lock, Medal, MessageCircle, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Tag, Search } from 'lucide-react';
+import { ArrowRight, BookOpen, Bot, BookmarkCheck, Check, Clock, Copy, CreditCard, Crown, Gift, Globe, Lock, Medal, MessageCircle, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Tag, Search } from 'lucide-react';
 import { api } from '../app/api.js';
 import Agreement from '../legal/Agreement.jsx';
 import { describePromo } from '../commerce/promo.js';
@@ -160,7 +160,58 @@ export function LearningProgress({ book, progress, badge, brand }) {
   );
 }
 
-export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange, cliqOn = false, practice = null, road = null, playBuy = null }) {
+/** "20%" or "$5": the size of a voucher's discount. */
+const voucherOff = v => (v.type === 'amount' ? formatMoney(v.value) : `${Number(v.value)}%`);
+
+/** What a voucher can be used on, in the reader's words. `title` names the one course it is limited to. */
+function voucherUse(v, title) {
+  const off = voucherOff(v);
+  if (title) return t('{off} off “{title}”', { off, title });
+  return v.oneBook ? t('{off} off any one course you choose', { off }) : t('{off} off your next order of courses', { off });
+}
+
+/** The title of the course a voucher is for, in the language of the page when it has that edition. */
+function courseTitle(books, id, language) {
+  const target = books.find(book => book.id === id);
+  if (!target) return '';
+  const local = target.editionGroup && books.find(book => book.editionGroup === target.editionGroup && book.language === language);
+  return (local || target).title;
+}
+
+/** The box under the price: what finishing this course gives, or the voucher the learner already earned. */
+function RewardBox({ book, books, voucher, lessonsLeft, notify }) {
+  const reward = book.reward;
+  if (!voucher && !reward) return null;
+  const date = iso => new Date(iso).toLocaleDateString();
+  if (voucher) {
+    const expired = voucher.expiresAt && new Date(voucher.expiresAt) <= new Date();
+    const title = voucher.bookId ? courseTitle(books, voucher.bookId, book.language) || voucher.bookTitle : '';
+    const copy = async () => { try { await navigator.clipboard.writeText(voucher.code); notify(t('Voucher code copied.')); } catch { notify(voucher.code); } };
+    return (
+      <aside className={`reward-box is-earned ${voucher.used || expired ? 'is-spent' : ''}`}>
+        <h3><Gift size={17} aria-hidden="true" /> {voucher.used ? t('You used your voucher') : expired ? t('Your voucher expired') : t('You earned a voucher')}</h3>
+        <p><b>{voucherUse(voucher, title)}</b></p>
+        <div className="reward-code"><code dir="ltr">{voucher.code}</code>{!voucher.used && !expired && <button className="btn btn-sm btn-quiet" onClick={copy}><Copy size={14} /> {t('Copy')}</button>}</div>
+        {!voucher.used && !expired && <p className="muted small">{voucher.expiresAt ? t('Use it in your cart by {date}. It works once, on your account.', { date: date(voucher.expiresAt) }) : t('Use it in your cart. It works once, on your account.')}</p>}
+        {expired && !voucher.used && <p className="muted small">{t('It ended on {date}.', { date: date(voucher.expiresAt) })}</p>}
+      </aside>
+    );
+  }
+  const title = reward.targetBookId ? courseTitle(books, reward.targetBookId, book.language) : '';
+  return (
+    <aside className="reward-box">
+      <h3><Gift size={17} aria-hidden="true" /> {t('Finish it, get a voucher')}</h3>
+      <p>{t('When you finish every lesson, you get a voucher for:')} <b>{voucherUse(reward, title)}</b></p>
+      <p className="muted small">
+        {reward.validDays ? tn(reward.validDays, 'Use it within {n} day of earning it.', 'Use it within {n} days of earning it.') : t('It does not expire.')}
+        {' '}{t('It works once, on your account.')}
+      </p>
+      {book.owned && lessonsLeft > 0 && <p className="reward-left small">{tn(lessonsLeft, '{n} lesson left to earn it.', '{n} lessons left to earn it.')}</p>}
+    </aside>
+  );
+}
+
+export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange, cliqOn = false, practice = null, road = null, playBuy = null, voucher = null }) {
   const cards = useCards();
   const lessons = book.lessons || [];
   const done = completedLessonIds(progress);
@@ -259,7 +310,10 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
             </div>
           )}
         </div>
-        <aside className="buy-box">{action}{sampleAction}</aside>
+        <div className="buy-col">
+          <aside className="buy-box">{action}{sampleAction}</aside>
+          <RewardBox book={book} books={books} voucher={voucher} lessonsLeft={lessons.length - done.length} notify={notify} />
+        </div>
       </div>
 
       {road}
@@ -414,7 +468,7 @@ export function Library({ owned, progressFor, orders, startBook, go, openBook, b
   );
 }
 
-export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoCheckout, onCardCheckout, payments = {}, onCliqCheckout, inApp = false }) {
+export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoCheckout, onCardCheckout, payments = {}, onCliqCheckout, inApp = false, vouchers = [] }) {
   const total = items.reduce((n, b) => n + Number(b.price), 0);
   const [code, setCode] = useState('');
   const [promo, setPromo] = useState(null);
@@ -423,11 +477,13 @@ export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoC
   const itemKey = items.map(item => item.id).join(',');
   const [promoKey, setPromoKey] = useState('');
   const active = promo && promoKey === itemKey ? promo : null;
-  const apply = async event => {
-    event.preventDefault();
+  const check = async value => {
     setError(''); setBusy(true);
-    try { setPromo(await api('/api/promo/check', { method: 'POST', body: { code, clientId } })); setPromoKey(itemKey); } catch (e) { setPromo(null); setError(e.message); } finally { setBusy(false); }
+    try { setPromo(await api('/api/promo/check', { method: 'POST', body: { code: value, clientId } })); setPromoKey(itemKey); } catch (e) { setPromo(null); setError(e.message); } finally { setBusy(false); }
   };
+  const apply = event => { event.preventDefault(); check(code); };
+  // Vouchers the learner earned and can still use: one tap puts the code in and applies it.
+  const usable = vouchers.filter(v => !v.used && v.active !== false && (!v.expiresAt || new Date(v.expiresAt) > new Date()));
   const claim = async () => {
     setBusy(true);
     const ok = await onPromoCheckout(active.code);
@@ -492,6 +548,16 @@ export function Cart({ items, removeItem, go, openBook, clientId, user, onPromoC
                 <span className="inline-form"><input className="input" value={code} onChange={e => setCode(e.target.value.toUpperCase())} maxLength={40} dir="ltr" placeholder="SPRING25" /><button className="btn btn-sm" disabled={busy || code.trim().length < 3}>{t('Apply')}</button></span>
               </label>
               {error && <span className="field-error" role="alert">{error}</span>}
+              {usable.length > 0 && (
+                <div className="cart-vouchers">
+                  <span className="muted small"><Gift size={13} /> {t('Your vouchers')}</span>
+                  {usable.map(v => (
+                    <button key={v.id} type="button" className={`voucher-chip ${active?.code === v.code ? 'is-on' : ''}`} disabled={busy} onClick={() => { setCode(v.code); check(v.code); }}>
+                      <code dir="ltr">{v.code}</code><span>{voucherUse(v, v.bookTitle)}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </form>
             {active ? (
               <>

@@ -1,6 +1,7 @@
 import { pool } from '../../db/pool.js';
 import { canIncludeCourseDrafts } from '../../src/courses/authorization.js';
 import { awardBadgeIfEarned, track } from '../features.js';
+import { issueVoucher } from '../lib/rewards.js';
 import { send, sendFresh, body, NOT_HANDLED } from '../lib/http.js';
 import { currentUser, requireUser } from '../lib/auth.js';
 import { userCartKey } from '../lib/cart.js';
@@ -154,10 +155,17 @@ export async function handleLearningRoute(req, res, url) {
       if (progress === 100 && (before?.progress ?? 0) < 100)
         await track(pool, 'course_complete', { userId: user.id, bookId: progressMatch[1] });
       if (badge) await track(pool, 'badge_earned', { userId: user.id, bookId: progressMatch[1] });
+      // finishing the course gives its voucher, once; a failure here must not lose the saved progress
+      let voucher = null;
+      if (progress === 100) {
+        try { voucher = await issueVoucher(pool, user.id, progressMatch[1]); } catch (error) { console.error('Voucher not issued:', error.message); }
+        if (voucher) await track(pool, 'voucher_earned', { userId: user.id, bookId: progressMatch[1] });
+      }
       await recordActivity(pool, user.id, req);
       return send(res, 200, {
         ...saved,
         badge,
+        voucher,
         completedLessonIds: summary.completed_ids,
         lessonPages: summary.page_indices,
         lessonPageIds: summary.page_ids,

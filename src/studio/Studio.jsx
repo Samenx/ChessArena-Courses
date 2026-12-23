@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { moveItem, useDragReorder } from './dragReorder.js';
-import { AlertCircle, ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, ChevronUp, Eye, FileUp, Loader2, Medal, Plus, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, BookOpen, Check, Inbox, Settings, Users, ChevronDown, ChevronRight, ChevronUp, Eye, FileUp, Loader2, Medal, Plus, Trash2 } from 'lucide-react';
 import BadgeEditor from './BadgeEditor.jsx';
 import { api, enc } from '../app/api.js';
 import { bookReadiness, lessonStatus } from '../courses/steps.js';
 import { BookCover, Dialog, EmptyState, StatusBadge } from '../ui/common.jsx';
 import BookSettings, { ReadinessList } from './BookSettings.jsx';
-import { editionsOf, studioBooks } from '../courses/editions.js';
+import { editionsOf, mainEdition, studioBooks } from '../courses/editions.js';
 import LessonEditor from './LessonEditor.jsx';
 import SiteSettings from './SiteSettings.jsx';
 import { ImportGuide, Importer } from './BookImport.jsx';
@@ -15,6 +15,7 @@ import { AnalyticsPanel, PaymentsPanel, PromoPanel, ReviewReports, SupportInbox 
 import BotAdmin from './BotAdmin.jsx';
 import EventsPanel from './EventsPanel.jsx';
 import EvaluatePanel from './EvaluatePanel.jsx';
+import PeoplePanel from './PeoplePanel.jsx';
 import PuzzlesPanel from './PuzzlesPanel.jsx';
 
 const STATE_LABEL = { empty: 'Empty', incomplete: 'Needs attention', ready: 'Ready' };
@@ -55,6 +56,15 @@ function NewBookDialog({ user, onClose, onCreate }) {
     </Dialog>
   );
 }
+
+/** The Studio's pages in groups. Authors who are not admins see only the book pages. */
+const STUDIO_GROUPS = [
+  { key: 'content', label: 'Content', icon: BookOpen, items: [['books', 'Books'], ['import', 'Book import'], ['puzzles', 'Puzzles'], ['evaluate', 'Evaluate'], ['bots', 'Chess bots'], ['events', 'Events']] },
+  { key: 'people', label: 'People and sales', icon: Users, items: [['people', 'People'], ['analytics', 'Analytics'], ['payments', 'Payments'], ['promos', 'Promo codes']] },
+  { key: 'inbox', label: 'Inbox', icon: Inbox, items: [['support', 'Help requests'], ['reviews', 'Reported reviews']] },
+  { key: 'site', label: 'Site settings', icon: Settings, items: [['site', 'Site settings']] },
+];
+const AUTHOR_AREAS = ['books', 'import'];
 
 function Shelf({ books, allBooks = books, onOpen, onNew, onImport }) {
   if (!books.length) {
@@ -275,13 +285,14 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
       <div className="page studio-home">
         <Importer
           notify={notify}
+          books={books}
           onBack={() => setArea('books')}
-          onCreated={async id => {
+          onCreated={async (id, { edition = false } = {}) => {
             await refreshBooks();
             setArea('books');
             setBookId(id);
             setSel({ type: 'book' });
-            notify('Your book was imported as a draft.');
+            notify(edition ? 'The translation was added inside this book.' : 'Your book was imported as a draft.');
           }}
         />
       </div>
@@ -300,24 +311,33 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
             </span>
           )}
         </header>
-        <div className="subnav" role="tablist">
-          {tab('books', 'Books')}
-          {tab('import', 'Book import')}
-          {isAdmin && tab('puzzles', 'Puzzles')}
-          {isAdmin && tab('analytics', 'Analytics')}
-          {isAdmin && tab('payments', 'Payments')}
-          {isAdmin && tab('promos', 'Promo codes')}
-          {isAdmin && tab('support', 'Help requests')}
-          {isAdmin && tab('reviews', 'Reported reviews')}
-          {isAdmin && tab('bots', 'Chess bots')}
-          {isAdmin && tab('events', 'Events')}
-          {isAdmin && tab('evaluate', 'Evaluate')}
-          {isAdmin && tab('site', 'Site settings')}
-        </div>
+        {(() => {
+          // Admins have many pages: four groups on top, the chosen group's pages underneath.
+          const groups = isAdmin ? STUDIO_GROUPS : STUDIO_GROUPS.slice(0, 1).map(g => ({ ...g, items: g.items.filter(([key]) => AUTHOR_AREAS.includes(key)) }));
+          const current = groups.find(g => g.items.some(([key]) => key === area)) || groups[0];
+          return (
+            <nav className="studio-nav" aria-label="Studio">
+              {groups.length > 1 && (
+                <div className="subnav studio-groups" role="tablist">
+                  {groups.map(g => {
+                    const Icon = g.icon;
+                    return <button key={g.key} role="tab" aria-selected={g === current} className={g === current ? 'is-on' : ''} onClick={() => setArea(g.items[0][0])}><Icon size={16} aria-hidden="true" /> {g.label}</button>;
+                  })}
+                </div>
+              )}
+              {current.items.length > 1 && (
+                <div className="studio-pages" role="tablist" aria-label={current.label}>
+                  {current.items.map(([key, label]) => tab(key, label))}
+                </div>
+              )}
+            </nav>
+          );
+        })()}
         {area === 'books' && <Shelf books={studioBooks(books)} allBooks={books} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onNew={() => setDialog('new')} onImport={() => setArea('importer')} />}
         {area === 'import' && <PgnImport notify={notify} onCreated={async id => { await refreshBooks(); setArea('books'); setBookId(id); setSel({ type: 'book' }); }} />}
         {area === 'import' && <ImportGuide onStart={() => setArea('importer')} />}
         {area === 'puzzles' && isAdmin && <PuzzlesPanel notify={notify} />}
+        {area === 'people' && isAdmin && <PeoplePanel books={books} notify={notify} />}
         {area === 'analytics' && isAdmin && <AnalyticsPanel />}
         {area === 'payments' && isAdmin && <PaymentsPanel notify={notify} />}
         {area === 'promos' && isAdmin && <PromoPanel notify={notify} books={books} />}
@@ -377,7 +397,15 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
               onTryPractice={async () => { await flushPending(); openPractice?.(book.id); }}
               onPublish={() => setDialog('publish')}
               onUnpublish={() => setStatus('draft')}
-              onDelete={() => { if (window.confirm(`Delete “${book.title}” permanently?`)) removeBook(book.id); }}
+              onDelete={() => {
+                const others = editionsOf(book, books).filter(item => item.id !== book.id);
+                const isMain = mainEdition(book, books).id === book.id;
+                const lang = item => (item.language === 'ar' ? 'Arabic' : 'English');
+                const question = !others.length ? `Delete “${book.title}” permanently?`
+                  : isMain ? `Delete “${book.title}” and its ${others.map(lang).join(' and ')} version permanently?`
+                  : `Delete only the ${lang(book)} version of this book? “${mainEdition(book, books).title}” stays.`;
+                if (window.confirm(question)) removeBook(book.id, { all: isMain });
+              }}
             />
           )}
           {sel.type === 'chapter' && chapter && (

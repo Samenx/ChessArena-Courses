@@ -28,3 +28,11 @@ test('the Studio lists only the main edition', () => {
   assert.equal(mainEdition(ar, books).id, 'en');
   assert.deepEqual(studioBooks(books).map(b => b.id), ['solo', 'en']);
 });
+
+test('the English edition is the main one even when the Arabic one is listed first (same-instant import)', () => {
+  const list = [solo, ar, en];
+  assert.equal(mainEdition(en, list).id, 'en');
+  assert.deepEqual(studioBooks(list).map(b => b.id), ['solo', 'en']);
+  const arOnly = [{ id: 'a1', language: 'ar', editionGroup: 'h' }, { id: 'a2', language: 'ar', editionGroup: 'h' }];
+  assert.equal(mainEdition(arOnly[1], arOnly).id, 'a1');
+});

@@ -4,6 +4,7 @@ import { api } from '../app/api.js';
 import { parseBookText } from '../import/bookText.js';
 import { EXAMPLE_TEXT, SYNTAX, TEMPLATE_TEXT, TEMPLATE_VERSION } from '../import/template.js';
 import { pagesFromSteps, stepKind, STEP_KINDS } from '../courses/steps.js';
+import { editionsOf, studioBooks } from '../courses/editions.js';
 import { moveLabel, uuid } from '../lib/chess.js';
 import LessonReader from '../reader/LessonReader.jsx';
 import MiniBoard from '../ui/MiniBoard.jsx';
@@ -95,7 +96,7 @@ function thumb(step) {
 }
 
 /** Upload → check → preview → create. */
-export function Importer({ onBack, onCreated, notify }) {
+export function Importer({ onBack, onCreated, notify, books = [] }) {
   const [text, setText] = useState('');
   const [fileName, setFileName] = useState('');
   const [pasting, setPasting] = useState(false);
@@ -136,15 +137,42 @@ export function Importer({ onBack, onCreated, notify }) {
   };
   const readFile = file => loadText(file, (content, name) => { setText(content); setFileName(name); setServerProblems(null); setPasting(false); });
   const readSecond = file => loadText(file, (content, name) => { setSecond({ text: content, name }); setServerProblems(null); });
+  // A single file in one language can go inside a book you already have in the other language
+  // (as its translation) instead of becoming a separate book. The closest match is chosen for you.
+  const homes = useMemo(() => {
+    if (!result || result.errors.length || second.text.trim()) return [];
+    const language = result.book.language;
+    const lessons = result.stats.lessons, chapters = result.stats.chapters;
+    return studioBooks(books)
+      .filter(book => book.language !== language && !editionsOf(book, books).some(item => item.language === language))
+      .map(book => {
+        const score = (book.chapterList?.length === chapters ? 2 : 0) + ((book.lessons?.length || 0) === lessons ? 3 : 0)
+          + (book.category === result.book.category ? 1 : 0) + (Number(book.price) === Number(result.book.price) ? 1 : 0);
+        return { book, score };
+      })
+      .sort((a, b) => b.score - a.score);
+  }, [result, books, second.text]);
+  const [home, setHome] = useState(null); // null: not chosen yet (use the guess); '': a new book; id: inside that book
+  const guess = homes[0]?.score >= 5 ? homes[0].book.id : '';
+  const target = home === null ? guess : home;
+  const targetBook = homes.find(item => item.book.id === target)?.book || null;
+  const sending = useRef(false);
   const create = async () => {
+    if (sending.current) return; // a second click while the first is on its way
+    sending.current = true;
     setBusy(true);
     setServerProblems(null);
     try {
-      const created = await api('/api/books/import', { method: 'POST', body: { text, ...(second.text.trim() ? { secondText: second.text } : {}) } });
-      onCreated(created.id);
+      if (targetBook) {
+        await api(`/api/books/${encodeURIComponent(targetBook.id)}/edition/import`, { method: 'POST', body: { text, language: result.book.language } });
+        onCreated(targetBook.id, { edition: true });
+      } else {
+        const created = await api('/api/books/import', { method: 'POST', body: { text, ...(second.text.trim() ? { secondText: second.text } : {}) } });
+        onCreated(created.id);
+      }
     } catch (error) {
       setServerProblems(error.message);
-    } finally { setBusy(false); }
+    } finally { sending.current = false; setBusy(false); }
   };
 
   const errors = result?.errors || [];
@@ -225,8 +253,17 @@ export function Importer({ onBack, onCreated, notify }) {
                   </ul>
                 </div>
                 <div className="import-confirm">
-                  <button className="btn btn-primary btn-lg" disabled={busy || secondBlocked} onClick={create}><Check size={17} /> {busy ? 'Creating…' : secondResult ? 'Create both editions' : 'Create the book'}</button>
-                  <span className="field-hint">Created as a draft. You can edit everything afterwards.</span>
+                  {homes.length > 0 && (
+                    <label className="field import-home">
+                      <span className="field-label">Where should it go?</span>
+                      <select className="select" value={target} onChange={e => setHome(e.target.value)} disabled={busy}>
+                        <option value="">A new, separate book</option>
+                        {homes.map(({ book }) => <option key={book.id} value={book.id}>{`Inside “${book.title}” as its ${previewBook.language === 'ar' ? 'Arabic' : 'English'} version`}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  <button className="btn btn-primary btn-lg" disabled={busy || secondBlocked} onClick={create}><Check size={17} /> {busy ? 'Creating…' : targetBook ? 'Add inside that book' : secondResult ? 'Create both editions' : 'Create the book'}</button>
+                  <span className="field-hint">{targetBook ? 'It becomes the translation of that book: price, cover and publishing follow it.' : 'Created as a draft. You can edit everything afterwards.'}</span>
                 </div>
               </section>
               <section className="import-second">

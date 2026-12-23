@@ -432,8 +432,19 @@ export default function BookSettings({ brandLogo, isAdmin = false, book, allBook
         />
       )}
       <section className="danger-zone">
-        <div><b>Delete this book</b><p className="muted small">Removes every chapter and lesson. Books that have been sold cannot be deleted.</p></div>
-        <button className="btn danger-text" onClick={onDelete}><Trash2 size={15} /> Delete book</button>
+        {(() => {
+          const others = editionsOf(book, allBooks).filter(item => item.id !== book.id);
+          const isMain = mainEdition(book, allBooks).id === book.id;
+          const lang = book.language === 'ar' ? 'Arabic' : 'English';
+          if (others.length && !isMain) return (<>
+            <div><b>Delete the {lang} version</b><p className="muted small">Removes only this translation. The main book stays.</p></div>
+            <button className="btn danger-text" onClick={onDelete}><Trash2 size={15} /> Delete the {lang} version</button>
+          </>);
+          return (<>
+            <div><b>Delete this book</b><p className="muted small">Removes every chapter and lesson{others.length ? ', in every language' : ''}. Books that have been sold cannot be deleted.</p></div>
+            <button className="btn danger-text" onClick={onDelete}><Trash2 size={15} /> Delete book</button>
+          </>);
+        })()}
       </section>
       {readiness.needsWork.length > 0 && book.status === 'published' && (
         <p className="warn-line"><AlertCircle size={14} /> {readiness.needsWork.length} lesson(s) in this live book are empty or incomplete.</p>

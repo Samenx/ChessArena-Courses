@@ -13,9 +13,14 @@ export function editionsOf(book, books) {
   return group.length ? group : [book];
 }
 
-/** The first-created edition: the one the Studio lists and the one the other editions follow. */
+/**
+ * The main edition: the one the Studio lists and the one the other editions follow. The English
+ * edition when there is one (both files of an import are created in the same instant, so creation
+ * order alone would pick one at random), otherwise the first-created.
+ */
 export function mainEdition(book, books) {
-  return editionsOf(book, books)[0] || book;
+  const all = editionsOf(book, books);
+  return all.find(item => item.language === 'en') || all[0] || book;
 }
 
 /** The edition of `book` to show in `language` (a published one when the book itself is published). */

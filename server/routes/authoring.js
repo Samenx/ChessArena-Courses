@@ -1,5 +1,9 @@
 import { normalizePlayProductId } from '../../src/commerce/playProducts.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+
+/** Book imports of the last two minutes, per person and file: a repeat returns the first result. */
+const recentImports = new Map();
+const IMPORT_REPEAT_MS = 2 * 60 * 1000;
 import { pool } from '../../db/pool.js';
 import { normalizePractice } from '../../src/openingbot/strength.js';
 import { isExactReorder } from '../../src/courses/order.js';
@@ -82,42 +86,61 @@ export async function handleAuthoringRoute(req, res, url) {
         error:
           'The two files must be in different languages: set LANGUAGE: English in one and LANGUAGE: Arabic in the other.',
       });
+    // The same file sent twice (a double click, or a retry after a slow answer) creates the book once.
+    const importKey = `${creator.id}:${createHash('sha256').update(sources.join('\u0000')).digest('hex')}`;
+    const earlier = recentImports.get(importKey);
+    if (earlier && Date.now() - earlier.at < IMPORT_REPEAT_MS) {
+      const first = await earlier.result.catch(() => null);
+      // only while that book still exists: deleting it and importing again makes a new one
+      if (first && (await pool.query('SELECT 1 FROM books WHERE id=$1', [first.id])).rowCount)
+        return send(res, 200, { ...first, repeated: true });
+    }
     const group = plans.length > 1 ? randomUUID() : null,
       ids = [],
-      client = await pool.connect();
+      work = (async () => {
+        const client = await pool.connect();
+        try {
+          await client.query('BEGIN');
+          for (const plan of plans) {
+            const book = plan.book,
+              id = `book-${randomUUID()}`;
+            ids.push(id);
+            await client.query(
+              `INSERT INTO books (id,title,author,description,category,categories,expected_hours,level,price,cover,duration,objectives,status,language,created_by,edition_group) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'cover-new','New book',$10,'draft',$11,$12,$13)`,
+              [
+                id,
+                book.title.trim(),
+                book.author,
+                book.description,
+                plan.categories[0],
+                plan.categories,
+                plan.hours,
+                book.level,
+                book.price,
+                JSON.stringify(plan.objectives),
+                book.language,
+                creator.id,
+                group,
+              ],
+            );
+            await insertImportedChapters(client, id, plan.chapters);
+          }
+          await client.query('COMMIT');
+          return { id: ids[0], ids, stats: plans[0].stats };
+        } catch (error) {
+          await client.query('ROLLBACK');
+          throw error;
+        } finally {
+          client.release();
+        }
+      })();
+    for (const [key, entry] of recentImports) if (Date.now() - entry.at > IMPORT_REPEAT_MS) recentImports.delete(key);
+    recentImports.set(importKey, { at: Date.now(), result: work });
     try {
-      await client.query('BEGIN');
-      for (const plan of plans) {
-        const book = plan.book,
-          id = `book-${randomUUID()}`;
-        ids.push(id);
-        await client.query(
-          `INSERT INTO books (id,title,author,description,category,categories,expected_hours,level,price,cover,duration,objectives,status,language,created_by,edition_group) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'cover-new','New book',$10,'draft',$11,$12,$13)`,
-          [
-            id,
-            book.title.trim(),
-            book.author,
-            book.description,
-            plan.categories[0],
-            plan.categories,
-            plan.hours,
-            book.level,
-            book.price,
-            JSON.stringify(plan.objectives),
-            book.language,
-            creator.id,
-            group,
-          ],
-        );
-        await insertImportedChapters(client, id, plan.chapters);
-      }
-      await client.query('COMMIT');
-      return send(res, 201, { id: ids[0], ids, stats: plans[0].stats });
+      return send(res, 201, await work);
     } catch (error) {
-      await client.query('ROLLBACK');
+      recentImports.delete(importKey);
       throw error;
-    } finally {
-      client.release();
     }
   }
   const editionImportMatch = url.pathname.match(/^\/api\/books\/([^/]+)\/edition\/import$/);
@@ -330,13 +353,38 @@ export async function handleAuthoringRoute(req, res, url) {
   const bookMatch = url.pathname.match(/^\/api\/books\/([^/]+)$/);
   if (req.method === 'DELETE' && bookMatch) {
     if (!(await requireBookManager(req, res, bookMatch[1]))) return;
-    const result = await pool.query(
-      'DELETE FROM books WHERE id=$1 AND NOT EXISTS(SELECT 1 FROM order_items WHERE book_id=$1)',
+    // ?editions=all deletes the course in every language (the Studio's "Delete book"); without it,
+    // only this edition goes (removing a translation). A course that was ever ordered stays.
+    const all = url.searchParams.get('editions') === 'all';
+    const { rows: targets } = await pool.query(
+      all
+        ? 'SELECT id FROM books WHERE id=$1 OR (edition_group IS NOT NULL AND edition_group=(SELECT edition_group FROM books WHERE id=$1))'
+        : 'SELECT id FROM books WHERE id=$1',
       [bookMatch[1]],
     );
-    return result.rowCount
-      ? send(res, 200, { ok: true })
-      : send(res, 409, { error: 'Book not found or attached to an order.' });
+    if (!targets.length) return send(res, 404, { error: 'Book not found.' });
+    const ids = targets.map(row => row.id);
+    if ((await pool.query('SELECT 1 FROM order_items WHERE book_id = ANY($1::text[]) LIMIT 1', [ids])).rowCount)
+      return send(res, 409, { error: 'This book is part of an order, so it cannot be deleted. Move it back to drafts instead.' });
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows: group } = await client.query('SELECT edition_group FROM books WHERE id=$1', [bookMatch[1]]);
+      await client.query('DELETE FROM books WHERE id = ANY($1::text[])', [ids]);
+      // a translation left on its own is a plain book again
+      if (group[0]?.edition_group)
+        await client.query(
+          'UPDATE books SET edition_group=NULL WHERE edition_group=$1 AND (SELECT COUNT(*) FROM books x WHERE x.edition_group=$1)<2',
+          [group[0].edition_group],
+        );
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+    return send(res, 200, { ok: true, ids });
   }
   if (req.method === 'PATCH' && bookMatch) {
     const manager = await requireBookManager(req, res, bookMatch[1]);

@@ -316,7 +316,10 @@ button.answer-move:hover { text-decoration: underline; text-underline-offset: 3p
 .import-summary h2 { font-size: 24px; }
 .import-stats { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; color: var(--muted); }
 .import-stats b { color: var(--ink); font-size: 16px; }
-.import-confirm { display: grid; gap: 6px; justify-items: end; text-align: end; max-width: 220px; }
+.import-confirm { display: grid; gap: 6px; justify-items: end; text-align: end; max-width: 300px; }
+.import-home { justify-self: stretch; text-align: start; margin: 0 0 4px; }
+.import-home .select { width: 280px; max-width: 100%; text-overflow: ellipsis; }
+.import-confirm { min-width: 0; }
 .import-warnings { list-style: none; margin: 0; padding: 10px 14px; display: grid; gap: 4px; background: var(--warn-soft); color: var(--warn); border-radius: var(--r); font-size: 14px; }
 .import-warnings li { display: flex; gap: 6px; align-items: center; }
 .import-outline { display: grid; gap: 22px; }
@@ -400,3 +403,54 @@ button.answer-move:hover { text-decoration: underline; text-underline-offset: 3p
 .stat-row > div { padding: 12px 14px; background: var(--surface); }
 .stat-row dt { color: var(--muted); font-size: 12.5px; }
 .stat-row dd { margin: 2px 0 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Studio → People: the "who did what" feed and the account view. */
+.people { display: grid; gap: 16px; }
+.people > .segmented { justify-self: start; }
+.activity { display: grid; gap: 14px; }
+.activity .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.check-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--ink-2); }
+.activity-day h4 { margin: 0 0 6px; font: 600 13px var(--font-ui); color: var(--muted); }
+.activity-day ol { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); }
+.activity-row { display: grid; grid-template-columns: 78px minmax(120px, 200px) 1fr; gap: 12px; align-items: baseline; padding: 8px 14px; border-top: 1px solid var(--border); font-size: 14px; }
+.activity-row:first-child { border-top: 0; }
+.activity-row time { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+.activity-who { justify-self: start; text-align: start; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.activity-what { color: var(--ink); }
+.account-view .activity-row, .activity-row:not(:has(.activity-who)) { grid-template-columns: 78px 1fr; }
+.activity-times { color: var(--muted); font-weight: 600; }
+.activity-row.is-shop .activity-what { color: var(--accent-strong); }
+.activity-row.is-admin .activity-what { color: var(--gold, #b8892b); }
+@media (max-width: 640px) { .activity-row { grid-template-columns: 70px 1fr; } .activity-row .activity-what { grid-column: 2; } }
+
+.people-list { display: grid; gap: 10px; }
+.people-search { max-width: 420px; }
+.people-table tr.is-clickable { cursor: pointer; }
+.people-table tr.is-clickable:hover td { background: var(--surface-2); }
+.person-cell { display: inline-flex; align-items: center; gap: 10px; text-align: start; color: var(--ink); }
+.person-cell span { display: grid; }
+.person-cell small { font-size: 12.5px; }
+.badge.plan-premium { background: color-mix(in srgb, #d9b04a 22%, transparent); color: color-mix(in srgb, #d9b04a 70%, var(--ink)); }
+.badge.plan-pro { background: var(--accent-soft); color: var(--accent-strong); }
+
+.account-view { display: grid; gap: 18px; }
+.account-view > .btn { justify-self: start; }
+.account-head { display: flex; gap: 16px; align-items: center; }
+.account-head h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 24px; margin: 0 0 2px; }
+.account-head p { margin: 0; }
+.give-row { margin-top: 12px; flex-wrap: wrap; }
+.give-row .select { width: auto; max-width: 320px; flex: 0 1 auto; }
+.people, .activity, .account-view { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.activity .segmented, .people > .segmented { max-width: 100%; }
+
+/* Studio menu: the groups as the main tabs, the chosen group's pages as a lighter row under them. */
+.studio-nav { display: grid; gap: 12px; margin-bottom: 24px; }
+.studio-nav .subnav { margin-bottom: 0; gap: 28px; }
+.studio-groups button { display: inline-flex; align-items: center; gap: 7px; font-size: 15px; }
+.studio-groups button svg { color: var(--faint); }
+.studio-groups button.is-on svg { color: var(--accent); }
+.studio-pages { display: flex; flex-wrap: wrap; gap: 6px; }
+.studio-pages button { padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--muted); border: 1px solid var(--border); background: transparent; }
+.studio-pages button:hover { color: var(--ink); background: var(--surface-2); }
+.studio-pages button.is-on { color: var(--accent-ink, #10141a); background: var(--accent); border-color: var(--accent); }
+@media (max-width: 640px) { .studio-nav .subnav { gap: 18px; } .studio-groups button svg { display: none; } .studio-pages { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .studio-pages button { flex: none; } }

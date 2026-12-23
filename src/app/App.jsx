@@ -576,8 +576,15 @@ export default function App() {
   };
 
   // ---- admin ----
-  const removeBook = async id => {
-    try { await api(`/api/books/${enc(id)}`, { method: 'DELETE' }); setBooks(all => all.filter(b => b.id !== id)); notify('Book deleted.'); } catch (e) { notify(e.message); }
+  // `all`: the course in every language; otherwise only this edition (a translation).
+  const removeBook = async (id, { all = false } = {}) => {
+    try {
+      const result = await api(`/api/books/${enc(id)}${all ? '?editions=all' : ''}`, { method: 'DELETE' });
+      const gone = new Set(result?.ids || [id]);
+      setBooks(list => list.filter(b => !gone.has(b.id)));
+      await refreshBooks().catch(() => {});
+      notify(gone.size > 1 ? 'The book and its other language version were deleted.' : 'Book deleted.');
+    } catch (e) { notify(e.message); }
   };
   const saveHero = async () => {
     try { const data = await api('/api/settings', { method: 'PUT', body: { heroImage: heroDraft } }); setHeroImage(data.heroImage); notify('Home page image saved.'); } catch (e) { notify(e.message); }

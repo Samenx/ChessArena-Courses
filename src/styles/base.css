@@ -155,7 +155,7 @@ main { flex: 1; }
 .topbar-inner { height: 100%; display: flex; align-items: center; gap: 6px; padding: 0 var(--gutter); max-width: 1600px; margin: 0 auto; }
 .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; font-size: 16px; margin-inline-end: 18px; white-space: nowrap; }
 .brand img { width: 28px; height: 28px; object-fit: contain; }
-.brand-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-sm); background: var(--ink); color: var(--bg); font-size: 19px; line-height: 1; }
+.brand-mark { display: block; flex: none; width: 30px; height: 30px; background: var(--ink); -webkit-mask: url('/logo-mark.png') center / contain no-repeat; mask: url('/logo-mark.png') center / contain no-repeat; } /* the business logo (the tab icon's knight), in the text colour */
 .topnav { display: flex; height: 100%; gap: 2px; }
 .topnav-link { height: 100%; padding: 0 12px; white-space: nowrap; font-weight: 600; font-size: 14.5px; color: var(--muted); border-bottom: 2px solid transparent; border-top: 2px solid transparent; }
 .topnav-link:hover { color: var(--ink); }
@@ -170,7 +170,7 @@ a.topnav-link, a.brand { display: inline-flex; align-items: center; gap: 6px; te
 .nav-chevron { color: var(--faint); margin-inline-start: -2px; transition: transform 0.16s var(--ease); }
 .nav-group.is-open .nav-chevron { transform: rotate(180deg); }
 .nav-panel {
-  position: absolute; top: calc(100% - 3px); inset-inline-start: -4px; z-index: 50; width: max-content; min-width: 260px; max-width: 340px;
+  position: absolute; top: calc(100% - 3px); inset-inline-start: -4px; z-index: 50; width: max-content; min-width: 280px; max-width: 380px;
   display: grid; gap: 2px; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-pop);
   animation: nav-in 0.14s cubic-bezier(0.25, 1, 0.5, 1);
 }
@@ -192,13 +192,32 @@ a.topnav-link, a.brand { display: inline-flex; align-items: center; gap: 6px; te
 .phone-menu-section { display: grid; padding: 8px 0; border-top: 1px solid var(--border); }
 .phone-menu-section:first-child { border-top: 0; }
 .nav-section-title { margin: 4px 12px 2px; font: 600 12.5px var(--font-ui); color: var(--muted); }
-.phone-menu .nav-item { padding-block: 7px; border-radius: 0; border-inline-start: 3px solid transparent; }
+.phone-menu .nav-item { padding-block: 7px; }
 .phone-menu .nav-item:hover { background: none; }
-.phone-menu .nav-item.is-on { background: none; border-inline-start-color: var(--accent); }
 .phone-menu .nav-item.is-compact .nav-item-title { font-weight: 500; }
 .phone-menu .topnav-link.is-pricing { height: 44px; padding: 0 12px; }
 @media (min-width: 901px) { .phone-menu { display: none; } }
-@media (prefers-reduced-motion: reduce) { .nav-panel, .phone-menu { animation: none; } .nav-chevron { transition: none; } }
+/* Each page in a menu has its own line icon, drawn like the group icons (Play, Learn, Events): no box, the
+   accent colour. On hover the icon acts out its page (the scale tips, the puzzle piece clicks in, the pin hops). */
+.nav-item.has-icon { grid-template-columns: 22px 1fr; column-gap: 12px; row-gap: 1px; }
+.nav-item.has-icon .nav-tile { grid-row: 1; align-self: center; }
+.nav-item.has-icon .nav-item-title, .nav-item.has-icon .nav-item-hint { grid-column: 2; }
+.nav-tile { display: grid; place-items: center; color: var(--accent); }
+.nav-tile svg { transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1); transform-origin: center; }
+.nav-item:hover .nav-tile, .nav-item.is-on .nav-tile { color: var(--accent-strong); }
+.nav-item:hover .fx-nod svg, .nav-item:focus-visible .fx-nod svg { transform: rotate(-12deg); }
+.nav-item:hover .fx-rev svg, .nav-item:focus-visible .fx-rev svg { transform: rotate(20deg) scale(1.06); }
+.nav-item:hover .fx-snap svg, .nav-item:focus-visible .fx-snap svg { transform: rotate(90deg); }
+.nav-item:hover .fx-tip svg, .nav-item:focus-visible .fx-tip svg { transform: rotate(-14deg); }
+.nav-item:hover .fx-rewind svg, .nav-item:focus-visible .fx-rewind svg { transform: rotate(-60deg); }
+.nav-item:hover .fx-spin svg, .nav-item:focus-visible .fx-spin svg { transform: rotate(135deg); }
+.nav-item:hover .fx-lift svg, .nav-item:focus-visible .fx-lift svg { transform: translateY(-2px) scale(1.08); }
+.nav-item:hover .fx-pump svg, .nav-item:focus-visible .fx-pump svg { transform: rotate(-30deg) scale(1.1); }
+.nav-item:hover .fx-drop svg, .nav-item:focus-visible .fx-drop svg { transform: translateY(-3px); }
+.nav-item:hover .fx-pop svg, .nav-item:focus-visible .fx-pop svg { transform: scale(1.16); }
+.phone-menu .nav-item.has-icon { border-radius: var(--r); }
+.phone-menu .nav-item.is-on { background: var(--accent-soft); }
+@media (prefers-reduced-motion: reduce) { .nav-panel, .phone-menu { animation: none; } .nav-chevron, .nav-tile, .nav-tile svg { transition: none; } .nav-item:hover .nav-tile svg { transform: none; } }
 a.brand { color: var(--ink); }
 .nav-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; }
 .topbar-spacer { flex: 1; }
@@ -387,6 +406,55 @@ button.mv:hover { background: var(--sunken); }
 .offline-banner { position: sticky; top: 0; z-index: 60; padding: 8px 16px; text-align: center; font-size: 14px; background: var(--warn-soft); color: var(--ink); border-bottom: 1px solid var(--border); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
+/* ---------- Header: a bold app bar in the page's own colours ----------
+   Pill-shaped menu buttons with an icon each, a solid logo tile, a solid gold Pricing button,
+   round controls. Nothing moves on its own; hover and the current section are the only changes. */
+.topbar { --hdr-hover: color-mix(in srgb, var(--ink) 7%, var(--surface)); --hdr-text: color-mix(in srgb, var(--ink) 80%, var(--surface));
+  background: var(--surface); backdrop-filter: none; box-shadow: 0 10px 24px -20px rgba(0, 0, 0, 0.45); }
+.topbar-inner { gap: 8px; }
+.topbar .brand { gap: 10px; margin-inline-end: 22px; }
+.topbar .brand-mark { width: 40px; height: 40px; }
+.topbar .brand img { width: 38px; height: 38px; }
+.topbar .brand-name { font: 800 19px/1 var(--font-display); letter-spacing: -0.015em; }
+.topbar .topnav { align-items: center; gap: 4px; }
+.topbar .nav-group { align-items: center; }
+.topbar .topnav .topnav-link { height: 42px; padding: 0 15px; gap: 8px; border: 0; border-radius: 999px; color: var(--hdr-text); font: 700 15px var(--font-display); }
+.topbar .topnav .topnav-link:hover, .topbar .topnav .nav-trigger[aria-expanded='true'] { background: var(--hdr-hover); color: var(--ink); }
+.topbar .topnav .topnav-link.is-on { background: var(--accent-soft); color: var(--accent-strong); }
+:root[data-theme='dark'] .topbar .topnav .topnav-link.is-on { color: var(--accent-strong); }
+.topbar .nav-icon { flex: none; color: var(--accent); }
+.topbar .topnav .nav-chevron { margin-inline-start: -3px; }
+.topbar .nav-trigger:focus-visible, .topbar .topnav-link:focus-visible { box-shadow: var(--focus); border-radius: 999px; }
+.topbar .nav-panel { top: calc(50% + 25px); }
+.topbar .topnav .topnav-link.is-pricing { padding: 0 4px; background: none; }
+.topbar .topnav .pricing-pill { padding: 10px 18px; gap: 7px; font: 800 14.5px var(--font-display); color: #2c2004; background: var(--gold, #d4a537);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16); }
+.topbar .topnav .pricing-pill::after { content: none; }
+.topbar .topnav .topnav-link.is-pricing:hover .pricing-pill { transform: translateY(-1px); background: color-mix(in srgb, var(--gold, #d4a537) 88%, #fff); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16), 0 6px 14px -6px rgba(170, 120, 20, 0.6); }
+.topbar .topnav .topnav-link.is-pricing.is-on .pricing-pill { box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16), 0 0 0 2px var(--surface), 0 0 0 4px var(--gold, #d4a537); }
+.topbar .search { height: 42px; width: min(280px, 24vw); padding: 0 14px; border-color: transparent; border-radius: 999px; background: var(--hdr-hover); }
+.topbar .search:focus-within { border-color: var(--accent); }
+.topbar-inner > .icon-btn { width: 40px; height: 40px; border-radius: 50%; color: var(--hdr-text); }
+.topbar-inner > .icon-btn:hover:not(:disabled) { background: var(--hdr-hover); color: var(--ink); }
+.topbar-inner > .lang { font: 700 14px var(--font-display); color: var(--hdr-text); }
+.topbar-inner > .btn { height: 42px; padding: 0 20px; border-radius: 999px; font: 700 15px var(--font-display); }
+.topbar-inner > .btn-primary { box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2); }
+.topbar .account-menu .avatar { width: 40px; height: 40px; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+@media (max-width: 1240px) {
+  .topbar .topnav .topnav-link { padding: 0 11px; gap: 6px; }
+  .topbar .brand { margin-inline-end: 10px; }
+}
+@media (max-width: 1100px) {
+  .topbar .topnav .nav-icon { display: none; }
+  .topbar .search { width: 170px; }
+}
+@media (max-width: 900px) {
+  .topbar .brand-mark, .topbar .brand img { width: 36px; height: 36px; }
+  .topbar .brand-name { font-size: 18px; }
+  .topbar-inner > .btn { height: 38px; padding: 0 16px; font-size: 14px; }
+  .topbar-inner > .icon-btn { width: 38px; height: 38px; }
+}
+
 /* ---- attention: the gold Pricing pill and the robot sticker on Chess bots */
 .pricing-pill {
   position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 6px;
@@ -458,3 +526,10 @@ button.mv:hover { background: var(--sunken); }
 .rate-prompt-text { flex: 1 1 220px; display: grid; gap: 2px; }
 .rate-prompt-text span { color: var(--ink-2); font-size: 14px; }
 .rate-prompt-actions { display: flex; gap: 8px; margin-inline-start: auto; }
+
+/* Header colour: a warm charcoal bar on every page, in both themes, so the logo, the green section pill and
+   the gold Pricing button stand out. Its drop-down panels and the phone menu use the same dark colours. */
+.topbar { --surface: #1f1e1a; --surface-2: #26241f; --sunken: #2c2a25; --ink: #f1ece1; --ink-2: #e2dbcd; --muted: #c9c1b2; --faint: #a39b8c; --border: #34322c;
+  --hdr-hover: #2c2a25; --hdr-text: #d9d2c4; --accent: #6fb08f; --accent-strong: #a8dcc0; --accent-soft: #24372d; --accent-ink: #0f1418;
+  --focus: 0 0 0 3px rgba(217, 176, 74, 0.5); color: var(--ink); background: #1f1e1a; box-shadow: 0 1px 0 #2f2d28, 0 10px 24px -18px rgba(0, 0, 0, 0.6); }
+.topbar .topnav .topnav-link.is-on { color: var(--accent-strong); }

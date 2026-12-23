@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, ChevronDown, Crown, LifeBuoy, LogOut, Menu, Moon, PenLine, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react';
+import { Bot, BookOpen, BookOpenText, CalendarCheck, CalendarPlus, ChevronDown, Compass, Crown, Dumbbell, Gauge, History, Library, MapPin, Puzzle, Scale, Swords, Trophy, LifeBuoy, LogOut, Menu, Moon, PenLine, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react';
 import { t } from '../i18n.js';
 import Avatar from '../ui/Avatar.jsx';
 import { pathFor } from './routes.js';
@@ -17,23 +17,23 @@ export function inAppClick(event, action) {
  * signed-in people, 'out' only for visitors. `also`: other views that count as this item's page.
  */
 const GROUPS = [
-  { key: 'play', label: 'Play', items: [
-    { view: 'bots', label: 'Chess bots', hint: 'Play bots built from real players’ games' },
-    { view: 'guess', label: 'Elodle', hint: 'Guess the Elo of a real game, every day' },
-    { view: 'puzzleHome', label: 'Puzzles', hint: 'Rated puzzles for every idea, free', also: ['puzzlePlay'] },
-    { view: 'evaluate', label: 'Evaluate the Position', hint: 'Find the quiet move a master would play' },
-    { view: 'games', label: 'My games', hint: 'Your games and their reviews', who: 'in' },
-    { view: 'start', label: 'Get started', hint: 'How Chess Arena works', who: 'out' },
+  { key: 'play', label: 'Play', Icon: Swords, items: [
+    { view: 'bots', Icon: Bot, fx: 'nod', label: 'Chess bots', hint: 'Play bots built from real players’ games' },
+    { view: 'guess', Icon: Gauge, fx: 'rev', label: 'Elodle', hint: 'Guess the Elo of a real game, every day' },
+    { view: 'puzzleHome', Icon: Puzzle, fx: 'snap', label: 'Puzzles', hint: 'Rated puzzles for every idea, free', also: ['puzzlePlay'] },
+    { view: 'evaluate', Icon: Scale, fx: 'tip', label: 'Evaluate the Position', hint: 'Find the quiet move a master would play' },
+    { view: 'games', Icon: History, fx: 'rewind', label: 'My games', hint: 'Your games and their reviews', who: 'in' },
+    { view: 'start', Icon: Compass, fx: 'spin', label: 'Get started', hint: 'How Chess Arena works', who: 'out' },
   ] },
-  { key: 'learn', label: 'Learn', items: [
-    { view: 'store', label: 'Courses', hint: 'Interactive chess books', also: ['product'] },
-    { view: 'library', label: 'My Library', hint: 'The courses you own', also: ['learn', 'practice'] },
-    { view: 'review', label: 'Practice', hint: 'Positions due for review', who: 'in', due: true },
+  { key: 'learn', label: 'Learn', Icon: BookOpen, items: [
+    { view: 'store', Icon: BookOpenText, fx: 'lift', label: 'Courses', hint: 'Interactive chess books', also: ['product'] },
+    { view: 'library', Icon: Library, fx: 'lift', label: 'My Library', hint: 'The courses you own', also: ['learn', 'practice'] },
+    { view: 'review', Icon: Dumbbell, fx: 'pump', label: 'Practice', hint: 'Positions due for review', who: 'in', due: true },
   ] },
-  { key: 'events', label: 'Events', items: [
-    { view: 'events', label: 'Find events', hint: 'Tournaments, simuls and camps near you or online', also: ['event', 'organizer'] },
-    { view: 'myEvents', label: 'My events', hint: 'Events you organize or joined', who: 'in', also: ['eventEdit', 'eventManage'] },
-    { view: 'eventNew', label: 'Create an event', hint: 'Put your tournament or club night on the map' },
+  { key: 'events', label: 'Events', Icon: Trophy, items: [
+    { view: 'events', Icon: MapPin, fx: 'drop', label: 'Find events', hint: 'Tournaments, simuls and camps near you or online', also: ['event', 'organizer'] },
+    { view: 'myEvents', Icon: CalendarCheck, fx: 'lift', label: 'My events', hint: 'Events you organize or joined', who: 'in', also: ['eventEdit', 'eventManage'] },
+    { view: 'eventNew', Icon: CalendarPlus, fx: 'pop', label: 'Create an event', hint: 'Put your tournament or club night on the map' },
   ] },
 ];
 const itemOn = (item, view) => view === item.view || Boolean(item.also?.includes(view));
@@ -56,8 +56,9 @@ const canHover = () => typeof window !== 'undefined' && window.matchMedia?.('(ho
 function NavItem({ item, view, go, onDone, dueCount }) {
   const on = itemOn(item, view);
   return (
-    <a href={pathFor({ view: item.view })} className={`nav-item ${on ? 'is-on' : ''}`} aria-current={on ? 'page' : undefined}
+    <a href={pathFor({ view: item.view })} className={`nav-item has-icon ${on ? 'is-on' : ''}`} aria-current={on ? 'page' : undefined}
       onClick={event => inAppClick(event, () => { go(item.view); onDone(); })}>
+      <span className={`nav-tile fx-${item.fx}`} aria-hidden="true"><item.Icon size={19} strokeWidth={2.1} /></span>
       <span className="nav-item-title">{t(item.label)}{item.due && dueCount > 0 && <span className="nav-count" aria-label={t('{n} due', { n: dueCount })}>{dueCount}</span>}</span>
       <span className="nav-item-hint">{t(item.hint)}</span>
     </a>
@@ -90,8 +91,8 @@ function NavGroup({ group, items, view, go, open, setOpen, dueCount }) {
           if (open && Date.now() - hoveredAt.current < 700) return;
           setOpen(open ? null : group.key);
         }}>
+        <group.Icon className="nav-icon" size={18} strokeWidth={2.1} aria-hidden="true" />
         {t(group.label)}
-        {group.key === 'play' && <span className="bot-sticker" aria-hidden="true"><Bot size={13} strokeWidth={2.4} /></span>}
         {count > 0 && <span className="nav-count" aria-label={t('{n} due', { n: count })}>{count}</span>}
         <ChevronDown className="nav-chevron" size={15} aria-hidden="true" />
       </button>
@@ -144,7 +145,7 @@ export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, da
       <div className="topbar-inner">
         <button ref={menuButton} className="icon-btn topbar-menu" onClick={() => setOpen(!open)} aria-label={t('Menu')} aria-expanded={open} aria-controls="phone-menu">{open ? <X size={20} /> : <Menu size={20} />}</button>
         <a className="brand" href="/" aria-label={brand.name} onClick={event => inAppClick(event, () => { go('home'); closeAll(); })}>
-          {brand.logoUrl ? <img src={brand.logoUrl} alt="" /> : <span className="brand-mark" aria-hidden="true">♞</span>}
+          {brand.logoUrl ? <img src={brand.logoUrl} alt="" /> : <span className="brand-mark" aria-hidden="true" />}
           <span className="brand-name">{brand.name}</span>
         </a>
         <nav className="topnav" aria-label={t('Main')}>

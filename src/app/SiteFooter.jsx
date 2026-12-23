@@ -30,7 +30,7 @@ export default function SiteFooter({ footer, brand, user, go, onReport, support,
       <div className="site-foot-inner">
         <div className="foot-brand">
           <span className="foot-logo">
-            {brand.logoUrl ? <img src={brand.logoUrl} alt="" /> : <span className="brand-mark" aria-hidden="true">♞</span>}
+            {brand.logoUrl ? <img src={brand.logoUrl} alt="" /> : <span className="brand-mark" aria-hidden="true" />}
             <b>{brand.name}</b>
           </span>
           {footer.about && <p dir="auto">{t(footer.about)}</p>}

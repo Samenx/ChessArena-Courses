@@ -7,6 +7,7 @@ import { summarizeExercise, validateExercise } from '../chess/exercise.js';
 import { fenAfter, isUuid, lineFromMoves, parseMoveText, positionProblem, START_FEN, turnOf, uuid } from '../lib/chess.js';
 import { readerPagesForLesson } from './pages.js';
 import { quizIssues } from './quiz.js';
+import { youtubeId } from './youtube.js';
 
 export const STEP_KINDS = {
   explain: { label: 'Explanation', verb: 'Explain an idea' },
@@ -19,7 +20,7 @@ export function stepKind(block) {
   if (!block) return 'explain';
   if (block.type === 'exercise' || block.type === 'draft-exercise' || (block.type === 'position' && block.expectedMove)) return 'exercise';
   if (block.type === 'quiz') return 'quiz';
-  if (['image', 'video', 'lichess'].includes(block.type)) return 'media';
+  if (['image', 'video', 'lichess', 'youtube'].includes(block.type)) return 'media';
   return 'explain';
 }
 
@@ -91,7 +92,8 @@ export function stepIssues(step) {
     return [...(problem ? [problem] : []), ...quizIssues(step)];
   }
   if (kind === 'media') {
-    if (!step.url) issues.push(step.type === 'lichess' ? 'Paste a Lichess study link.' : `Upload the ${step.type === 'video' ? 'video' : 'image'}.`);
+    if (!step.url) issues.push(step.type === 'lichess' ? 'Paste a Lichess study link.' : step.type === 'youtube' ? 'Paste a YouTube video link.' : `Upload the ${step.type === 'video' ? 'video' : 'image'}.`);
+    else if (step.type === 'youtube' && !youtubeId(step.url)) issues.push('This is not a YouTube video link.');
     return issues;
   }
   if (kind === 'exercise') {

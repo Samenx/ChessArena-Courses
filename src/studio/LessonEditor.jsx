@@ -21,7 +21,7 @@ const KIND_HELP = {
   explain: 'Text, with an optional position and moves the student plays through.',
   exercise: 'The student finds a move. You decide what to say for each answer.',
   quiz: 'A multiple-choice question, optionally with a board.',
-  media: 'A diagram, photo, video, or Lichess study.',
+  media: 'A diagram, photo, video, YouTube video or Lichess study.',
 };
 
 /** Normalize stored steps into the shapes the editors work with. */

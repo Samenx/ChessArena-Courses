@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { ImageUp, Link2 } from 'lucide-react';
+import { ImageUp, Link2, Youtube } from 'lucide-react';
 import { uploadFile } from '../app/api.js';
 import { AutoTextarea } from './fields.jsx';
+import { youtubeEmbedUrl, youtubeId } from '../courses/youtube.js';
 
 export default function MediaEditor({ step, onChange }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [source, setSource] = useState(step.type === 'lichess' ? 'lichess' : 'upload');
+  const [source, setSource] = useState(step.type === 'lichess' || step.type === 'youtube' ? step.type : 'upload');
+  const ytId = step.type === 'youtube' ? youtubeId(step.url) : '';
   const look = step.display || {};
   const setLook = changes => onChange({ ...step, display: { ...look, ...changes } });
 
@@ -24,8 +26,9 @@ export default function MediaEditor({ step, onChange }) {
     <div className="editor-stage editor-stage-single">
       <div className="editor-right">
         <div className="segmented" role="radiogroup" aria-label="Media source">
-          <button className={source === 'upload' ? 'is-on' : ''} onClick={() => { setSource('upload'); if (step.type === 'lichess') onChange({ ...step, type: 'image', url: '' }); }}><ImageUp size={15} /> Upload image or video</button>
+          <button className={source === 'upload' ? 'is-on' : ''} onClick={() => { setSource('upload'); if (step.type === 'lichess' || step.type === 'youtube') onChange({ ...step, type: 'image', url: '' }); }}><ImageUp size={15} /> Upload image or video</button>
           <button className={source === 'lichess' ? 'is-on' : ''} onClick={() => { setSource('lichess'); if (step.type !== 'lichess') onChange({ ...step, type: 'lichess', url: '' }); }}><Link2 size={15} /> Lichess study</button>
+          <button className={source === 'youtube' ? 'is-on' : ''} onClick={() => { setSource('youtube'); if (step.type !== 'youtube') onChange({ ...step, type: 'youtube', url: '' }); }}><Youtube size={15} /> YouTube video</button>
         </div>
         {source === 'upload' ? (
           <div className="dropzone">
@@ -68,6 +71,16 @@ export default function MediaEditor({ step, onChange }) {
                 )}
               </div>
             )}
+          </div>
+        ) : source === 'youtube' ? (
+          <div className="field">
+            <label className="field">
+              <span className="field-label">YouTube video link</span>
+              <input className="input" dir="ltr" value={step.url || ''} onChange={e => onChange({ ...step, url: e.target.value.trim() })} placeholder="https://www.youtube.com/watch?v=…" />
+            </label>
+            {step.url && !ytId && <span className="field-error">Paste a link to one YouTube video, such as https://youtu.be/… or https://www.youtube.com/watch?v=…</span>}
+            {!step.url && <span className="field-hint">Upload the video to YouTube first (it can be public or unlisted), then paste its link here.</span>}
+            {ytId && <iframe className="media media-embed media-youtube" title="YouTube preview" src={youtubeEmbedUrl(ytId)} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />}
           </div>
         ) : (
           <label className="field">

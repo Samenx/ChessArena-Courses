@@ -9,6 +9,7 @@ import { SideDot } from '../ui/common.jsx';
 import ExplanationText from '../ui/StepMedia.jsx';
 import ExerciseStep from './ExerciseStep.jsx';
 import QuizStep from './QuizStep.jsx';
+import { youtubeEmbedUrl, youtubeId } from '../courses/youtube.js';
 
 /** Two-column stage when there is a board, one reading column when there is not. */
 export function StageLayout({ board, text, footer, lead }) {
@@ -156,6 +157,7 @@ function LineStep({ step, renderLayout }) {
 }
 
 function MediaStep({ step, renderLayout }) {
+  const ytId = step.type === 'youtube' ? youtubeId(step.url) : '';
   let media = null;
   const look = step.display || {};
   const frame = { width: look.width ? `${look.width}%` : undefined, borderRadius: look.radius != null ? `${look.radius}px` : undefined, marginInline: look.align === 'start' ? '0 auto' : look.align === 'end' ? 'auto 0' : 'auto' };
@@ -165,6 +167,8 @@ function MediaStep({ step, renderLayout }) {
   else if (step.type === 'lichess' && step.url) {
     const src = `${step.url.split(/[?#]/)[0]}${step.url.includes('/study/') ? '?embed=1' : ''}`;
     media = <iframe className="media media-embed" title={step.title || 'Lichess'} src={src} allow="fullscreen" />;
+  } else if (ytId) {
+    media = <iframe className={`${frameClass} media-embed media-youtube`} style={frame} title={step.title || 'YouTube video'} src={youtubeEmbedUrl(ytId)} allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" loading="lazy" />;
   }
   return renderLayout({
     board: null,

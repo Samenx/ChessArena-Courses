@@ -8,7 +8,7 @@
  * before relying on them, and update LEGAL_UPDATED whenever the wording changes.
  */
 
-export const LEGAL_UPDATED = '2026-12-15';
+export const LEGAL_UPDATED = '2026-12-25';
 export const LEGAL_VIEWS = ['terms', 'privacy', 'refunds'];
 
 const en = {
@@ -85,6 +85,10 @@ const en = {
       { heading: 'Security and children', paragraphs: [
         'Passwords are hashed, sign-in sessions are stored as hashes, and the site is served over HTTPS. No system is perfectly secure; if a breach affects your data we will tell you and the authorities as the law requires.',
         'The site is not meant for children under 13. If you believe a child under 13 has given us data, write to {contact} and we will delete it.',
+      ] },
+      { heading: 'Browser add-on', paragraphs: [
+        'The Chess Arena Opening Guide add-on for Chrome and Edge runs only on lichess.org and chess.com. It reads the moves of the finished game or analysis board on the page and names the opening inside your browser. The moves are never sent to us or anyone else.',
+        'Its only own request is to fetch the list of course links from chessarenas.games about once a day; that request carries no account, game or personal data. On a Lichess game page it asks Lichess itself whether the game is finished, so that it stays hidden during a game in progress. Your settings for the add-on are kept in your browser. When you follow its link, the address tells us that the visit came from the add-on.',
       ] },
       { heading: 'Changes', paragraphs: [
         'We may update this policy. The date at the top shows the latest version, and important changes will be announced on the site or by email. Questions: {contact}.',
@@ -186,6 +190,10 @@ const ar = {
       { heading: 'الأمان والأطفال', paragraphs: [
         'كلمات المرور مجزّأة، وجلسات الدخول محفوظة بتجزئة، والموقع يعمل عبر HTTPS. لا يوجد نظام آمن تمامًا؛ وإن تعرّضت بياناتك لاختراق فسنبلغك ونبلغ الجهات المختصة كما يقتضي القانون.',
         'الموقع غير مخصص للأطفال دون 13 عامًا. إن اعتقدت أن طفلًا دون 13 عامًا أعطانا بيانات، فراسلنا على {contact} وسنحذفها.',
+      ] },
+      { heading: 'إضافة المتصفح', paragraphs: [
+        'تعمل إضافة «دليل الافتتاحات من Chess Arena» لمتصفحي Chrome وEdge على موقعي lichess.org وchess.com فقط. تقرأ نقلات المباراة المنتهية أو لوحة التحليل المعروضة، وتحدد اسم الافتتاح داخل متصفحك. لا تُرسل النقلات إلينا ولا إلى أي جهة أخرى أبدًا.',
+        'طلبها الوحيد الخاص بها هو جلب قائمة روابط الدورات من chessarenas.games مرة في اليوم تقريبًا، ولا يحمل هذا الطلب أي بيانات عن حسابك أو مبارياتك أو عنك. وفي صفحة مباراة على Lichess تسأل Lichess نفسه إن كانت المباراة قد انتهت، كي تبقى مخفية أثناء مباراة جارية. تُحفظ إعداداتك للإضافة في متصفحك. وعندما تتبع رابطها يخبرنا العنوان بأن الزيارة جاءت من الإضافة.',
       ] },
       { heading: 'التعديلات', paragraphs: [
         'قد نحدّث هذه السياسة. يبيّن التاريخ في الأعلى آخر نسخة، وسنعلن التغييرات المهمة على الموقع أو بالبريد. للاستفسار: {contact}.',

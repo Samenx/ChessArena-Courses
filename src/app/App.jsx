@@ -159,7 +159,8 @@ export default function App() {
   const notify = useCallback(message => setToast(message), []);
   const play = usePlay();
   const book = books.find(b => b.id === activeId) || null;
-  const canAuthor = user?.role === 'admin';
+  // admins, and instructors writing their own books
+  const canAuthor = user?.role === 'admin' || user?.role === 'instructor';
   const setPrefs = next => { setPrefsState(next); writeStore('chessarena-prefs', JSON.stringify(next)); };
 
   /** Analytics: fire and forget. */
@@ -310,7 +311,7 @@ export default function App() {
   useEffect(() => {
     if (loadState !== 'ready') return;
     if ([...['library', 'review', 'account', 'games'], ...SIGNED_IN_EVENT_VIEWS].includes(view) && !user) { setReturnAfterAuth(view); navigate('signin', {}, true); return; }
-    if (view === 'editor' && user?.role !== 'admin') { navigate(user ? 'notfound' : 'signin', {}, true); if (!user) setReturnAfterAuth('editor'); return; }
+    if (view === 'editor' && !canAuthor) { navigate(user ? 'notfound' : 'signin', {}, true); if (!user) setReturnAfterAuth('editor'); return; }
     if (['product', 'learn', 'practice', 'puzzles'].includes(view) && !books.some(b => b.id === activeId)) { navigate('notfound', {}, true); return; }
     if (view === 'practice' && !books.find(b => b.id === activeId)?.practice?.enabled) { navigate('product', {}, true); return; }
     if (view === 'puzzles' && !openPuzzles(books.find(b => b.id === activeId)).length) { navigate('product', {}, true); return; }
@@ -621,8 +622,16 @@ export default function App() {
   const saveCurrency = async next => {
     try { const data = await api('/api/settings', { method: 'PUT', body: { currency: next } }); setCurrencyState(data.currency || next); notify('Currency saved.'); return true; } catch (e) { notify(e.message); return false; }
   };
-  const updateUserRole = async (id, role) => {
-    try { const data = await api(`/api/admin/users/${enc(id)}`, { method: 'PATCH', body: { role } }); setAdminUsers(list => list.map(u => (u.id === id ? data : u))); notify('Role updated.'); } catch (e) { notify(e.message); }
+  // `changes`: a role, or { role?, share? } (an instructor's share in percent)
+  const updateUserRole = async (id, changes) => {
+    const body = typeof changes === 'string' ? { role: changes } : changes;
+    try {
+      const data = await api(`/api/admin/users/${enc(id)}`, { method: 'PATCH', body });
+      setAdminUsers(list => list.map(u => (u.id === id ? data : u)));
+      notify(body.role ? 'Role updated.' : 'Share saved.');
+      if (body.role) refreshBooks();
+      return data;
+    } catch (e) { notify(e.message); return null; }
   };
 
   // Shelves show each course once, in the app's language when that edition exists.

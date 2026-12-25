@@ -76,6 +76,7 @@ import { scrypt, currentUser, requireUser, requireAdmin, requireCourseManager, i
 import { userCartKey } from './lib/cart.js';
 import { handleSettingsRoute } from './routes/settings.js';
 import { handleLineRoute } from './routes/lines.js';
+import { handleExtLinksRoute } from './routes/extLinks.js';
 import { handleAuthRoute } from './routes/auth.js';
 import { handleLearningRoute } from './routes/learning.js';
 import { handleOpeningBotRoute } from './routes/openingBot.js';
@@ -90,6 +91,7 @@ import { handleReviewRoute } from './routes/reviews.js';
 import { handleStatsRoute } from './routes/stats.js';
 import { handleAdminUserRoute } from './routes/adminUsers.js';
 import { handleRewardRoute } from './routes/rewards.js';
+import { handleInstructorRoute } from './routes/instructors.js';
 import { handlePgnImportRoute } from './routes/pgnImport.js';
 import { handlePuzzleRoute, publicBooks } from './routes/puzzle.js';
 import { handlePuzzleRoadRoute } from './routes/puzzleRoad.js';
@@ -166,6 +168,7 @@ async function api(req, res, url) {
     if (await handleBotRoute(req, res, url, { pool, send, body, requireUser, requireAdmin })) return;
     if ((await handleSettingsRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleLineRoute(req, res, url)) !== NOT_HANDLED) return;
+    if ((await handleExtLinksRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleAuthRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleLearningRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleOpeningBotRoute(req, res, url)) !== NOT_HANDLED) return;
@@ -179,6 +182,7 @@ async function api(req, res, url) {
     if ((await handleStatsRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleAdminUserRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleRewardRoute(req, res, url)) !== NOT_HANDLED) return;
+    if ((await handleInstructorRoute(req, res, url)) !== NOT_HANDLED) return;
     if (req.method !== 'GET' && url.pathname.startsWith('/api/books')) forgetLessonsOnSave(res);
     if ((await handlePgnImportRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePuzzleRoute(req, res, url)) !== NOT_HANDLED) return;
@@ -223,10 +227,10 @@ async function handleRequest(req, res) {
   if (url.pathname.startsWith('/api/')) { clearExpiredSessionsSoon(); res.once('finish', upkeep.touch); }
   if (req.method === 'POST' && url.pathname === '/api/media') {
     if (guardRequest(req, res, url, send)) return;
-    // Admins upload course media; anyone signed in may upload an event's poster and photos, within limits.
+    // Admins and instructors upload course media; anyone signed in may upload an event's poster and photos, within limits.
     const user = await requireUser(req, res);
     if (!user) return;
-    const staff = user.role === 'admin';
+    const staff = ['admin', 'instructor'].includes(user.role);
     if (!staff && !userUploadAllowed(user.id)) return send(res, 429, { error: 'Too many uploads. Try again in an hour.' });
     return mediaUpload.single('media')(req, res, async error => {
       if (error) return send(res, 400, { error: error.message });

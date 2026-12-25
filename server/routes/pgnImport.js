@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { pool } from '../../db/pool.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
-import { requireCourseManager } from '../lib/auth.js';
+import { requireAdmin } from '../lib/auth.js';
 import { insertImportedChapters, validateLessonContent } from '../lib/catalog.js';
 import { lichessStudyId, pgnToCourse } from '../../src/import/pgnCourse.js';
 import { pagesFromSteps } from '../../src/courses/steps.js';
@@ -25,7 +25,8 @@ async function fetchStudy(id) {
 /** Create a draft course from a PGN file or a public Lichess study. Returns NOT_HANDLED for other routes. */
 export async function handlePgnImportRoute(req, res, url) {
   if (url.pathname !== '/api/books/import-pgn' || !['POST'].includes(req.method)) return NOT_HANDLED;
-  const creator = await requireCourseManager(req, res);
+  // only admins import: instructors write their books in the Studio
+  const creator = await requireAdmin(req, res);
   if (!creator) return;
   const data = await body(req);
   let pgn = typeof data.pgn === 'string' ? data.pgn : '';

@@ -10,6 +10,7 @@ import { normalizePages } from '../../src/branding/pages.js';
 import { normalizeCurrency } from '../../src/commerce/money.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { paymentSettings } from '../lib/orders.js';
+import { normalizeShare } from '../../src/commerce/instructor.js';
 import { requireAdmin, requireCourseManager } from '../lib/auth.js';
 
 /** Site settings, categories and user roles. Returns NOT_HANDLED when the request is for another route. */
@@ -182,7 +183,7 @@ export async function handleSettingsRoute(req, res, url) {
   if (req.method === 'GET' && url.pathname === '/api/admin/users') {
     if (!(await requireAdmin(req, res))) return;
     const { rows } = await pool.query(
-      'SELECT id,display_name AS name,email,role,created_at AS "createdAt" FROM users ORDER BY created_at DESC',
+      'SELECT id,display_name AS name,email,role,instructor_share::float AS share,created_at AS "createdAt" FROM users ORDER BY created_at DESC',
     );
     return send(res, 200, rows);
   }
@@ -190,10 +191,17 @@ export async function handleSettingsRoute(req, res, url) {
   if (req.method === 'PATCH' && adminUserMatch) {
     if (!(await requireAdmin(req, res))) return;
     const data = await body(req);
-    if (!['student', 'admin'].includes(data.role)) return send(res, 400, { error: 'Invalid role.' });
+    if (data.role !== undefined && !['student', 'instructor', 'admin'].includes(data.role)) return send(res, 400, { error: 'Invalid role.' });
+    // an instructor's share of each sale, in percent
+    let share = null;
+    if (data.share !== undefined) {
+      try { share = normalizeShare(data.share); } catch (error) { return send(res, 400, { error: error.message }); }
+    }
+    if (data.role === undefined && share === null) return send(res, 400, { error: 'No supported changes provided.' });
     const result = await pool.query(
-      'UPDATE users SET role=$1 WHERE id=$2 RETURNING id,display_name AS name,email,role,created_at AS "createdAt"',
-      [data.role, adminUserMatch[1]],
+      `UPDATE users SET role=COALESCE($1,role),instructor_share=COALESCE($3::numeric,instructor_share) WHERE id=$2
+       RETURNING id,display_name AS name,email,role,instructor_share::float AS share,created_at AS "createdAt"`,
+      [data.role ?? null, adminUserMatch[1], share],
     );
     return result.rowCount ? send(res, 200, result.rows[0]) : send(res, 404, { error: 'User not found.' });
   }

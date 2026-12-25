@@ -36,10 +36,11 @@ export async function requireAdmin(req, res) {
   if (user && user.role !== 'admin') send(res, 403, { error: 'Admin access required.' });
   return user?.role === 'admin' ? user : null;
 }
+/** Admins and instructors: people who write books in the Studio. */
 export async function requireCourseManager(req, res) {
   const user = await currentUser(req);
   if (!user) return send(res, 401, { error: 'Sign in required.' });
-  if (user.role !== 'admin') return send(res, 403, { error: 'Admin access required.' });
+  if (!['admin', 'instructor'].includes(user.role)) return send(res, 403, { error: 'Admin access required.' });
   return user;
 }
 export async function requireBookManager(req, res, bookId) {

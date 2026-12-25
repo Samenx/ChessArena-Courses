@@ -702,6 +702,19 @@ const SETTINGS_KEYS = SETTINGS_NAV.flatMap(group => group.items.map(item => item
 const readSection = () => { try { const v = localStorage.getItem('chessarena-site-section'); return SETTINGS_KEYS.includes(v) ? v : 'home'; } catch { return 'home'; } };
 
 /** Admin-only site settings: a side menu of sections, one shown at a time. */
+/** An instructor's share of each sale, in percent, saved with its own button. */
+function ShareInput({ value, onSave }) {
+  const [share, setShare] = useState(String(value ?? 70));
+  useEffect(() => setShare(String(value ?? 70)), [value]);
+  return (
+    <form className="input-suffix" onSubmit={e => { e.preventDefault(); onSave(share); }}>
+      <input className="input input-sm" type="number" min="0" max="100" step="0.01" required value={share} onChange={e => setShare(e.target.value)} aria-label="Share of each sale in percent" />
+      <span>%</span>
+      <button className="btn btn-sm" disabled={Number(share) === Number(value)}>Save</button>
+    </form>
+  );
+}
+
 export default function SiteSettings({ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, appearance, setAppearanceDraft, saveAppearance, footer, saveFooter, currency, saveCurrency, pages = {}, savePages, books = [], user, notify }) {
   const [error, setError] = useState('');
   const [links, setLinks] = useState({});
@@ -798,7 +811,7 @@ export default function SiteSettings({ heroDraft, setHeroDraft, saveHero, heroIm
 
         {pane('people', (
           <section className="panel">
-            <header className="panel-head"><div><h3>People</h3><p className="muted small">Admins manage courses and the site. Create a one-time password reset link for a learner who is locked out.</p></div><span className="muted small">{adminUsers.length} accounts</span></header>
+            <header className="panel-head"><div><h3>People</h3><p className="muted small">Admins manage courses and the site. Instructors write their own books and earn the share you set. Create a one-time password reset link for a learner who is locked out.</p></div><span className="muted small">{adminUsers.length} accounts</span></header>
             <div className="table-wrap">
               <table className="table">
                 <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Account recovery</th></tr></thead>
@@ -806,7 +819,10 @@ export default function SiteSettings({ heroDraft, setHeroDraft, saveHero, heroIm
                   {adminUsers.map(item => (
                     <tr key={item.id}>
                       <td>{item.name}</td><td className="muted">{item.email}</td>
-                      <td><select className="select select-sm" value={item.role} onChange={e => updateUserRole(item.id, e.target.value)}><option value="student">Student</option><option value="admin">Admin</option></select></td>
+                      <td><span className="inline-form">
+                        <select className="select select-sm" value={item.role} onChange={e => updateUserRole(item.id, e.target.value)}><option value="student">Student</option><option value="instructor">Instructor</option><option value="admin">Admin</option></select>
+                        {item.role === 'instructor' && <ShareInput value={item.share} onSave={share => updateUserRole(item.id, { share })} />}
+                      </span></td>
                       <td>{links[item.id]
                         ? <span className="reset-link"><input className="input input-sm" readOnly value={links[item.id]} onFocus={e => e.target.select()} dir="ltr" /><small className="muted">48 hours, one use</small></span>
                         : <button className="btn btn-sm btn-quiet" onClick={() => resetLink(item.id)}><KeyRound size={13} /> Reset link</button>}</td>

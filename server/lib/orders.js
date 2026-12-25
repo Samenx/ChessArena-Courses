@@ -6,6 +6,7 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { normalizeWhatsapp } from '../../src/commerce/whatsapp.js';
 import { redeemPromo } from './promos.js';
+import { splitPaid } from '../../src/commerce/instructor.js';
 
 export const PENDING_DAYS = 7;
 
@@ -28,18 +29,37 @@ async function freeReference(db) {
 }
 
 /**
- * Inserts a pending order and its items. `items`: [{ id, title, price }]; `price`: { subtotal,
- * discount, total }. Runs inside the caller's transaction.
+ * The instructor a course earns money for, with their current share: whoever created it, or created
+ * another language edition of it, while they are an instructor. Null for the store's own courses.
  */
-export async function createOrder(client, { user, clientKey, items, price, promoId = null, currency }) {
+export async function courseInstructor(db, bookId) {
+  const { rows: [row] } = await db.query(
+    `SELECT u.id,u.instructor_share::float AS share FROM books b JOIN users u ON u.id=b.created_by AND u.role='instructor'
+     WHERE b.id=$1 OR (b.edition_group IS NOT NULL AND b.edition_group=(SELECT edition_group FROM books WHERE id=$1))
+     ORDER BY (b.id=$1) DESC LIMIT 1`, [bookId]);
+  return row || null;
+}
+
+/**
+ * Inserts a pending order and its items. `items`: [{ id, title, price, paid? }] where `paid` is what
+ * the buyer pays for that line after the discount (else the discount is spread over `discounted`, the
+ * lines it covered, or all of them); `price`: { subtotal, discount, total }. Each line records whose
+ * course it is and their share then. Runs inside the caller's transaction.
+ */
+export async function createOrder(client, { user, clientKey, items, price, promoId = null, currency, discounted = null }) {
   const orderNumber = `CA-${Date.now().toString(36).toUpperCase()}-${randomBytes(2).toString('hex').toUpperCase()}`;
   const reference = await freeReference(client);
   const { rows: [order] } = await client.query(
     `INSERT INTO orders(order_number,reference,customer_email,client_key,user_id,status,currency,subtotal,promo_id,discount,expires_at)
      VALUES($1,$2,$3,$4,$5,'pending_payment',$6,$7,$8,$9,NOW() + make_interval(days => $10)) RETURNING id,order_number AS "orderNumber",reference`,
     [orderNumber, reference, user.email, clientKey, user.id, currency.code, price.subtotal, promoId, price.discount || 0, PENDING_DAYS]);
-  for (const item of items)
-    await client.query('INSERT INTO order_items(order_id,book_id,title_at_purchase,unit_price) VALUES($1,$2,$3,$4)', [order.id, item.id, item.title, item.price]);
+  const paid = splitPaid(items, price.discount || 0, discounted);
+  for (const [i, item] of items.entries()) {
+    const instructor = await courseInstructor(client, item.id);
+    await client.query(
+      'INSERT INTO order_items(order_id,book_id,title_at_purchase,unit_price,paid_price,instructor_id,instructor_share) VALUES($1,$2,$3,$4,$5,$6,$7)',
+      [order.id, item.id, item.title, item.price, item.paid ?? paid[i], instructor?.id || null, instructor?.share ?? null]);
+  }
   return order;
 }
 

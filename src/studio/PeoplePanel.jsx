@@ -112,7 +112,7 @@ function AccountList({ onOpen }) {
               <tbody>
                 {data.users.map(u => (
                   <tr key={u.id} onClick={() => onOpen(u.id)} className="is-clickable">
-                    <td><button className="person-cell" onClick={e => { e.stopPropagation(); onOpen(u.id); }}><Avatar avatar={u.avatar} seed={u.id} size={30} /><span><b>{u.name || 'No name'}</b><small className="muted">{u.email}</small></span>{u.role === 'admin' && <span className="badge">Admin</span>}</button></td>
+                    <td><button className="person-cell" onClick={e => { e.stopPropagation(); onOpen(u.id); }}><Avatar avatar={u.avatar} seed={u.id} size={30} /><span><b>{u.name || 'No name'}</b><small className="muted">{u.email}</small></span>{u.role === 'admin' && <span className="badge">Admin</span>}{u.role === 'instructor' && <span className="badge badge-review">Instructor</span>}</button></td>
                     <td>{u.plan ? <span className={`badge plan-${u.plan}`}>{TIER[u.plan]}</span> : <span className="muted">Free</span>}</td>
                     <td className="num">{u.courses}</td>
                     <td>{ago(u.lastSeen)}</td>
@@ -131,6 +131,49 @@ function AccountList({ onOpen }) {
           )}
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * The account's role. An instructor writes their own books in the Studio and earns `share` percent of
+ * what buyers pay for them.
+ */
+function RoleControl({ user, onChanged, notify }) {
+  const [share, setShare] = useState(String(user.share ?? 70));
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setShare(String(user.share ?? 70)), [user.id, user.share]);
+  const save = async changes => {
+    setBusy(true);
+    try {
+      const saved = await api(`/api/admin/users/${enc(user.id)}`, { method: 'PATCH', body: changes });
+      onChanged(saved);
+      notify?.(changes.role ? (changes.role === 'instructor' ? `${user.name || 'They'} can now write books in the Studio.` : 'Role updated.') : 'Share saved.');
+    } catch (e) { notify?.(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="role-control">
+      <label className="field"><span className="field-label">Role</span>
+        <select className="select select-sm" value={user.role} disabled={busy} onChange={e => {
+          const role = e.target.value;
+          if (role === 'admin' && !window.confirm(`Make ${user.name || user.email} an admin? Admins can change everything on the site.`)) return;
+          save({ role });
+        }}>
+          <option value="student">Student</option>
+          <option value="instructor">Instructor</option>
+          <option value="admin">Admin</option>
+        </select>
+      </label>
+      {user.role === 'instructor' && (
+        <form className="field" onSubmit={e => { e.preventDefault(); save({ share }); }}>
+          <span className="field-label">Their share of each sale</span>
+          <span className="inline-form">
+            <span className="input-suffix"><input className="input input-sm" type="number" min="0" max="100" step="0.01" required value={share} onChange={e => setShare(e.target.value)} aria-label="Share in percent" /><span>%</span></span>
+            <button className="btn btn-sm" disabled={busy || Number(share) === Number(user.share)}>Save</button>
+          </span>
+        </form>
+      )}
+      {user.role === 'instructor' && <p className="muted small">They see the Studio with only their own books, without importing. Their share counts from what buyers pay after discounts; a change applies to new sales only.</p>}
     </div>
   );
 }
@@ -175,11 +218,12 @@ function Account({ id, books, onBack, notify }) {
       <header className="account-head">
         <Avatar avatar={user.avatar} seed={user.id} size={64} />
         <div>
-          <h2>{user.name || 'No name'} {user.role === 'admin' && <span className="badge">Admin</span>} {plan && <span className={`badge plan-${plan.tier}`}>{TIER[plan.tier]} until {new Date(plan.endsAt).toLocaleDateString()}</span>}</h2>
+          <h2>{user.name || 'No name'} {user.role === 'admin' && <span className="badge">Admin</span>}{user.role === 'instructor' && <span className="badge badge-review">Instructor</span>} {plan && <span className={`badge plan-${plan.tier}`}>{TIER[plan.tier]} until {new Date(plan.endsAt).toLocaleDateString()}</span>}</h2>
           <p className="muted">{user.email}{user.verifiedAt ? ' · email confirmed' : ' · email not confirmed'}{user.google ? ' · signs in with Google' : ''}</p>
           <p className="muted small">Joined {new Date(user.createdAt).toLocaleDateString()} · last active {ago(user.lastSeen)}{user.weeklyGoal ? ` · weekly goal ${user.weeklyGoal} lessons` : ''}{user.dailyReminder ? ' · daily reminder on' : ''}</p>
         </div>
       </header>
+      <RoleControl user={user} notify={notify} onChanged={saved => setView(v => ({ ...v, user: { ...v.user, role: saved.role, share: saved.share } }))} />
 
       <dl className="stat-row">
         {[['Lessons finished', n.lessons], ['Puzzles', n.puzzles], ['Puzzle rating', n.puzzleRating ?? '–'], ['Bot games', n.botGames], ['Own bots', n.bots],

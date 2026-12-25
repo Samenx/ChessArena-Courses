@@ -14,7 +14,8 @@ import { normalizeFreePuzzles, translateFreePuzzles } from '../../src/courses/le
 import { normalizeCoverDesign } from '../../src/courses/cover.js';
 import { normalizeBadgeSettings } from '../../src/courses/badge.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
-import { requireCourseManager, requireBookManager } from '../lib/auth.js';
+import { requireAdmin, requireCourseManager, requireBookManager } from '../lib/auth.js';
+import { emailAdminsBookReview } from '../lib/instructors.js';
 import {
   validBookInput,
   validateLessonContent,
@@ -68,7 +69,8 @@ export async function handleAuthoringRoute(req, res, url) {
     // Text book import: the server re-parses each source with the same parser the preview used,
     // and creates the whole book in one transaction — or nothing at all. An optional second file
     // in the other language becomes a linked edition of the same course.
-    const creator = await requireCourseManager(req, res);
+    // only admins import: instructors write their books in the Studio
+    const creator = await requireAdmin(req, res);
     if (!creator) return;
     const data = await body(req);
     if (typeof data.text !== 'string' || !data.text.trim())
@@ -148,6 +150,7 @@ export async function handleAuthoringRoute(req, res, url) {
     // Upload the same course in the other language from a template file. The translation becomes
     // (or replaces the content of) this course's edition in that language; price, cover, level,
     // categories and publishing state are taken from this course.
+    if (!(await requireAdmin(req, res))) return;
     const manager = await requireBookManager(req, res, editionImportMatch[1]);
     if (!manager) return;
     const data = await body(req);
@@ -240,9 +243,13 @@ export async function handleAuthoringRoute(req, res, url) {
   const editionMatch = url.pathname.match(/^\/api\/books\/([^/]+)\/edition$/);
   if (req.method === 'PUT' && editionMatch) {
     // Link this course with its translation (or unlink it with otherId: null).
-    if (!(await requireBookManager(req, res, editionMatch[1]))) return;
-    const data = await body(req),
-      client = await pool.connect();
+    const linker = await requireBookManager(req, res, editionMatch[1]);
+    if (!linker) return;
+    const data = await body(req);
+    if (linker.role !== 'admin' && data.otherId &&
+      !(await pool.query('SELECT 1 FROM books WHERE id=$1 AND created_by=$2', [String(data.otherId), linker.id])).rowCount)
+      return send(res, 403, { error: 'You can only link books you created.' });
+    const client = await pool.connect();
     try {
       await client.query('BEGIN');
       const {
@@ -309,7 +316,7 @@ export async function handleAuthoringRoute(req, res, url) {
     if (!creator) return;
     const data = await body(req);
     if (!validBookInput(data)) return send(res, 400, { error: 'A book title is required (max 180 characters).' });
-    const status = data.status || 'draft';
+    const status = creator.role === 'admin' ? data.status || 'draft' : 'draft';
     if (!['draft', 'published'].includes(status))
       return send(res, 400, { error: 'New books can be saved as drafts or published.' });
     if (data.language !== undefined && !['en', 'ar'].includes(data.language))
@@ -352,7 +359,8 @@ export async function handleAuthoringRoute(req, res, url) {
   }
   const bookMatch = url.pathname.match(/^\/api\/books\/([^/]+)$/);
   if (req.method === 'DELETE' && bookMatch) {
-    if (!(await requireBookManager(req, res, bookMatch[1]))) return;
+    const remover = await requireBookManager(req, res, bookMatch[1]);
+    if (!remover) return;
     // ?editions=all deletes the course in every language (the Studio's "Delete book"); without it,
     // only this edition goes (removing a translation). A course that was ever ordered stays.
     const all = url.searchParams.get('editions') === 'all';
@@ -364,6 +372,9 @@ export async function handleAuthoringRoute(req, res, url) {
     );
     if (!targets.length) return send(res, 404, { error: 'Book not found.' });
     const ids = targets.map(row => row.id);
+    // a live course has learners: only an admin takes it down
+    if (remover.role !== 'admin' && (await pool.query("SELECT 1 FROM books WHERE id = ANY($1::text[]) AND status='published'", [ids])).rowCount)
+      return send(res, 409, { error: 'This book is published, so only an admin can delete it.' });
     if ((await pool.query('SELECT 1 FROM order_items WHERE book_id = ANY($1::text[]) LIMIT 1', [ids])).rowCount)
       return send(res, 409, { error: 'This book is part of an order, so it cannot be deleted. Move it back to drafts instead.' });
     const client = await pool.connect();
@@ -510,10 +521,20 @@ export async function handleAuthoringRoute(req, res, url) {
       sets.push(`free_puzzles=$${values.length}`);
     }
     if (data.status !== undefined) {
+      if (manager.role !== 'admin') return send(res, 403, { error: 'An admin publishes your book after a review. Send it for review instead.' });
       if (!['draft', 'published', 'archived'].includes(data.status))
         return send(res, 400, { error: 'Invalid book status.' });
       values.push(data.status);
       sets.push(`status=$${values.length}`);
+      // published (or taken down): the review is over
+      sets.push('review_requested_at=NULL');
+    }
+    // an instructor's draft, sent to the admins to publish (or taken back)
+    if (data.review !== undefined && data.status === undefined) {
+      if (typeof data.review !== 'boolean') return send(res, 400, { error: 'Invalid review request.' });
+      const { rows: [current] } = await pool.query('SELECT status FROM books WHERE id=$1', [bookMatch[1]]);
+      if (data.review && current?.status !== 'draft') return send(res, 409, { error: 'Only a draft can be sent for review.' });
+      sets.push(data.review ? 'review_requested_at=NOW()' : 'review_requested_at=NULL');
     }
     if (!sets.length) return send(res, 400, { error: 'No supported changes provided.' });
     values.push(bookMatch[1]);
@@ -523,6 +544,10 @@ export async function handleAuthoringRoute(req, res, url) {
     );
     if (!result.rowCount) return send(res, 404, { error: 'Book not found.' });
     if (data.freePuzzles !== undefined) await syncFreePuzzles(pool, bookMatch[1]);
+    if (data.review === true && data.status === undefined) {
+      const { rows: [book] } = await pool.query('SELECT title FROM books WHERE id=$1', [bookMatch[1]]);
+      emailAdminsBookReview(pool, { title: book?.title || 'A book', instructor: manager.name });
+    }
     // Language editions are one course: keep what the learner pays for and sees on the shelf identical.
     if (
       ['price', 'was', 'level', 'category', 'categories', 'expectedHours', 'coverImage', 'coverType', 'status', 'practice', 'playProductId'].some(

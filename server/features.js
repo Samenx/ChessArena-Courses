@@ -312,11 +312,12 @@ export async function handleFeatureRoute(req, res, url, ctx) {
       }
       const { items, subtotal } = await cartSubtotal(client, key);
       if (!items.length) { await client.query('ROLLBACK'); send(res, 400, { error: 'Your cart is empty.' }); return true; }
-      let price = { subtotal, discount: 0, total: subtotal };
+      let price = { subtotal, discount: 0, total: subtotal }, discounted = null;
       if (promo) {
         const target = await promoTarget(client, promo, items);
         if (target.error) { await client.query('ROLLBACK'); send(res, 409, { error: target.error }); return true; }
         price = applyPromo(subtotal, promo, target.eligible);
+        discounted = target.ids;
       }
       // settled here: a code that covers everything, or an order waiting for a CliQ transfer. Cards go through /api/card/checkout
       if (price.total > 0 && !whatsapp) {
@@ -325,7 +326,7 @@ export async function handleFeatureRoute(req, res, url, ctx) {
         return true;
       }
       const currency = await siteCurrency(client);
-      const order = await createOrder(client, { user, clientKey: key, items, price, promoId: promo?.id || null, currency });
+      const order = await createOrder(client, { user, clientKey: key, items, price, promoId: promo?.id || null, currency, discounted });
       const done = price.total > 0 ? null : await fulfilOrder(client, order.id, null);
       await client.query('DELETE FROM cart_items WHERE client_key=$1', [key]);
       await client.query('COMMIT');

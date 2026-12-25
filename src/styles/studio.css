@@ -454,3 +454,23 @@ button.answer-move:hover { text-decoration: underline; text-underline-offset: 3p
 .studio-pages button:hover { color: var(--ink); background: var(--surface-2); }
 .studio-pages button.is-on { color: var(--accent-ink, #10141a); background: var(--accent); border-color: var(--accent); }
 @media (max-width: 640px) { .studio-nav .subnav { gap: 18px; } .studio-groups button svg { display: none; } .studio-pages { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .studio-pages button { flex: none; } }
+
+/* Instructors: the role menu on an account, and the earnings pages */
+.role-control { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 18px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); }
+.role-control .field { margin: 0; }
+.role-control > p { flex-basis: 100%; margin: 0; }
+.input-suffix { display: inline-flex; align-items: center; gap: 6px; }
+.input-suffix .input { width: 88px; }
+.earnings { display: grid; gap: 16px; }
+.earnings > *, .earnings .panel { min-width: 0; }
+.badge-off { text-transform: none; }
+.earnings-totals + .earnings-totals { margin-top: 10px; }
+.earnings-totals .is-key { background: var(--accent-soft); }
+.earnings-totals .is-key dd { color: var(--accent-strong); font-weight: 700; }
+.payout-form { align-items: flex-end; flex-wrap: wrap; }
+.payout-form .field { margin: 0; }
+.payout-form .input[type='number'] { width: 130px; }
+.payout-note { flex: 1 1 220px; }
+.earnings .table tr.is-clickable, .panel .table tr.is-clickable { cursor: pointer; }
+.panel .table tr.is-clickable:hover td { background: var(--surface-2); }
+@media (max-width: 560px) { .earnings .earn-opt { display: none; } }

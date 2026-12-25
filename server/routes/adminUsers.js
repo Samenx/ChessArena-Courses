@@ -101,7 +101,7 @@ export async function activity(db, { days = 30, before = null, userId = null, gr
 
 async function accountView(db, id) {
   const { rows: [user] } = await db.query(
-    `SELECT u.id,u.display_name AS name,u.email,u.role,u.created_at AS "createdAt",u.email_verified_at AS "verifiedAt",u.avatar,
+    `SELECT u.id,u.display_name AS name,u.email,u.role,u.instructor_share::float AS share,u.created_at AS "createdAt",u.email_verified_at AS "verifiedAt",u.avatar,
        (u.google_sub IS NOT NULL) AS google, u.weekly_goal AS "weeklyGoal", u.daily_reminder AS "dailyReminder",
        (SELECT MAX(created_at) FROM analytics_events e WHERE e.user_id=u.id) AS "lastSeen"
      FROM users u WHERE u.id=$1`, [id]);

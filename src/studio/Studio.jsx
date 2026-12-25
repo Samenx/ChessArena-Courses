@@ -17,6 +17,7 @@ import EventsPanel from './EventsPanel.jsx';
 import EvaluatePanel from './EvaluatePanel.jsx';
 import PeoplePanel from './PeoplePanel.jsx';
 import PuzzlesPanel from './PuzzlesPanel.jsx';
+import { InstructorEarnings, InstructorsPanel } from './Instructors.jsx';
 
 const STATE_LABEL = { empty: 'Empty', incomplete: 'Needs attention', ready: 'Ready' };
 
@@ -57,36 +58,40 @@ function NewBookDialog({ user, onClose, onCreate }) {
   );
 }
 
-/** The Studio's pages in groups. Authors who are not admins see only the book pages. */
+/** The Studio's pages in groups. Instructors see only their books and their earnings. */
 const STUDIO_GROUPS = [
   { key: 'content', label: 'Content', icon: BookOpen, items: [['books', 'Books'], ['import', 'Book import'], ['puzzles', 'Puzzles'], ['evaluate', 'Evaluate'], ['bots', 'Chess bots'], ['events', 'Events']] },
-  { key: 'people', label: 'People and sales', icon: Users, items: [['people', 'People'], ['analytics', 'Analytics'], ['payments', 'Payments'], ['promos', 'Promo codes']] },
+  { key: 'people', label: 'People and sales', icon: Users, items: [['people', 'People'], ['analytics', 'Analytics'], ['payments', 'Payments'], ['instructors', 'Instructors'], ['promos', 'Promo codes']] },
   { key: 'inbox', label: 'Inbox', icon: Inbox, items: [['support', 'Help requests'], ['reviews', 'Reported reviews']] },
   { key: 'site', label: 'Site settings', icon: Settings, items: [['site', 'Site settings']] },
 ];
-const AUTHOR_AREAS = ['books', 'import'];
+const INSTRUCTOR_GROUPS = [{ key: 'mine', label: 'My books', icon: BookOpen, items: [['books', 'My books'], ['earnings', 'Earnings']] }];
 
-function Shelf({ books, allBooks = books, onOpen, onNew, onImport }) {
+/** An instructor's draft that waits for an admin to publish it. */
+const ReviewBadge = () => <span className="badge badge-review">Waiting for review</span>;
+
+function Shelf({ books, allBooks = books, onOpen, onNew, onImport, isAdmin = true }) {
   if (!books.length) {
     return (
-      <EmptyState glyph="♘" title="Write your first chess book" action={<span className="inline-form"><button className="btn btn-primary btn-lg" onClick={onNew}><Plus size={17} /> Start a new book</button><button className="btn btn-lg" onClick={onImport}><FileUp size={17} /> Import from a text file</button></span>}>
+      <EmptyState glyph="♘" title="Write your first chess book" action={<span className="inline-form"><button className="btn btn-primary btn-lg" onClick={onNew}><Plus size={17} /> Start a new book</button>{isAdmin && <button className="btn btn-lg" onClick={onImport}><FileUp size={17} /> Import from a text file</button>}</span>}>
         Books are made of chapters and lessons. Each lesson is a short sequence of explanations, positions and exercises.
       </EmptyState>
     );
   }
   return (
     <div className="shelf">
-      {books.map(book => {
+      {/* books waiting for review first, so an admin sees them */}
+      {[...books].sort((a, b) => Number(Boolean(b.reviewRequested)) - Number(Boolean(a.reviewRequested))).map(book => {
         const r = bookReadiness(book);
         return (
           <button key={book.id} className="shelf-row" onClick={() => onOpen(book.id)}>
             <BookCover book={book} size="sm" />
             <span className="shelf-main">
               <b>{book.title}{editionsOf(book, allBooks).filter(item => item.id !== book.id).map(item => <span key={item.id} className="badge edition-tag">{item.language === 'ar' ? 'العربية' : 'English'}</span>)}</b>
-              <small>{book.author || 'No author yet'} · {book.chapterList?.length || 0} chapters · {r.lessonCount} lessons · {r.exerciseCount} exercises</small>
+              <small>{book.instructor ? `By instructor ${book.instructor} · ` : null}{book.author || 'No author yet'} · {book.chapterList?.length || 0} chapters · {r.lessonCount} lessons · {r.exerciseCount} exercises</small>
             </span>
             <span className="shelf-state">
-              <StatusBadge status={book.status} />
+              {book.reviewRequested ? <ReviewBadge /> : <StatusBadge status={book.status} />}
               <small className={r.needsWork.length ? 'is-warn' : 'is-ok'}>{r.needsWork.length ? `${r.needsWork.length} lesson${r.needsWork.length === 1 ? '' : 's'} to finish` : r.lessonCount ? 'All lessons ready' : 'No lessons yet'}</small>
             </span>
             <ChevronRight size={18} className="flip-rtl muted" />
@@ -269,10 +274,17 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
     await api(`/api/books/${enc(book.id)}/chapters/${enc(item.id)}`, { method: 'PATCH', body: { title } });
     patchBook(book.id, b => ({ ...b, chapterList: b.chapterList.map(c => (c.id === item.id ? { ...c, title } : c)) }));
   });
+  // instructors: send a draft to the admins to publish, or take it back
+  const setReview = review => run(async () => {
+    await flushPending();
+    await api(`/api/books/${enc(book.id)}`, { method: 'PATCH', body: { review } });
+    patchBook(book.id, b => ({ ...b, reviewRequested: review }));
+    setDialog(null);
+  }, review ? 'Sent for review. An admin will publish it.' : 'Review request taken back.');
   const setStatus = status => run(async () => {
     await flushPending();
     await api(`/api/books/${enc(book.id)}`, { method: 'PATCH', body: { status } });
-    patchBook(book.id, b => ({ ...b, status }));
+    patchBook(book.id, b => ({ ...b, status, reviewRequested: false }));
     setDialog(null);
   }, status === 'published' ? 'Your book is published.' : 'Book moved back to drafts.');
   const lessonSaved = saved => patchBook(book.id, b => {
@@ -280,7 +292,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
     return { ...b, lessons: b.lessons.map(swap), chapterList: b.chapterList.map(c => ({ ...c, lessons: c.lessons.map(swap) })) };
   });
 
-  if (!book && area === 'importer') {
+  if (!book && area === 'importer' && isAdmin) {
     return (
       <div className="page studio-home">
         <Importer
@@ -303,17 +315,17 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
     return (
       <div className="page studio-home">
         <header className="page-head">
-          <div><h1>Studio</h1><p className="lede">Write and publish interactive chess books.</p></div>
+          <div><h1>Studio</h1><p className="lede">{isAdmin ? 'Write and publish interactive chess books.' : 'Write your chess books. An admin publishes each one after a review.'}</p></div>
           {area === 'books' && books.length > 0 && (
             <span className="inline-form">
-              <button className="btn" onClick={() => setArea('importer')}><FileUp size={16} /> Import a book</button>
+              {isAdmin && <button className="btn" onClick={() => setArea('importer')}><FileUp size={16} /> Import a book</button>}
               <button className="btn btn-primary" onClick={() => setDialog('new')}><Plus size={16} /> New book</button>
             </span>
           )}
         </header>
         {(() => {
           // Admins have many pages: four groups on top, the chosen group's pages underneath.
-          const groups = isAdmin ? STUDIO_GROUPS : STUDIO_GROUPS.slice(0, 1).map(g => ({ ...g, items: g.items.filter(([key]) => AUTHOR_AREAS.includes(key)) }));
+          const groups = isAdmin ? STUDIO_GROUPS : INSTRUCTOR_GROUPS;
           const current = groups.find(g => g.items.some(([key]) => key === area)) || groups[0];
           return (
             <nav className="studio-nav" aria-label="Studio">
@@ -333,9 +345,11 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
             </nav>
           );
         })()}
-        {area === 'books' && <Shelf books={studioBooks(books)} allBooks={books} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onNew={() => setDialog('new')} onImport={() => setArea('importer')} />}
-        {area === 'import' && <PgnImport notify={notify} onCreated={async id => { await refreshBooks(); setArea('books'); setBookId(id); setSel({ type: 'book' }); }} />}
-        {area === 'import' && <ImportGuide onStart={() => setArea('importer')} />}
+        {area === 'books' && <Shelf isAdmin={isAdmin} books={studioBooks(books)} allBooks={books} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onNew={() => setDialog('new')} onImport={() => setArea('importer')} />}
+        {area === 'earnings' && !isAdmin && <InstructorEarnings />}
+        {area === 'instructors' && isAdmin && <InstructorsPanel notify={notify} />}
+        {area === 'import' && isAdmin && <PgnImport notify={notify} onCreated={async id => { await refreshBooks(); setArea('books'); setBookId(id); setSel({ type: 'book' }); }} />}
+        {area === 'import' && isAdmin && <ImportGuide onStart={() => setArea('importer')} />}
         {area === 'puzzles' && isAdmin && <PuzzlesPanel notify={notify} />}
         {area === 'people' && isAdmin && <PeoplePanel books={books} notify={notify} />}
         {area === 'analytics' && isAdmin && <AnalyticsPanel />}
@@ -370,14 +384,16 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
           </nav>
           <span className="ws-bar-spacer" />
           <SaveIndicator state={saveState} />
-          <StatusBadge status={book.status} />
+          {book.reviewRequested ? <ReviewBadge /> : <StatusBadge status={book.status} />}
           {readAsStudent && (
             <button className="btn btn-sm" disabled={!hasLessons} title={hasLessons ? 'Open the book in the reader, as a student sees it. Nothing is published.' : 'Add a lesson first.'}
               onClick={async () => { await flushPending(); readAsStudent(book.id); }}><BookOpen size={14} /> Read as a student</button>
           )}
           {book.status === 'published'
             ? <button className="btn btn-sm" onClick={() => openBookPage(book.id)}><Eye size={14} /> View live</button>
-            : <button className="btn btn-sm btn-primary" onClick={() => setDialog('publish')}>Publish…</button>}
+            : !isAdmin && book.reviewRequested
+              ? <button className="btn btn-sm" disabled={busy} onClick={() => setReview(false)}>Take back</button>
+              : <button className="btn btn-sm btn-primary" onClick={() => setDialog('publish')}>{isAdmin ? 'Publish…' : 'Send for review…'}</button>}
         </header>
         <div className="ws-content">
           {sel.type === 'book' && (
@@ -397,6 +413,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
               onTryPractice={async () => { await flushPending(); openPractice?.(book.id); }}
               onPublish={() => setDialog('publish')}
               onUnpublish={() => setStatus('draft')}
+              onCancelReview={() => setReview(false)}
               onDelete={() => {
                 const others = editionsOf(book, books).filter(item => item.id !== book.id);
                 const isMain = mainEdition(book, books).id === book.id;
@@ -421,11 +438,15 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
       </div>
       {dialog === 'publish' && (
         <Dialog
-          title={readiness.ready ? 'Publish this book?' : 'Not quite ready to publish'}
+          title={readiness.ready ? (isAdmin ? 'Publish this book?' : 'Send this book for review?') : 'Not quite ready to publish'}
           onClose={() => setDialog(null)}
-          footer={<><button className="btn btn-quiet" onClick={() => setDialog(null)}>{readiness.ready ? 'Cancel' : 'Keep writing'}</button><button className="btn btn-primary" disabled={!readiness.ready || busy} onClick={() => setStatus('published')}>Publish</button></>}
+          footer={<><button className="btn btn-quiet" onClick={() => setDialog(null)}>{readiness.ready ? 'Cancel' : 'Keep writing'}</button>{isAdmin
+            ? <button className="btn btn-primary" disabled={!readiness.ready || busy} onClick={() => setStatus('published')}>Publish</button>
+            : <button className="btn btn-primary" disabled={!readiness.ready || busy} onClick={() => setReview(true)}>Send for review</button>}</>}
         >
-          <p className="muted">{readiness.ready ? `Students will be able to find “${book.title}” in the catalogue. You can keep editing after publishing.` : 'Students would meet empty or broken pages. Finish these first:'}</p>
+          <p className="muted">{!readiness.ready ? 'Students would meet empty or broken pages. Finish these first:'
+            : isAdmin ? `Students will be able to find “${book.title}” in the catalogue. You can keep editing after publishing.${book.instructor ? ` It was written by the instructor ${book.instructor}.` : ''}`
+            : `An admin reads “${book.title}” and publishes it. You can keep editing while you wait.`}</p>
           <ReadinessList book={book} onOpenLesson={id => { setDialog(null); select({ type: 'lesson', id }); }} />
         </Dialog>
       )}

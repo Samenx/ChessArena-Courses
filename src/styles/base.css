@@ -110,6 +110,7 @@ p { margin: 0; }
 .badge { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--sunken); color: var(--ink-2); text-transform: capitalize; }
 .badge-published { background: var(--good-soft); color: var(--good); }
 .badge-draft { background: var(--warn-soft); color: var(--warn); }
+.badge-review { background: var(--accent-soft); color: var(--accent-strong); text-transform: none; }
 
 .progress { display: block; height: 6px; border-radius: 999px; background: var(--sunken); overflow: hidden; }
 .progress > span { display: block; height: 100%; background: var(--good); border-radius: inherit; transition: width 0.5s var(--ease); }

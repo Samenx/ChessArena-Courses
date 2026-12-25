@@ -125,7 +125,7 @@ async function grant(client, order) {
   if (payment.kind === 'course') {
     const clientKey = userCartKey(user, '');
     const created = await createOrder(client, {
-      user, clientKey, items: quote.lines.map(line => ({ id: line.id, title: line.title, price: dollars(line.list) })),
+      user, clientKey, items: quote.lines.map(line => ({ id: line.id, title: line.title, price: dollars(line.list), paid: dollars(line.cents ?? line.list) })),
       price: { subtotal: dollars(quote.subtotal), discount: dollars(quote.discount), total: dollars(quote.total) },
       promoId: await promoStillThere(client, quote.promoId), currency: { code: 'USD' },
     });

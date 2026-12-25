@@ -72,9 +72,10 @@ async function readLessons() {
   return books;
 }
 
-export async function booksList(includeDrafts = false, clientKey = '', userId = null, isAdmin = false) {
+/** `isInstructor`: the viewer may manage the books they created. */
+export async function booksList(includeDrafts = false, clientKey = '', userId = null, isAdmin = false, isInstructor = false) {
   const { rows: bookRows } = await pool.query(
-    `SELECT b.*,COUNT(DISTINCT c.id)::int AS chapter_count,(EXISTS(SELECT 1 FROM purchases p WHERE p.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group) AND (($3::uuid IS NOT NULL AND p.user_id=$3::uuid) OR ($3::uuid IS NULL AND p.user_id IS NULL AND p.client_key=$2))) OR EXISTS(SELECT 1 FROM course_enrollments e WHERE $3::uuid IS NOT NULL AND e.user_id=$3::uuid AND e.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group))) AS is_owned,${premiumSql('$3::uuid')} AS via_premium FROM books b LEFT JOIN chapters c ON c.book_id=b.id WHERE b.status <> 'archived' AND ($1::boolean OR b.status='published') AND (NOT $1::boolean OR b.status='published' OR $4::boolean OR b.created_by=$3::uuid) GROUP BY b.id ORDER BY b.created_at,b.id`,
+    `SELECT b.*,COUNT(DISTINCT c.id)::int AS chapter_count,(EXISTS(SELECT 1 FROM purchases p WHERE p.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group) AND (($3::uuid IS NOT NULL AND p.user_id=$3::uuid) OR ($3::uuid IS NULL AND p.user_id IS NULL AND p.client_key=$2))) OR EXISTS(SELECT 1 FROM course_enrollments e WHERE $3::uuid IS NOT NULL AND e.user_id=$3::uuid AND e.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group))) AS is_owned,${premiumSql('$3::uuid')} AS via_premium,(SELECT u.display_name FROM users u WHERE u.id=b.created_by AND u.role='instructor') AS instructor_name FROM books b LEFT JOIN chapters c ON c.book_id=b.id WHERE b.status <> 'archived' AND ($1::boolean OR b.status='published') AND (NOT $1::boolean OR b.status='published' OR $4::boolean OR b.created_by=$3::uuid) GROUP BY b.id ORDER BY b.created_at,b.id`,
     [includeDrafts, clientKey, userId, isAdmin],
   );
   const chaptersOf = await allLessons();
@@ -117,10 +118,13 @@ export async function booksList(includeDrafts = false, clientKey = '', userId = 
       includedWithPremium: Boolean(b.via_premium && !b.is_owned && Number(b.price) > 0),
       progress: 0,
       status: b.status,
+      reviewRequested: b.status === 'draft' && Boolean(b.review_requested_at),
+      // for admins: the instructor who wrote it
+      ...(isAdmin && b.instructor_name ? { instructor: b.instructor_name } : {}),
       lessons: chapters.flatMap(c => c.lessons),
       chapterList: chapters.map(c => ({ id: c.id, title: c.title, lessons: c.lessons })),
     };
-    return projectBookForViewer(book, { isAdmin, isCreator: !isAdmin && Boolean(userId) && b.created_by === userId });
+    return projectBookForViewer(book, { isAdmin, isCreator: !isAdmin && isInstructor && Boolean(userId) && b.created_by === userId });
   });
   return books.map(book => ({
     ...book,

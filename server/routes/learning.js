@@ -19,6 +19,7 @@ export async function handleLearningRoute(req, res, url) {
         url.searchParams.get('clientId') || '',
         user?.id || null,
         user?.role === 'admin',
+        user?.role === 'instructor',
       ),
     );
   }

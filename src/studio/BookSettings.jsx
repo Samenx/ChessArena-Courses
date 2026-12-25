@@ -95,7 +95,7 @@ export function ReadinessList({ book, onOpenLesson, compact = false }) {
  * (or link a book you already have). Learners see the edition that matches the app language,
  * and owning the course opens both.
  */
-function EditionPanel({ book, allBooks, refreshBooks, notify, onOpenBook }) {
+function EditionPanel({ book, allBooks, refreshBooks, notify, onOpenBook, canImport = true }) {
   const [busy, setBusy] = useState(false);
   const [problems, setProblems] = useState(null); // { title, list }
   const fileRef = useRef(null);
@@ -157,17 +157,17 @@ function EditionPanel({ book, allBooks, refreshBooks, notify, onOpenBook }) {
           <span className="edition-card-main"><b dir="auto">{edition.title}</b><small className="muted">{edition.chapterList?.length || 0} chapters · {lessons} lessons</small></span>
           <span className="inline-form">
             <button className="btn btn-sm" disabled={busy} onClick={() => onOpenBook?.(edition.id)}>Edit its lessons</button>
-            <button className="btn btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}><FileUp size={14} /> Replace from a file</button>
+            {canImport && <button className="btn btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}><FileUp size={14} /> Replace from a file</button>}
             <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => window.confirm(`Detach the ${otherLanguage} version? It becomes a separate book.`) && link(null)}><X size={13} /> Detach</button>
           </span>
         </div>
       ) : (
         <div className="stack">
           <span className="inline-form">
-            <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => fileRef.current?.click()}><FileUp size={14} /> {busy ? 'Uploading…' : `Upload the ${otherLanguage} version (.txt)`}</button>
+            {canImport && <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => fileRef.current?.click()}><FileUp size={14} /> {busy ? 'Uploading…' : `Upload the ${otherLanguage} version (.txt)`}</button>}
             {candidates.length > 0 && (
               <select className="select select-sm" value="" disabled={busy} onChange={e => e.target.value && link(e.target.value)}>
-                <option value="">…or use a book you already have</option>
+                <option value="">{canImport ? '…or use a book you already have' : `Choose your ${otherLanguage} book`}</option>
                 {candidates.map(other => <option key={other.id} value={other.id}>{other.title}</option>)}
               </select>
             )}
@@ -181,7 +181,8 @@ function EditionPanel({ book, allBooks, refreshBooks, notify, onOpenBook }) {
           {problems.list.length > 0 && <ul>{problems.list.map((p, i) => <li key={i}>Line {p.line}: {p.message}</li>)}</ul>}
         </div>
       )}
-      <span className="field-hint">Write the translation with the same template. When a learner uses the app in {otherLanguage}, this course opens in {otherLanguage}; buying it once opens both languages. Price, cover and publishing are shared.</span>
+      {!canImport && !edition && !candidates.length && <span className="field-hint">To add a {otherLanguage} version, start a new book in {otherLanguage} with “New book”, then choose it here.</span>}
+      <span className="field-hint">{canImport ? 'Write the translation with the same template. ' : ''} When a learner uses the app in {otherLanguage}, this course opens in {otherLanguage}; buying it once opens both languages. Price, cover and publishing are shared.</span>
     </div>
   );
 }
@@ -231,7 +232,7 @@ function PriceField({ form, set }) {
   );
 }
 
-export default function BookSettings({ brandLogo, isAdmin = false, book, allBooks = [], refreshBooks, onOpenBook, notify, onSaved, onSaveState, onDelete, onViewPage, onTryPractice, onOpenLesson, onPublish, onUnpublish }) {
+export default function BookSettings({ brandLogo, isAdmin = false, book, allBooks = [], refreshBooks, onOpenBook, notify, onSaved, onSaveState, onDelete, onViewPage, onTryPractice, onOpenLesson, onPublish, onUnpublish, onCancelReview }) {
   const [form, setForm] = useState(() => ({
     title: book.title || '', author: book.author || '', authorBio: book.authorBio || '', description: book.description || '',
     objectives: (book.objectives || []).join('\n'),
@@ -300,17 +301,19 @@ export default function BookSettings({ brandLogo, isAdmin = false, book, allBook
       <section className={`publish-box ${book.status === 'published' ? 'is-live' : ''}`}>
         <div className="publish-box-head">
           <div>
-            <StatusBadge status={book.status} />
-            <h3>{book.status === 'published' ? 'This book is live' : readiness.ready ? 'Ready to publish' : 'Before you publish'}</h3>
+            {book.reviewRequested ? <span className="badge badge-review">Waiting for review</span> : <StatusBadge status={book.status} />}
+            <h3>{book.status === 'published' ? 'This book is live' : book.reviewRequested ? (isAdmin ? 'An instructor asks you to publish this book' : 'Waiting for an admin to publish it') : readiness.ready ? (isAdmin ? 'Ready to publish' : 'Ready to send for review') : 'Before you publish'}</h3>
             <p className="muted">
               {book.status === 'published'
-                ? 'Students can find it in the catalogue. Edits are visible to them as soon as they are saved.'
-                : `${readiness.lessonCount} lesson${readiness.lessonCount === 1 ? '' : 's'} · ${readiness.stepCount} steps · ${readiness.exerciseCount} exercise${readiness.exerciseCount === 1 ? '' : 's'}. Only you can see this draft.`}
+                ? `Students can find it in the catalogue. Edits are visible to them as soon as they are saved.${isAdmin ? '' : ' To take it down, ask an admin.'}`
+                : `${readiness.lessonCount} lesson${readiness.lessonCount === 1 ? '' : 's'} · ${readiness.stepCount} steps · ${readiness.exerciseCount} exercise${readiness.exerciseCount === 1 ? '' : 's'}. ${isAdmin ? (book.instructor ? `Written by the instructor ${book.instructor}. Only you and they can see this draft.` : 'Only you can see this draft.') : 'Only you and the admins can see this draft.'}`}
             </p>
           </div>
           {book.status === 'published'
-            ? <button className="btn" onClick={onUnpublish}>Unpublish</button>
-            : <button className="btn btn-primary" onClick={onPublish} disabled={!readiness.ready}>Publish book</button>}
+            ? isAdmin && <button className="btn" onClick={onUnpublish}>Unpublish</button>
+            : !isAdmin && book.reviewRequested
+              ? <button className="btn" onClick={onCancelReview}>Take back</button>
+              : <button className="btn btn-primary" onClick={onPublish} disabled={!readiness.ready}>{isAdmin ? 'Publish book' : 'Send for review'}</button>}
         </div>
         {book.status !== 'published' && <ReadinessList book={live} onOpenLesson={onOpenLesson} />}
       </section>
@@ -388,7 +391,7 @@ export default function BookSettings({ brandLogo, isAdmin = false, book, allBook
               <span className="field-hint">Create a one-time product with this ID in the Google Play Console and set its price there. In the app people pay through Google Play; on the website nothing changes. Both language editions use the same product.</span>
             </label>
           )}
-          <EditionPanel book={book} allBooks={allBooks} refreshBooks={refreshBooks} notify={notify} onOpenBook={onOpenBook} />
+          <EditionPanel book={book} allBooks={allBooks} refreshBooks={refreshBooks} notify={notify} onOpenBook={onOpenBook} canImport={isAdmin} />
           <FreePuzzles book={book} paid={Number(form.regular) > 0} value={form.freePuzzles} onChange={value => set('freePuzzles', value)} />
           <PracticeSettings book={book} value={form.practice} onChange={value => set('practice', value)} onTry={onTryPractice} />
           <div className="field">
@@ -436,6 +439,7 @@ export default function BookSettings({ brandLogo, isAdmin = false, book, allBook
           const others = editionsOf(book, allBooks).filter(item => item.id !== book.id);
           const isMain = mainEdition(book, allBooks).id === book.id;
           const lang = book.language === 'ar' ? 'Arabic' : 'English';
+          if (!isAdmin && book.status === 'published') return <div><b>Delete this book</b><p className="muted small">This book is published and has learners, so only an admin can delete it.</p></div>;
           if (others.length && !isMain) return (<>
             <div><b>Delete the {lang} version</b><p className="muted small">Removes only this translation. The main book stays.</p></div>
             <button className="btn danger-text" onClick={onDelete}><Trash2 size={15} /> Delete the {lang} version</button>

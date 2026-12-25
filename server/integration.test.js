@@ -731,6 +731,7 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     await call('POST', `/api/chess-events/${eid}/submit`, { cookie: organizer });
     assert.equal((await call('GET', '/api/admin/chess-events', { cookie: admin })).data.events.some(e => e.id === eid), true, 'in the queue');
     assert.equal((await call('POST', `/api/admin/chess-events/${eid}/approve`, { cookie: admin })).status, 200);
+    assert.ok((await call('GET', '/api/chess-events?when=all')).data.events.some(e => e.id === eid), 'in the list of all events');
     const listed = await call('GET', '/api/chess-events');
     const card = listed.data.events.find(e => e.id === eid);
     assert.ok(card, 'listed publicly');
@@ -830,6 +831,13 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     const second = await call('POST', '/api/chess-events', { cookie: organizer, body: { ...event, title: 'Integration Blitz' } });
     assert.equal((await call('POST', `/api/chess-events/${second.data.id}/submit`, { cookie: organizer })).data.reviewStatus, 'approved', 'verified organizers go live at once');
     assert.equal((await call('GET', `/api/chess-events/${second.data.id}`)).data.organizer.verified, true);
+    // An event that is over: listed under All (after what's coming) and Past, never by default or as open to join.
+    await inDatabase(client => client.query("UPDATE chess_events SET starts_at=NOW()-INTERVAL '3 days',ends_at=NOW()-INTERVAL '2 days',registration_closes_at=NULL WHERE id=$1", [second.data.id]));
+    const ids = async query => (await call('GET', `/api/chess-events${query}`)).data.events.map(e => e.id);
+    const everything = await ids('?when=all');
+    assert.ok(everything.includes(eid) && everything.indexOf(eid) < everything.indexOf(second.data.id), 'all: upcoming first, then past');
+    for (const query of ['', '?when=upcoming', '?when=all&open=1']) assert.equal((await ids(query)).includes(second.data.id), false, `no past event in "${query}"`);
+    assert.deepEqual([(await ids('?when=past')).includes(second.data.id), (await ids('?when=past')).includes(eid)], [true, false]);
     assert.equal((await call('POST', `/api/admin/organizers/${me.data.id}/suspend`, { cookie: admin, body: {} })).status, 200);
     assert.equal((await call('GET', `/api/chess-events/${eid}`)).status, 404, 'a suspended organizer\'s events are hidden');
     assert.equal((await call('GET', `/api/organizers/${handle}`)).status, 404);

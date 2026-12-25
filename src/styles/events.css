@@ -576,7 +576,7 @@ body.has-sheet { overflow: hidden; }
   .ev-searchbar { gap: 10px; margin-bottom: 14px; }
   .ev-search { flex-basis: 100%; }
   .ev-search .input { min-height: 44px; }
-  .ev-when { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .ev-when { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
   .ev-results-bar { gap: 8px; }
   .ev-total { order: -1; flex-basis: 100%; font-size: 14px; }
   .ev-sort { flex: 1; justify-content: flex-end; }

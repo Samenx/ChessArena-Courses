@@ -28,7 +28,8 @@ const SORTS = [['', 'Soonest first'], ['new', 'Recently added'], ['popular', 'Mo
 /** The query string the server understands, from the visible filters. */
 function apiQuery(filters, offset) {
   const params = new URLSearchParams();
-  for (const key of ['when', 'q', 'mode', 'kind', 'tc', 'rated', 'country', 'price', 'open', 'sort']) if (filters[key]) params.set(key, filters[key]);
+  params.set('when', filters.when || 'all');
+  for (const key of ['q', 'mode', 'kind', 'tc', 'rated', 'country', 'price', 'open', 'sort']) if (filters[key]) params.set(key, filters[key]);
   const [from, to] = filters.dates === 'custom' ? [filters.from, filters.to] : presetRange(filters.dates);
   if (from) params.set('from', from);
   if (to) params.set('to', to);
@@ -144,6 +145,7 @@ export default function EventsPage({ go, openEvent }) {
   const [sheet, setSheet] = useState(false);
   const typing = useRef(null);
   const past = filters.when === 'past';
+  const upcoming = filters.when === 'upcoming';
 
   useEffect(() => {
     const params = new URLSearchParams(Object.entries(filters).filter(([, v]) => v));
@@ -220,7 +222,8 @@ export default function EventsPage({ go, openEvent }) {
           <input className="input" type="search" placeholder={t('Search events, cities, clubs')} aria-label={t('Search events')} value={query} onChange={e => onSearch(e.target.value)} />
         </label>
         <div className="segmented ev-when" role="radiogroup" aria-label={t('When')}>
-          <button role="radio" aria-checked={!past} className={!past ? 'is-on' : ''} onClick={() => setFilter({ when: '' })}>{t('Upcoming')}</button>
+          <button role="radio" aria-checked={!past && !upcoming} className={!past && !upcoming ? 'is-on' : ''} onClick={() => setFilter({ when: '' })}>{t('All')}</button>
+          <button role="radio" aria-checked={upcoming} className={upcoming ? 'is-on' : ''} onClick={() => setFilter({ when: 'upcoming' })}>{t('Upcoming')}</button>
           <button role="radio" aria-checked={past} className={past ? 'is-on' : ''} onClick={() => setFilter({ when: 'past', dates: '', from: '', to: '', open: '' })}>{t('Past')}</button>
         </div>
       </div>
@@ -254,7 +257,7 @@ export default function EventsPage({ go, openEvent }) {
             <label className="ev-sort">
               <span>{t('Sort by')}</span>
               <select className="select select-sm" value={filters.sort} onChange={e => setFilter({ sort: e.target.value })}>
-                {SORTS.map(([value, label]) => <option key={value || 'soon'} value={value}>{t(past && !value ? 'Most recent first' : label)}</option>)}
+                {SORTS.map(([value, label]) => <option key={value || 'soon'} value={value}>{t(value || upcoming ? label : past ? 'Most recent first' : 'Upcoming first')}</option>)}
               </select>
             </label>
           </div>
@@ -284,10 +287,10 @@ export default function EventsPage({ go, openEvent }) {
           )}
           {data && data.events.length === 0 && (active.length ? (
             <EmptyState glyph={<Sticker name="empty" size={96} play="loop" />} title={t('No events match these filters')} action={<button className="btn" onClick={clear}><X size={15} /> {t('Clear all')}</button>}>
-              {t('Try other dates or another country, or look at past events.')}
+              {upcoming ? t('Try other dates or another country, or look at past events.') : t('Try fewer filters.')}
             </EmptyState>
           ) : (
-            <EmptyState glyph={<Sticker name="tournament" size={96} play="loop" />} title={past ? t('No past events yet') : t('No upcoming events yet')} action={!past && <button className="btn btn-primary" onClick={create}><CalendarPlus size={16} /> {t('Create an event')}</button>}>
+            <EmptyState glyph={<Sticker name="tournament" size={96} play="loop" />} title={past ? t('No past events yet') : upcoming ? t('No upcoming events yet') : t('No events yet')} action={!past && <button className="btn btn-primary" onClick={create}><CalendarPlus size={16} /> {t('Create an event')}</button>}>
               {past ? t('Finished events will show here.') : t('Organizing a tournament, simul or club night? Put it on the board.')}
             </EmptyState>
           ))}

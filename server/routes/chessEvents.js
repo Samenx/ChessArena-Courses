@@ -285,8 +285,11 @@ export async function handleChessEventRoute(req, res, url) {
   // The public list.
   if (method === 'GET' && pathname === '/api/chess-events') {
     const params = url.searchParams;
+    // when: past, all, or (by default, as on the home page) only events that haven't ended.
     const past = params.get('when') === 'past';
-    const where = ["e.review_status='approved'", 'NOT o.suspended', 'e.starts_at IS NOT NULL', past ? 'e.ends_at < NOW()' : 'e.ends_at >= NOW()'];
+    const all = params.get('when') === 'all';
+    const where = ["e.review_status='approved'", 'NOT o.suspended', 'e.starts_at IS NOT NULL'];
+    if (!all) where.push(past ? 'e.ends_at < NOW()' : 'e.ends_at >= NOW()');
     const values = [];
     const add = (sql, value) => { values.push(value); where.push(sql.replace('?', `$${values.length}`)); };
     if (params.get('mode') === 'online') where.push("e.mode IN ('online','hybrid')");
@@ -301,7 +304,7 @@ export async function handleChessEventRoute(req, res, url) {
     if (rated.length) add('e.rated = ANY(?)', rated);
     if (params.get('price') === 'free') where.push('e.price=0');
     if (params.get('price') === 'paid') where.push('e.price>0');
-    if (params.get('open') === '1') where.push("e.join_mode='register' AND e.status='scheduled' AND (e.registration_closes_at IS NULL OR e.registration_closes_at > NOW())");
+    if (params.get('open') === '1') where.push("e.join_mode='register' AND e.status='scheduled' AND e.ends_at >= NOW() AND (e.registration_closes_at IS NULL OR e.registration_closes_at > NOW())");
     // Whole days (YYYY-MM-DD): an event matches when it runs on any day of the range.
     const day = key => { const v = params.get(key) || ''; return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : ''; };
     if (day('from')) add('e.ends_at >= ?::date', day('from'));
@@ -314,7 +317,10 @@ export async function handleChessEventRoute(req, res, url) {
       where.push(`(e.title ILIKE ${n} OR e.city ILIKE ${n} OR e.summary ILIKE ${n} OR o.name ILIKE ${n} OR e.organizer_name ILIKE ${n})`);
     }
     const SORTS = {
-      soon: `e.starts_at ${past ? 'DESC' : 'ASC'}`,
+      // All: what's coming, soonest first, then what's over, most recent first.
+      soon: all
+        ? '(e.ends_at < NOW()) ASC, CASE WHEN e.ends_at >= NOW() THEN e.starts_at END ASC, e.starts_at DESC'
+        : `e.starts_at ${past ? 'DESC' : 'ASC'}`,
       new: 'e.created_at DESC',
       cheap: 'e.price ASC, e.starts_at ASC',
       dear: 'e.price DESC, e.starts_at ASC',
@@ -327,7 +333,7 @@ export async function handleChessEventRoute(req, res, url) {
     const [{ rows }, { rows: [{ total }] }, { rows: countries }] = await Promise.all([
       pool.query(`${SELECT_EVENT} WHERE ${filter} ORDER BY ${order}, e.id LIMIT ${limit} OFFSET ${offset}`, values),
       pool.query(`SELECT COUNT(*)::int AS total FROM chess_events e JOIN event_organizers o ON o.id=e.organizer_id WHERE ${filter}`, values),
-      pool.query("SELECT DISTINCT e.country FROM chess_events e JOIN event_organizers o ON o.id=e.organizer_id WHERE e.review_status='approved' AND NOT o.suspended AND e.country<>'' AND e.ends_at >= NOW() - INTERVAL '365 days' ORDER BY 1"),
+      pool.query("SELECT DISTINCT e.country FROM chess_events e JOIN event_organizers o ON o.id=e.organizer_id WHERE e.review_status='approved' AND NOT o.suspended AND e.country<>'' ORDER BY 1"),
     ]);
     return send(res, 200, { events: rows.map(row => toEvent(row, { full: false })), total, countries: countries.map(c => c.country) });
   }

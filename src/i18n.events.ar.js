@@ -179,7 +179,7 @@ export const AR_EVENTS = {
   'Registration open on Chess Arena': 'التسجيل مفتوح على Chess Arena', 'Filters': 'التصفية', 'Clear all': 'مسح الكل', 'Close': 'إغلاق',
   'Show {n} event': 'اعرض فعالية واحدة', 'Show {n} events': 'اعرض {n} فعاليات', 'Show events': 'اعرض الفعاليات',
   '{n} event': 'فعالية واحدة', '{n} events': '{n} فعاليات', '{n} past event': 'فعالية سابقة واحدة', '{n} past events': '{n} فعاليات سابقة',
-  'Sort by': 'الترتيب حسب', 'Soonest first': 'الأقرب موعدًا', 'Most recent first': 'الأحدث أولًا', 'Recently added': 'المضافة حديثًا', 'Most popular': 'الأكثر إقبالًا',
+  'Sort by': 'الترتيب حسب', 'Soonest first': 'الأقرب موعدًا', 'Upcoming first': 'القادمة أولًا', 'Try fewer filters.': 'جرّب خيارات أقل.', 'Most recent first': 'الأحدث أولًا', 'Recently added': 'المضافة حديثًا', 'Most popular': 'الأكثر إقبالًا',
   'Price: low to high': 'السعر: من الأقل للأعلى', 'Price: high to low': 'السعر: من الأعلى للأقل', 'Remove filter: {name}': 'إزالة الخيار: {name}',
   'Showing {n} of {total}': 'يظهر {n} من {total}', 'Show more events': 'اعرض المزيد', 'Loading…': 'جارٍ التحميل…',
   'Try other dates or another country, or look at past events.': 'جرّب تواريخ أو دولة أخرى، أو تصفّح الفعاليات السابقة.',

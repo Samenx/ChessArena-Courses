@@ -69,7 +69,7 @@ export const SECTION_TYPES = {
   features: 'Feature columns',
   spacer: 'Spacer',
 };
-export const COURSE_SOURCES = { latest: 'Newest courses', recommended: 'Recommended for the visitor', free: 'Free courses', category: 'One category', manual: 'Courses I pick' };
+export const COURSE_SOURCES = { latest: 'All courses', recommended: 'Recommended for the visitor', free: 'Free courses', category: 'One category', manual: 'Courses I pick' };
 export const VISIBILITY = { all: 'Everyone', guests: 'Visitors who are signed out', members: 'Signed-in learners' };
 const HEX = /^#[0-9a-f]{6}$/i;
 const MAX_SECTIONS = 30;

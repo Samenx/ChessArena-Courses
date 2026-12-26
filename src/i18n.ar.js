@@ -226,8 +226,8 @@ export const AR_EXTRA = {
 
   // ---- categories, levels, statuses
   'All': 'الكل', 'Openings': 'الافتتاحيات', 'Middlegame': 'وسط اللعب', 'Tactics': 'التكتيك', 'Strategy': 'الاستراتيجية', 'Endgames': 'النهايات',
-  'Beginner': 'مبتدئ', 'Intermediate': 'متوسط', 'Advanced': 'متقدم', 'All levels': 'كل المستويات', 'Any price': 'أي سعر', 'Price': 'السعر', 'Newest first': 'الأحدث أولًا', 'Price: low to high': 'السعر: من الأقل', 'Price: high to low': 'السعر: من الأعلى', 'Fewest lessons first': 'الأقل دروسًا أولًا', 'Try other filters.': 'جرّب فلاتر أخرى.',
-  '{n} course': '{n} دورة', '{n} free lesson': '{n} درس تجريبي مجاني', '{n} free lessons': '{n} دروس تجريبية مجانية', 'Show all {n} courses': 'اعرض كل الدورات ({n})', 'Show fewer courses': 'اعرض دورات أقل', 'Category': 'الفئة', 'Level': 'المستوى',
+  'Beginner': 'مبتدئ', 'Intermediate': 'متوسط', 'Advanced': 'متقدم', 'All levels': 'كل المستويات', 'Any price': 'أي سعر', 'Price': 'السعر', 'Newest first': 'الأحدث أولًا', 'Oldest first': 'الأقدم أولًا', 'Price: low to high': 'السعر: من الأقل', 'Price: high to low': 'السعر: من الأعلى', 'Fewest lessons first': 'الأقل دروسًا أولًا', 'Try other filters.': 'جرّب فلاتر أخرى.',
+  '{n} course': '{n} دورة', '{n} free lesson': '{n} درس تجريبي مجاني', '{n} free lessons': '{n} دروس تجريبية مجانية', 'Category': 'الفئة', 'Level': 'المستوى',
   'paid': 'مدفوع', 'test': 'تجريبي', 'pending': 'قيد الانتظار', 'pending payment': 'بانتظار الدفع', 'refunded': 'مُسترد', 'failed': 'فشل', 'cancelled': 'ملغى',
 
   // ---- toasts and app messages

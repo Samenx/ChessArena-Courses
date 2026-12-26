@@ -77,19 +77,15 @@ function Slider({ content, follow }) {
 }
 
 function CourseShelf({ content, books, prefs, follow, renderCard }) {
-  const [all, setAll] = useState(false);
   const published = books.filter(book => book.status === 'published');
   let list;
   if (content.source === 'recommended') list = recommendBooks(books, prefs, content.limit);
   else if (content.source === 'free') list = published.filter(book => !Number(book.price));
   else if (content.source === 'category') list = published.filter(book => categoriesOf(book).some(c => c.toLowerCase() === content.category.toLowerCase()));
   else if (content.source === 'manual') list = content.bookIds.map(id => published.find(book => book.id === id)).filter(Boolean);
-  else list = published.slice().reverse();
+  else list = published; // oldest first: a new book goes under the ones before it
   if (content.source === 'recommended' && !list.length) list = published.slice(0, content.limit);
-  list = list.slice(0, content.limit);
-  // the shelf starts short; one press opens every course in the shop right here
-  const rest = published.length - list.length;
-  if (all) list = [...list, ...published.slice().reverse().filter(book => !list.includes(book))];
+  if (content.source !== 'latest') list = list.slice(0, content.limit); // the main shelf always holds every course
   return (
     <>
       {(content.title || content.showAllLink) && (
@@ -99,9 +95,6 @@ function CourseShelf({ content, books, prefs, follow, renderCard }) {
         </header>
       )}
       {list.length ? <div className="book-grid">{list.map(renderCard)}</div> : <EmptyState title={t('The shelves are being stocked')}>{t('New courses will appear here soon.')}</EmptyState>}
-      {content.showAllLink && list.length > 0 && rest > 0 && (
-        <div className="shelf-more"><button className="btn btn-lg" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('Show fewer courses') : t('Show all {n} courses', { n: published.length })}</button></div>
-      )}
     </>
   );
 }

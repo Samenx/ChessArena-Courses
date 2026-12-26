@@ -203,7 +203,7 @@ function ContentEditor({ section, onChange, books, setError, homeDraft, setHome,
           <label className="field"><span className="field-label">Introduction <i>optional</i></span><input className="input" maxLength={400} value={c.subtitle} onChange={e => set({ subtitle: e.target.value })} dir="auto" /></label>
           <div className="field-row">
             <label className="field"><span className="field-label">Which courses</span><select className="select" value={c.source} onChange={e => set({ source: e.target.value })}>{Object.entries(COURSE_SOURCES).map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
-            <Range label="How many" value={c.limit} min={1} max={24} unit="" onChange={limit => set({ limit })} />
+            {c.source !== 'latest' && <Range label="How many" value={c.limit} min={1} max={24} unit="" onChange={limit => set({ limit })} />}
           </div>
           {c.source === 'recommended' && <p className="field-hint">Uses the level and interests the visitor chose in “Getting started”. Visitors who have not chosen see your newest courses.</p>}
           {c.source === 'category' && <label className="field"><span className="field-label">Category</span><select className="select" value={c.category} onChange={e => set({ category: e.target.value })}><option value="">Choose…</option>{[...new Set(published.flatMap(book => book.categories || [book.category]))].map(name => <option key={name}>{name}</option>)}</select></label>}

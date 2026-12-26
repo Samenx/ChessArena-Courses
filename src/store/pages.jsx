@@ -100,7 +100,7 @@ export function Catalog({ books, filters, setFilters, progressFor, openBook, go 
             <option value="All">{t('Any price')}</option><option value="free">{t('Free')}</option><option value="paid">{t('Paid')}</option>
           </select>
           <select className="select select-sm" value={sort} onChange={e => set({ sort: e.target.value })} aria-label={t('Sort by')}>
-            <option value="newest">{t('Newest first')}</option><option value="cheapest">{t('Price: low to high')}</option><option value="dearest">{t('Price: high to low')}</option><option value="shortest">{t('Fewest lessons first')}</option>
+            <option value="oldest">{t('Oldest first')}</option><option value="newest">{t('Newest first')}</option><option value="cheapest">{t('Price: low to high')}</option><option value="dearest">{t('Price: high to low')}</option><option value="shortest">{t('Fewest lessons first')}</option>
           </select>
         </div>
       </div>

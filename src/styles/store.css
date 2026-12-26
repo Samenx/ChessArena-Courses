@@ -38,7 +38,6 @@
 .filters .select { width: auto; }
 .filter-selects { display: flex; gap: 8px; flex-wrap: wrap; }
 .filter-count { display: flex; align-items: baseline; gap: 14px; margin: -12px 0 18px; }
-.shelf-more { display: flex; justify-content: center; margin-top: 32px; }
 
 /* ---------- Product ---------- */
 .product-top { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr) 290px; gap: 40px; align-items: start; }

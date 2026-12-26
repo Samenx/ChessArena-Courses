@@ -11,8 +11,9 @@ const books = [
 ];
 const ids = filters => filterShelf(books, filters).map(b => b.id);
 
-test('the shelf shows every published course, newest first', () => {
-  assert.deepEqual(ids(), ['new', 'mid', 'old']);
+test('the shelf shows every published course, new books under the old ones', () => {
+  assert.deepEqual(ids(), ['old', 'mid', 'new']);
+  assert.deepEqual(ids({ sort: 'newest' }), ['new', 'mid', 'old']);
   assert.equal(books[0].id, 'old', 'the list it was given is not changed');
 });
 

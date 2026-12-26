@@ -10,6 +10,7 @@ import LegalPage from '../legal/LegalPage.jsx';
 import { directionFor, loadArabic, t } from '../i18n.js';
 import { pageToStep, stepToPage } from '../courses/steps.js';
 import { courseCompletionPercent, completedLessonIds, recordExerciseCompletion, recordLessonCompletion } from '../progress/completion.js';
+import { ANY_SHELF } from '../courses/shelf.js';
 import { Account, Auth, BookCard, Cart, Catalog, Home, Library, Product } from '../store/pages.jsx';
 import GetStarted from '../store/GetStarted.jsx';
 import Pricing from '../store/Pricing.jsx';
@@ -147,9 +148,8 @@ export default function App() {
     if (next === 'ar') loadArabic().then(apply, () => notify(t('Check your internet connection, then reload the page.'))); else apply();
   };
   const [prefs, setPrefsState] = useState(() => { try { return JSON.parse(readStore('chessarena-prefs') || '{}'); } catch { return {}; } });
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('All');
-  const [level, setLevel] = useState('All');
+  const [shelf, setShelf] = useState(ANY_SHELF); // the filters of the Courses page
+  const setQuery = query => setShelf(current => ({ ...current, query }));
   const [toast, setToast] = useState('');
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
   const [authForm, setAuthForm] = useState({ name: '', email: '', password: '' });
@@ -660,7 +660,7 @@ export default function App() {
   if (loadState === 'loading') page = <PageSkeleton view={view} />;
   else if (loadState === 'error') page = <div className="page"><EmptyState page glyph={<KingGlyph />} title={t('The server could not be reached')} action={<button className="btn" onClick={() => window.location.reload()}>{t('Try again')}</button>}>{t('Check your internet connection, then reload the page.')}</EmptyState></div>;
   else if (view === 'home') page = <Home {...homeProps} />;
-  else if (view === 'store') page = <Catalog books={shelfBooks} query={query} setQuery={setQuery} category={category} setCategory={setCategory} level={level} setLevel={setLevel} progressFor={progressFor} openBook={openBook} go={go} />;
+  else if (view === 'store') page = <Catalog books={shelfBooks} filters={shelf} setFilters={setShelf} progressFor={progressFor} openBook={openBook} go={go} />;
   else if (view === 'start') page = <GetStarted books={shelfBooks} prefs={prefs} setPrefs={setPrefs} user={user} go={go} openBook={openBook} tryLesson={(b, index) => startBook(b, index, true)} track={track} />;
   else if (view === 'product' && book) {
     page = (
@@ -787,7 +787,7 @@ export default function App() {
       <Nav
         brand={brand} view={view} go={go} user={user} cartCount={play.inApp ? 0 : cart.length} inApp={play.inApp} dueCount={dueCount} canAuthor={canAuthor}
         dark={dark} toggleTheme={() => { const next = !dark; writeStore('chessarena-theme', next ? 'dark' : 'light'); setDark(next); }}
-        language={language} setLanguage={setLanguage} query={query} setQuery={setQuery} signOut={signOut}
+        language={language} setLanguage={setLanguage} query={shelf.query} setQuery={setQuery} signOut={signOut}
       />
       {!online && <div className="offline-banner" role="status">{t('You are offline. Your progress and edits will be saved when the connection returns.')}</div>}
       <main id="main" key={language}>

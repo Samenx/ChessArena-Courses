@@ -83,18 +83,17 @@ export default function LessonEditor({ book, chapter, lesson, onSaved, onSaveSta
   const [selected, setSelected] = useState(0);
   const [adding, setAdding] = useState(false);
   const [preview, setPreview] = useState(false);
-  const [isPreview, setIsPreview] = useState(lesson.isPreview === true);
   const stripRef = useRef(null);
 
   const draft = useMemo(() => {
     const pages = pagesFromSteps(prepareStepsForSave(steps));
-    return { ...lesson, title: title.trim() || 'Untitled lesson', text, pages, content: flattenLessonPages(pages), moves: '', note: '', fen: null, isPreview };
-  }, [lesson, title, text, steps, isPreview]);
+    return { ...lesson, title: title.trim() || 'Untitled lesson', text, pages, content: flattenLessonPages(pages), moves: '', note: '', fen: null };
+  }, [lesson, title, text, steps]);
 
   const autosave = useAutosave(draft, async value => {
     await api(`/api/books/${enc(book.id)}/lessons/${enc(lesson.id)}`, {
       method: 'PATCH',
-      body: { chapterId: chapter.id, title: value.title, text: value.text, pages: value.pages, fen: null, pgn: '', note: '', preview: value.isPreview },
+      body: { chapterId: chapter.id, title: value.title, text: value.text, pages: value.pages, fen: null, pgn: '', note: '' },
     });
     onSaved(value);
   });
@@ -161,9 +160,7 @@ export default function LessonEditor({ book, chapter, lesson, onSaved, onSaveSta
         </div>
         <div className="lesson-head-tools">
           <button className="btn" onClick={async () => { await autosave.flush(); setPreview(true); }} disabled={!steps.length}><Eye size={16} /> Preview as student</button>
-          <label className="check" title="Anyone can open this lesson from the book page before enrolling or paying.">
-            <input type="checkbox" checked={isPreview} onChange={e => change(() => setIsPreview(e.target.checked))} /> Free sample lesson
-          </label>
+          {lesson.isPreview && <span className="tag tag-free" title="The first 3 lessons of every book are open to everyone, before enrolling or paying.">Free trial lesson</span>}
         </div>
       </div>
 

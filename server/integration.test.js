@@ -33,6 +33,14 @@ async function call(method, url, { cookie = '', body } = {}) {
   return { status: response.status, data, cookie: setCookie.split(';')[0] };
 }
 
+/** The first 3 lessons of a book are its free trial: fills them, so the lessons a test adds next are paid. */
+async function fillTrial(bookId, cookie, count = 3) {
+  for (let i = 1; i <= count; i++) {
+    const made = await call('POST', `/api/books/${encodeURIComponent(bookId)}/lessons`, { cookie, body: { title: `Trial ${i}`, content: [{ type: 'text', text: 'Hello' }] } });
+    assert.equal(made.status, 201);
+  }
+}
+
 /** Rows the API no longer makes: orders and requests from before card payments, which admins can still settle. */
 async function inDatabase(work) {
   const client = new pg.Client({ connectionString: DB });
@@ -66,6 +74,7 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
   const created = await call('POST', '/api/books', { cookie: admin, body: { title: 'Integration paid course', price: 9.99, status: 'draft' } });
   assert.equal(created.status, 201);
   const id = created.data.id;
+  await fillTrial(id, admin);
   const lesson = await call('POST', `/api/books/${encodeURIComponent(id)}/lessons`, { cookie: admin, body: { title: 'Secret lesson', body: 'Paid words', pgn: '1. e4 e5', content: [{ type: 'text', text: 'Paid words' }] } });
   assert.equal(lesson.status, 201);
   assert.equal((await call('PATCH', `/api/books/${encodeURIComponent(id)}`, { cookie: admin, body: { status: 'published' } })).status, 200);
@@ -75,7 +84,7 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
       const { data } = await call('GET', '/api/books', { cookie });
       const book = data.find(item => item.id === id);
       assert.ok(book, 'the published course is listed');
-      const listed = book.lessons[0];
+      const listed = book.lessons.find(item => item.title === 'Secret lesson');
       assert.equal(listed.text, '');
       assert.equal(listed.moves, '');
       assert.deepEqual(listed.content, []);
@@ -644,27 +653,39 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     } finally { await db.end(); }
   });
 
-  await t.test('a free sample lesson is free in every language edition', async () => {
+  await t.test('the first 3 lessons of every book are the free trial', async () => {
     const pg = (await import('pg')).default;
     const db = new pg.Pool({ connectionString: DB });
     try {
-      const make = async (title, language) => {
-        const book = await call('POST', '/api/books', { cookie: admin, body: { title, price: 5, status: 'draft', language } });
-        const bid = encodeURIComponent(book.data.id);
-        for (const name of ['One', 'Two']) await call('POST', `/api/books/${bid}/lessons`, { cookie: admin, body: { title: name, body: 'x', content: [{ type: 'text', text: 'x' }] } });
-        return book.data.id;
+      const book = await call('POST', '/api/books', { cookie: admin, body: { title: 'Trial test', price: 5, status: 'draft', language: 'en' } });
+      const base = `/api/books/${encodeURIComponent(book.data.id)}`;
+      const add = async (chapterTitle, title) => {
+        const made = await call('POST', `${base}/lessons`, { cookie: admin, body: { chapterTitle, title, text: `secret ${title}`, content: [{ type: 'text', text: 'x' }] } });
+        assert.equal(made.status, 201, JSON.stringify(made.data));
       };
-      const en = await make('Edition test', 'en'), ar = await make('Edition test AR', 'ar');
-      const { randomUUID } = await import('node:crypto');
-      await db.query("UPDATE books SET edition_group=$3,language=CASE WHEN id=$2 THEN 'ar' ELSE 'en' END WHERE id IN ($1,$2)", [en, ar, randomUUID()]);
-      const lessons = async id => (await db.query('SELECT l.id,l.title,l.is_preview FROM lessons l JOIN chapters c ON c.id=l.chapter_id WHERE c.book_id=$1 ORDER BY c.position,l.position', [id])).rows;
-      const [, second] = await lessons(en);
-      const saved = await call('PATCH', `/api/books/${encodeURIComponent(en)}/lessons/${second.id}`, { cookie: admin, body: { title: 'Two', text: 'x', pages: [{ title: 'P', blocks: [{ type: 'text', text: 'x' }] }], preview: true } });
+      for (const [chapter, title] of [['A', '1'], ['A', '2'], ['B', '3'], ['B', '4'], ['B', '5']]) await add(chapter, title);
+      const rows = async () => (await db.query('SELECT l.id,l.title,l.is_preview,l.chapter_id FROM lessons l JOIN chapters c ON c.id=l.chapter_id WHERE c.book_id=$1 ORDER BY c.position,l.position', [book.data.id])).rows;
+      const free = async () => (await rows()).filter(l => l.is_preview).map(l => l.title);
+      assert.deepEqual(await free(), ['1', '2', '3'], 'counted across chapters');
+
+      const [one, , three, four, five] = await rows();
+      const saved = await call('PATCH', `${base}/lessons/${four.id}`, { cookie: admin, body: { title: '4', text: 'secret 4', pages: [{ title: 'P', blocks: [{ type: 'text', text: 'x' }] }], preview: true } });
       assert.equal(saved.status, 200, JSON.stringify(saved.data));
-      assert.deepEqual((await lessons(ar)).map(l => l.is_preview), [false, true], 'the Arabic edition follows');
-      await call('PATCH', `/api/books/${encodeURIComponent(en)}/lessons/${second.id}`, { cookie: admin, body: { title: 'Two', text: 'x', pages: [{ title: 'P', blocks: [{ type: 'text', text: 'x' }] }], preview: false } });
-      assert.deepEqual((await lessons(ar)).map(l => l.is_preview), [false, false], 'and back');
-      for (const id of [en, ar]) await call('DELETE', `/api/books/${encodeURIComponent(id)}`, { cookie: admin });
+      assert.deepEqual(await free(), ['1', '2', '3'], 'saving a lesson cannot open it');
+
+      assert.equal((await call('PATCH', `${base}/chapters/${three.chapter_id}/lessons/order`, { cookie: admin, body: { ids: [five.id, three.id, four.id] } })).status, 200);
+      assert.deepEqual(await free(), ['1', '2', '5'], 'a lesson moved away is locked again');
+      assert.equal((await call('DELETE', `${base}/lessons/${one.id}`, { cookie: admin })).status, 200);
+      assert.deepEqual(await free(), ['2', '5', '3'], 'the next lesson takes the place of a deleted one');
+      const chapters = (await db.query('SELECT id FROM chapters WHERE book_id=$1 ORDER BY position', [book.data.id])).rows.map(c => c.id); // with the empty one every book starts with
+      assert.equal((await call('PATCH', `${base}/chapters/order`, { cookie: admin, body: { ids: chapters.reverse() } })).status, 200);
+      assert.deepEqual(await free(), ['5', '3', '4'], 'and when chapters are moved');
+
+      assert.equal((await call('PATCH', base, { cookie: admin, body: { status: 'published' } })).status, 200);
+      const list = (await call('GET', '/api/books')).data;
+      const seen = (list.books || list).find(b => b.id === book.data.id).lessons;
+      assert.deepEqual(seen.map(l => [l.title, l.isPreview === true, Boolean(l.text)]), [['5', true, true], ['3', true, true], ['4', true, true], ['2', false, false]], 'a visitor gets the text of the trial lessons only');
+      await call('DELETE', base, { cookie: admin });
     } finally { await db.end(); }
   });
 
@@ -908,12 +929,9 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     const road = (await call('POST', '/api/books', { cookie: admin, body: { title: 'Road course', price: 5, status: 'draft' } })).data.id;
     const free = await call('POST', `/api/books/${enc(road)}/lessons`, { cookie: admin, body: { title: 'Free', content: [puzzle('free-1')] } });
     assert.equal(free.status, 201, JSON.stringify(free.data));
+    await fillTrial(road, admin, 2);
     await call('POST', `/api/books/${enc(road)}/lessons`, { cookie: admin, body: { title: 'Paid', content: [puzzle('paid-1'), puzzle('paid-2')] } });
     await call('PATCH', `/api/books/${enc(road)}`, { cookie: admin, body: { status: 'published' } });
-    const pg = (await import('pg')).default;
-    const db = new pg.Client({ connectionString: DB });
-    await db.connect();
-    try { await db.query("UPDATE lessons SET is_preview=TRUE WHERE title='Free' AND chapter_id IN (SELECT id FROM chapters WHERE book_id=$1)", [road]); } finally { await db.end(); }
     const path = `/api/books/${enc(road)}/road`;
 
     const listed = (await call('GET', '/api/books', { cookie: student })).data.find(b => b.id === road);
@@ -942,11 +960,12 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
     const puzzle = key => ({ id: key, type: 'exercise', title: '', explanation: `Solve ${key}`, exercise: { version: 1, startingFen: start, userColor: 'w', root: { id: 'root', children: [{ id: 'm1', san: 'e4', accepted: true, children: [] }] } } });
     const book = (await call('POST', '/api/books', { cookie: admin, body: { title: 'Free puzzles course', price: 5, status: 'draft' } })).data.id;
+    await fillTrial(book, admin);
     await call('POST', `/api/books/${enc(book)}/lessons`, { cookie: admin, body: { title: 'Paid', content: [puzzle('open-me'), puzzle('keep-me')] } });
     await call('PATCH', `/api/books/${enc(book)}`, { cookie: admin, body: { status: 'published' } });
     const managed = (await call('GET', '/api/books?includeDrafts=1', { cookie: admin })).data.find(b => b.id === book);
     const { lessonPuzzles } = await import('../src/courses/lessonPuzzles.js');
-    const [open, closed] = lessonPuzzles(managed.lessons[0]).map(item => item.key);
+    const [open, closed] = lessonPuzzles(managed.lessons.find(item => item.title === 'Paid')).map(item => item.key);
     assert.equal((await call('PATCH', `/api/books/${enc(book)}`, { cookie: admin, body: { freePuzzles: [open] } })).status, 200);
     const listed = (await call('GET', '/api/books')).data.find(b => b.id === book);
     const text = JSON.stringify(listed);

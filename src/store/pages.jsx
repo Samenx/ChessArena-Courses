@@ -4,6 +4,7 @@ import { api } from '../app/api.js';
 import Agreement from '../legal/Agreement.jsx';
 import { describePromo } from '../commerce/promo.js';
 import { categoriesOf, formatHours } from '../courses/metadata.js';
+import { ANY_SHELF, filterShelf } from '../courses/shelf.js';
 import { lessonStatus, stepKind, stepsFromLesson } from '../courses/steps.js';
 import { completedLessonIds, lessonIsComplete } from '../progress/completion.js';
 import { courseOutcome, skillSummary } from '../progress/outcomes.js';
@@ -27,7 +28,8 @@ export function BookCard({ book, progress, onOpen }) {
   const owned = book.owned;
   const pct = progress?.progress || 0;
   const hours = formatHours(book.expectedHours);
-  const hasSample = !owned && (book.lessons || []).some(lesson => lesson.isPreview);
+  // a free course is free from start to end, so it has no trial to announce
+  const trial = owned || !Number(book.price) ? 0 : (book.lessons || []).filter(lesson => lesson.isPreview).length;
   return (
     <button className="book-card" onClick={() => onOpen(book)}>
       <BookCover book={book} />
@@ -36,9 +38,9 @@ export function BookCard({ book, progress, onOpen }) {
         <span className="book-card-author">{book.author}</span>
         {book.reviews > 0 && <span className="book-card-rating"><Stars value={book.rating} size={12} /> <b>{Number(book.rating).toFixed(1)}</b> <span>({book.reviews})</span></span>}
         <span className="book-card-meta">{t(book.level)} · {lessonCount(book) ? tn(lessonCount(book), '{n} lesson', '{n} lessons') : t('No lessons yet')}{hours ? ` · ${hours}` : ''}</span>
-        {(hasSample || book.badge || hasPracticeBot(book)) && (
+        {(trial > 0 || book.badge || hasPracticeBot(book)) && (
           <span className="card-tags">
-            {hasSample && <span className="tag tag-free"><PlayCircle size={11} /> {t('Free sample')}</span>}
+            {trial > 0 && <span className="tag tag-free"><PlayCircle size={11} /> {tn(trial, '{n} free lesson', '{n} free lessons')}</span>}
             {book.badge && <span className="tag tag-badge" title={book.badge.name}><Medal size={11} /> {t('Badge')}</span>}
             {hasPracticeBot(book) && <span className="tag tag-bot"><Bot size={11} /> {t('Practice bot')}</span>}
           </span>
@@ -69,12 +71,13 @@ export function Home({ books, user, owned, progressFor, heroImage, home = DEFAUL
   );
 }
 
-export function Catalog({ books, query, setQuery, category, setCategory, level, setLevel, progressFor, openBook, go }) {
+export function Catalog({ books, filters, setFilters, progressFor, openBook, go }) {
+  const { query, category, level, price, sort } = filters;
+  const set = change => setFilters(current => ({ ...current, ...change }));
+  const filtered = Boolean(query.trim()) || category !== 'All' || level !== 'All' || price !== 'All';
+  const clear = () => setFilters(current => ({ ...ANY_SHELF, sort: current.sort }));
   const categories = ['All', ...new Set(['Openings', 'Middlegame', 'Tactics', 'Strategy', 'Endgames', ...books.flatMap(categoriesOf)])];
-  const list = books.filter(b => b.status !== 'draft'
-    && (category === 'All' || categoriesOf(b).includes(category))
-    && (level === 'All' || b.level === level)
-    && `${b.title} ${b.author} ${categoriesOf(b).join(' ')}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const list = filterShelf(books, filters);
   return (
     <div className="page">
       <header className="page-head">
@@ -83,21 +86,30 @@ export function Catalog({ books, query, setQuery, category, setCategory, level, 
       </header>
       <label className="catalog-search">
         <Search size={17} aria-hidden="true" />
-        <input className="input" type="search" enterKeyHint="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t('Search courses')} aria-label={t('Search courses')} />
+        <input className="input" type="search" enterKeyHint="search" value={query} onChange={event => set({ query: event.target.value })} placeholder={t('Search courses')} aria-label={t('Search courses')} />
       </label>
       <div className="filters">
         <div className="chips" role="radiogroup" aria-label={t('Category')}>
-          {categories.map(c => <button key={c} role="radio" aria-checked={category === c} className={`chip ${category === c ? 'is-on' : ''}`} onClick={() => setCategory(c)}>{t(c)}</button>)}
+          {categories.map(c => <button key={c} role="radio" aria-checked={category === c} className={`chip ${category === c ? 'is-on' : ''}`} onClick={() => set({ category: c })}>{t(c)}</button>)}
         </div>
-        <select className="select select-sm" value={level} onChange={e => setLevel(e.target.value)} aria-label={t('Level')}>
-          <option value="All">{t('All levels')}</option><option value="Beginner">{t('Beginner')}</option><option value="Intermediate">{t('Intermediate')}</option><option value="Advanced">{t('Advanced')}</option>
-        </select>
+        <div className="filter-selects">
+          <select className="select select-sm" value={level} onChange={e => set({ level: e.target.value })} aria-label={t('Level')}>
+            <option value="All">{t('All levels')}</option><option value="Beginner">{t('Beginner')}</option><option value="Intermediate">{t('Intermediate')}</option><option value="Advanced">{t('Advanced')}</option>
+          </select>
+          <select className="select select-sm" value={price} onChange={e => set({ price: e.target.value })} aria-label={t('Price')}>
+            <option value="All">{t('Any price')}</option><option value="free">{t('Free')}</option><option value="paid">{t('Paid')}</option>
+          </select>
+          <select className="select select-sm" value={sort} onChange={e => set({ sort: e.target.value })} aria-label={t('Sort by')}>
+            <option value="newest">{t('Newest first')}</option><option value="cheapest">{t('Price: low to high')}</option><option value="dearest">{t('Price: high to low')}</option><option value="shortest">{t('Fewest lessons first')}</option>
+          </select>
+        </div>
       </div>
+      {list.length > 0 && <p className="filter-count muted small"><span role="status">{tn(list.length, '{n} course', '{n} courses')}</span>{filtered && <button className="link" onClick={clear}>{t('Clear filters')}</button>}</p>}
       {list.length ? (
         <div className="book-grid">{list.map(book => <BookCard key={book.id} book={book} progress={progressFor(book.id)} onOpen={openBook} />)}</div>
       ) : (
-        <EmptyState title={t('No courses match')} action={<button className="btn" onClick={() => { setQuery(''); setCategory('All'); setLevel('All'); }}>{t('Clear filters')}</button>}>
-          {query ? t('Nothing found for “{query}”.', { query }) : t('Try another category or level.')}
+        <EmptyState title={t('No courses match')} action={<button className="btn" onClick={clear}>{t('Clear filters')}</button>}>
+          {query ? t('Nothing found for “{query}”.', { query }) : t('Try other filters.')}
         </EmptyState>
       )}
     </div>

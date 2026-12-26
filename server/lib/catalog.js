@@ -1,3 +1,4 @@
+import { applyTrial } from './trial.js';
 import { randomUUID } from 'node:crypto';
 import { pool } from '../../db/pool.js';
 import { rewardsByBook } from './rewards.js';
@@ -234,4 +235,5 @@ export async function insertImportedChapters(client, bookId, chapters) {
       await persistLessonPages(client, lessonRow.id, lesson.pages);
     }
   }
+  await applyTrial(client, bookId);
 }

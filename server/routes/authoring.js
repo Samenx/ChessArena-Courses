@@ -23,21 +23,7 @@ import {
   planImportedBook,
   insertImportedChapters,
 } from '../lib/catalog.js';
-
-/**
- * Language editions are one course: a lesson's "free sample" setting is copied from `bookId` to the same
- * lesson (same chapter order, same lesson order) in its other editions.
- */
-export async function syncSamples(db, bookId) {
-  await db.query(`WITH ranked AS (
-      SELECT l.id, l.is_preview, b.id AS book_id,
-        DENSE_RANK() OVER (PARTITION BY b.id ORDER BY c.position, c.id) AS ch,
-        ROW_NUMBER() OVER (PARTITION BY c.id ORDER BY l.position, l.id) AS ln
-      FROM books b JOIN chapters c ON c.book_id=b.id JOIN lessons l ON l.chapter_id=c.id
-      WHERE b.edition_group IS NOT NULL AND b.edition_group=(SELECT edition_group FROM books WHERE id=$1))
-    UPDATE lessons t SET is_preview=s.is_preview FROM ranked s, ranked o
-    WHERE s.book_id=$1 AND o.book_id<>$1 AND o.ch=s.ch AND o.ln=s.ln AND t.id=o.id AND t.is_preview IS DISTINCT FROM s.is_preview`, [bookId]);
-}
+import { applyTrial } from '../lib/trial.js';
 
 /** Copies the puzzles marked free in `bookId` to the same puzzles in its other language editions. */
 export async function syncFreePuzzles(db, bookId) {
@@ -229,7 +215,6 @@ export async function handleAuthoringRoute(req, res, url) {
         );
       }
       await insertImportedChapters(client, id, plan.chapters);
-      await syncSamples(client, self.id);
       await syncFreePuzzles(client, self.id);
       await client.query('COMMIT');
       return send(res, existing ? 200 : 201, { ok: true, id, replaced: Boolean(existing), stats: plan.stats });
@@ -562,7 +547,7 @@ export async function handleAuthoringRoute(req, res, url) {
   }
   const chapterOrderMatch = url.pathname.match(/^\/api\/books\/([^/]+)\/chapters\/order$/);
   const chapterEditMatch = url.pathname.match(/^\/api\/books\/([^/]+)\/chapters\/([^/]+)$/);
-  if (req.method === 'PATCH' && chapterEditMatch) {
+  if (req.method === 'PATCH' && chapterEditMatch && !chapterOrderMatch) {
     if (!(await requireBookManager(req, res, chapterEditMatch[1]))) return;
     const data = await body(req),
       title = typeof data.title === 'string' ? data.title.trim() : '';
@@ -580,6 +565,7 @@ export async function handleAuthoringRoute(req, res, url) {
       chapterEditMatch[1],
       chapterEditMatch[2],
     ]);
+    if (rows.length) await applyTrial(pool, chapterEditMatch[1]);
     return rows.length
       ? send(res, 200, { ok: true, id: rows[0].id })
       : send(res, 404, { error: 'Chapter not found in this book.' });
@@ -613,6 +599,7 @@ export async function handleAuthoringRoute(req, res, url) {
           [chapterOrderMatch[1], data.ids],
         );
       }
+      await applyTrial(client, chapterOrderMatch[1]);
       await client.query('COMMIT');
       return send(res, 200, { ok: true });
     } catch (error) {
@@ -653,6 +640,7 @@ export async function handleAuthoringRoute(req, res, url) {
           [lessonOrderMatch[2], data.ids],
         );
       }
+      await applyTrial(client, lessonOrderMatch[1]);
       await client.query('COMMIT');
       return send(res, 200, { ok: true });
     } catch (error) {
@@ -688,6 +676,7 @@ export async function handleAuthoringRoute(req, res, url) {
       'DELETE FROM lessons WHERE id=$2 AND chapter_id IN (SELECT id FROM chapters WHERE book_id=$1) RETURNING id',
       [lessonEditMatch[1], lessonEditMatch[2]],
     );
+    if (rows.length) await applyTrial(pool, lessonEditMatch[1]);
     return rows.length
       ? send(res, 200, { ok: true, id: rows[0].id })
       : send(res, 404, { error: 'Lesson not found in this book.' });
@@ -708,7 +697,7 @@ export async function handleAuthoringRoute(req, res, url) {
     try {
       await client.query('BEGIN');
       const { rows } = await client.query(
-        `UPDATE lessons SET title=$3,body=$4,pgn=$5,starting_fen=$6,key_idea=$7,content=$8::jsonb,is_preview=COALESCE($9,is_preview) WHERE id=$2 AND chapter_id IN (SELECT id FROM chapters WHERE book_id=$1) RETURNING id`,
+        `UPDATE lessons SET title=$3,body=$4,pgn=$5,starting_fen=$6,key_idea=$7,content=$8::jsonb WHERE id=$2 AND chapter_id IN (SELECT id FROM chapters WHERE book_id=$1) RETURNING id`,
         [
           lessonEditMatch[1],
           lessonEditMatch[2],
@@ -718,7 +707,6 @@ export async function handleAuthoringRoute(req, res, url) {
           data.fen || null,
           data.note || '',
           JSON.stringify(content),
-          typeof data.preview === 'boolean' ? data.preview : null,
         ],
       );
       if (!rows.length) {
@@ -726,7 +714,6 @@ export async function handleAuthoringRoute(req, res, url) {
         return send(res, 404, { error: 'Lesson not found in this book.' });
       }
       await persistLessonPages(client, rows[0].id, pages);
-      if (typeof data.preview === 'boolean') await syncSamples(client, lessonEditMatch[1]);
       await client.query('COMMIT');
       return send(res, 200, { id: rows[0].id });
     } catch (error) {
@@ -794,6 +781,7 @@ export async function handleAuthoringRoute(req, res, url) {
             'INSERT INTO move_annotations (lesson_id,ply,explanation) VALUES ($1,$2,$3) ON CONFLICT (lesson_id,ply) DO UPDATE SET explanation=EXCLUDED.explanation',
             [lesson.rows[0].id, Number(ply), explanation],
           );
+      await applyTrial(client, lessonMatch[1]);
       await client.query('COMMIT');
       return send(res, 201, { id: lesson.rows[0].id });
     } catch (e) {

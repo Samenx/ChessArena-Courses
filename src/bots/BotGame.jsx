@@ -5,6 +5,7 @@ import { Chess } from 'chess.js';
 import { Download, Flag, SearchCheck, Share2, FlipVertical2, Gauge, Hourglass, Lightbulb, Lock, Play, Rocket, RotateCcw, Sparkles, Timer, Undo2, Zap, BookOpen } from 'lucide-react';
 import { api, enc } from '../app/api.js';
 import Board from '../ui/Board.jsx';
+import { usePremove } from '../ui/usePremove.js';
 import { loadOpenings } from './openingBook.js';
 import Avatar from '../ui/Avatar.jsx';
 import { formatMoney } from '../commerce/money.js';
@@ -243,6 +244,16 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
       .finally(() => setPending(null));
     return true;
   };
+  // A move chosen while the bot thinks is played as soon as it answers.
+  const running = game?.status === 'active' ? game : null;
+  const usersTurn = running ? (running.moves.length % 2 === 0) === (running.userColor === 'w') : false;
+  const premove = usePremove({
+    gameId: running?.id ?? null,
+    color: running?.userColor,
+    ply: running ? running.moves.length + (usersTurn ? (pending ? 2 : 0) : 1) : null,
+    ready: usersTurn && !pending,
+    play: onMove,
+  });
   // The bot's turn: this device chooses its move (src/botcore/select.js), waits a human-like pause,
   // and sends it. The server checks it is legal and charges the bot's clock for the real time taken.
   const botTurnFor = useRef(null);
@@ -323,7 +334,7 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
   const finished = playing && game.status === 'finished';
   const botThinking = playing && !finished && (turn === botColor || Boolean(pending));
   const botBar = <PlayerBar avatar={bot.avatar} seed={bot.id} name={bot.name} rating={rating} captured={botColor === 'w' ? m.byWhite : m.byBlack} plus={botColor === 'w' ? m.balance : -m.balance} active={botThinking} status={botThinking ? <><span className="play-dots" aria-hidden="true"><i /><i /><i /></span>{t('Thinking')}</> : null} clock={botClock} />;
-  const userBar = <PlayerBar avatar={user?.avatar} seed={user?.id} name={user?.name || t('You')} captured={userColor === 'w' ? m.byWhite : m.byBlack} plus={userColor === 'w' ? m.balance : -m.balance} active={userTurn} status={userTurn ? t('Your move') : null} clock={userClock} />;
+  const userBar = <PlayerBar avatar={user?.avatar} seed={user?.id} name={user?.name || t('You')} captured={userColor === 'w' ? m.byWhite : m.byBlack} plus={userColor === 'w' ? m.balance : -m.balance} active={userTurn} status={premove?.move ? t('Premove') : userTurn ? t('Your move') : null} clock={userClock} />;
   const flippedView = flipped !== (userColor === 'b');
 
   return (
@@ -332,7 +343,7 @@ export default function BotGame({ bot, me, user, notify, onSubscribe, onFinished
         {!board.wide && (flippedView ? userBar : botBar)}
         <div className="play-board" ref={boardWrap}>
           {board.handle}
-          <Board fen={fen} orientation={flippedView ? 'black' : 'white'} movable={userTurn ? game.userColor : false} onMove={onMove} lastMove={lastMove} marks={marks}
+          <Board fen={fen} orientation={flippedView ? 'black' : 'white'} movable={userTurn ? game.userColor : false} onMove={onMove} premove={premove} lastMove={lastMove} marks={marks}
             arrows={hint ? [[hint.from, hint.to, 'rgba(47,102,144,0.7)']] : []} label={t('Board against {name}', { name: bot.name })} size="lg" />
         </div>
         {!board.wide && (flippedView ? botBar : userBar)}

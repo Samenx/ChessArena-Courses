@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
 import { safeGame } from '../lib/chess.js';
+import { premoveTargets } from '../lib/premove.js';
 import { playCaptureSound, playMoveSound } from './sound.js';
 import { t } from '../i18n.js';
 import { customPieces } from './pieces.jsx';
@@ -25,9 +26,10 @@ const MARK = {
   good: { background: 'var(--sq-good)' },
   bad: { background: 'var(--sq-bad)' },
   hint: { boxShadow: 'inset 0 0 0 4px var(--sq-hint)' },
+  premove: { background: 'var(--sq-premove)' },
 };
-const dot = { background: 'radial-gradient(circle, var(--sq-dot) 22%, transparent 24%)' };
-const ring = { background: 'radial-gradient(circle, transparent 66%, var(--sq-dot) 68%, var(--sq-dot) 80%, transparent 82%)' };
+const dotIn = color => ({ background: `radial-gradient(circle, ${color} 22%, transparent 24%)` });
+const ringIn = color => ({ background: `radial-gradient(circle, transparent 66%, ${color} 68%, ${color} 80%, transparent 82%)` });
 
 /**
  * The one chessboard used everywhere.
@@ -39,12 +41,14 @@ const ring = { background: 'radial-gradient(circle, transparent 66%, var(--sq-do
  * - `arrows` / `circles`: shapes shown on the board ([{ from, to, color }] / [{ square, color }]; arrows also as
  *   [from, to, cssColor] tuples). Like Lichess, anyone can draw their own on top: right-click a square for a circle,
  *   right-drag for an arrow; Shift = red, Alt/Ctrl = blue, Shift+Alt = yellow; a left click clears them.
+ * - `premove`: from usePremove() — while the board is not `movable`, the player may choose their next move:
+ *   { color, move: { from, to } | null, onSet(from, to), onCancel() }. A click or a right-click takes it back.
  * - `onShapesChange({ arrows, circles })`: editor mode — drawing edits the given shapes instead.
  */
 export default function Board({
   fen, orientation = 'white', onMove, movable = false, lastMove = null, marks = {}, arrows = [],
   free = false, onSquareClick, onDropOff, id, label, size = 'md', coordinates = true, sound = true, animation = 180, badges = [],
-  circles = [], drawable = true, onShapesChange,
+  circles = [], drawable = true, onShapesChange, premove = null,
 }) {
   const wrapper = useRef(null);
   const markerId = useId().replace(/:/g, '');
@@ -72,13 +76,21 @@ export default function Board({
   const game = useMemo(() => (free ? null : safeGame(fen)), [fen, free]);
   // a pawn move to the last row waits here while the player picks the piece: { from, to }
   const [promo, setPromo] = useState(null);
-  useEffect(() => { setSelected(null); setPromo(null); }, [fen]);
+  useEffect(() => {
+    // A piece picked up for a premove stays picked up when the opponent answers.
+    setSelected(square => (square && premove && game?.get(square)?.color === premove.color ? square : null));
+    setPromo(null);
+  }, [fen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const canMove = color => movable === 'both' || movable === color;
+  // The opponent is thinking: moves chosen now are premoves.
+  const pre = Boolean(premove) && !movable && !free;
+  const mine = piece => Boolean(piece) && (pre ? piece.color === premove.color : piece.color === game.turn() && canMove(piece.color));
   const targets = useMemo(() => {
     if (!selected || !game) return [];
+    if (pre) return premoveTargets(fen, selected).map(to => ({ to, captured: Boolean(game.get(to)) }));
     try { return game.moves({ square: selected, verbose: true }); } catch { return []; }
-  }, [selected, game]);
+  }, [selected, game, pre, fen]);
 
   const attempt = (from, to, promotion) => {
     setSelected(null);
@@ -87,6 +99,7 @@ export default function Board({
   };
   /** A legal move: a promotion first asks which piece (queen, rook, bishop or knight). */
   const play = (from, to, move) => {
+    if (pre) { setSelected(null); premove.onSet(from, to); return true; }
     if (move.promotion) { setSelected(null); setPromo({ from, to }); return true; }
     return attempt(from, to);
   };
@@ -94,20 +107,23 @@ export default function Board({
   const handleSquareClick = square => {
     if (justDropped.current) { justDropped.current = false; return; }
     if (onSquareClick) { onSquareClick(square); return; }
-    if (free || !game || !movable) return;
+    if (premove?.move) premove.onCancel();
+    if (free || !game || (!movable && !pre)) return;
     const target = targets.find(move => move.to === square);
     if (selected && target) { play(selected, square, target); return; }
     const piece = game.get(square);
-    if (piece && piece.color === game.turn() && canMove(piece.color)) setSelected(square === selected ? null : square);
+    if (mine(piece)) setSelected(square === selected ? null : square);
     else setSelected(null);
   };
 
   const squareStyles = {};
   if (lastMove) for (const sq of lastMove) squareStyles[sq] = MARK.last;
   for (const [sq, kind] of Object.entries(marks || {})) squareStyles[sq] = { ...(squareStyles[sq] || {}), ...MARK[kind] };
+  if (premove?.move) for (const sq of [premove.move.from, premove.move.to]) squareStyles[sq] = MARK.premove;
   if (selected) {
-    squareStyles[selected] = MARK.selected;
-    for (const move of targets) squareStyles[move.to] = { ...(squareStyles[move.to] || {}), ...(move.captured ? ring : dot) };
+    const ink = pre ? 'var(--sq-premove)' : 'var(--sq-dot)';
+    squareStyles[selected] = pre ? MARK.premove : MARK.selected;
+    for (const move of targets) squareStyles[move.to] = { ...(squareStyles[move.to] || {}), ...(move.captured ? ringIn(ink) : dotIn(ink)) };
   }
 
   const squareAt = event => {
@@ -134,6 +150,7 @@ export default function Board({
     onPointerDownCapture: event => {
       if (event.pointerType !== 'mouse') return;
       if (event.button === 2) {
+        if (premove?.move) { premove.onCancel(); return; }
         const from = squareAt(event);
         if (from) setDrawing({ from, to: from, color: colorForEvent(event) });
       } else if (event.button === 0 && !onShapesChange) {
@@ -149,19 +166,21 @@ export default function Board({
     onPointerLeave: () => setDrawing(null),
     onContextMenu: event => event.preventDefault(),
   } : {};
-  const ownDrag = !free && Boolean(onMove) && Boolean(movable) && Boolean(game);
+  const ownDrag = !free && Boolean(onMove) && (Boolean(movable) || pre) && Boolean(game);
   const endDrag = () => {
     drag.current = null;
     if (ghost.current) { ghost.current.style.display = 'none'; ghost.current.replaceChildren(); }
     setLifted(null);
   };
+  // The game ended while a piece was in the hand: put it down.
+  useEffect(() => { if (!ownDrag && drag.current) { endDrag(); setSelected(null); } }, [ownDrag]);
   const dragHandlers = ownDrag ? {
     onPointerDown: event => {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       justDropped.current = false;
       const from = squareAt(event);
       const piece = from && game.get(from);
-      if (!piece || piece.color !== game.turn() || !canMove(piece.color)) return;
+      if (!mine(piece)) return;
       drag.current = { from, x: event.clientX, y: event.clientY, pointerId: event.pointerId, active: false };
     },
     onPointerMove: event => {
@@ -174,6 +193,7 @@ export default function Board({
         const piece = wrapper.current.querySelector(`[data-square="${d.from}"] [data-piece]`);
         if (!piece || !ghost.current) { drag.current = null; return; }
         d.active = true;
+        if (premove?.move) premove.onCancel(); // another premove takes its place
         try { wrapper.current.setPointerCapture(event.pointerId); } catch { /* the pointer is gone */ }
         ghost.current.replaceChildren(piece.cloneNode(true));
         ghost.current.style.width = ghost.current.style.height = `${size}px`;
@@ -193,8 +213,10 @@ export default function Board({
       justDropped.current = true;
       setTimeout(() => { justDropped.current = false; }, 0);
       if (!to || to === d.from) return; // dropped back: the piece stays selected, as after a tap
+      if (pre && !mine(game.get(d.from))) { setSelected(null); return; } // taken while it was in the hand
       let target = null;
-      try { target = game.moves({ square: d.from, verbose: true }).find(move => move.to === to); } catch { target = null; }
+      if (pre) target = premoveTargets(fen, d.from).includes(to) ? { to } : null;
+      else try { target = game.moves({ square: d.from, verbose: true }).find(move => move.to === to); } catch { target = null; }
       if (target) play(d.from, to, target);
       else setSelected(null);
     },

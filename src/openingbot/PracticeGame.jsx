@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Award, Check, Flag, Lock, RotateCcw, SearchCheck
 import { Chess } from 'chess.js';
 import { t } from '../i18n.js';
 import Board from '../ui/Board.jsx';
+import { usePremove } from '../ui/usePremove.js';
 import { playEngines } from '../engine/pool.js';
 import { bookSource, chooseComputerMove } from './opponent.js';
 import { levelsIn } from './strength.js';
@@ -255,6 +256,10 @@ export default function PracticeGame({ book, clientId, user, lessonId = null, au
     return true;
   };
 
+  // A move chosen while the computer thinks is played as soon as it answers.
+  const myPly = game && !over ? game.moves.length + (userTurn ? 0 : 1) : null;
+  const premove = usePremove({ gameId: game && !over ? game.id : null, color: game?.userColor, ply: myPly, ready: Boolean(userTurn && userBook !== null), play: onMove });
+
   const takeBack = () => {
     if (!game || thinking) return;
     // Back to before the student's last move: the computer's reply goes too.
@@ -326,7 +331,7 @@ export default function PracticeGame({ book, clientId, user, lessonId = null, au
               <LineRibbon target={line?.main || null} played={game.moves} bookPlies={game.bookEnd} hidden={game.mode === 'drill' ? game.userColor : null} done={lineFinished} outAt={game.outAt} />
             )}
             <Board
-              fen={fen} orientation={orientation} movable={userTurn && userBook !== null ? game.userColor : false} onMove={onMove}
+              fen={fen} orientation={orientation} movable={userTurn && userBook !== null ? game.userColor : false} onMove={onMove} premove={premove}
               lastMove={last ? [last.from, last.to] : null} arrows={nudge?.arrow ? [nudge.arrow] : []} label={t('Practice board')} size="lg"
             />
           </div>

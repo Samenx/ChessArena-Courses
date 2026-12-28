@@ -152,7 +152,7 @@ export const AR_BOTS = {
   '{move}. I like this move in positions like this.': '{move}. أحب هذه النقلة في مثل هذه الوضعيات.', '{move}! Let’s see how you handle this.': '{move}! لنرَ كيف ستتعامل مع هذا.', '{move}. Your turn.': '{move}. دورك.', 'Hmm… {move}.': 'همم… {move}.', 'I’ll go {move}.': 'سألعب {move}.',
   'You': 'أنت', 'Hmm, let me think…': 'همم، دعني أفكر…', 'Good game! Want a rematch?': 'مباراة جيدة! هل تريد مباراة أخرى؟', 'Well played! You got me.': 'أحسنت! تغلّبت عليّ.', 'A draw. Fair enough.': 'تعادل. نتيجة عادلة.',
   'Your move. Let’s see what you’ve got.': 'دورك. لنرَ ما لديك.', 'Let’s play! With White I usually start with {move}.': 'هيا نلعب! بالأبيض أبدأ عادةً بـ{move}.', 'Let’s play!': 'هيا نلعب!', 'Play {name}': 'العب ضد {name}',
-  'Starting position': 'الوضعية الابتدائية', 'New game': 'مباراة جديدة', 'Hint': 'تلميح', 'Take back': 'تراجع', 'Download PGN': 'تنزيل PGN', 'Play as': 'العب بـ', 'Play like their…': 'يلعب كما في مبارياته…',
+  'Starting position': 'الوضعية الابتدائية', 'New game': 'مباراة جديدة', 'Hint': 'تلميح', 'Premove': 'نقلة مسبقة', 'Take back': 'تراجع', 'Download PGN': 'تنزيل PGN', 'Play as': 'العب بـ', 'Play like their…': 'يلعب كما في مبارياته…',
   'There is no move to take back.': 'لا توجد نقلة للتراجع عنها.', 'Choose an avatar first.': 'اختر صورة رمزية أولًا.', 'Only the bot’s creator can change it.': 'يمكن لمنشئ البوت فقط تغييره.',
   'This version did not learn the player well enough, so the current one stays active.': 'لم تتعلم هذه النسخة أسلوب اللاعب بما يكفي، لذا تبقى النسخة الحالية فعّالة.',
   'Wins': 'فوز', 'Draws': 'تعادل', 'Losses': 'خسارة', 'Play style': 'أسلوب اللعب', 'Built from {n} games played between {from} and {to}.': 'مبني على {n} مباراة لُعبت بين {from} و{to}.', 'Win rate': 'نسبة الفوز',

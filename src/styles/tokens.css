@@ -52,6 +52,7 @@
   --sq-bad: rgba(204, 51, 51, 0.55);
   --sq-hint: rgba(255, 170, 0, 0.8);
   --sq-dot: rgba(20, 85, 30, 0.42);
+  --sq-premove: rgba(32, 72, 168, 0.5);
   --board-shadow: 0 1px 2px rgba(60, 40, 20, 0.18), 0 8px 22px -10px rgba(60, 40, 20, 0.4);
 
   --r-sm: 3px;

@@ -164,7 +164,7 @@ export default function ExerciseStep({ step, solvedBefore = false, onSolved, onM
   const prompt = (
     <>
       <div className="step-kicker"><SideDot color={exercise.userColor} /> {t('Your move')} · {exercise.userColor === 'w' ? t('White to play') : t('Black to play')}</div>
-      <h2 className="step-title" dir="auto">{step.title || t('Find the best move')}</h2>
+      <h2 className="step-title" dir="auto">{t(step.title || 'Find the best move')}</h2>
       <Prose text={step.explanation || (step.type === 'position' ? '' : (exercise.userColor === 'w' ? t('Find the best move for White.') : t('Find the best move for Black.')))} />
     </>
   );

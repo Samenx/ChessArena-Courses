@@ -300,7 +300,7 @@ export default function LessonReader({
       <header className="reader-bar">
         <button className="btn btn-quiet btn-sm" onClick={onExit} aria-label={book.title}><ArrowLeft size={16} className="flip-rtl" /> <span className="reader-book"><bdi>{book.title}</bdi></span></button>
         <div className="reader-where">
-          <small>{where.chapter && !/^chapter \d+$/i.test(where.chapter.title.trim()) ? `${t('Chapter {n}', { n: where.chapterNumber })} · ${where.chapter.title}` : t('Chapter {n}', { n: where.chapterNumber })}</small>
+          <small>{where.chapter && !/^(chapter|الفصل) \d+$/i.test(where.chapter.title.trim()) ? `${t('Chapter {n}', { n: where.chapterNumber })} · ${where.chapter.title}` : t('Chapter {n}', { n: where.chapterNumber })}</small>
           <h1 dir="auto">{lesson.title}</h1>
         </div>
         <span className="reader-tools">

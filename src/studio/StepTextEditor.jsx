@@ -3,6 +3,7 @@ import { AlignCenter, AlignLeft, AlignRight, Bold, Eye, ImagePlus, Italic, Panel
 import { uploadFile } from '../app/api.js';
 import { createStepMedia, MAX_STEP_MEDIA, MEDIA_LAYOUTS, mediaToken, nextMediaId, placedMediaIds, stepMediaStyle } from '../courses/stepMedia.js';
 import ExplanationText from '../ui/StepMedia.jsx';
+import { t } from '../i18n.js';
 
 /*
  * A word-processor-like text box for explanation steps. The author types normally and pictures sit
@@ -40,7 +41,7 @@ function applyPictureLook(span, item, selected) {
     caption.textContent = item.caption;
   } else caption?.remove();
   let handle = frame.querySelector('.resize-handle');
-  if (selected && !handle) { handle = document.createElement('span'); handle.className = 'resize-handle'; handle.title = 'Drag to resize'; frame.append(handle); }
+  if (selected && !handle) { handle = document.createElement('span'); handle.className = 'resize-handle'; handle.title = t('Drag to resize'); frame.append(handle); }
   if (!selected) handle?.remove();
 }
 
@@ -106,10 +107,10 @@ function rangeFromPoint(x, y) {
 
 function Segmented({ value, options, onChange, label }) {
   return (
-    <div className="segmented segmented-sm" role="radiogroup" aria-label={label}>
+    <div className="segmented segmented-sm" role="radiogroup" aria-label={t(label)}>
       {options.map(([key, Icon, text]) => (
-        <button key={key} type="button" role="radio" aria-checked={value === key} className={value === key ? 'is-on' : ''} onClick={() => onChange(key)} title={text}>
-          {Icon && <Icon size={15} />}<span>{text}</span>
+        <button key={key} type="button" role="radio" aria-checked={value === key} className={value === key ? 'is-on' : ''} onClick={() => onChange(key)} title={t(text)}>
+          {Icon && <Icon size={15} />}<span>{t(text)}</span>
         </button>
       ))}
     </div>
@@ -185,7 +186,7 @@ export default function StepTextEditor({ text, media = [], onChange, placeholder
 
   const insertPicture = async file => {
     if (!file) return;
-    if (media.length >= MAX_STEP_MEDIA) { setError(`A step can hold at most ${MAX_STEP_MEDIA} images or videos.`); return; }
+    if (media.length >= MAX_STEP_MEDIA) { setError(t('A step can hold at most {MAX_STEP_MEDIA} images or videos.', { MAX_STEP_MEDIA })); return; }
     const range = caretRange().cloneRange();
     setBusy(true); setError('');
     try {
@@ -278,16 +279,16 @@ export default function StepTextEditor({ text, media = [], onChange, placeholder
 
   return (
     <div className="step-text">
-      <div className="step-text-toolbar" role="toolbar" aria-label="Text tools" onMouseDown={e => { if (e.target.closest('button')) e.preventDefault(); }}>
-        <button type="button" className="icon-btn" onClick={() => wrapSelection('**')} title="Bold (Ctrl+B)" aria-label="Bold"><Bold size={15} /></button>
-        <button type="button" className="icon-btn" onClick={() => wrapSelection('*')} title="Italic (Ctrl+I)" aria-label="Italic"><Italic size={15} /></button>
+      <div className="step-text-toolbar" role="toolbar" aria-label={t('Text tools')} onMouseDown={e => { if (e.target.closest('button')) e.preventDefault(); }}>
+        <button type="button" className="icon-btn" onClick={() => wrapSelection('**')} title={t('Bold (Ctrl+B)')} aria-label={t('Bold')}><Bold size={15} /></button>
+        <button type="button" className="icon-btn" onClick={() => wrapSelection('*')} title={t('Italic (Ctrl+I)')} aria-label={t('Italic')}><Italic size={15} /></button>
         <span className="toolbar-sep" />
-        <label className={`btn btn-sm ${busy ? 'is-busy' : ''}`} title="Inserts the picture where the cursor is in the text">
-          <ImagePlus size={15} /> {busy ? 'Uploading…' : 'Insert picture or video'}
+        <label className={`btn btn-sm ${busy ? 'is-busy' : ''}`} title={t('Inserts the picture where the cursor is in the text')}>
+          <ImagePlus size={15} /> {busy ? t('Uploading…') : t('Insert picture or video')}
           <input type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={e => { insertPicture(e.target.files?.[0]); e.target.value = ''; }} />
         </label>
         <span className="setup-row-spacer" />
-        <button type="button" className={`btn btn-sm btn-quiet ${preview ? 'is-on' : ''}`} onClick={() => setPreview(v => !v)}><Eye size={14} /> {preview ? 'Hide preview' : 'How students see it'}</button>
+        <button type="button" className={`btn btn-sm btn-quiet ${preview ? 'is-on' : ''}`} onClick={() => setPreview(v => !v)}><Eye size={14} /> {preview ? t('Hide preview') : t('How students see it')}</button>
       </div>
       <div
         ref={editorRef}
@@ -296,7 +297,7 @@ export default function StepTextEditor({ text, media = [], onChange, placeholder
         suppressContentEditableWarning
         role="textbox"
         aria-multiline="true"
-        aria-label="Step text"
+        aria-label={t('Step text')}
         data-placeholder={placeholder}
         dir="auto"
         onInput={() => emit()}
@@ -305,66 +306,66 @@ export default function StepTextEditor({ text, media = [], onChange, placeholder
         onPointerDown={onPointerDown}
         onDrop={e => e.preventDefault()}
       />
-      <span className="field-hint">Click where you want a picture and press “Insert picture”. Drag a picture to move it anywhere in the text; drag its corner to resize. Blank line = new paragraph. **bold**, *italic*, “- ” lists and “#### ” sub-headings work.</span>
-      {error && <p className="field-error">{error}</p>}
+      <span className="field-hint">{t('Click where you want a picture and press “Insert picture”. Drag a picture to move it anywhere in the text; drag its corner to resize. Blank line = new paragraph. **bold**, *italic*, “- ” lists and “#### ” sub-headings work.')}</span>
+      {error && <p className="field-error">{t(error)}</p>}
 
       {loose.length > 0 && (
         <div className="loose-media">
-          <span className="field-label">Not placed in the text</span>
+          <span className="field-label">{t('Not placed in the text')}</span>
           {loose.map(item => (
             <span key={item.id} className="loose-item">
               {item.kind === 'video' ? <video src={item.url} muted /> : <img src={item.url} alt="" />}
-              <button type="button" className="btn btn-sm" onMouseDown={e => e.preventDefault()} onClick={() => placeLoose(item)}><TextCursorInput size={13} /> Put at the cursor</button>
-              <button type="button" className="icon-btn icon-btn-sm danger-text" onClick={() => deletePicture(item.id)} aria-label="Delete picture"><Trash2 size={13} /></button>
+              <button type="button" className="btn btn-sm" onMouseDown={e => e.preventDefault()} onClick={() => placeLoose(item)}><TextCursorInput size={13} /> {t('Put at the cursor')}</button>
+              <button type="button" className="icon-btn icon-btn-sm danger-text" onClick={() => deletePicture(item.id)} aria-label={t('Delete picture')}><Trash2 size={13} /></button>
             </span>
           ))}
         </div>
       )}
 
       {selected && placed.has(selected.id) && (
-        <div className="media-settings" aria-label="Picture settings">
-          <div className="media-settings-head"><b>Selected {selected.kind === 'video' ? 'video' : 'picture'}</b><button type="button" className="btn btn-sm btn-quiet danger-text" onClick={() => deletePicture(selected.id)}><Trash2 size={14} /> Delete</button></div>
+        <div className="media-settings" aria-label={t('Picture settings')}>
+          <div className="media-settings-head"><b>{selected.kind === 'video' ? t('Selected video') : t('Selected picture')}</b><button type="button" className="btn btn-sm btn-quiet danger-text" onClick={() => deletePicture(selected.id)}><Trash2 size={14} /> {t('Delete')}</button></div>
           <div className="media-settings-row">
-            <span className="field-label">Wrap text</span>
-            <Segmented label="Wrap text" value={selected.layout in MEDIA_LAYOUTS ? selected.layout : 'break'} onChange={layout => patch({ layout, ...(layout === 'inline' && selected.width > 50 ? { width: 25 } : {}) })} options={Object.keys(MEDIA_LAYOUTS).map(key => [key, LAYOUT_ICON[key], LAYOUT_SHORT[key]])} />
+            <span className="field-label">{t('Wrap text')}</span>
+            <Segmented label={t('Wrap text')} value={selected.layout in MEDIA_LAYOUTS ? selected.layout : 'break'} onChange={layout => patch({ layout, ...(layout === 'inline' && selected.width > 50 ? { width: 25 } : {}) })} options={Object.keys(MEDIA_LAYOUTS).map(key => [key, LAYOUT_ICON[key], LAYOUT_SHORT[key]])} />
           </div>
           <div className="media-settings-row">
-            <span className="field-label">Size <i>{selected.width}% of the text width</i></span>
+            <span className="field-label">{t('Size')} <i>{t('{width}% of the text width', { width: selected.width })}</i></span>
             <span className="inline-form">
-              <input type="range" min="5" max="100" value={selected.width} onChange={e => patch({ width: Number(e.target.value) })} aria-label="Width" />
+              <input type="range" min="5" max="100" value={selected.width} onChange={e => patch({ width: Number(e.target.value) })} aria-label={t('Width')} />
               {[25, 50, 75, 100].map(w => <button key={w} type="button" className={`btn btn-sm ${selected.width === w ? 'btn-primary' : 'btn-quiet'}`} onClick={() => patch({ width: w })}>{w}%</button>)}
             </span>
           </div>
           {selected.layout === 'break' && (
             <div className="media-settings-row">
-              <span className="field-label">Alignment</span>
-              <Segmented label="Alignment" value={selected.align} onChange={align => patch({ align })} options={[['start', AlignLeft, 'Left'], ['center', AlignCenter, 'Centre'], ['end', AlignRight, 'Right']]} />
+              <span className="field-label">{t('Alignment')}</span>
+              <Segmented label={t('Alignment')} value={selected.align} onChange={align => patch({ align })} options={[['start', AlignLeft, 'Left'], ['center', AlignCenter, 'Centre'], ['end', AlignRight, 'Right']]} />
             </div>
           )}
           <div className="media-settings-row">
-            <span className="field-label">Frame</span>
+            <span className="field-label">{t('Frame')}</span>
             <span className="inline-form">
-              <label className="inline-select">Rounded corners <input type="range" min="0" max="40" value={selected.radius} onChange={e => patch({ radius: Number(e.target.value) })} aria-label="Corner radius" /> <small className="muted">{selected.radius}px</small></label>
-              <label className="check"><input type="checkbox" checked={selected.border} onChange={e => patch({ border: e.target.checked })} /> Border</label>
-              <label className="check"><input type="checkbox" checked={selected.shadow} onChange={e => patch({ shadow: e.target.checked })} /> Shadow</label>
+              <label className="inline-select">{t('Rounded corners')} <input type="range" min="0" max="40" value={selected.radius} onChange={e => patch({ radius: Number(e.target.value) })} aria-label={t('Corner radius')} /> <small className="muted">{t('{radius}px', { radius: selected.radius })}</small></label>
+              <label className="check"><input type="checkbox" checked={selected.border} onChange={e => patch({ border: e.target.checked })} /> {t('Border')}</label>
+              <label className="check"><input type="checkbox" checked={selected.shadow} onChange={e => patch({ shadow: e.target.checked })} /> {t('Shadow')}</label>
             </span>
           </div>
           {selected.kind === 'video' && (
             <div className="media-settings-row">
-              <span className="field-label">Playback</span>
+              <span className="field-label">{t('Playback')}</span>
               <span className="inline-form">
-                <label className="check"><input type="checkbox" checked={selected.controls} onChange={e => patch({ controls: e.target.checked })} /> Show controls</label>
-                <label className="check"><input type="checkbox" checked={selected.autoplay} onChange={e => patch({ autoplay: e.target.checked, muted: e.target.checked || selected.muted })} /> Play automatically (muted)</label>
-                <label className="check"><input type="checkbox" checked={selected.loop} onChange={e => patch({ loop: e.target.checked })} /> Loop</label>
-                <label className="check"><input type="checkbox" checked={selected.muted} disabled={selected.autoplay} onChange={e => patch({ muted: e.target.checked })} /> Muted</label>
+                <label className="check"><input type="checkbox" checked={selected.controls} onChange={e => patch({ controls: e.target.checked })} /> {t('Show controls')}</label>
+                <label className="check"><input type="checkbox" checked={selected.autoplay} onChange={e => patch({ autoplay: e.target.checked, muted: e.target.checked || selected.muted })} /> {t('Play automatically (muted)')}</label>
+                <label className="check"><input type="checkbox" checked={selected.loop} onChange={e => patch({ loop: e.target.checked })} /> {t('Loop')}</label>
+                <label className="check"><input type="checkbox" checked={selected.muted} disabled={selected.autoplay} onChange={e => patch({ muted: e.target.checked })} /> {t('Muted')}</label>
               </span>
             </div>
           )}
           <div className="field-row">
-            <label className="field"><span className="field-label">Caption <i>optional</i></span><input className="input" value={selected.caption} maxLength={500} onChange={e => patch({ caption: e.target.value })} dir="auto" /></label>
-            {selected.kind === 'image' && <label className="field"><span className="field-label">Description for screen readers</span><input className="input" value={selected.alt} maxLength={300} onChange={e => patch({ alt: e.target.value })} dir="auto" placeholder="e.g. Diagram of the back-rank mate" /></label>}
+            <label className="field"><span className="field-label">{t('Caption')} <i>{t('optional')}</i></span><input className="input" value={selected.caption} maxLength={500} onChange={e => patch({ caption: e.target.value })} dir="auto" /></label>
+            {selected.kind === 'image' && <label className="field"><span className="field-label">{t('Description for screen readers')}</span><input className="input" value={selected.alt} maxLength={300} onChange={e => patch({ alt: e.target.value })} dir="auto" placeholder={t('e.g. Diagram of the back-rank mate')} /></label>}
           </div>
-          <label className="btn btn-sm btn-quiet">Replace file<input type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={async e => {
+          <label className="btn btn-sm btn-quiet">{t('Replace file')}<input type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={async e => {
             const file = e.target.files?.[0]; e.target.value = '';
             if (!file) return;
             try { const uploaded = await uploadFile(file); patch({ url: uploaded.url, kind: uploaded.mediaType.startsWith('video/') ? 'video' : 'image' }); } catch (err) { setError(err.message); }
@@ -372,7 +373,7 @@ export default function StepTextEditor({ text, media = [], onChange, placeholder
         </div>
       )}
 
-      {preview && <div className="media-preview" aria-label="Student view"><ExplanationText text={text} media={media} /></div>}
+      {preview && <div className="media-preview" aria-label={t('Student view')}><ExplanationText text={text} media={media} /></div>}
     </div>
   );
 }

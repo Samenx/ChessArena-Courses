@@ -2,11 +2,14 @@ let ar = {};
 let PATTERNS = [];
 let counted = text => text; // puts Arabic nouns in the form their number asks for
 export const setArabic = (phrases, patterns, count = counted) => { ar = phrases; PATTERNS = patterns; counted = count; };
+let extra = {}; // phrases a part of the site brings along itself (the Studio); the ones above win
+let EXTRA_PATTERNS = [];
+export const addArabic = (phrases, patterns = []) => { extra = { ...extra, ...phrases }; EXTRA_PATTERNS = [...EXTRA_PATTERNS, ...patterns]; };
 /** Fetch the Arabic phrases (about 200 KB). Await it before showing the page in Arabic. */
 export const loadArabic = () => import('./i18n.arabic.js');
 
 /** Fill {name} placeholders. */
-const fill = (text, params) => (params ? String(text).replace(/\{(\w+)\}/g, (m, key) => (params[key] ?? m)) : text);
+const fill = (text, params) => (params ? String(text).replace(/\{(\w+)\}/g, (m, key) => (key in params ? params[key] ?? '' : m)) : text);
 
 /**
  * Translate a phrase. Unknown text (an author's own words) comes back unchanged.
@@ -15,10 +18,20 @@ const fill = (text, params) => (params ? String(text).replace(/\{(\w+)\}/g, (m, 
  */
 export function translate(value, language = 'en', params) {
   if (language !== 'ar' || typeof value !== 'string') return fill(value, params);
-  if (ar[value]) return params ? counted(fill(ar[value], params)) : ar[value];
-  for (const [pattern, replacement] of PATTERNS) if (pattern.test(value)) return counted(value.replace(pattern, replacement));
+  const known = ar[value] || extra[value];
+  if (known) return params ? counted(fill(known, params)) : known;
+  for (const [pattern, replacement] of [...PATTERNS, ...EXTRA_PATTERNS]) if (pattern.test(value)) return counted(value.replace(pattern, replacement));
   return fill(value, params);
 }
+
+/**
+ * Patterns for whole messages with parts in them, as [regex, Arabic]. In the Arabic, {1} is the first
+ * part as written, kept in its own direction, and {1*} is translated: a colour, or a message in a message.
+ */
+export const filled = messages => messages.map(([pattern, text]) => [pattern, (...found) => text.replace(/\{(\d)(\*?)\}/g, (mark, n, star) => {
+  const part = found[n] ?? '';
+  return star ? translate(part, 'ar') : /^[\d.]*$/.test(part) ? part : `\u2068${part}\u2069`;
+})]);
 
 /** Translate using the document's current language; safe to call from any component. */
 export function t(value, params) {
@@ -30,6 +43,9 @@ export function t(value, params) {
 export function tn(count, one, many, params = {}) {
   return t(Number(count) === 1 ? one : many, { n: count, ...params });
 }
+
+/** Locale for dates and times: Arabic month names for Arabic readers, else what the browser uses. */
+export const dateLocale = () => (typeof document !== 'undefined' && document.documentElement.lang === 'ar' ? 'ar' : undefined);
 
 export function directionFor(language) {
   return language === 'ar' ? 'rtl' : 'ltr';

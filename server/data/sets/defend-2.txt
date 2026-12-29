@@ -386,7 +386,7 @@ OPPONENT PLAYS: Rd8
 QUESTION: Black just played Rd8. Find the best move. || لعب الأسود للتو Rd8. جد أفضل نقلة.
 LINE: Rxd8 {[%cal Gd1d8,Rd8d1]} Bxd8 Nd6+ Kc6 Nxc4
 EXPLANATION: Black was threatening Rxd1, checkmate. Rxd8 stops it. In the end White has won 5 points of material. || كان الأسود يهدد بـ Rxd1 كش مات. Rxd8 توقف ذلك. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: See a queen and a helper near your king? Stop and look for mate. || ترى وزيرًا ومساعدًا قرب ملكك؟ توقف وابحث عن كش مات.
+NOTE: A threat of mate beats every other plan on the board. || التهديد بكش مات أهم من أي خطة أخرى على الرقعة.
 SOURCE: Lichess puzzle jqpQL
 
 ## PUZZLE:
@@ -1101,7 +1101,7 @@ OPPONENT PLAYS: e2
 QUESTION: Black just played e2. What did it miss? || لعب الأسود للتو e2. ما الذي فاته؟
 LINE: Kf2 {[%cal Gg1f2,Re2e1]} g3+ Ke1 Ra1+ Kxe2
 EXPLANATION: Black was threatening e1=R, checkmate. Kf2 stops it. White is winning. || كان الأسود يهدد بـ e1=R كش مات. Kf2 توقف ذلك. الأبيض في وضع فائز.
-NOTE: See a queen and a helper near your king? Stop and look for mate. || ترى وزيرًا ومساعدًا قرب ملكك؟ توقف وابحث عن كش مات.
+NOTE: The best rescue stops the mate and attacks something at the same time. || أفضل إنقاذ يمنع الكش مات ويهاجم شيئًا في الوقت نفسه.
 SOURCE: Lichess puzzle 2HD2P
 
 ## PUZZLE:
@@ -1387,7 +1387,7 @@ OPPONENT PLAYS: Kb4
 QUESTION: Black just played Kb4. Find the best move. || لعب الأسود للتو Kb4. جد أفضل نقلة.
 LINE: Kc2 {[%cal Gd1c2,Rb2b1]} a3 g7 Ra1 Rb3+ Kc5 g8=Q
 EXPLANATION: Black was threatening b1=R, checkmate. Kc2 stops it. In the end White has won 8 points of material. || كان الأسود يهدد بـ b1=R كش مات. Kc2 توقف ذلك. في النهاية كسب الأبيض مادة قيمتها 8 نقاط.
-NOTE: See a queen and a helper near your king? Stop and look for mate. || ترى وزيرًا ومساعدًا قرب ملكك؟ توقف وابحث عن كش مات.
+NOTE: Before your own plan, ask: what would they play if it were their turn? || قبل خطتك اسأل: ماذا سيلعبون لو كان الدور لهم؟
 SOURCE: Lichess puzzle nuL5i
 
 ## PUZZLE:
@@ -1684,7 +1684,7 @@ OPPONENT PLAYS: Qd1+
 QUESTION: Black gives check with Qd1+. How do you get out? || أعطى الأسود كشًا بـ Qd1+. كيف تخرج منه؟
 LINE: Rxd1 {[%cal Gc1d1]} cxd1=R+ Qxd1
 EXPLANATION: The queen on d1 gives check. After Rxd1 the checking piece is taken, and the danger is over. In the end White has won 5 points of material. || الوزير في d1 يعطي الكش. بعد Rxd1 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle pFtmA
 
 ## PUZZLE:
@@ -1706,7 +1706,7 @@ OPPONENT PLAYS: Bxf2+
 QUESTION: Black just took the pawn on f2. Your answer? || أخذ الأسود للتو البيدق في f2. ما ردك؟
 LINE: Rxf2 {[%cal Gf1f2]} Qxf2+ Kxf2
 EXPLANATION: The bishop on f2 gives check. After Rxf2 the checking piece is taken, and the danger is over. In the end White has won 7 points of material. || الفيل في f2 يعطي الكش. بعد Rxf2 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 7 نقاط.
-NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle 202y0
 
 ## PUZZLE:
@@ -1761,7 +1761,7 @@ OPPONENT PLAYS: Bxh7+
 QUESTION: White just took the pawn on h7. Your answer? || أخذ الأبيض للتو البيدق في h7. ما ردك؟
 LINE: Qxh7 {[%cal Gh6h7]} Qxh7+ Kxh7
 EXPLANATION: The bishop on h7 gives check. After Qxh7 the checking piece is taken, and the danger is over. In the end Black has won 3 points of material. || الفيل في h7 يعطي الكش. بعد Qxh7 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle Y013p
 
 ## PUZZLE:
@@ -1783,7 +1783,7 @@ OPPONENT PLAYS: Qd4+
 QUESTION: Black gives check with Qd4+. What is the right reply? || أعطى الأسود كشًا بـ Qd4+. ما الرد الصحيح؟
 LINE: Qxd4 {[%cal Gc4d4]} cxd4 f6 d3 f7 d2 f8=Q+
 EXPLANATION: The queen on d4 gives check. After Qxd4 the checking piece is taken, and the danger is over. In the end White has won 8 points of material. || الوزير في d4 يعطي الكش. بعد Qxd4 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 8 نقاط.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle l9zU2
 
 ## PUZZLE:
@@ -1816,7 +1816,7 @@ OPPONENT PLAYS: Qe3+
 QUESTION: Black gives check with Qe3+. What is the right reply? || أعطى الأسود كشًا بـ Qe3+. ما الرد الصحيح؟
 LINE: Rc3 {[%cal Gc4c3]} Qxc3+ Kxc3
 EXPLANATION: The queen on e3 gives check. After Rc3 the line of the check is closed, and the danger is over. In the end White has won 4 points of material. || الوزير في e3 يعطي الكش. بعد Rc3 خط الكش يُغلق ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 4 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
 SOURCE: Lichess puzzle Vy7z2
 
 ## PUZZLE:
@@ -1849,7 +1849,7 @@ OPPONENT PLAYS: Qd4+
 QUESTION: Black gives check with Qd4+. Your answer? || أعطى الأسود كشًا بـ Qd4+. ما ردك؟
 LINE: Qe4+ {[%cal Ge8e4]} Qxe4+ Kxe4
 EXPLANATION: The queen on d4 gives check. After Qe4+ the line of the check is closed, and the danger is over. White is winning. || الوزير في d4 يعطي الكش. بعد Qe4+ خط الكش يُغلق ويزول الخطر. الأبيض في وضع فائز.
-NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
+NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
 SOURCE: Lichess puzzle ZzwEB
 
 ## PUZZLE:
@@ -1860,7 +1860,7 @@ OPPONENT PLAYS: Bxf2+
 QUESTION: Black just took the pawn on f2. What now? || أخذ الأسود للتو البيدق في f2. ماذا الآن؟
 LINE: Qxf2 {[%cal Gh2f2]} Qxf2+ Kxf2
 EXPLANATION: The bishop on f2 gives check. After Qxf2 the checking piece is taken, and the danger is over. In the end White has won 3 points of material. || الفيل في f2 يعطي الكش. بعد Qxf2 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle yngx5
 
 ## PUZZLE:
@@ -1871,7 +1871,7 @@ OPPONENT PLAYS: Qa7+
 QUESTION: White gives check with Qa7+. How do you get out? || أعطى الأبيض كشًا بـ Qa7+. كيف تخرج منه؟
 LINE: Qxa7+ {[%cal Ga8a7]} Kxa7 g5
 EXPLANATION: The queen on a7 gives check. After Qxa7+ the checking piece is taken, and the danger is over. Black is winning. || الوزير في a7 يعطي الكش. بعد Qxa7+ القطعة التي تعطي الكش تؤخذ ويزول الخطر. الأسود في وضع فائز.
-NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle D0Ir1
 
 ## PUZZLE:
@@ -1882,7 +1882,7 @@ OPPONENT PLAYS: Qd3+
 QUESTION: Black gives check with Qd3+. What is the right reply? || أعطى الأسود كشًا بـ Qd3+. ما الرد الصحيح؟
 LINE: Rc2+ {[%cal Gb2c2]} Qxc2+ Kxc2
 EXPLANATION: The queen on d3 gives check. After Rc2+ the line of the check is closed, and the danger is over. In the end White has won 4 points of material. || الوزير في d3 يعطي الكش. بعد Rc2+ خط الكش يُغلق ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 4 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
 SOURCE: Lichess puzzle C3nfk
 
 ## PUZZLE:
@@ -1893,7 +1893,7 @@ OPPONENT PLAYS: Qg6+
 QUESTION: White gives check with Qg6+. What is the right reply? || أعطى الأبيض كشًا بـ Qg6+. ما الرد الصحيح؟
 LINE: Qxg6 {[%cal Gg3g6]} fxg6+ Kxg6
 EXPLANATION: The queen on g6 gives check. After Qxg6 the checking piece is taken, and the danger is over. Black is winning. || الوزير في g6 يعطي الكش. بعد Qxg6 القطعة التي تعطي الكش تؤخذ ويزول الخطر. الأسود في وضع فائز.
-NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle jM8nL
 
 ## PUZZLE:
@@ -1904,7 +1904,7 @@ OPPONENT PLAYS: Qxh7+
 QUESTION: White just took the pawn on h7. Your answer? || أخذ الأبيض للتو البيدق في h7. ما ردك؟
 LINE: Qf7+ {[%cal Gf2f7]} Qxf7+ Kxf7
 EXPLANATION: The queen on h7 gives check. After Qf7+ the line of the check is closed, and the danger is over. Black is winning. || الوزير في h7 يعطي الكش. بعد Qf7+ خط الكش يُغلق ويزول الخطر. الأسود في وضع فائز.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
 SOURCE: Lichess puzzle k5Vtv
 
 ## PUZZLE:
@@ -1981,7 +1981,7 @@ OPPONENT PLAYS: Qxf7+
 QUESTION: White just took the rook on f7. Your answer? || أخذ الأبيض للتو الرخ في f7. ما ردك؟
 LINE: Qxf7 {[%cal Ge6f7]} Rxf7 Kxf7 bxa5 bxa5
 EXPLANATION: The queen on f7 gives check. After Qxf7 the checking piece is taken, and the danger is over. In the end Black has won 5 points of material. || الوزير في f7 يعطي الكش. بعد Qxf7 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle Uto5T
 
 ## PUZZLE:
@@ -1992,7 +1992,7 @@ OPPONENT PLAYS: Qf6+
 QUESTION: White gives check with Qf6+. How do you get out? || أعطى الأبيض كشًا بـ Qf6+. كيف تخرج منه؟
 LINE: Qxf6 {[%cal Gd4f6]} Rxf6 Kxf6
 EXPLANATION: The queen on f6 gives check. After Qxf6 the checking piece is taken, and the danger is over. In the end Black has won 5 points of material. || الوزير في f6 يعطي الكش. بعد Qxf6 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle wmJO0
 
 ## PUZZLE:
@@ -2003,7 +2003,7 @@ OPPONENT PLAYS: g4+
 QUESTION: Black gives check with g4+. How do you get out? || أعطى الأسود كشًا بـ g4+. كيف تخرج منه؟
 LINE: Kg3+ {[%cal Gh3g3]} Qxh2+ Kxh2
 EXPLANATION: The pawn on g4 gives check. After Kg3+ the king steps to the right square, and the danger is over. White is winning. || البيدق في g4 يعطي الكش. بعد Kg3+ الملك يخطو إلى المربع الصحيح ويزول الخطر. الأبيض في وضع فائز.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
 SOURCE: Lichess puzzle O5NgW
 
 ## PUZZLE:
@@ -2047,7 +2047,7 @@ OPPONENT PLAYS: Bxf2+
 QUESTION: Black just took the pawn on f2. Your answer? || أخذ الأسود للتو البيدق في f2. ما ردك؟
 LINE: Rxf2 {[%cal Gf1f2]} Rxf2 Kxf2
 EXPLANATION: The bishop on f2 gives check. After Rxf2 the checking piece is taken, and the danger is over. In the end White has won 3 points of material. || الفيل في f2 يعطي الكش. بعد Rxf2 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle Mwpd2
 
 ## PUZZLE:
@@ -2069,7 +2069,7 @@ OPPONENT PLAYS: Nxf7+
 QUESTION: White just took the pawn on f7. Your answer? || أخذ الأبيض للتو البيدق في f7. ما ردك؟
 LINE: Rxf7 {[%cal Ge7f7]} Rxd8+ Nxd8
 EXPLANATION: The knight on f7 gives check. After Rxf7 the checking piece is taken, and the danger is over. In the end Black has won 3 points of material. || الحصان في f7 يعطي الكش. بعد Rxf7 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle zyoyY
 
 ## PUZZLE:
@@ -2091,7 +2091,7 @@ OPPONENT PLAYS: Qb7+
 QUESTION: White gives check with Qb7+. What is the right reply? || أعطى الأبيض كشًا بـ Qb7+. ما الرد الصحيح؟
 LINE: Qxb7 {[%cal Ga8b7]} axb7 Kc7 b8=Q+ Kxb8
 EXPLANATION: The queen on b7 gives check. After Qxb7 the checking piece is taken, and the danger is over. Black is winning. || الوزير في b7 يعطي الكش. بعد Qxb7 القطعة التي تعطي الكش تؤخذ ويزول الخطر. الأسود في وضع فائز.
-NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle aLipD
 
 ## PUZZLE:
@@ -2113,7 +2113,7 @@ OPPONENT PLAYS: Rxe1+
 QUESTION: Black just took the rook on e1. Was that wise? || أخذ الأسود للتو الرخ في e1. هل كان ذلك حكيمًا؟
 LINE: Rxe1 {[%cal Ga1e1]} Kxg7 Re7+ Kf6 Rxc7
 EXPLANATION: The rook on e1 gives check. After Rxe1 the checking piece is taken, and the danger is over. In the end White has won 5 points of material. || الرخ في e1 يعطي الكش. بعد Rxe1 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle vQ4jL
 
 ## PUZZLE:
@@ -2146,7 +2146,7 @@ OPPONENT PLAYS: Rf2+
 QUESTION: Black gives check with Rf2+. Your answer? || أعطى الأسود كشًا بـ Rf2+. ما ردك؟
 LINE: Rxf2 {[%cal Ge2f2]} exf2 Nxd4
 EXPLANATION: The rook on f2 gives check. After Rxf2 the checking piece is taken, and the danger is over. In the end White has won 3 points of material. || الرخ في f2 يعطي الكش. بعد Rxf2 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle 8sx3Z
 
 ## PUZZLE:
@@ -2157,7 +2157,7 @@ OPPONENT PLAYS: b8=Q+
 QUESTION: White gives check with b8=Q+. Your answer? || أعطى الأبيض كشًا بـ b8=Q+. ما ردك؟
 LINE: Rxb8 {[%cal Gb3b8]} Rxb8 f1=Q
 EXPLANATION: The queen on b8 gives check. After Rxb8 the checking piece is taken, and the danger is over. In the end Black has won 12 points of material. || الوزير في b8 يعطي الكش. بعد Rxb8 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأسود مادة قيمتها 12 نقطة.
-NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle 3jVyk
 
 ## PUZZLE:
@@ -2168,7 +2168,7 @@ OPPONENT PLAYS: Bxf7+
 QUESTION: White just took the pawn on f7. What now? || أخذ الأبيض للتو البيدق في f7. ماذا الآن؟
 LINE: Rxf7 {[%cal Gf8f7]} Qxf7+ Qxf7 Rxf7 Kxf7
 EXPLANATION: The bishop on f7 gives check. After Rxf7 the checking piece is taken, and the danger is over. In the end Black has won 3 points of material. || الفيل في f7 يعطي الكش. بعد Rxf7 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle 12Qjs
 
 ## PUZZLE:
@@ -2223,7 +2223,7 @@ OPPONENT PLAYS: Rxe7+
 QUESTION: Black just took the rook on e7. What now? || أخذ الأسود للتو الرخ في e7. ماذا الآن؟
 LINE: fxe7+ {[%cal Gf6e7]} Kxe7 Rxa6
 EXPLANATION: The rook on e7 gives check. After fxe7+ the checking piece is taken, and the danger is over. In the end White has won 9 points of material. || الرخ في e7 يعطي الكش. بعد fxe7+ القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 9 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle jK1lX
 
 ## PUZZLE:
@@ -2278,7 +2278,7 @@ OPPONENT PLAYS: Qc2+
 QUESTION: Black gives check with Qc2+. What is the right reply? || أعطى الأسود كشًا بـ Qc2+. ما الرد الصحيح؟
 LINE: Bxc2 {[%cal Gd3c2]} bxc2+ Kc1 cxd1=R+ Kxd1
 EXPLANATION: The queen on c2 gives check. After Bxc2 the checking piece is taken, and the danger is over. In the end White has won 2 points of material. || الوزير في c2 يعطي الكش. بعد Bxc2 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها نقطتان.
-NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle JZZAj
 
 ## PUZZLE:
@@ -2355,7 +2355,7 @@ OPPONENT PLAYS: Nf6+
 QUESTION: White gives check with Nf6+. Your answer? || أعطى الأبيض كشًا بـ Nf6+. ما ردك؟
 LINE: Bxf6 {[%cal Gg7f6]} Bxf6 Qf4+ Qd2 Qxf6
 EXPLANATION: The knight on f6 gives check. After Bxf6 the checking piece is taken, and the danger is over. In the end Black has won 3 points of material. || الحصان في f6 يعطي الكش. بعد Bxf6 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle QPxLC
 
 ## PUZZLE:
@@ -2377,7 +2377,7 @@ OPPONENT PLAYS: Nd4+
 QUESTION: Black gives check with Nd4+. Your answer? || أعطى الأسود كشًا بـ Nd4+. ما ردك؟
 LINE: Bxd4 {[%cal Gb2d4]} Rxd3+ cxd3
 EXPLANATION: The knight on d4 gives check. After Bxd4 the checking piece is taken, and the danger is over. In the end White has won 3 points of material. || الحصان في d4 يعطي الكش. بعد Bxd4 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle ubdo6
 
 ## PUZZLE:
@@ -2388,7 +2388,7 @@ OPPONENT PLAYS: Ne5+
 QUESTION: Black gives check with Ne5+. How do you get out? || أعطى الأسود كشًا بـ Ne5+. كيف تخرج منه؟
 LINE: Rxc4 {[%cal Gg4c4]} Nxc4 b7 Ke6 b8=Q
 EXPLANATION: The rook on c4 gives check. After Rxc4 the checking piece is taken, and the danger is over. In the end White has won 8 points of material. || الرخ في c4 يعطي الكش. بعد Rxc4 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 8 نقاط.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle Lavs0
 
 ## PUZZLE:
@@ -2399,7 +2399,7 @@ OPPONENT PLAYS: Qd4+
 QUESTION: Black gives check with Qd4+. How do you get out? || أعطى الأسود كشًا بـ Qd4+. كيف تخرج منه؟
 LINE: Qxd4+ {[%cal Gd5d4]} Kxd4 Kg7 Ke5 Kxh7 Kf5 Kh6
 EXPLANATION: The queen on d4 gives check. After Qxd4+ the checking piece is taken, and the danger is over. White is winning. || الوزير في d4 يعطي الكش. بعد Qxd4+ القطعة التي تعطي الكش تؤخذ ويزول الخطر. الأبيض في وضع فائز.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle FxufH
 
 ## PUZZLE:
@@ -2410,7 +2410,7 @@ OPPONENT PLAYS: Rfxf4+
 QUESTION: White just took the pawn on f4. What now? || أخذ الأبيض للتو البيدق في f4. ماذا الآن؟
 LINE: gxf4 {[%cal Gg5f4]} Rxg6 f3+
 EXPLANATION: The rook on f4 gives check. After gxf4 the checking piece is taken, and the danger is over. Black is winning. || الرخ في f4 يعطي الكش. بعد gxf4 القطعة التي تعطي الكش تؤخذ ويزول الخطر. الأسود في وضع فائز.
-NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle FGCD0
 
 ## PUZZLE:
@@ -2421,7 +2421,7 @@ OPPONENT PLAYS: Nf7+
 QUESTION: White gives check with Nf7+. What is the right reply? || أعطى الأبيض كشًا بـ Nf7+. ما الرد الصحيح؟
 LINE: Rxf7 {[%cal Gf8f7]} Qxd8 Nxd8 Bxf7 Nxf7
 EXPLANATION: The knight on f7 gives check. After Rxf7 the checking piece is taken, and the danger is over. Black comes out better. || الحصان في f7 يعطي الكش. بعد Rxf7 القطعة التي تعطي الكش تؤخذ ويزول الخطر. الأسود يخرج بوضع أفضل.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle x7nGw
 
 ## PUZZLE:
@@ -2443,7 +2443,7 @@ OPPONENT PLAYS: d3+
 QUESTION: Black gives check with d3+. Your answer? || أعطى الأسود كشًا بـ d3+. ما ردك؟
 LINE: Kxb2 {[%cal Gc2b2]} d2 Kc2 d1=R Kxd1
 EXPLANATION: The pawn on d3 gives check. After Kxb2 the king takes back itself, and the danger is over. In the end White has won 2 points of material. || البيدق في d3 يعطي الكش. بعد Kxb2 الملك نفسه يأخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها نقطتان.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
 SOURCE: Lichess puzzle n6rRJ
 
 ## PUZZLE:
@@ -2454,7 +2454,7 @@ OPPONENT PLAYS: Qf5+
 QUESTION: White gives check with Qf5+. What is the right reply? || أعطى الأبيض كشًا بـ Qf5+. ما الرد الصحيح؟
 LINE: Qxf5 {[%cal Ge5f5]} gxf5+ Kxh5
 EXPLANATION: The queen on f5 gives check. After Qxf5 the checking piece is taken, and the danger is over. In the end Black has won 3 points of material. || الوزير في f5 يعطي الكش. بعد Qxf5 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle VVq2h
 
 ## PUZZLE:
@@ -2465,7 +2465,7 @@ OPPONENT PLAYS: Rxe5+
 QUESTION: Black just took the rook on e5. Was that wise? || أخذ الأسود للتو الرخ في e5. هل كان ذلك حكيمًا؟
 LINE: fxe5+ {[%cal Gf4e5]} Kg7 g5 hxg5 Kxg5
 EXPLANATION: The rook on e5 gives check. After fxe5+ the checking piece is taken, and the danger is over. In the end White has won 5 points of material. || الرخ في e5 يعطي الكش. بعد fxe5+ القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle ouj2a
 
 ## PUZZLE:
@@ -2520,7 +2520,7 @@ OPPONENT PLAYS: Qxf2+
 QUESTION: Black just took the pawn on f2. What now? || أخذ الأسود للتو البيدق في f2. ماذا الآن؟
 LINE: Qxf2 {[%cal Ga7f2]} Rxf2 Kxf2
 EXPLANATION: The queen on f2 gives check. After Qxf2 the checking piece is taken, and the danger is over. In the end White has won 5 points of material. || الوزير في f2 يعطي الكش. بعد Qxf2 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle QwBcR
 
 ## PUZZLE:
@@ -2542,7 +2542,7 @@ OPPONENT PLAYS: Qb3+
 QUESTION: White gives check with Qb3+. Your answer? || أعطى الأبيض كشًا بـ Qb3+. ما ردك؟
 LINE: Qe3+ {[%cal Gg1e3]} Qxe3+ fxe3
 EXPLANATION: The queen on b3 gives check. After Qe3+ the line of the check is closed, and the danger is over. Black is winning. || الوزير في b3 يعطي الكش. بعد Qe3+ خط الكش يُغلق ويزول الخطر. الأسود في وضع فائز.
-NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
+NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
 SOURCE: Lichess puzzle i5s9A
 
 ## PUZZLE:
@@ -2553,7 +2553,7 @@ OPPONENT PLAYS: Qe2+
 QUESTION: Black gives check with Qe2+. How do you get out? || أعطى الأسود كشًا بـ Qe2+. كيف تخرج منه؟
 LINE: Nxe2 {[%cal Gd4e2]} fxe2 Rg1
 EXPLANATION: The queen on e2 gives check. After Nxe2 the checking piece is taken, and the danger is over. In the end White has won 6 points of material. || الوزير في e2 يعطي الكش. بعد Nxe2 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 6 نقاط.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle iFIa2
 
 ## PUZZLE:
@@ -2575,7 +2575,7 @@ OPPONENT PLAYS: Ng3+
 QUESTION: White gives check with Ng3+. Your answer? || أعطى الأبيض كشًا بـ Ng3+. ما ردك؟
 LINE: Rxg3+ {[%cal Gb3g3]} fxg3 Kxe4
 EXPLANATION: The knight on g3 gives check. After Rxg3+ the checking piece is taken, and the danger is over. In the end Black has won 3 points of material. || الحصان في g3 يعطي الكش. بعد Rxg3+ القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle UVHgL
 
 ## PUZZLE:
@@ -2586,7 +2586,7 @@ OPPONENT PLAYS: Qf5+
 QUESTION: White gives check with Qf5+. What is the right reply? || أعطى الأبيض كشًا بـ Qf5+. ما الرد الصحيح؟
 LINE: Qxf5 {[%cal Gb1f5]} gxf5 b2
 EXPLANATION: The queen on f5 gives check. After Qxf5 the checking piece is taken, and the danger is over. Black is winning. || الوزير في f5 يعطي الكش. بعد Qxf5 القطعة التي تعطي الكش تؤخذ ويزول الخطر. الأسود في وضع فائز.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle 4buVS
 
 ## PUZZLE:
@@ -2608,7 +2608,7 @@ OPPONENT PLAYS: Ne2+
 QUESTION: Black gives check with Ne2+. What is the right reply? || أعطى الأسود كشًا بـ Ne2+. ما الرد الصحيح؟
 LINE: Bxe2 {[%cal Gc4e2]} Qxf3 Bxf3
 EXPLANATION: The knight on e2 gives check. After Bxe2 the checking piece is taken, and the danger is over. In the end White has won 3 points of material. || الحصان في e2 يعطي الكش. بعد Bxe2 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle n0idD
 
 ## PUZZLE:
@@ -2641,7 +2641,7 @@ OPPONENT PLAYS: Nxf6+
 QUESTION: White just took the knight on f6. What now? || أخذ الأبيض للتو الحصان في f6. ماذا الآن؟
 LINE: Bxf6 {[%cal Ge7f6]} Qxe4 Bxe4
 EXPLANATION: The knight on f6 gives check. After Bxf6 the checking piece is taken, and the danger is over. In the end Black has won 3 points of material. || الحصان في f6 يعطي الكش. بعد Bxf6 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle Y1AzI
 
 ## PUZZLE:
@@ -2663,7 +2663,7 @@ OPPONENT PLAYS: Qd8+
 QUESTION: White gives check with Qd8+. How do you get out? || أعطى الأبيض كشًا بـ Qd8+. كيف تخرج منه؟
 LINE: Bxd8 {[%cal Gf6d8]} cxd8=Q+ Re8 Kd7 Rxd8+
 EXPLANATION: The queen on d8 gives check. After Bxd8 the checking piece is taken, and the danger is over. In the end Black has won 7 points of material. || الوزير في d8 يعطي الكش. بعد Bxd8 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأسود مادة قيمتها 7 نقاط.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle WEx8E
 
 ## PUZZLE:
@@ -2685,7 +2685,7 @@ OPPONENT PLAYS: Be5+
 QUESTION: Black gives check with Be5+. How do you get out? || أعطى الأسود كشًا بـ Be5+. كيف تخرج منه؟
 LINE: Rxe5+ {[%cal Gc5e5]} Kxe5 c7
 EXPLANATION: The bishop on e5 gives check. After Rxe5+ the checking piece is taken, and the danger is over. White is winning. || الفيل في e5 يعطي الكش. بعد Rxe5+ القطعة التي تعطي الكش تؤخذ ويزول الخطر. الأبيض في وضع فائز.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle dIWnu
 
 ## PUZZLE:
@@ -2729,7 +2729,7 @@ OPPONENT PLAYS: Rg3+
 QUESTION: Black gives check with Rg3+. Your answer? || أعطى الأسود كشًا بـ Rg3+. ما ردك؟
 LINE: Kf2 {[%cal Ge3f2]} Rxb3 Kxe1
 EXPLANATION: The rook on g3 gives check. After Kf2 the king steps to the right square, and the danger is over. In the end White has won 2 points of material. || الرخ في g3 يعطي الكش. بعد Kf2 الملك يخطو إلى المربع الصحيح ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها نقطتان.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
 SOURCE: Lichess puzzle dqE3V
 
 ## PUZZLE:
@@ -2740,7 +2740,7 @@ OPPONENT PLAYS: Rf2+
 QUESTION: Black gives check with Rf2+. What is the right reply? || أعطى الأسود كشًا بـ Rf2+. ما الرد الصحيح؟
 LINE: Qxf2 {[%cal Gg2f2]} Bxf2 Ne6+ Kf6 Nxc7
 EXPLANATION: The rook on f2 gives check. After Qxf2 the checking piece is taken, and the danger is over. In the end White has won 5 points of material. || الرخ في f2 يعطي الكش. بعد Qxf2 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle Rpdkw
 
 ## PUZZLE:
@@ -2762,7 +2762,7 @@ OPPONENT PLAYS: Ne4+
 QUESTION: White gives check with Ne4+. What is the right reply? || أعطى الأبيض كشًا بـ Ne4+. ما الرد الصحيح؟
 LINE: Rxe4+ {[%cal Ge8e4]} Kxe4 e2 Kd3 e1=Q
 EXPLANATION: The knight on e4 gives check. After Rxe4+ the checking piece is taken, and the danger is over. In the end Black has won 6 points of material. || الحصان في e4 يعطي الكش. بعد Rxe4+ القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأسود مادة قيمتها 6 نقاط.
-NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle gmEKM
 
 ## PUZZLE:
@@ -2773,7 +2773,7 @@ OPPONENT PLAYS: f6+
 QUESTION: Black gives check with f6+. Your answer? || أعطى الأسود كشًا بـ f6+. ما ردك؟
 LINE: gxf6+ {[%cal Gg5f6]} Rxf6 Rb7+ Kd8 Kxf6
 EXPLANATION: The pawn on f6 gives check. After gxf6+ the checking piece is taken, and the danger is over. In the end White has won 5 points of material. || البيدق في f6 يعطي الكش. بعد gxf6+ القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle X0Hpf
 
 ## PUZZLE:
@@ -2795,7 +2795,7 @@ OPPONENT PLAYS: f5+
 QUESTION: Black gives check with f5+. Your answer? || أعطى الأسود كشًا بـ f5+. ما ردك؟
 LINE: Qxg7+ {[%cal Ge7g7]} Kxg7 d7 Nxd7 exd7
 EXPLANATION: The queen on g7 gives check. After Qxg7+ the checking piece is taken, and the danger is over. In the end White has won 2 points of material. || الوزير في g7 يعطي الكش. بعد Qxg7+ القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها نقطتان.
-NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle EHbCI
 
 ## PUZZLE:
@@ -2806,7 +2806,7 @@ OPPONENT PLAYS: Qe4+
 QUESTION: White gives check with Qe4+. How do you get out? || أعطى الأبيض كشًا بـ Qe4+. كيف تخرج منه؟
 LINE: Qxe4 {[%cal Gb4e4]} Rxe4 a1=Q+
 EXPLANATION: The queen on e4 gives check. After Qxe4 the checking piece is taken, and the danger is over. In the end Black has won 8 points of material. || الوزير في e4 يعطي الكش. بعد Qxe4 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأسود مادة قيمتها 8 نقاط.
-NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle ikeXy
 
 ## PUZZLE:
@@ -2839,7 +2839,7 @@ OPPONENT PLAYS: Rxg5+
 QUESTION: White just took the bishop on g5. What now? || أخذ الأبيض للتو الفيل في g5. ماذا الآن؟
 LINE: hxg5 {[%cal Gh6g5]} Qxg5+ Kxf7
 EXPLANATION: The rook on g5 gives check. After hxg5 the checking piece is taken, and the danger is over. In the end Black has won 7 points of material. || الرخ في g5 يعطي الكش. بعد hxg5 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأسود مادة قيمتها 7 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle NabRW
 
 ## PUZZLE:
@@ -2850,7 +2850,7 @@ OPPONENT PLAYS: Rc2+
 QUESTION: Black gives check with Rc2+. What is the right reply? || أعطى الأسود كشًا بـ Rc2+. ما الرد الصحيح؟
 LINE: Rxc2 {[%cal Ge2c2]} Rxc2+ Qxc2
 EXPLANATION: The rook on c2 gives check. After Rxc2 the checking piece is taken, and the danger is over. In the end White has won 5 points of material. || الرخ في c2 يعطي الكش. بعد Rxc2 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle HqEGT
 
 ## PUZZLE:
@@ -2916,7 +2916,7 @@ OPPONENT PLAYS: Qd3+
 QUESTION: Black gives check with Qd3+. How do you get out? || أعطى الأسود كشًا بـ Qd3+. كيف تخرج منه؟
 LINE: Qxd3 {[%cal Gd4d3]} cxd3 Kf3 d2 Ke2
 EXPLANATION: The queen on d3 gives check. After Qxd3 the checking piece is taken, and the danger is over. White is winning. || الوزير في d3 يعطي الكش. بعد Qxd3 القطعة التي تعطي الكش تؤخذ ويزول الخطر. الأبيض في وضع فائز.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle O8FUI
 
 ## PUZZLE:
@@ -2927,7 +2927,7 @@ OPPONENT PLAYS: gxh3+
 QUESTION: Black just took the pawn on h3. Your answer? || أخذ الأسود للتو البيدق في h3. ما ردك؟
 LINE: Kxh3 {[%cal Gg2h3]} Kf5 Kh4 Kg6 Kg4
 EXPLANATION: The pawn on h3 gives check. After Kxh3 the king takes back itself, and the danger is over. White is winning. || البيدق في h3 يعطي الكش. بعد Kxh3 الملك نفسه يأخذ ويزول الخطر. الأبيض في وضع فائز.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
 SOURCE: Lichess puzzle MHYpz
 
 ## PUZZLE:
@@ -2971,7 +2971,7 @@ OPPONENT PLAYS: Qb6+
 QUESTION: Black gives check with Qb6+. What is the right reply? || أعطى الأسود كشًا بـ Qb6+. ما الرد الصحيح؟
 LINE: Qxb6 {[%cal Gd6b6]} Nxb6 Nf6+ Kh8 Bxb7
 EXPLANATION: The queen on b6 gives check. After Qxb6 the checking piece is taken, and the danger is over. In the end White has won 3 points of material. || الوزير في b6 يعطي الكش. بعد Qxb6 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle 4nP1J
 
 ## PUZZLE:
@@ -2982,7 +2982,7 @@ OPPONENT PLAYS: Qc4+
 QUESTION: White gives check with Qc4+. How do you get out? || أعطى الأبيض كشًا بـ Qc4+. كيف تخرج منه؟
 LINE: Qxc4 {[%cal Gd4c4]} bxc4 Ke6 Kf1 Ke5 Ke2 Kd4
 EXPLANATION: The queen on c4 gives check. After Qxc4 the checking piece is taken, and the danger is over. Black is winning. || الوزير في c4 يعطي الكش. بعد Qxc4 القطعة التي تعطي الكش تؤخذ ويزول الخطر. الأسود في وضع فائز.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle uRufH
 
 ## PUZZLE:
@@ -2993,7 +2993,7 @@ OPPONENT PLAYS: Qd1+
 QUESTION: Black gives check with Qd1+. How do you get out? || أعطى الأسود كشًا بـ Qd1+. كيف تخرج منه؟
 LINE: Kh2 {[%cal Gg1h2]} Qd6+ g3
 EXPLANATION: The queen on d1 gives check. After Kh2 the king steps to the right square, and the danger is over. White is winning. || الوزير في d1 يعطي الكش. بعد Kh2 الملك يخطو إلى المربع الصحيح ويزول الخطر. الأبيض في وضع فائز.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
 SOURCE: Lichess puzzle aWqUJ
 
 ## PUZZLE:
@@ -3048,7 +3048,7 @@ OPPONENT PLAYS: Bxd6+
 QUESTION: White just took the pawn on d6. Your answer? || أخذ الأبيض للتو البيدق في d6. ما ردك؟
 LINE: Rxd6 {[%cal Gd8d6]} Rxe8+ Nxe8
 EXPLANATION: The bishop on d6 gives check. After Rxd6 the checking piece is taken, and the danger is over. In the end Black has won 3 points of material. || الفيل في d6 يعطي الكش. بعد Rxd6 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle UdBpa
 
 ## PUZZLE:
@@ -3125,7 +3125,7 @@ OPPONENT PLAYS: Qh6+
 QUESTION: White gives check with Qh6+. What is the right reply? || أعطى الأبيض كشًا بـ Qh6+. ما الرد الصحيح؟
 LINE: Ke2 {[%cal Ge3e2]} Qc1 Rf1+ Qxf1+ Kxf1
 EXPLANATION: The queen on h6 gives check. After Ke2 the king steps to the right square, and the danger is over. In the end Black has won 4 points of material. || الوزير في h6 يعطي الكش. بعد Ke2 الملك يخطو إلى المربع الصحيح ويزول الخطر. في النهاية كسب الأسود مادة قيمتها 4 نقاط.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
 SOURCE: Lichess puzzle D4Piq
 
 ## PUZZLE:
@@ -3180,7 +3180,7 @@ OPPONENT PLAYS: Nxe2+
 QUESTION: Black just took the bishop on e2. What now? || أخذ الأسود للتو الفيل في e2. ماذا الآن؟
 LINE: Rxe2 {[%cal Gf2e2]} Kg7 Rxe5
 EXPLANATION: The knight on e2 gives check. After Rxe2 the checking piece is taken, and the danger is over. In the end White has won 6 points of material. || الحصان في e2 يعطي الكش. بعد Rxe2 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 6 نقاط.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle XJLvZ
 
 ## PUZZLE:
@@ -3224,7 +3224,7 @@ OPPONENT PLAYS: Rd5+
 QUESTION: Black gives check with Rd5+. What is the right reply? || أعطى الأسود كشًا بـ Rd5+. ما الرد الصحيح؟
 LINE: Rxd5 {[%cal Gb5d5]} Kxd5 b4
 EXPLANATION: The rook on d5 gives check. After Rxd5 the checking piece is taken, and the danger is over. White is winning. || الرخ في d5 يعطي الكش. بعد Rxd5 القطعة التي تعطي الكش تؤخذ ويزول الخطر. الأبيض في وضع فائز.
-NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle 5uxtn
 
 ## PUZZLE:
@@ -3246,7 +3246,7 @@ OPPONENT PLAYS: Rxf1+
 QUESTION: Black just took the rook on f1. Your answer? || أخذ الأسود للتو الرخ في f1. ما ردك؟
 LINE: Rxf1 {[%cal Ga1f1]} Qg5 Qe8
 EXPLANATION: The rook on f1 gives check. After Rxf1 the checking piece is taken, and the danger is over. In the end White has won 5 points of material. || الرخ في f1 يعطي الكش. بعد Rxf1 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle iMv6X
 
 ## PUZZLE:
@@ -3290,7 +3290,7 @@ OPPONENT PLAYS: dxe5+
 QUESTION: White just took the pawn on e5. Was that wise? || أخذ الأبيض للتو البيدق في e5. هل كان ذلك حكيمًا؟
 LINE: Nxe5+ {[%cal Gc4e5]} Nxe5 Kxe5 f4+ Ke4 f5 Ke5
 EXPLANATION: The pawn on e5 gives check. After Nxe5+ the checking piece is taken, and the danger is over. Black is winning. || البيدق في e5 يعطي الكش. بعد Nxe5+ القطعة التي تعطي الكش تؤخذ ويزول الخطر. الأسود في وضع فائز.
-NOTE: A block is good when the blocking piece is protected. || الصد جيد حين تكون القطعة التي تصد محمية.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle QluJL
 
 ## PUZZLE:
@@ -3301,7 +3301,7 @@ OPPONENT PLAYS: Qd5+
 QUESTION: White gives check with Qd5+. How do you get out? || أعطى الأبيض كشًا بـ Qd5+. كيف تخرج منه؟
 LINE: Qxd5 {[%cal Gg5d5]} Rxd5 Rf8 Kg1 Ne3
 EXPLANATION: The queen on d5 gives check. After Qxd5 the checking piece is taken, and the danger is over. Black comes out better. || الوزير في d5 يعطي الكش. بعد Qxd5 القطعة التي تعطي الكش تؤخذ ويزول الخطر. الأسود يخرج بوضع أفضل.
-NOTE: Before the king steps aside, see which check comes next. || قبل أن يبتعد الملك انظر أي كش سيأتي بعده.
+NOTE: Taking the checking piece is the first answer to look at. || أخذ القطعة التي تعطي الكش هو أول جواب تنظر إليه.
 SOURCE: Lichess puzzle w7N7x
 
 ## PUZZLE:
@@ -4962,7 +4962,7 @@ OPPONENT PLAYS: Rd7
 QUESTION: Black just played Rd7. What did it allow? || لعب الأسود للتو Rd7. ماذا سمحت به هذه النقلة؟
 LINE: Rxd7 {[%cal Gd5d7]} Kxd7 e5
 EXPLANATION: Rxd7 does not wait: it takes the rook and ends the attack at the same time. White is winning. || Rxd7 لا تنتظر: تأخذ الرخ وتنهي الهجوم في الوقت نفسه. الأبيض في وضع فائز.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
 SOURCE: Lichess puzzle DyBsC
 
 ## PUZZLE:
@@ -5072,7 +5072,7 @@ OPPONENT PLAYS: Qf4
 QUESTION: White just played Qf4. What did it miss? || لعب الأبيض للتو Qf4. ما الذي فاته؟
 LINE: Qxf4 {[%cal Gd2f4]} Rae1+ Kd8
 EXPLANATION: Qxf4 does not wait: it takes the queen and ends the attack at the same time. In the end Black has won 9 points of material. || Qxf4 لا تنتظر: تأخذ الوزير وتنهي الهجوم في الوقت نفسه. في النهاية كسب الأسود مادة قيمتها 9 نقاط.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Two kings are on the board. Is theirs safer than yours? || على الرقعة ملكان. هل ملكهم آمن أكثر من ملكك؟
 SOURCE: Lichess puzzle DiOVo
 
 ## PUZZLE:
@@ -5226,7 +5226,7 @@ OPPONENT PLAYS: Nd3
 QUESTION: Black just played Nd3. How do you punish it? || لعب الأسود للتو Nd3. كيف تعاقبه عليها؟
 LINE: Bxd3 {[%cal Gb5d3]} Qa1+ Kh2
 EXPLANATION: Bxd3 does not wait: it takes the knight and ends the attack at the same time. In the end White has won 3 points of material. || Bxd3 لا تنتظر: تأخذ الحصان وتنهي الهجوم في الوقت نفسه. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Two kings are on the board. Is theirs safer than yours? || على الرقعة ملكان. هل ملكهم آمن أكثر من ملكك؟
 SOURCE: Lichess puzzle Dialf
 
 ## PUZZLE:
@@ -5347,7 +5347,7 @@ OPPONENT PLAYS: exd4
 QUESTION: Black just took the bishop on d4. What now? || أخذ الأسود للتو الفيل في d4. ماذا الآن؟
 LINE: Rxe8 {[%cal Ge1e8]} d3+ Kh1
 EXPLANATION: Rxe8 does not wait: it takes the rook and ends the attack at the same time. In the end White has won 5 points of material. || Rxe8 لا تنتظر: تأخذ الرخ وتنهي الهجوم في الوقت نفسه. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: An attacker that is taken no longer attacks. || المهاجم الذي يؤخذ لا يهاجم بعد الآن.
 SOURCE: Lichess puzzle FWEqp
 
 ## PUZZLE:
@@ -5380,7 +5380,7 @@ OPPONENT PLAYS: Qxh6
 QUESTION: White just took the pawn on h6. Your answer? || أخذ الأبيض للتو البيدق في h6. ما ردك؟
 LINE: Rxe4 {[%cal Gc4e4]} Ng5 Bxg5 Qxg5+ Kf8
 EXPLANATION: Rxe4 does not wait: it takes the rook and ends the attack at the same time. In the end Black has won 5 points of material. || Rxe4 لا تنتظر: تأخذ الرخ وتنهي الهجوم في الوقت نفسه. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: An attacker that is taken no longer attacks. || المهاجم الذي يؤخذ لا يهاجم بعد الآن.
 SOURCE: Lichess puzzle mCWOa
 
 ## PUZZLE:
@@ -5622,7 +5622,7 @@ OPPONENT PLAYS: Rxb2
 QUESTION: Black just took the pawn on b2. What now? || أخذ الأسود للتو البيدق في b2. ماذا الآن؟
 LINE: Bxd6 {[%cal Gf4d6]} Rxd2 Rxd2 Rb1+ Kh2
 EXPLANATION: Bxd6 does not wait: it takes the queen and ends the attack at the same time. In the end White has won 5 points of material. || Bxd6 لا تنتظر: تأخذ الوزير وتنهي الهجوم في الوقت نفسه. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: A pause in their attack is your chance. Use it with force. || أي توقف في هجومهم فرصتك. استغلها بقوة.
 SOURCE: Lichess puzzle Doxhq
 
 ## PUZZLE:
@@ -5677,7 +5677,7 @@ OPPONENT PLAYS: exf5
 QUESTION: Black just took the rook on f5. Was that wise? || أخذ الأسود للتو الرخ في f5. هل كان ذلك حكيمًا؟
 LINE: fxe5 {[%cal Gf4e5]} Qa7+ Kh1
 EXPLANATION: fxe5 does not wait: it takes the knight and ends the attack at the same time. In the end White has won 3 points of material. || fxe5 لا تنتظر: تأخذ الحصان وتنهي الهجوم في الوقت نفسه. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
 SOURCE: Lichess puzzle b8206
 
 ## PUZZLE:
@@ -5820,7 +5820,7 @@ OPPONENT PLAYS: Ng4
 QUESTION: White just played Ng4. What did it miss? || لعب الأبيض للتو Ng4. ما الذي فاته؟
 LINE: Qe1+ {[%cal Gf2e1]} Kh2 Rf1
 EXPLANATION: Qe1+ does not wait: it gives check and ends the attack at the same time. Black comes out better. || Qe1+ لا تنتظر: تعطي كشًا وتنهي الهجوم في الوقت نفسه. الأسود يخرج بوضع أفضل.
-NOTE: An attacker that is taken no longer attacks. || المهاجم الذي يؤخذ لا يهاجم بعد الآن.
+NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
 SOURCE: Lichess puzzle eTIul
 
 ## PUZZLE:
@@ -6029,7 +6029,7 @@ OPPONENT PLAYS: cxb6
 QUESTION: White just took the bishop on b6. Your answer? || أخذ الأبيض للتو الفيل في b6. ما ردك؟
 LINE: Rxe4 {[%cal Gf4e4]} Qa2+ Re6
 EXPLANATION: Rxe4 does not wait: it takes the bishop and ends the attack at the same time. In the end Black has won 3 points of material. || Rxe4 لا تنتظر: تأخذ الفيل وتنهي الهجوم في الوقت نفسه. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
 SOURCE: Lichess puzzle B0rH4
 
 ## PUZZLE:
@@ -6073,7 +6073,7 @@ OPPONENT PLAYS: h3
 QUESTION: White just played h3. What did it allow? || لعب الأبيض للتو h3. ماذا سمحت به هذه النقلة؟
 LINE: Bxf3 {[%cal Ge2f3]} Qe8+ Kg7 Ne6+ fxe6 Qe7+ Kh6
 EXPLANATION: Bxf3 does not wait: it takes the pawn and ends the attack at the same time. In the end Black has won 4 points of material. || Bxf3 لا تنتظر: تأخذ البيدق وتنهي الهجوم في الوقت نفسه. في النهاية كسب الأسود مادة قيمتها 4 نقاط.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
 SOURCE: Lichess puzzle Swg0C
 
 ## PUZZLE:
@@ -6172,7 +6172,7 @@ OPPONENT PLAYS: Bxc4
 QUESTION: White just took the pawn on c4. Was that wise? || أخذ الأبيض للتو البيدق في c4. هل كان ذلك حكيمًا؟
 LINE: hxg5 {[%cal Gh6g5]} Rxh8+ Bxh8 Qh5 O-O-O
 EXPLANATION: hxg5 does not wait: it takes the knight and ends the attack at the same time. In the end Black has won 3 points of material. || hxg5 لا تنتظر: تأخذ الحصان وتنهي الهجوم في الوقت نفسه. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Two kings are on the board. Is theirs safer than yours? || على الرقعة ملكان. هل ملكهم آمن أكثر من ملكك؟
 SOURCE: Lichess puzzle hkXka
 
 ## PUZZLE:
@@ -6414,7 +6414,7 @@ OPPONENT PLAYS: Qh6
 QUESTION: White just played Qh6. What did it allow? || لعب الأبيض للتو Qh6. ماذا سمحت به هذه النقلة؟
 LINE: fxe4 {[%cal Gf5e4]} Qh7+ Kf6
 EXPLANATION: fxe4 does not wait: it takes the rook and ends the attack at the same time. In the end Black has won 5 points of material. || fxe4 لا تنتظر: تأخذ الرخ وتنهي الهجوم في الوقت نفسه. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: An attacker that is taken no longer attacks. || المهاجم الذي يؤخذ لا يهاجم بعد الآن.
 SOURCE: Lichess puzzle j6jZw
 
 ## PUZZLE:
@@ -6425,7 +6425,7 @@ OPPONENT PLAYS: Rxf6
 QUESTION: White just took the pawn on f6. Was that wise? || أخذ الأبيض للتو البيدق في f6. هل كان ذلك حكيمًا؟
 LINE: Bc5+ {[%cal Gf8c5]} Kh1 Bd6
 EXPLANATION: Bc5+ does not wait: it gives check and ends the attack at the same time. Black comes out better. || Bc5+ لا تنتظر: تعطي كشًا وتنهي الهجوم في الوقت نفسه. الأسود يخرج بوضع أفضل.
-NOTE: An attacker that is taken no longer attacks. || المهاجم الذي يؤخذ لا يهاجم بعد الآن.
+NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
 SOURCE: Lichess puzzle pGEas
 
 ## PUZZLE:
@@ -6447,7 +6447,7 @@ OPPONENT PLAYS: Kh7
 QUESTION: Black just played Kh7. Find the best move. || لعب الأسود للتو Kh7. جد أفضل نقلة.
 LINE: Qe4+ {[%cal Ge2e4]} Rg6 h4
 EXPLANATION: Qe4+ does not wait: it gives check and ends the attack at the same time. White comes out better. || Qe4+ لا تنتظر: تعطي كشًا وتنهي الهجوم في الوقت نفسه. الأبيض يخرج بوضع أفضل.
-NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
+NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
 SOURCE: Lichess puzzle ffx7i
 
 ## PUZZLE:
@@ -6568,7 +6568,7 @@ OPPONENT PLAYS: Kg3
 QUESTION: White just played Kg3. Find the best move. || لعب الأبيض للتو Kg3. جد أفضل نقلة.
 LINE: Rg8+ {[%cal Gf8g8]} Kh4 Rg6 Rd6 f6 Rxd7 Rdg8
 EXPLANATION: Rg8+ does not wait: it gives check and ends the attack at the same time. Black comes out better. || Rg8+ لا تنتظر: تعطي كشًا وتنهي الهجوم في الوقت نفسه. الأسود يخرج بوضع أفضل.
-NOTE: An attacker that is taken no longer attacks. || المهاجم الذي يؤخذ لا يهاجم بعد الآن.
+NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
 SOURCE: Lichess puzzle 9MQfd
 
 ## PUZZLE:

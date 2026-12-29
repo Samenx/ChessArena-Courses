@@ -92,7 +92,7 @@ export function BadgeCard({ badge, brandName, accent, compact = false }) {
       {!compact && (
         <figcaption>
           <button className="btn btn-sm" onClick={save}><Download size={14} /> {t('Save as image')}</button>
-          {error && <span className="field-error">{error}</span>}
+          {error && <span className="field-error">{t(error)}</span>}
         </figcaption>
       )}
     </figure>

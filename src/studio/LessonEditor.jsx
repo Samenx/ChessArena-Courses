@@ -15,6 +15,7 @@ import { useAutosave } from './useAutosave.js';
 import ExplainEditor from './ExplainEditor.jsx';
 import ExerciseEditor from './ExerciseEditor.jsx';
 import MediaEditor from './MediaEditor.jsx';
+import { t } from '../i18n.js';
 
 const KIND_ICON = { explain: FileText, exercise: Target, quiz: ListChecks, media: ImageIcon };
 const KIND_HELP = {
@@ -68,7 +69,7 @@ export function AddStepChooser({ onPick, large = false }) {
         return (
           <button key={kind} className="kind-option" onClick={() => onPick(kind)}>
             <Icon size={large ? 24 : 18} />
-            <span><b>{info.verb}</b><small>{KIND_HELP[kind]}</small></span>
+            <span><b>{t(info.verb)}</b><small>{t(KIND_HELP[kind])}</small></span>
           </button>
         );
       })}
@@ -87,7 +88,7 @@ export default function LessonEditor({ book, chapter, lesson, onSaved, onSaveSta
 
   const draft = useMemo(() => {
     const pages = pagesFromSteps(prepareStepsForSave(steps));
-    return { ...lesson, title: title.trim() || 'Untitled lesson', text, pages, content: flattenLessonPages(pages), moves: '', note: '', fen: null };
+    return { ...lesson, title: title.trim() || t('Untitled lesson'), text, pages, content: flattenLessonPages(pages), moves: '', note: '', fen: null };
   }, [lesson, title, text, steps]);
 
   const autosave = useAutosave(draft, async value => {
@@ -131,7 +132,7 @@ export default function LessonEditor({ book, chapter, lesson, onSaved, onSaveSta
   const deleteStep = index => {
     const step = steps[index];
     const empty = !step.explanation && !step.title && !step.url && !(step.moves || []).length && !(step.exercise?.root?.children || []).length;
-    if (!empty && !window.confirm(`Delete step ${index + 1}? This cannot be undone.`)) return;
+    if (!empty && !window.confirm(t('Delete step {n}? This cannot be undone.', { n: index + 1 }))) return;
     change(() => setSteps(list => list.filter((_, i) => i !== index)));
     setSelected(Math.max(0, Math.min(index, steps.length - 2)));
   };
@@ -155,17 +156,17 @@ export default function LessonEditor({ book, chapter, lesson, onSaved, onSaveSta
     <div className="lesson-editor">
       <div className="lesson-head">
         <div className="lesson-head-text">
-          <input className="title-input" value={title} onChange={e => change(() => setTitle(e.target.value))} placeholder="Lesson title" aria-label="Lesson title" maxLength={180} />
-          <AutoTextarea value={text} onChange={value => change(() => setText(value))} placeholder="Introduction (optional) — a sentence or two shown before the first step." rows={1} />
+          <input className="title-input" value={title} onChange={e => change(() => setTitle(e.target.value))} placeholder={t('Lesson title')} aria-label={t('Lesson title')} maxLength={180} />
+          <AutoTextarea value={text} onChange={value => change(() => setText(value))} placeholder={t('Introduction (optional) — a sentence or two shown before the first step.')} rows={1} />
         </div>
         <div className="lesson-head-tools">
-          <button className="btn" onClick={async () => { await autosave.flush(); setPreview(true); }} disabled={!steps.length}><Eye size={16} /> Preview as student</button>
-          {lesson.isPreview && <span className="tag tag-free" title="The first 3 lessons of every book are open to everyone, before enrolling or paying.">Free trial lesson</span>}
+          <button className="btn" onClick={async () => { await autosave.flush(); setPreview(true); }} disabled={!steps.length}><Eye size={16} /> {t('Preview as student')}</button>
+          {lesson.isPreview && <span className="tag tag-free" title={t('The first 3 lessons of every book are open to everyone, before enrolling or paying.')}>{t('Free trial lesson')}</span>}
         </div>
       </div>
 
       {steps.length > 0 && (
-        <div className="filmstrip" ref={stripRef} role="tablist" aria-label="Lesson steps">
+        <div className="filmstrip" ref={stripRef} role="tablist" aria-label={t('Lesson steps')}>
           {steps.map((item, index) => {
             const k = stepKind(item);
             const drag = stepDrag(index);
@@ -173,53 +174,53 @@ export default function LessonEditor({ book, chapter, lesson, onSaved, onSaveSta
             const fen = thumbFen(item);
             const problems = stepIssues(item);
             return (
-              <button key={item.id} {...drag} role="tab" aria-selected={index === selected} className={`frame frame-${k} ${index === selected ? 'is-selected' : ''}`} onClick={() => { setSelected(index); setAdding(false); }} title={problems.length ? problems.join(' ') : item.title || STEP_KINDS[k].label}>
+              <button key={item.id} {...drag} role="tab" aria-selected={index === selected} className={`frame frame-${k} ${index === selected ? 'is-selected' : ''}`} onClick={() => { setSelected(index); setAdding(false); }} title={problems.length ? problems.map(text => t(text)).join(' ') : item.title || t(STEP_KINDS[k].label)}>
                 <span className="frame-thumb">{fen ? <MiniBoard fen={fen} flipped={k === 'exercise' ? item.exercise?.userColor === 'b' : item.userColor === 'b'} /> : <Icon size={22} />}</span>
                 <span className="frame-meta">
                   <span className="frame-num">{index + 1}</span>
-                  <span className="frame-kind">{STEP_KINDS[k].label}</span>
-                  {problems.length > 0 && <AlertCircle size={13} className="frame-issue" aria-label="Needs attention" />}
+                  <span className="frame-kind">{t(STEP_KINDS[k].label)}</span>
+                  {problems.length > 0 && <AlertCircle size={13} className="frame-issue" aria-label={t('Needs attention')} />}
                 </span>
               </button>
             );
           })}
           <button className={`frame frame-add ${adding ? 'is-selected' : ''}`} onClick={() => setAdding(a => !a)} aria-expanded={adding}>
             <span className="frame-thumb"><Plus size={22} /></span>
-            <span className="frame-meta"><span className="frame-kind">Add step</span></span>
+            <span className="frame-meta"><span className="frame-kind">{t('Add step')}</span></span>
           </button>
         </div>
       )}
 
       {adding && steps.length > 0 && (
         <div className="add-panel">
-          <p>Add a step after step {selected + 1}:</p>
+          <p>{t('Add a step after step {n}:', { n: selected + 1 })}</p>
           <AddStepChooser onPick={insertStep} />
         </div>
       )}
 
       {!steps.length ? (
         <div className="lesson-empty">
-          <h3>This lesson is empty. How should it begin?</h3>
-          <p className="muted">A lesson is a sequence of steps. Students go through them one at a time, like turning pages.</p>
+          <h3>{t('This lesson is empty. How should it begin?')}</h3>
+          <p className="muted">{t('A lesson is a sequence of steps. Students go through them one at a time, like turning pages.')}</p>
           <AddStepChooser onPick={insertStep} large />
         </div>
       ) : step && (
-        <section className="step-editor" aria-label={`Step ${selected + 1}`}>
+        <section className="step-editor" aria-label={t('Step {n}', { n: selected + 1 })}>
           <header className="step-editor-head">
             <div className="step-editor-title">
-              <span className={`kind-tag kind-${kind}`}>{React.createElement(KIND_ICON[kind], { size: 14 })} {STEP_KINDS[kind].label}</span>
-              <b>Step {selected + 1} of {steps.length}</b>
+              <span className={`kind-tag kind-${kind}`}>{React.createElement(KIND_ICON[kind], { size: 14 })} {t(STEP_KINDS[kind].label)}</span>
+              <b>{t('Step {n} of {n2}', { n: selected + 1, n2: steps.length })}</b>
             </div>
             <div className="step-editor-actions">
-              <button className="icon-btn" onClick={() => moveStep(selected, -1)} disabled={selected === 0} title="Move earlier" aria-label="Move step earlier"><ArrowLeft size={16} className="flip-rtl" /></button>
-              <button className="icon-btn" onClick={() => moveStep(selected, 1)} disabled={selected === steps.length - 1} title="Move later" aria-label="Move step later"><ArrowRight size={16} className="flip-rtl" /></button>
-              <button className="icon-btn" onClick={() => duplicateStep(selected)} title="Duplicate" aria-label="Duplicate step"><Copy size={15} /></button>
-              <button className="icon-btn danger-text" onClick={() => deleteStep(selected)} title="Delete step" aria-label="Delete step"><Trash2 size={15} /></button>
+              <button className="icon-btn" onClick={() => moveStep(selected, -1)} disabled={selected === 0} title={t('Move earlier')} aria-label={t('Move step earlier')}><ArrowLeft size={16} className="flip-rtl" /></button>
+              <button className="icon-btn" onClick={() => moveStep(selected, 1)} disabled={selected === steps.length - 1} title={t('Move later')} aria-label={t('Move step later')}><ArrowRight size={16} className="flip-rtl" /></button>
+              <button className="icon-btn" onClick={() => duplicateStep(selected)} title={t('Duplicate')} aria-label={t('Duplicate step')}><Copy size={15} /></button>
+              <button className="icon-btn danger-text" onClick={() => deleteStep(selected)} title={t('Delete step')} aria-label={t('Delete step')}><Trash2 size={15} /></button>
             </div>
           </header>
           {issues.length > 0 && (
             <ul className="issues" role="status">
-              {issues.map(issue => <li key={issue}><AlertCircle size={14} /> {issue}</li>)}
+              {issues.map(issue => <li key={issue}><AlertCircle size={14} /> {t(issue)}</li>)}
             </ul>
           )}
           {kind === 'explain' && <ExplainEditor key={step.id} step={step} previousFen={previousFen} onChange={next => setStep(selected, next)} />}
@@ -227,19 +228,19 @@ export default function LessonEditor({ book, chapter, lesson, onSaved, onSaveSta
           {kind === 'quiz' && <QuizEditor key={step.id} step={step} previousFen={previousFen} onChange={next => setStep(selected, next)} />}
           {kind === 'media' && <MediaEditor key={step.id} step={step} onChange={next => setStep(selected, next)} />}
           <footer className="step-editor-foot">
-            {selected > 0 ? <button className="btn btn-quiet" onClick={() => setSelected(selected - 1)}><ArrowLeft size={15} className="flip-rtl" /> Step {selected}</button> : <span />}
+            {selected > 0 ? <button className="btn btn-quiet" onClick={() => setSelected(selected - 1)}><ArrowLeft size={15} className="flip-rtl" /> {t('Step {selected}', { selected })}</button> : <span />}
             {selected < steps.length - 1
-              ? <button className="btn btn-quiet" onClick={() => setSelected(selected + 1)}>Step {selected + 2} <ArrowRight size={15} className="flip-rtl" /></button>
-              : <button className="btn" onClick={() => { setAdding(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Plus size={15} /> Add the next step</button>}
+              ? <button className="btn btn-quiet" onClick={() => setSelected(selected + 1)}>{t('Step {n}', { n: selected + 2 })} <ArrowRight size={15} className="flip-rtl" /></button>
+              : <button className="btn" onClick={() => { setAdding(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Plus size={15} /> {t('Add the next step')}</button>}
           </footer>
         </section>
       )}
 
       {preview && (
-        <div className="preview-layer" role="dialog" aria-modal="true" aria-label="Student preview">
+        <div className="preview-layer" role="dialog" aria-modal="true" aria-label={t('Student preview')}>
           <div className="preview-strip">
-            <span><Eye size={15} /> Student preview — nothing is saved while you try it.</span>
-            <button className="btn btn-sm" onClick={() => setPreview(false)}>Back to editing</button>
+            <span><Eye size={15} /> {t('Student preview — nothing is saved while you try it.')}</span>
+            <button className="btn btn-sm" onClick={() => setPreview(false)}>{t('Back to editing')}</button>
           </div>
           <LessonReader
             book={previewBook}

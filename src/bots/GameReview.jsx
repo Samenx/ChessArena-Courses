@@ -444,6 +444,7 @@ export function Review({ game, bot, user, opening, openings, notify, onBack, oth
           <span className="review-bar-title"><Cpu size={16} aria-hidden="true" /> {t('Analysis')}</span>
           {evals && <span className="review-bar-meta" dir="ltr"><Fish size={13} className="engine-fish" aria-hidden="true" /> {REVIEW_ENGINES[analysis.analysis.engine || 'sf19-lite']?.label || 'Stockfish'} · {t('depth')} {analysis.analysis.depth}</span>}
         </div>
+        <div className="review-body">
         {analysis.status !== 'unavailable' && <EnginePicker engine={engine} onChoose={choose} state={analysis} />}
         {evals && (analysis.analysis.engine || 'sf19-lite') === 'sf19-lite' && engine === 'sf19-lite' && (
           <button type="button" className="engine-upgrade" onClick={() => choose('sf19')}><Fish size={14} aria-hidden="true" /> {t('Analyse again with Stockfish 19')}</button>
@@ -472,6 +473,7 @@ export function Review({ game, bot, user, opening, openings, notify, onBack, oth
         )}
 
         <ReviewMoves positions={positions} classified={classified} ply={ply} onPick={go} />
+        </div>
 
         <footer className="play-panel-foot">
           {nav}
@@ -496,13 +498,14 @@ function MoveMark({ mark }) {
 
 function ReviewMoves({ positions, classified, ply, onPick }) {
   const ref = useRef(null);
+  const analysed = classified.some(Boolean); // the list gets shorter when the analysis arrives
   useEffect(() => {
     const list = ref.current, current = list?.querySelector('.is-last');
     if (!list || !current) return;
     // Keep the current move in the middle of the list without scrolling the page.
     const row = current.closest('li');
     list.scrollTo({ top: row.offsetTop - list.clientHeight / 2 + row.clientHeight / 2, behavior: 'smooth' });
-  }, [ply]);
+  }, [ply, analysed]);
   const rows = [];
   for (let i = 1; i < positions.length; i += 2) {
     const cell = j => (j < positions.length

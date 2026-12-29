@@ -42,11 +42,11 @@ export function normalizeCopy(input) {
 
 /**
  * The card's words in `language`: custom text when the admin wrote some (an empty Arabic line falls back
- * to the English one), else the default wording through `translate(text, params)`.
+ * to the English one, translated if the site knows the phrase), else the default wording through `translate(text, params)`.
  */
 export function cardText(copy, card, language, translate) {
   const custom = copy?.[card];
-  const pick = v => v?.[language] || v?.en || '';
+  const pick = v => v?.[language] || (v?.en ? translate(v.en) : '');
   if (!custom) return { intro: translate(DEFAULT_COPY[card].intro), items: DEFAULT_COPY[card].items.map(i => translate(i)), custom: false };
   return { intro: pick(custom.intro), items: custom.items.map(pick).filter(Boolean), custom: true };
 }

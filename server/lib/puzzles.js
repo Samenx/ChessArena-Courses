@@ -107,6 +107,39 @@ export async function seedPacks() {
   }
 }
 
+const NOTES_VERSION = 2;
+/** The closing tip of every shipped puzzle, by its source line. */
+export const notesIn = text => new Map(text.split(/^## PUZZLE:/m).slice(1).map(block => [block.match(/^SOURCE: (.+)$/m)?.[1], block.match(/^NOTE: (.+)$/m)?.[1]]).filter(([source, note]) => source && note));
+const english = note => String(note ?? '').split(' || ')[0];
+/** The same file with the corrected tips. A tip someone wrote in the Studio is kept. */
+export function withNotes(text, notes, shipped) {
+  return text.split(/^(?=## PUZZLE:)/m).map(block => {
+    const note = notes.get(block.match(/^SOURCE: (.+?)\r?$/m)?.[1]);
+    return note ? block.replace(/^NOTE: (.+?)(\r?)$/m, (line, old, end) => (shipped.has(english(old)) ? `NOTE: ${note}${end}` : line)) : block;
+  }).join('');
+}
+/** Once per version: puzzles a site was given earlier get the corrected tips. Results and own edits stay. */
+export async function refreshNotes() {
+  const { rows: [done] } = await pool.query("SELECT value FROM app_settings WHERE key='puzzle_notes'");
+  if (Number(done?.value) >= NOTES_VERSION) return;
+  const notes = notesIn((await Promise.all([starterText(), ...SETS.map(setText)])).join('\n'));
+  const shipped = new Set([...notes.values()].map(english));
+  await transaction(async db => {
+    await db.query("SELECT pg_advisory_xact_lock(hashtext('puzzle-starter'))");
+    await db.query(
+      `UPDATE puzzles p SET step=jsonb_set(p.step,'{note}',to_jsonb(x.note)) FROM jsonb_to_recordset($1::jsonb) AS x(source text,note text)
+       WHERE p.step->>'source'=x.source AND p.step->>'note' IS DISTINCT FROM x.note AND split_part(p.step->>'note',' || ',1)=ANY($2)`,
+      [JSON.stringify([...notes].map(([source, note]) => ({ source, note }))), [...shipped]],
+    );
+    const { rows } = await db.query('SELECT id,source_text AS text FROM puzzle_packs WHERE source_text IS NOT NULL');
+    for (const pack of rows) {
+      const text = withNotes(pack.text, notes, shipped);
+      if (text !== pack.text) await db.query('UPDATE puzzle_packs SET source_text=$2 WHERE id=$1', [pack.id, text]);
+    }
+    await db.query("INSERT INTO app_settings(key,value) VALUES('puzzle_notes',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value", [JSON.stringify(NOTES_VERSION)]);
+  });
+}
+
 /* ---------- Learners ---------- */
 
 const PLAYER = `rating,rd,vol,peak,played,won,drawn,streak,best_streak AS "bestStreak",best_win AS "bestWin",since_rematch AS "sinceRematch",history`;

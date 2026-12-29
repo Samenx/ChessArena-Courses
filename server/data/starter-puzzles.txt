@@ -3477,7 +3477,7 @@ OPPONENT PLAYS: h6
 QUESTION: Black just played h6. What did it allow? || لعب الأسود للتو h6. ماذا سمحت به هذه النقلة؟
 LINE: Nd7 {[%cal Rd7b8,Rd7b6]} Rxb5 Nxb8 Rxb3 Rxb3
 EXPLANATION: The knight on d7 attacks the queen on b8 and the rook on b6 at the same time. In the end White has won 4 points of material. || الحصان في d7 يهاجم الوزير في b8 والرخ في b6 في الوقت نفسه. في النهاية كسب الأبيض مادة قيمتها 4 نقاط.
-NOTE: A fork with check is the strongest kind: the king must answer first. || الشوكة مع كش هي الأقوى: على الملك أن يرد أولًا.
+NOTE: Two loose pieces on the board? Look for one move that hits both. || قطعتان بلا حماية؟ ابحث عن نقلة تهاجمهما معًا.
 SOURCE: Lichess puzzle 2M9AE
 
 ## PUZZLE:
@@ -4973,7 +4973,7 @@ OPPONENT PLAYS: h3
 QUESTION: Black just played h3. What did it allow? || لعب الأسود للتو h3. ماذا سمحت به هذه النقلة؟
 LINE: Rd8+ Ke4 Re8+ {[%cal Ge8e4,Re4e1]} Kf3 Rxe1
 EXPLANATION: The king on e4 is hit first. When it moves, the rook on e1 behind it is left alone. In the end White has won 5 points of material. || يُهاجَم الملك في e4 أولًا، وحين يتحرك يبقى الرخ في e1 خلفه وحيدًا. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 9eXvi
 
 ## PUZZLE:
@@ -4995,7 +4995,7 @@ OPPONENT PLAYS: a4
 QUESTION: Black just played a4. What did it allow? || لعب الأسود للتو a4. ماذا سمحت به هذه النقلة؟
 LINE: Rxd7+ Kxd7 Bxe6+ {[%cal Ge6d7,Rd7c8]} Kc7 Bxc8
 EXPLANATION: The king on d7 is hit first. When it moves, the rook on c8 behind it is left alone. In the end White has won 6 points of material. || يُهاجَم الملك في d7 أولًا، وحين يتحرك يبقى الرخ في c8 خلفه وحيدًا. في النهاية كسب الأبيض مادة قيمتها 6 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 9H9La
 
 ## PUZZLE:
@@ -5039,7 +5039,7 @@ OPPONENT PLAYS: Rg1
 QUESTION: White just played Rg1. What did it allow? || لعب الأبيض للتو Rg1. ماذا سمحت به هذه النقلة؟
 LINE: Rxc4 bxc4 Bd4+ {[%cal Gd4e3,Re3g1]} Kf4 Bxg1
 EXPLANATION: The king on e3 is hit first. When it moves, the rook on g1 behind it is left alone. In the end Black has won 3 points of material. || يُهاجَم الملك في e3 أولًا، وحين يتحرك يبقى الرخ في g1 خلفه وحيدًا. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 0uv4N
 
 ## PUZZLE:
@@ -5061,7 +5061,7 @@ OPPONENT PLAYS: Kg8
 QUESTION: Black just played Kg8. What did it allow? || لعب الأسود للتو Kg8. ماذا سمحت به هذه النقلة؟
 LINE: Kg6 Kf8 Rc8+ {[%cal Gc8f8,Rf8h8]} Ke7 Rxh8
 EXPLANATION: The king on f8 is hit first. When it moves, the rook on h8 behind it is left alone. In the end White has won 5 points of material. || يُهاجَم الملك في f8 أولًا، وحين يتحرك يبقى الرخ في h8 خلفه وحيدًا. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 2ogzE
 
 ## PUZZLE:
@@ -5083,7 +5083,7 @@ OPPONENT PLAYS: Kf6
 QUESTION: Black just played Kf6. What did it allow? || لعب الأسود للتو Kf6. ماذا سمحت به هذه النقلة؟
 LINE: Rf7+ {[%cal Gf7f6,Rf6f3]} Kxg6 Rxf3
 EXPLANATION: The king on f6 is hit first. When it moves, the rook on f3 behind it is left alone. In the end White has won 4 points of material. || يُهاجَم الملك في f6 أولًا، وحين يتحرك يبقى الرخ في f3 خلفه وحيدًا. في النهاية كسب الأبيض مادة قيمتها 4 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle D2goU
 
 ## PUZZLE:
@@ -5105,7 +5105,7 @@ OPPONENT PLAYS: Kb2
 QUESTION: White just played Kb2. What did it allow? || لعب الأبيض للتو Kb2. ماذا سمحت به هذه النقلة؟
 LINE: Rxa2+ {[%cal Ga2b2,Rb2d2]} Kb1 Rxd2
 EXPLANATION: The king on b2 is hit first. When it moves, the rook on d2 behind it is left alone. In the end Black has won 6 points of material. || يُهاجَم الملك في b2 أولًا، وحين يتحرك يبقى الرخ في d2 خلفه وحيدًا. في النهاية كسب الأسود مادة قيمتها 6 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 078kF
 
 ## PUZZLE:
@@ -5193,7 +5193,7 @@ OPPONENT PLAYS: Rxe5
 QUESTION: Black just took the pawn on e5. Your answer? || أخذ الأسود للتو البيدق في e5. ما ردك؟
 LINE: Rxe5+ {[%cal Ge5e6,Re6e8]} Kxe5 Re3+ Kd4 Rxe8
 EXPLANATION: The king on e6 is hit first. When it moves, the rook on e8 behind it is left alone. In the end White has won 5 points of material. || يُهاجَم الملك في e6 أولًا، وحين يتحرك يبقى الرخ في e8 خلفه وحيدًا. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 2TSKg
 
 ## PUZZLE:
@@ -5215,7 +5215,7 @@ OPPONENT PLAYS: Ne1
 QUESTION: White just played Ne1. What did it allow? || لعب الأبيض للتو Ne1. ماذا سمحت به هذه النقلة؟
 LINE: Ba5+ {[%cal Ga5c3,Rc3e1]} Kc2 Bxe1
 EXPLANATION: The king on c3 is hit first. When it moves, the knight on e1 behind it is left alone. In the end Black has won 3 points of material. || يُهاجَم الملك في c3 أولًا، وحين يتحرك يبقى الحصان في e1 خلفه وحيدًا. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 5aaZY
 
 ## PUZZLE:
@@ -5237,7 +5237,7 @@ OPPONENT PLAYS: Kf4
 QUESTION: White just played Kf4. What did it allow? || لعب الأبيض للتو Kf4. ماذا سمحت به هذه النقلة؟
 LINE: Rh4+ {[%cal Gh4f4,Rf4c4]} Ke3 Rxc4
 EXPLANATION: The king on f4 is hit first. When it moves, the rook on c4 behind it is left alone. In the end Black has won 5 points of material. || يُهاجَم الملك في f4 أولًا، وحين يتحرك يبقى الرخ في c4 خلفه وحيدًا. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle AusOT
 
 ## PUZZLE:
@@ -5281,7 +5281,7 @@ OPPONENT PLAYS: Bf3
 QUESTION: Black just played Bf3. What did it allow? || لعب الأسود للتو Bf3. ماذا سمحت به هذه النقلة؟
 LINE: Rf8+ {[%cal Gf8f6,Rf6f3]} Ke6 Rxf3
 EXPLANATION: The king on f6 is hit first. When it moves, the bishop on f3 behind it is left alone. In the end White has won 3 points of material. || يُهاجَم الملك في f6 أولًا، وحين يتحرك يبقى الفيل في f3 خلفه وحيدًا. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 2FeK5
 
 ## PUZZLE:
@@ -5325,7 +5325,7 @@ OPPONENT PLAYS: f7
 QUESTION: White just played f7. What did it allow? || لعب الأبيض للتو f7. ماذا سمحت به هذه النقلة؟
 LINE: Rh8+ {[%cal Gh8f8,Rf8c8]} Ke7 Rxc8 f8=Q Rxf8
 EXPLANATION: The king on f8 is hit first. When it moves, the rook on c8 behind it is left alone. In the end Black has won 6 points of material. || يُهاجَم الملك في f8 أولًا، وحين يتحرك يبقى الرخ في c8 خلفه وحيدًا. في النهاية كسب الأسود مادة قيمتها 6 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 5PdRp
 
 ## PUZZLE:
@@ -5369,7 +5369,7 @@ OPPONENT PLAYS: Re8
 QUESTION: White just played Re8. What did it allow? || لعب الأبيض للتو Re8. ماذا سمحت به هذه النقلة؟
 LINE: Re1+ {[%cal Ge1e3,Re3e8]} Kd4 Rxe8
 EXPLANATION: The king on e3 is hit first. When it moves, the rook on e8 behind it is left alone. In the end Black has won 5 points of material. || يُهاجَم الملك في e3 أولًا، وحين يتحرك يبقى الرخ في e8 خلفه وحيدًا. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 3K2TO
 
 ## PUZZLE:
@@ -5413,7 +5413,7 @@ OPPONENT PLAYS: Ra2
 QUESTION: White just played Ra2. What did it allow? || لعب الأبيض للتو Ra2. ماذا سمحت به هذه النقلة؟
 LINE: Rh2+ {[%cal Gh2f2,Rf2a2]} Ke3 Rxa2
 EXPLANATION: The king on f2 is hit first. When it moves, the rook on a2 behind it is left alone. In the end Black has won 5 points of material. || يُهاجَم الملك في f2 أولًا، وحين يتحرك يبقى الرخ في a2 خلفه وحيدًا. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle CpFOi
 
 ## PUZZLE:
@@ -5435,7 +5435,7 @@ OPPONENT PLAYS: Kd6
 QUESTION: White just played Kd6. What did it allow? || لعب الأبيض للتو Kd6. ماذا سمحت به هذه النقلة؟
 LINE: Rg6+ {[%cal Gg6d6,Rd6a6]} Kd5 Rxa6
 EXPLANATION: The king on d6 is hit first. When it moves, the rook on a6 behind it is left alone. In the end Black has won 5 points of material. || يُهاجَم الملك في d6 أولًا، وحين يتحرك يبقى الرخ في a6 خلفه وحيدًا. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle CDKTs
 
 ## PUZZLE:
@@ -5479,7 +5479,7 @@ OPPONENT PLAYS: b3
 QUESTION: Black just played b3. What did it allow? || لعب الأسود للتو b3. ماذا سمحت به هذه النقلة؟
 LINE: Rg4+ {[%cal Gg4e4,Re4c4]} Kxf5 Rxc4
 EXPLANATION: The king on e4 is hit first. When it moves, the rook on c4 behind it is left alone. In the end White has won 4 points of material. || يُهاجَم الملك في e4 أولًا، وحين يتحرك يبقى الرخ في c4 خلفه وحيدًا. في النهاية كسب الأبيض مادة قيمتها 4 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 1IVC7
 
 ## PUZZLE:
@@ -5501,7 +5501,7 @@ OPPONENT PLAYS: Rb1
 QUESTION: Black just played Rb1. What did it allow? || لعب الأسود للتو Rb1. ماذا سمحت به هذه النقلة؟
 LINE: Rb8+ {[%cal Gb8b6,Rb6b1]} Kc6 Rxb1
 EXPLANATION: The king on b6 is hit first. When it moves, the rook on b1 behind it is left alone. In the end White has won 5 points of material. || يُهاجَم الملك في b6 أولًا، وحين يتحرك يبقى الرخ في b1 خلفه وحيدًا. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 0z3WJ
 
 ## PUZZLE:
@@ -5523,7 +5523,7 @@ OPPONENT PLAYS: Ke1
 QUESTION: White just played Ke1. What did it allow? || لعب الأبيض للتو Ke1. ماذا سمحت به هذه النقلة؟
 LINE: Ra1+ {[%cal Ga1e1,Re1g1]} Ke2 Rxg1
 EXPLANATION: The king on e1 is hit first. When it moves, the rook on g1 behind it is left alone. In the end Black has won 5 points of material. || يُهاجَم الملك في e1 أولًا، وحين يتحرك يبقى الرخ في g1 خلفه وحيدًا. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 0V4IF
 
 ## PUZZLE:
@@ -5545,7 +5545,7 @@ OPPONENT PLAYS: Kd6
 QUESTION: Black just played Kd6. What did it allow? || لعب الأسود للتو Kd6. ماذا سمحت به هذه النقلة؟
 LINE: Rxb6+ {[%cal Gb6d6,Rd6h6]} Kd5 Rxh6
 EXPLANATION: The king on d6 is hit first. When it moves, the rook on h6 behind it is left alone. In the end White has won 6 points of material. || يُهاجَم الملك في d6 أولًا، وحين يتحرك يبقى الرخ في h6 خلفه وحيدًا. في النهاية كسب الأبيض مادة قيمتها 6 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 4n2Rm
 
 ## PUZZLE:
@@ -5567,7 +5567,7 @@ OPPONENT PLAYS: Rb7
 QUESTION: White just played Rb7. What did it allow? || لعب الأبيض للتو Rb7. ماذا سمحت به هذه النقلة؟
 LINE: Rh3+ {[%cal Gh3f3,Rf3b3]} Ke4 Rxb3
 EXPLANATION: The king on f3 is hit first. When it moves, the rook on b3 behind it is left alone. In the end Black has won 5 points of material. || يُهاجَم الملك في f3 أولًا، وحين يتحرك يبقى الرخ في b3 خلفه وحيدًا. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle AXlW7
 
 ## PUZZLE:
@@ -5611,7 +5611,7 @@ OPPONENT PLAYS: Kf1
 QUESTION: White just played Kf1. What did it allow? || لعب الأبيض للتو Kf1. ماذا سمحت به هذه النقلة؟
 LINE: Qh1+ {[%cal Gh1f1,Rf1d1]} Kf2 Qxd1
 EXPLANATION: The king on f1 is hit first. When it moves, the rook on d1 behind it is left alone. In the end Black has won 5 points of material. || يُهاجَم الملك في f1 أولًا، وحين يتحرك يبقى الرخ في d1 خلفه وحيدًا. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 7Odvh
 
 ## PUZZLE:
@@ -5633,7 +5633,7 @@ OPPONENT PLAYS: Kh3
 QUESTION: White just played Kh3. What did it allow? || لعب الأبيض للتو Kh3. ماذا سمحت به هذه النقلة؟
 LINE: Kf3 Kh4 Rh6+ {[%cal Gh6h4,Rh4h2]} Kg5 Rxh2
 EXPLANATION: The king on h4 is hit first. When it moves, the rook on h2 behind it is left alone. In the end Black has won 5 points of material. || يُهاجَم الملك في h4 أولًا، وحين يتحرك يبقى الرخ في h2 خلفه وحيدًا. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 6nWPY
 
 ## PUZZLE:
@@ -5655,7 +5655,7 @@ OPPONENT PLAYS: Rxa7
 QUESTION: White just took the pawn on a7. Your answer? || أخذ الأبيض للتو البيدق في a7. ما ردك؟
 LINE: Rh7+ {[%cal Gh7f7,Rf7a7]} Ke6 Rxa7
 EXPLANATION: The king on f7 is hit first. When it moves, the rook on a7 behind it is left alone. In the end Black has won 5 points of material. || يُهاجَم الملك في f7 أولًا، وحين يتحرك يبقى الرخ في a7 خلفه وحيدًا. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 9hxDj
 
 ## PUZZLE:
@@ -5699,7 +5699,7 @@ OPPONENT PLAYS: exd5
 QUESTION: Black just took the pawn on d5. Your answer? || أخذ الأسود للتو البيدق في d5. ما ردك؟
 LINE: Rc8+ {[%cal Gc8e8,Re8h8]} Ke7 Rxh8
 EXPLANATION: The king on e8 is hit first. When it moves, the rook on h8 behind it is left alone. In the end White has won 5 points of material. || يُهاجَم الملك في e8 أولًا، وحين يتحرك يبقى الرخ في h8 خلفه وحيدًا. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 7a5KI
 
 ## PUZZLE:
@@ -5743,7 +5743,7 @@ OPPONENT PLAYS: Rf6
 QUESTION: Black just played Rf6. What did it allow? || لعب الأسود للتو Rf6. ماذا سمحت به هذه النقلة؟
 LINE: Ra6+ {[%cal Ga6c6,Rc6f6]} Kd7 Rxf6
 EXPLANATION: The king on c6 is hit first. When it moves, the rook on f6 behind it is left alone. In the end White has won 5 points of material. || يُهاجَم الملك في c6 أولًا، وحين يتحرك يبقى الرخ في f6 خلفه وحيدًا. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 8vGga
 
 ## PUZZLE:
@@ -5765,7 +5765,7 @@ OPPONENT PLAYS: g3
 QUESTION: Black just played g3. What did it allow? || لعب الأسود للتو g3. ماذا سمحت به هذه النقلة؟
 LINE: Ra8+ {[%cal Ga8c8,Rc8g8]} Kb7 Rxg8
 EXPLANATION: The king on c8 is hit first. When it moves, the rook on g8 behind it is left alone. In the end White has won 5 points of material. || يُهاجَم الملك في c8 أولًا، وحين يتحرك يبقى الرخ في g8 خلفه وحيدًا. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 2IpnQ
 
 ## PUZZLE:
@@ -5831,7 +5831,7 @@ OPPONENT PLAYS: Kxg5
 QUESTION: Black just took the pawn on g5. Your answer? || أخذ الأسود للتو البيدق في g5. ما ردك؟
 LINE: Rg7+ {[%cal Gg7g5,Rg5g1]} Kf4 Rxg1
 EXPLANATION: The king on g5 is hit first. When it moves, the rook on g1 behind it is left alone. In the end White has won 5 points of material. || يُهاجَم الملك في g5 أولًا، وحين يتحرك يبقى الرخ في g1 خلفه وحيدًا. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 5w4fr
 
 ## PUZZLE:
@@ -5853,7 +5853,7 @@ OPPONENT PLAYS: hxg4
 QUESTION: Black just took the pawn on g4. Your answer? || أخذ الأسود للتو البيدق في g4. ما ردك؟
 LINE: Rh8+ {[%cal Gh8f8,Rf8a8]} Kg7 Rxa8
 EXPLANATION: The king on f8 is hit first. When it moves, the rook on a8 behind it is left alone. In the end White has won 5 points of material. || يُهاجَم الملك في f8 أولًا، وحين يتحرك يبقى الرخ في a8 خلفه وحيدًا. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle Bw1XZ
 
 ## PUZZLE:
@@ -5875,7 +5875,7 @@ OPPONENT PLAYS: Rxc4
 QUESTION: White just took the pawn on c4. Your answer? || أخذ الأبيض للتو البيدق في c4. ما ردك؟
 LINE: Ra1+ {[%cal Ga1c1,Rc1f1]} Kd2 Rxf1
 EXPLANATION: The king on c1 is hit first. When it moves, the bishop on f1 behind it is left alone. In the end Black has won 3 points of material. || يُهاجَم الملك في c1 أولًا، وحين يتحرك يبقى الفيل في f1 خلفه وحيدًا. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle 1ClIv
 
 ## PUZZLE:
@@ -10253,7 +10253,7 @@ OPPONENT PLAYS: Qe4+
 QUESTION: Black gives check with Qe4+. Your answer? || أعطى الأسود كشًا بـ Qe4+. ما ردك؟
 LINE: Qxe4 {[%cal Ge3e4]} dxe4 Kg3 e3 fxe3
 EXPLANATION: The queen on e4 gives check. After Qxe4 the checking piece is taken, and the danger is over. White is winning. || الوزير في e4 يعطي الكش. بعد Qxe4 القطعة التي تعطي الكش تؤخذ ويزول الخطر. الأبيض في وضع فائز.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle DovCt
 
 ## PUZZLE:
@@ -10275,7 +10275,7 @@ OPPONENT PLAYS: Ne4+
 QUESTION: Black gives check with Ne4+. Your answer? || أعطى الأسود كشًا بـ Ne4+. ما ردك؟
 LINE: Nxe4 {[%cal Gc5e4]} Kxe4 d6 Kd3 d7
 EXPLANATION: The knight on e4 gives check. After Nxe4 the checking piece is taken, and the danger is over. White is winning. || الحصان في e4 يعطي الكش. بعد Nxe4 القطعة التي تعطي الكش تؤخذ ويزول الخطر. الأبيض في وضع فائز.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle CPa3y
 
 ## PUZZLE:
@@ -10319,7 +10319,7 @@ OPPONENT PLAYS: Nf6+
 QUESTION: White gives check with Nf6+. Your answer? || أعطى الأبيض كشًا بـ Nf6+. ما ردك؟
 LINE: exf6 {[%cal Ge7f6]} exf6 Bxf6 Qxf6 Nxf6 Bxb8 Rxb8
 EXPLANATION: The knight on f6 gives check. After exf6 the checking piece is taken, and the danger is over. In the end Black has won 3 points of material. || الحصان في f6 يعطي الكش. بعد exf6 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle 0UmR7
 
 ## PUZZLE:
@@ -10341,7 +10341,7 @@ OPPONENT PLAYS: Rxg7+
 QUESTION: White just took the bishop on g7. Your answer? || أخذ الأبيض للتو الفيل في g7. ما ردك؟
 LINE: Qxg7 {[%cal Gg6g7]} Bxg7 Rxh5
 EXPLANATION: The rook on g7 gives check. After Qxg7 the checking piece is taken, and the danger is over. In the end Black has won 5 points of material. || الرخ في g7 يعطي الكش. بعد Qxg7 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle 7RV99
 
 ## PUZZLE:
@@ -10385,7 +10385,7 @@ OPPONENT PLAYS: Ne2+
 QUESTION: Black gives check with Ne2+. Your answer? || أعطى الأسود كشًا بـ Ne2+. ما ردك؟
 LINE: Qxe2 {[%cal Ge3e2]} Qxe2 Rxe2
 EXPLANATION: The knight on e2 gives check. After Qxe2 the checking piece is taken, and the danger is over. In the end White has won 3 points of material. || الحصان في e2 يعطي الكش. بعد Qxe2 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle 2B60l
 
 ## PUZZLE:
@@ -10429,7 +10429,7 @@ OPPONENT PLAYS: Qf4+
 QUESTION: Black gives check with Qf4+. Your answer? || أعطى الأسود كشًا بـ Qf4+. ما ردك؟
 LINE: e3 {[%cal Ge2e3]} Qxe5 dxe5
 EXPLANATION: The queen on f4 gives check. After e3 the line of the check is closed, and the danger is over. In the end White has won 6 points of material. || الوزير في f4 يعطي الكش. بعد e3 خط الكش يُغلق ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 6 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle B3zqV
 
 ## PUZZLE:
@@ -10451,7 +10451,7 @@ OPPONENT PLAYS: Rxg3+
 QUESTION: Black just took the pawn on g3. Your answer? || أخذ الأسود للتو البيدق في g3. ما ردك؟
 LINE: hxg3 {[%cal Gh2g3]} Rxg3+ Kf2 Rg2+ Ke3
 EXPLANATION: The rook on g3 gives check. After hxg3 the checking piece is taken, and the danger is over. In the end White has won 4 points of material. || الرخ في g3 يعطي الكش. بعد hxg3 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 4 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle 0eINS
 
 ## PUZZLE:
@@ -10473,7 +10473,7 @@ OPPONENT PLAYS: Rd3+
 QUESTION: White gives check with Rd3+. Your answer? || أعطى الأبيض كشًا بـ Rd3+. ما ردك؟
 LINE: Rxd3 {[%cal Gd2d3]} fxe5+ Kxe5 Kxd3 Kf5 a5 Kg4
 EXPLANATION: The rook on d3 gives check. After Rxd3 the checking piece is taken, and the danger is over. Black is winning. || الرخ في d3 يعطي الكش. بعد Rxd3 القطعة التي تعطي الكش تؤخذ ويزول الخطر. الأسود في وضع فائز.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle 5STDu
 
 ## PUZZLE:
@@ -10539,7 +10539,7 @@ OPPONENT PLAYS: Rxf1+
 QUESTION: Black just took the rook on f1. Your answer? || أخذ الأسود للتو الرخ في f1. ما ردك؟
 LINE: Rxf1 {[%cal Ga1f1]} Qg5 Nf6+ Qxf6 Rxf6
 EXPLANATION: The rook on f1 gives check. After Rxf1 the checking piece is taken, and the danger is over. In the end White has won 11 points of material. || الرخ في f1 يعطي الكش. بعد Rxf1 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 11 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle AAXqf
 
 ## PUZZLE:
@@ -10605,7 +10605,7 @@ OPPONENT PLAYS: fxg5+
 QUESTION: Black just took the pawn on g5. Your answer? || أخذ الأسود للتو البيدق في g5. ما ردك؟
 LINE: hxg5 {[%cal Gh4g5]} h4 Kg4 h3 Kxh3
 EXPLANATION: The pawn on g5 gives check. After hxg5 the checking piece is taken, and the danger is over. In the end White has won 2 points of material. || البيدق في g5 يعطي الكش. بعد hxg5 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 2 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle 0T4nK
 
 ## PUZZLE:
@@ -10649,7 +10649,7 @@ OPPONENT PLAYS: Nxf3+
 QUESTION: Black just took the knight on f3. Your answer? || أخذ الأسود للتو الحصان في f3. ما ردك؟
 LINE: Bxf3 {[%cal Gg2f3]} Bxf3 Qxf3
 EXPLANATION: The knight on f3 gives check. After Bxf3 the checking piece is taken, and the danger is over. In the end White has won 3 points of material. || الحصان في f3 يعطي الكش. بعد Bxf3 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle 81xKP
 
 ## PUZZLE:
@@ -10693,7 +10693,7 @@ OPPONENT PLAYS: Rxa5+
 QUESTION: White just took the pawn on a5. Your answer? || أخذ الأبيض للتو البيدق في a5. ما ردك؟
 LINE: Rxa5 {[%cal Ga6a5]} bxa5 e3 a6 Kc6
 EXPLANATION: The rook on a5 gives check. After Rxa5 the checking piece is taken, and the danger is over. Black is winning. || الرخ في a5 يعطي الكش. بعد Rxa5 القطعة التي تعطي الكش تؤخذ ويزول الخطر. الأسود في وضع فائز.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle 3Fo45
 
 ## PUZZLE:
@@ -10715,7 +10715,7 @@ OPPONENT PLAYS: Qa5+
 QUESTION: Black gives check with Qa5+. Your answer? || أعطى الأسود كشًا بـ Qa5+. ما ردك؟
 LINE: b4 {[%cal Gb2b4]} Qc7 Qxg7+ Kd8 Qxh8+
 EXPLANATION: The queen on a5 gives check. After b4 the line of the check is closed, and the danger is over. In the end White has won 6 points of material. || الوزير في a5 يعطي الكش. بعد b4 خط الكش يُغلق ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 6 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle 2N3sr
 
 ## PUZZLE:
@@ -10737,7 +10737,7 @@ OPPONENT PLAYS: Rxc5+
 QUESTION: Black just took the rook on c5. Your answer? || أخذ الأسود للتو الرخ في c5. ما ردك؟
 LINE: dxc5 {[%cal Gd4c5]} Kc6 Kb4 Kd5 Kb5
 EXPLANATION: The rook on c5 gives check. After dxc5 the checking piece is taken, and the danger is over. In the end White has won 5 points of material. || الرخ في c5 يعطي الكش. بعد dxc5 القطعة التي تعطي الكش تؤخذ ويزول الخطر. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: The first safe square is not always the safest one. || أول مربع آمن ليس دائمًا الأكثر أمانًا.
+NOTE: In check there are three answers: move, block, take. Look at all three. || عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.
 SOURCE: Lichess puzzle BnZFW
 
 ## PUZZLE:
@@ -11353,7 +11353,7 @@ OPPONENT PLAYS: Kxd6
 QUESTION: Black just took the pawn on d6. Your answer? || أخذ الأسود للتو البيدق في d6. ما ردك؟
 LINE: Kxb6 {[%cal Gb5b6]} Kd7 Kb7
 EXPLANATION: Kxb6 does not wait: it takes the pawn and ends the attack at the same time. White is winning. || Kxb6 لا تنتظر: تأخذ البيدق وتنهي الهجوم في الوقت نفسه. الأبيض في وضع فائز.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
 SOURCE: Lichess puzzle AQJRw
 
 ## PUZZLE:
@@ -11419,7 +11419,7 @@ OPPONENT PLAYS: e5
 QUESTION: White just played e5. What did it allow? || لعب الأبيض للتو e5. ماذا سمحت به هذه النقلة؟
 LINE: Kxb5 {[%cal Ga4b5]} Ke4 Kc6 Kf5 Kd7 Kf6 Ke8
 EXPLANATION: Kxb5 does not wait: it takes the pawn and ends the attack at the same time. Black is winning. || Kxb5 لا تنتظر: تأخذ البيدق وتنهي الهجوم في الوقت نفسه. الأسود في وضع فائز.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
 SOURCE: Lichess puzzle 8naau
 
 ## PUZZLE:
@@ -11441,7 +11441,7 @@ OPPONENT PLAYS: h5
 QUESTION: Black just played h5. What did it allow? || لعب الأسود للتو h5. ماذا سمحت به هذه النقلة؟
 LINE: Rxb8 {[%cal Ga8b8]} Qb2+ Kg3
 EXPLANATION: Rxb8 does not wait: it takes the knight and ends the attack at the same time. In the end White has won 3 points of material. || Rxb8 لا تنتظر: تأخذ الحصان وتنهي الهجوم في الوقت نفسه. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
 SOURCE: Lichess puzzle BV147
 
 ## PUZZLE:
@@ -11452,7 +11452,7 @@ OPPONENT PLAYS: Qd6
 QUESTION: Black just played Qd6. What did it allow? || لعب الأسود للتو Qd6. ماذا سمحت به هذه النقلة؟
 LINE: Qg4+ {[%cal Gf4g4]} Kf8 Bh7
 EXPLANATION: Qg4+ does not wait: it gives check and ends the attack at the same time. White comes out better. || Qg4+ لا تنتظر: تعطي كشًا وتنهي الهجوم في الوقت نفسه. الأبيض يخرج بوضع أفضل.
-NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
+NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
 SOURCE: Lichess puzzle Ci31M
 
 ## PUZZLE:
@@ -11463,7 +11463,7 @@ OPPONENT PLAYS: Bxa5
 QUESTION: Black just took the pawn on a5. Your answer? || أخذ الأسود للتو البيدق في a5. ما ردك؟
 LINE: Kxa5 {[%cal Gb5a5]} Kxc6 Kb4
 EXPLANATION: Kxa5 does not wait: it takes the bishop and ends the attack at the same time. In the end White has won 2 points of material. || Kxa5 لا تنتظر: تأخذ الفيل وتنهي الهجوم في الوقت نفسه. في النهاية كسب الأبيض مادة قيمتها 2 نقاط.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
 SOURCE: Lichess puzzle 3WAvL
 
 ## PUZZLE:
@@ -11485,7 +11485,7 @@ OPPONENT PLAYS: Ra5
 QUESTION: Black just played Ra5. What did it allow? || لعب الأسود للتو Ra5. ماذا سمحت به هذه النقلة؟
 LINE: Rxa5 {[%cal Gd5a5]} bxa5 c4
 EXPLANATION: Rxa5 does not wait: it takes the rook and ends the attack at the same time. White is winning. || Rxa5 لا تنتظر: تأخذ الرخ وتنهي الهجوم في الوقت نفسه. الأبيض في وضع فائز.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
 SOURCE: Lichess puzzle 987UC
 
 ## PUZZLE:
@@ -11507,7 +11507,7 @@ OPPONENT PLAYS: a4
 QUESTION: White just played a4. What did it allow? || لعب الأبيض للتو a4. ماذا سمحت به هذه النقلة؟
 LINE: bxa3 {[%cal Gb4a3]} bxa3 c5
 EXPLANATION: bxa3 does not wait: it takes the pawn and ends the attack at the same time. Black is winning. || bxa3 لا تنتظر: تأخذ البيدق وتنهي الهجوم في الوقت نفسه. الأسود في وضع فائز.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
 SOURCE: Lichess puzzle 4TN7E
 
 ## PUZZLE:
@@ -11529,7 +11529,7 @@ OPPONENT PLAYS: Rxd5
 QUESTION: White just took the rook on d5. Your answer? || أخذ الأبيض للتو الرخ في d5. ما ردك؟
 LINE: Kxd5 {[%cal Ge6d5]} Kf3 Kd4
 EXPLANATION: Kxd5 does not wait: it takes the rook and ends the attack at the same time. In the end Black has won 5 points of material. || Kxd5 لا تنتظر: تأخذ الرخ وتنهي الهجوم في الوقت نفسه. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
 SOURCE: Lichess puzzle D0j2G
 
 ## PUZZLE:
@@ -11573,7 +11573,7 @@ OPPONENT PLAYS: f4
 QUESTION: White just played f4. What did it allow? || لعب الأبيض للتو f4. ماذا سمحت به هذه النقلة؟
 LINE: exf4 {[%cal Ge5f4]} Kxf4 Kd5 Kf3 Ke5
 EXPLANATION: exf4 does not wait: it takes the pawn and ends the attack at the same time. Black is winning. || exf4 لا تنتظر: تأخذ البيدق وتنهي الهجوم في الوقت نفسه. الأسود في وضع فائز.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
 SOURCE: Lichess puzzle 9uYDi
 
 ## PUZZLE:
@@ -11639,7 +11639,7 @@ OPPONENT PLAYS: Bxb3
 QUESTION: White just took the pawn on b3. Your answer? || أخذ الأبيض للتو البيدق في b3. ما ردك؟
 LINE: Bxb3 {[%cal Gd5b3]} Kxb3 d3 h6 d2 Kc2 Ke2
 EXPLANATION: Bxb3 does not wait: it takes the bishop and ends the attack at the same time. Black is winning. || Bxb3 لا تنتظر: تأخذ الفيل وتنهي الهجوم في الوقت نفسه. الأسود في وضع فائز.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
 SOURCE: Lichess puzzle ACPu1
 
 ## PUZZLE:
@@ -11661,7 +11661,7 @@ OPPONENT PLAYS: g3
 QUESTION: White just played g3. What did it allow? || لعب الأبيض للتو g3. ماذا سمحت به هذه النقلة؟
 LINE: Qxe4 {[%cal Gf5e4]} Qd8+ Kg7
 EXPLANATION: Qxe4 does not wait: it takes the rook and ends the attack at the same time. In the end Black has won 5 points of material. || Qxe4 لا تنتظر: تأخذ الرخ وتنهي الهجوم في الوقت نفسه. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
 SOURCE: Lichess puzzle 2y7o9
 
 ## PUZZLE:
@@ -11683,7 +11683,7 @@ OPPONENT PLAYS: Rf8
 QUESTION: Black just played Rf8. What did it allow? || لعب الأسود للتو Rf8. ماذا سمحت به هذه النقلة؟
 LINE: Rxd5 {[%cal Gd4d5]} Rxf7+ exf7 Qf8 Rf5
 EXPLANATION: Rxd5 does not wait: it takes the knight and ends the attack at the same time. White comes out better. || Rxd5 لا تنتظر: تأخذ الحصان وتنهي الهجوم في الوقت نفسه. الأبيض يخرج بوضع أفضل.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
 SOURCE: Lichess puzzle 9v5gt
 
 ## PUZZLE:
@@ -11705,7 +11705,7 @@ OPPONENT PLAYS: fxe5
 QUESTION: Black just took the pawn on e5. Your answer? || أخذ الأسود للتو البيدق في e5. ما ردك؟
 LINE: Kxe5 {[%cal Gd5e5]} Kf7 Kf5
 EXPLANATION: Kxe5 does not wait: it takes the pawn and ends the attack at the same time. White is winning. || Kxe5 لا تنتظر: تأخذ البيدق وتنهي الهجوم في الوقت نفسه. الأبيض في وضع فائز.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
 SOURCE: Lichess puzzle 3ckhJ
 
 ## PUZZLE:
@@ -11749,7 +11749,7 @@ OPPONENT PLAYS: g6
 QUESTION: White just played g6. What did it allow? || لعب الأبيض للتو g6. ماذا سمحت به هذه النقلة؟
 LINE: hxg6 {[%cal Gh7g6]} fxg6 Ke7 Kg5 Kf8
 EXPLANATION: hxg6 does not wait: it takes the pawn and ends the attack at the same time. Black is winning. || hxg6 لا تنتظر: تأخذ البيدق وتنهي الهجوم في الوقت نفسه. الأسود في وضع فائز.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
 SOURCE: Lichess puzzle 9HnfX
 
 ## PUZZLE:
@@ -11793,7 +11793,7 @@ OPPONENT PLAYS: g4
 QUESTION: White just played g4. What did it allow? || لعب الأبيض للتو g4. ماذا سمحت به هذه النقلة؟
 LINE: hxg4 {[%cal Gh5g4]} hxg4 g5
 EXPLANATION: hxg4 does not wait: it takes the pawn and ends the attack at the same time. Black is winning. || hxg4 لا تنتظر: تأخذ البيدق وتنهي الهجوم في الوقت نفسه. الأسود في وضع فائز.
-NOTE: A check of your own buys you a move. || كش من عندك يكسبك نقلة.
+NOTE: Can you take the attacker? Look there first. || هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.
 SOURCE: Lichess puzzle 90Ign
 
 ## PUZZLE:
@@ -13102,7 +13102,7 @@ OPPONENT PLAYS: Kb5
 QUESTION: White just played Kb5. What did it allow? || لعب الأبيض للتو Kb5. ماذا سمحت به هذه النقلة؟
 LINE: Nc3+ Kxb6 a4 {[%cal Ga5a4]} Ka5 a3 Kb4 a2 Kxc3 a1=Q+
 EXPLANATION: a4 gives no check and takes nothing. That is why it is hard to see, and why it is hard to stop. In the end Black has won 4 points of material. || a4 لا تعطي كشًا ولا تأخذ شيئًا. لذلك يصعب رؤيتها، ويصعب إيقافها. في النهاية كسب الأسود مادة قيمتها 4 نقاط.
-NOTE: No good checks? Look for the move that takes away the last escape. || لا كش جيد؟ ابحث عن النقلة التي تسلب المهرب الأخير.
+NOTE: Ask: if it were my turn twice, what would I play? Then prepare it. || اسأل: لو لعبت مرتين متتاليتين فماذا ألعب؟ ثم مهّد لذلك.
 SOURCE: Lichess puzzle 4VSaZ
 
 ## PUZZLE:
@@ -13168,7 +13168,7 @@ OPPONENT PLAYS: Rxf4
 QUESTION: White just took the pawn on f4. Your answer? || أخذ الأبيض للتو البيدق في f4. ما ردك؟
 LINE: Rxf4+ Kxf4 a4 {[%cal Ga5a4]} Ke3 a3 Kd2 a2
 EXPLANATION: a4 gives no check and takes nothing. That is why it is hard to see, and why it is hard to stop. Black is winning. || a4 لا تعطي كشًا ولا تأخذ شيئًا. لذلك يصعب رؤيتها، ويصعب إيقافها. الأسود في وضع فائز.
-NOTE: No good checks? Look for the move that takes away the last escape. || لا كش جيد؟ ابحث عن النقلة التي تسلب المهرب الأخير.
+NOTE: Ask: if it were my turn twice, what would I play? Then prepare it. || اسأل: لو لعبت مرتين متتاليتين فماذا ألعب؟ ثم مهّد لذلك.
 SOURCE: Lichess puzzle 4dpts
 
 ## PUZZLE:
@@ -13344,7 +13344,7 @@ OPPONENT PLAYS: d4
 QUESTION: Black just played d4. What did it allow? || لعب الأسود للتو d4. ماذا سمحت به هذه النقلة؟
 LINE: Rxh5+ Kg8 Qh3 {[%cal Gd3h3]} gxh5 Qg3+ Kh8 Qg7#
 EXPLANATION: Qh3 gives no check and takes nothing. That is why it is hard to see, and why it is hard to stop. It ends in checkmate. || Qh3 لا تعطي كشًا ولا تأخذ شيئًا. لذلك يصعب رؤيتها، ويصعب إيقافها. وتنتهي بكش مات.
-NOTE: No good checks? Look for the move that takes away the last escape. || لا كش جيد؟ ابحث عن النقلة التي تسلب المهرب الأخير.
+NOTE: Ask: if it were my turn twice, what would I play? Then prepare it. || اسأل: لو لعبت مرتين متتاليتين فماذا ألعب؟ ثم مهّد لذلك.
 SOURCE: Lichess puzzle BRRlt
 
 ## PUZZLE:
@@ -13388,7 +13388,7 @@ OPPONENT PLAYS: Nxh5
 QUESTION: Black just took the bishop on h5. Your answer? || أخذ الأسود للتو الفيل في h5. ما ردك؟
 LINE: Qxh5 {[%cal Gd1h5]} hxg6 Qxh8+
 EXPLANATION: Only 12 moves into the game, Qxh5 already decides it. In the end White has won 5 points of material. || بعد 12 نقلة فقط، Qxh5 تحسم الأمر. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 6XHqC
 
 ## PUZZLE:
@@ -13410,7 +13410,7 @@ OPPONENT PLAYS: Be5
 QUESTION: Black just played Be5. What did it allow? || لعب الأسود للتو Be5. ماذا سمحت به هذه النقلة؟
 LINE: Qf8# {[%cal Gg7f8]}
 EXPLANATION: Only 13 moves into the game, Qf8# already decides it. || بعد 13 نقلة فقط، Qf8# تحسم الأمر.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle AMYGT
 
 ## PUZZLE:
@@ -13432,7 +13432,7 @@ OPPONENT PLAYS: dxe4
 QUESTION: Black just took the pawn on e4. Your answer? || أخذ الأسود للتو البيدق في e4. ما ردك؟
 LINE: Qa4+ {[%cal Gd1a4]} Bd7 Qxb4
 EXPLANATION: Only 9 moves into the game, Qa4+ already decides it. In the end White has won 3 points of material. || بعد 9 نقلة فقط، Qa4+ تحسم الأمر. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 1kWp8
 
 ## PUZZLE:
@@ -13476,7 +13476,7 @@ OPPONENT PLAYS: Kh7
 QUESTION: Black just played Kh7. What did it allow? || لعب الأسود للتو Kh7. ماذا سمحت به هذه النقلة؟
 LINE: Qd3# {[%cal Gd1d3]}
 EXPLANATION: Only 12 moves into the game, Qd3# already decides it. || بعد 12 نقلة فقط، Qd3# تحسم الأمر.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 5ogsk
 
 ## PUZZLE:
@@ -13498,7 +13498,7 @@ OPPONENT PLAYS: d6
 QUESTION: Black just played d6. What did it allow? || لعب الأسود للتو d6. ماذا سمحت به هذه النقلة؟
 LINE: Qd5+ {[%cal Gf3d5]} Be6 Qxe6#
 EXPLANATION: Only 10 moves into the game, Qd5+ already decides it. It ends in checkmate. || بعد 10 نقلة فقط، Qd5+ تحسم الأمر. وتنتهي بكش مات.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 9xIi3
 
 ## PUZZLE:
@@ -13520,7 +13520,7 @@ OPPONENT PLAYS: f4
 QUESTION: White just played f4. What did it allow? || لعب الأبيض للتو f4. ماذا سمحت به هذه النقلة؟
 LINE: Bc5+ {[%cal Gf8c5]} Kh1 Rxd8
 EXPLANATION: Only 10 moves into the game, Bc5+ already decides it. In the end Black has won 9 points of material. || بعد 10 نقلة فقط، Bc5+ تحسم الأمر. في النهاية كسب الأسود مادة قيمتها 9 نقاط.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 8HVrf
 
 ## PUZZLE:
@@ -13542,7 +13542,7 @@ OPPONENT PLAYS: gxf6
 QUESTION: Black just took the bishop on f6. Your answer? || أخذ الأسود للتو الفيل في f6. ما ردك؟
 LINE: Qh5# {[%cal Gd1h5]}
 EXPLANATION: Only 8 moves into the game, Qh5# already decides it. || بعد 8 نقلة فقط، Qh5# تحسم الأمر.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 5H6EJ
 
 ## PUZZLE:
@@ -13586,7 +13586,7 @@ OPPONENT PLAYS: Bxf5
 QUESTION: White just took the pawn on f5. Your answer? || أخذ الأبيض للتو البيدق في f5. ما ردك؟
 LINE: Qa5+ {[%cal Gd8a5]} Bd2 Qxf5
 EXPLANATION: Only 7 moves into the game, Qa5+ already decides it. In the end Black has won 3 points of material. || بعد 7 نقلة فقط، Qa5+ تحسم الأمر. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 1lWoW
 
 ## PUZZLE:
@@ -13608,7 +13608,7 @@ OPPONENT PLAYS: Bd3
 QUESTION: White just played Bd3. What did it allow? || لعب الأبيض للتو Bd3. ماذا سمحت به هذه النقلة؟
 LINE: exd4 {[%cal Ge5d4]} Bxd4 Bxd4
 EXPLANATION: Only 6 moves into the game, exd4 already decides it. In the end Black has won 3 points of material. || بعد 6 نقلة فقط، exd4 تحسم الأمر. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 1bKUC
 
 ## PUZZLE:
@@ -13652,7 +13652,7 @@ OPPONENT PLAYS: Kf8
 QUESTION: Black just played Kf8. What did it allow? || لعب الأسود للتو Kf8. ماذا سمحت به هذه النقلة؟
 LINE: Ng6# {[%cal Ge5g6]}
 EXPLANATION: Only 12 moves into the game, Ng6# already decides it. || بعد 12 نقلة فقط، Ng6# تحسم الأمر.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 2bnbm
 
 ## PUZZLE:
@@ -13674,7 +13674,7 @@ OPPONENT PLAYS: Qe7
 QUESTION: Black just played Qe7. What did it allow? || لعب الأسود للتو Qe7. ماذا سمحت به هذه النقلة؟
 LINE: Qxg7 {[%cal Ge5g7]} Qf6 Bb2 Qxg7 Bxg7
 EXPLANATION: Only 7 moves into the game, Qxg7 already decides it. White comes out better. || بعد 7 نقلة فقط، Qxg7 تحسم الأمر. الأبيض يخرج بوضع أفضل.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 6EEfD
 
 ## PUZZLE:
@@ -13696,7 +13696,7 @@ OPPONENT PLAYS: Ne5
 QUESTION: White just played Ne5. What did it allow? || لعب الأبيض للتو Ne5. ماذا سمحت به هذه النقلة؟
 LINE: Bxc3+ {[%cal Gb4c3]} bxc3 Nxe5
 EXPLANATION: Only 8 moves into the game, Bxc3+ already decides it. In the end Black has won 3 points of material. || بعد 8 نقلة فقط، Bxc3+ تحسم الأمر. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 4HySD
 
 ## PUZZLE:
@@ -13740,7 +13740,7 @@ OPPONENT PLAYS: Nxf6
 QUESTION: Black just took the pawn on f6. Your answer? || أخذ الأسود للتو البيدق في f6. ما ردك؟
 LINE: Qe5# {[%cal Gd5e5]}
 EXPLANATION: Only 10 moves into the game, Qe5# already decides it. || بعد 10 نقلة فقط، Qe5# تحسم الأمر.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle CbiP4
 
 ## PUZZLE:
@@ -13762,7 +13762,7 @@ OPPONENT PLAYS: Nf6
 QUESTION: Black just played Nf6. What did it allow? || لعب الأسود للتو Nf6. ماذا سمحت به هذه النقلة؟
 LINE: Qe5# {[%cal Gh5e5]}
 EXPLANATION: Only 8 moves into the game, Qe5# already decides it. || بعد 8 نقلة فقط، Qe5# تحسم الأمر.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle DsN2N
 
 ## PUZZLE:
@@ -13784,7 +13784,7 @@ OPPONENT PLAYS: Nxf7
 QUESTION: Black just took the bishop on f7. Your answer? || أخذ الأسود للتو الفيل في f7. ما ردك؟
 LINE: Qxh7# {[%cal Gh5h7]}
 EXPLANATION: Only 10 moves into the game, Qxh7# already decides it. || بعد 10 نقلة فقط، Qxh7# تحسم الأمر.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 6XEU1
 
 ## PUZZLE:
@@ -13806,7 +13806,7 @@ OPPONENT PLAYS: Bd7
 QUESTION: Black just played Bd7. What did it allow? || لعب الأسود للتو Bd7. ماذا سمحت به هذه النقلة؟
 LINE: Nxd6# {[%cal Gb5d6]}
 EXPLANATION: Only 13 moves into the game, Nxd6# already decides it. || بعد 13 نقلة فقط، Nxd6# تحسم الأمر.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 1dXUv
 
 ## PUZZLE:
@@ -13828,7 +13828,7 @@ OPPONENT PLAYS: Qf2
 QUESTION: White just played Qf2. What did it allow? || لعب الأبيض للتو Qf2. ماذا سمحت به هذه النقلة؟
 LINE: Qd1# {[%cal Gd8d1]}
 EXPLANATION: Only 12 moves into the game, Qd1# already decides it. || بعد 12 نقلة فقط، Qd1# تحسم الأمر.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 0qkk1
 
 ## PUZZLE:
@@ -13872,7 +13872,7 @@ OPPONENT PLAYS: h3
 QUESTION: White just played h3. What did it allow? || لعب الأبيض للتو h3. ماذا سمحت به هذه النقلة؟
 LINE: Nxf3+ {[%cal Ge5f3]} gxf3 Qh2#
 EXPLANATION: Only 14 moves into the game, Nxf3+ already decides it. It ends in checkmate. || بعد 14 نقلة فقط، Nxf3+ تحسم الأمر. وتنتهي بكش مات.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 9VaPJ
 
 ## PUZZLE:
@@ -13960,7 +13960,7 @@ OPPONENT PLAYS: Rd8
 QUESTION: Black just played Rd8. What did it allow? || لعب الأسود للتو Rd8. ماذا سمحت به هذه النقلة؟
 LINE: Nf6+ {[%cal Ge4f6]} Qxf6 Qxh7+ Kf8 Rxf6
 EXPLANATION: Only 14 moves into the game, Nf6+ already decides it. In the end White has won 7 points of material. || بعد 14 نقلة فقط، Nf6+ تحسم الأمر. في النهاية كسب الأبيض مادة قيمتها 7 نقاط.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 7sble
 
 ## PUZZLE:
@@ -14026,7 +14026,7 @@ OPPONENT PLAYS: O-O
 QUESTION: White just played O-O. What did it allow? || لعب الأبيض للتو O-O. ماذا سمحت به هذه النقلة؟
 LINE: Qc5+ {[%cal Ge7c5]} Kh1 Qxc4
 EXPLANATION: Only 7 moves into the game, Qc5+ already decides it. In the end Black has won 3 points of material. || بعد 7 نقلة فقط، Qc5+ تحسم الأمر. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle CVWm6
 
 ## PUZZLE:
@@ -14070,7 +14070,7 @@ OPPONENT PLAYS: Bd5
 QUESTION: Black just played Bd5. What did it allow? || لعب الأسود للتو Bd5. ماذا سمحت به هذه النقلة؟
 LINE: fxe6+ {[%cal Gf5e6]} Bxe6 Qh5+ Kg8 Bxe6+
 EXPLANATION: Only 12 moves into the game, fxe6+ already decides it. In the end White has won 3 points of material. || بعد 12 نقلة فقط، fxe6+ تحسم الأمر. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 0pVwD
 
 ## PUZZLE:
@@ -14114,7 +14114,7 @@ OPPONENT PLAYS: a5
 QUESTION: Black just played a5. What did it allow? || لعب الأسود للتو a5. ماذا سمحت به هذه النقلة؟
 LINE: Qf5+ {[%cal Gd5f5]} Kc6 Qb5#
 EXPLANATION: Only 10 moves into the game, Qf5+ already decides it. It ends in checkmate. || بعد 10 نقلة فقط، Qf5+ تحسم الأمر. وتنتهي بكش مات.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 1LmHK
 
 ## PUZZLE:
@@ -14136,7 +14136,7 @@ OPPONENT PLAYS: Nd4
 QUESTION: Black just played Nd4. What did it allow? || لعب الأسود للتو Nd4. ماذا سمحت به هذه النقلة؟
 LINE: hxg4 {[%cal Gh3g4]} Nxb3 Bc6+ Qd7 Bxd7+
 EXPLANATION: Only 7 moves into the game, hxg4 already decides it. In the end White has won 3 points of material. || بعد 7 نقلة فقط، hxg4 تحسم الأمر. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle 3y6Of
 
 ## PUZZLE:
@@ -14763,7 +14763,7 @@ OPPONENT PLAYS: Kd2
 QUESTION: White just played Kd2. What did it allow? || لعب الأبيض للتو Kd2. ماذا سمحت به هذه النقلة؟
 LINE: Rc2+ {[%cal Gc3c2]} Rxc2 bxc2
 EXPLANATION: With so few pieces left, every move counts. Rc2+ is the accurate one. Black is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وRc2+ هي النقلة الدقيقة. الأسود في وضع فائز.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle ALGsV
 
 ## PUZZLE:
@@ -14807,7 +14807,7 @@ OPPONENT PLAYS: Na5
 QUESTION: Black just played Na5. What did it allow? || لعب الأسود للتو Na5. ماذا سمحت به هذه النقلة؟
 LINE: Nd3+ {[%cal Gb4d3]} Ke4 f3#
 EXPLANATION: With so few pieces left, every move counts. Nd3+ is the accurate one. It ends in checkmate. || مع بقاء قطع قليلة، كل نقلة مهمة. وNd3+ هي النقلة الدقيقة. وتنتهي بكش مات.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle BDPQ1
 
 ## PUZZLE:
@@ -14829,7 +14829,7 @@ OPPONENT PLAYS: Kh2
 QUESTION: White just played Kh2. What did it allow? || لعب الأبيض للتو Kh2. ماذا سمحت به هذه النقلة؟
 LINE: h4 {[%cal Gh5h4]} gxh4 g3+ Kh3 g2
 EXPLANATION: With so few pieces left, every move counts. h4 is the accurate one. Black is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وh4 هي النقلة الدقيقة. الأسود في وضع فائز.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 2EBqD
 
 ## PUZZLE:
@@ -14873,7 +14873,7 @@ OPPONENT PLAYS: Qg2
 QUESTION: White just played Qg2. What did it allow? || لعب الأبيض للتو Qg2. ماذا سمحت به هذه النقلة؟
 LINE: Qxg2+ {[%cal Ge2g2]} Kxg2 b4 cxb4 c3 Kf3 c2
 EXPLANATION: With so few pieces left, every move counts. Qxg2+ is the accurate one. Black is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وQxg2+ هي النقلة الدقيقة. الأسود في وضع فائز.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle DbRsV
 
 ## PUZZLE:
@@ -14917,7 +14917,7 @@ OPPONENT PLAYS: Kb1
 QUESTION: White just played Kb1. What did it allow? || لعب الأبيض للتو Kb1. ماذا سمحت به هذه النقلة؟
 LINE: Rh1+ {[%cal Gh2h1]} Kc2 Nb4+ Kc3 Nxa6
 EXPLANATION: With so few pieces left, every move counts. Rh1+ is the accurate one. In the end Black has won 5 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وRh1+ هي النقلة الدقيقة. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 7VCtu
 
 ## PUZZLE:
@@ -14961,7 +14961,7 @@ OPPONENT PLAYS: Nxb7
 QUESTION: Black just took the rook on b7. Your answer? || أخذ الأسود للتو الرخ في b7. ما ردك؟
 LINE: Re8# {[%cal Ge6e8]}
 EXPLANATION: With so few pieces left, every move counts. Re8# is the accurate one. || مع بقاء قطع قليلة، كل نقلة مهمة. وRe8# هي النقلة الدقيقة.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 55JvR
 
 ## PUZZLE:
@@ -14983,7 +14983,7 @@ OPPONENT PLAYS: g6
 QUESTION: Black just played g6. What did it allow? || لعب الأسود للتو g6. ماذا سمحت به هذه النقلة؟
 LINE: g5 {[%cal Gg4g5]} hxg5 h6
 EXPLANATION: With so few pieces left, every move counts. g5 is the accurate one. White is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وg5 هي النقلة الدقيقة. الأبيض في وضع فائز.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 4caJS
 
 ## PUZZLE:
@@ -15027,7 +15027,7 @@ OPPONENT PLAYS: Kb2
 QUESTION: White just played Kb2. What did it allow? || لعب الأبيض للتو Kb2. ماذا سمحت به هذه النقلة؟
 LINE: Nd3+ {[%cal Gf2d3]} Ka1 Rc1#
 EXPLANATION: With so few pieces left, every move counts. Nd3+ is the accurate one. It ends in checkmate. || مع بقاء قطع قليلة، كل نقلة مهمة. وNd3+ هي النقلة الدقيقة. وتنتهي بكش مات.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 351Cn
 
 ## PUZZLE:
@@ -15071,7 +15071,7 @@ OPPONENT PLAYS: Rf3
 QUESTION: Black just played Rf3. What did it allow? || لعب الأسود للتو Rf3. ماذا سمحت به هذه النقلة؟
 LINE: Nd2+ {[%cal Ge4d2]} Kd5 Nxf3
 EXPLANATION: With so few pieces left, every move counts. Nd2+ is the accurate one. In the end White has won 5 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وNd2+ هي النقلة الدقيقة. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle Dk26B
 
 ## PUZZLE:
@@ -15093,7 +15093,7 @@ OPPONENT PLAYS: Bh4
 QUESTION: White just played Bh4. What did it allow? || لعب الأبيض للتو Bh4. ماذا سمحت به هذه النقلة؟
 LINE: Nf4+ {[%cal Gd5f4]} Kh6 Rg6#
 EXPLANATION: With so few pieces left, every move counts. Nf4+ is the accurate one. It ends in checkmate. || مع بقاء قطع قليلة، كل نقلة مهمة. وNf4+ هي النقلة الدقيقة. وتنتهي بكش مات.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 9pP3f
 
 ## PUZZLE:
@@ -15115,7 +15115,7 @@ OPPONENT PLAYS: Kd3
 QUESTION: White just played Kd3. What did it allow? || لعب الأبيض للتو Kd3. ماذا سمحت به هذه النقلة؟
 LINE: Bb5+ {[%cal Ge8b5]} Ke3 Bxe2
 EXPLANATION: With so few pieces left, every move counts. Bb5+ is the accurate one. In the end Black has won 3 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وBb5+ هي النقلة الدقيقة. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 52ocA
 
 ## PUZZLE:
@@ -15137,7 +15137,7 @@ OPPONENT PLAYS: g1=Q
 QUESTION: Black just played g1=Q. What did it allow? || لعب الأسود للتو g1=Q. ماذا سمحت به هذه النقلة؟
 LINE: Qe4# {[%cal Ga8e4]}
 EXPLANATION: With so few pieces left, every move counts. Qe4# is the accurate one. || مع بقاء قطع قليلة، كل نقلة مهمة. وQe4# هي النقلة الدقيقة.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 4Kz3u
 
 ## PUZZLE:
@@ -15159,7 +15159,7 @@ OPPONENT PLAYS: h4
 QUESTION: White just played h4. What did it allow? || لعب الأبيض للتو h4. ماذا سمحت به هذه النقلة؟
 LINE: g5 {[%cal Gg6g5]} hxg5 h4 Ke3 h3 Kf4 h2
 EXPLANATION: With so few pieces left, every move counts. g5 is the accurate one. Black is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وg5 هي النقلة الدقيقة. الأسود في وضع فائز.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 2k5JQ
 
 ## PUZZLE:
@@ -15203,7 +15203,7 @@ OPPONENT PLAYS: h4
 QUESTION: White just played h4. What did it allow? || لعب الأبيض للتو h4. ماذا سمحت به هذه النقلة؟
 LINE: f2 {[%cal Gf3f2]} Rxf2+ Bxf2
 EXPLANATION: With so few pieces left, every move counts. f2 is the accurate one. In the end Black has won 4 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وf2 هي النقلة الدقيقة. في النهاية كسب الأسود مادة قيمتها 4 نقاط.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 6dY6Q
 
 ## PUZZLE:
@@ -15225,7 +15225,7 @@ OPPONENT PLAYS: Rg8
 QUESTION: Black just played Rg8. What did it allow? || لعب الأسود للتو Rg8. ماذا سمحت به هذه النقلة؟
 LINE: Nf7# {[%cal Ge5f7]}
 EXPLANATION: With so few pieces left, every move counts. Nf7# is the accurate one. || مع بقاء قطع قليلة، كل نقلة مهمة. وNf7# هي النقلة الدقيقة.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 8aSf8
 
 ## PUZZLE:
@@ -15247,7 +15247,7 @@ OPPONENT PLAYS: Kc7
 QUESTION: White just played Kc7. What did it allow? || لعب الأبيض للتو Kc7. ماذا سمحت به هذه النقلة؟
 LINE: Qxc5+ {[%cal Gb4c5]} Kd7 Qb5+ Qxb5 axb5
 EXPLANATION: With so few pieces left, every move counts. Qxc5+ is the accurate one. Black is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وQxc5+ هي النقلة الدقيقة. الأسود في وضع فائز.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 4auOv
 
 ## PUZZLE:
@@ -15269,7 +15269,7 @@ OPPONENT PLAYS: Nxb7
 QUESTION: Black just took the bishop on b7. Your answer? || أخذ الأسود للتو الفيل في b7. ما ردك؟
 LINE: a6 {[%cal Ga5a6]} Nd6 a7
 EXPLANATION: With so few pieces left, every move counts. a6 is the accurate one. White is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وa6 هي النقلة الدقيقة. الأبيض في وضع فائز.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 5WQpU
 
 ## PUZZLE:
@@ -15291,7 +15291,7 @@ OPPONENT PLAYS: f2
 QUESTION: Black just played f2. What did it allow? || لعب الأسود للتو f2. ماذا سمحت به هذه النقلة؟
 LINE: Rc8+ {[%cal Gc1c8]} Rd8 Rxd8#
 EXPLANATION: With so few pieces left, every move counts. Rc8+ is the accurate one. It ends in checkmate. || مع بقاء قطع قليلة، كل نقلة مهمة. وRc8+ هي النقلة الدقيقة. وتنتهي بكش مات.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 5NT07
 
 ## PUZZLE:
@@ -15313,7 +15313,7 @@ OPPONENT PLAYS: Kxa3
 QUESTION: White just took the bishop on a3. Your answer? || أخذ الأبيض للتو الفيل في a3. ما ردك؟
 LINE: Re3+ {[%cal Ge1e3]} Kb2 Rxf3
 EXPLANATION: With so few pieces left, every move counts. Re3+ is the accurate one. In the end Black has won 5 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وRe3+ هي النقلة الدقيقة. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle A4K0F
 
 ## PUZZLE:
@@ -15335,7 +15335,7 @@ OPPONENT PLAYS: b4
 QUESTION: Black just played b4. What did it allow? || لعب الأسود للتو b4. ماذا سمحت به هذه النقلة؟
 LINE: Nf6+ {[%cal Gg4f6]} Kh6 Rg6#
 EXPLANATION: With so few pieces left, every move counts. Nf6+ is the accurate one. It ends in checkmate. || مع بقاء قطع قليلة، كل نقلة مهمة. وNf6+ هي النقلة الدقيقة. وتنتهي بكش مات.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle CwJiu
 
 ## PUZZLE:
@@ -15357,7 +15357,7 @@ OPPONENT PLAYS: Qxh2
 QUESTION: Black just took the pawn on h2. Your answer? || أخذ الأسود للتو البيدق في h2. ما ردك؟
 LINE: Rxh7# {[%cal Gg7h7]}
 EXPLANATION: With so few pieces left, every move counts. Rxh7# is the accurate one. || مع بقاء قطع قليلة، كل نقلة مهمة. وRxh7# هي النقلة الدقيقة.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 5Xynt
 
 ## PUZZLE:
@@ -15379,7 +15379,7 @@ OPPONENT PLAYS: Ke3
 QUESTION: White just played Ke3. What did it allow? || لعب الأبيض للتو Ke3. ماذا سمحت به هذه النقلة؟
 LINE: a3 {[%cal Ga4a3]} Nc6 a2
 EXPLANATION: With so few pieces left, every move counts. a3 is the accurate one. Black is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وa3 هي النقلة الدقيقة. الأسود في وضع فائز.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle B0Ag7
 
 ## PUZZLE:
@@ -15423,7 +15423,7 @@ OPPONENT PLAYS: Kxd4
 QUESTION: White just took the pawn on d4. Your answer? || أخذ الأبيض للتو البيدق في d4. ما ردك؟
 LINE: Nb5+ {[%cal Gd6b5]} Ke4 Nxc7
 EXPLANATION: With so few pieces left, every move counts. Nb5+ is the accurate one. In the end Black has won 5 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وNb5+ هي النقلة الدقيقة. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 8YG0x
 
 ## PUZZLE:
@@ -15445,7 +15445,7 @@ OPPONENT PLAYS: b4
 QUESTION: Black just played b4. What did it allow? || لعب الأسود للتو b4. ماذا سمحت به هذه النقلة؟
 LINE: Rc6+ {[%cal Gc1c6]} Ke5 Rxb6
 EXPLANATION: With so few pieces left, every move counts. Rc6+ is the accurate one. In the end White has won 3 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وRc6+ هي النقلة الدقيقة. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 3w41E
 
 ## PUZZLE:
@@ -15467,7 +15467,7 @@ OPPONENT PLAYS: Nc4
 QUESTION: White just played Nc4. What did it allow? || لعب الأبيض للتو Nc4. ماذا سمحت به هذه النقلة؟
 LINE: Rxf2# {[%cal Gd2f2]}
 EXPLANATION: With so few pieces left, every move counts. Rxf2# is the accurate one. || مع بقاء قطع قليلة، كل نقلة مهمة. وRxf2# هي النقلة الدقيقة.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 18QRY
 
 ## PUZZLE:
@@ -15489,7 +15489,7 @@ OPPONENT PLAYS: Kg4
 QUESTION: White just played Kg4. What did it allow? || لعب الأبيض للتو Kg4. ماذا سمحت به هذه النقلة؟
 LINE: f5+ {[%cal Gf6f5]} Kf3 fxe4+
 EXPLANATION: With so few pieces left, every move counts. f5+ is the accurate one. In the end Black has won 5 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وf5+ هي النقلة الدقيقة. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 9RHLE
 
 ## PUZZLE:
@@ -15511,7 +15511,7 @@ OPPONENT PLAYS: Nxc5
 QUESTION: Black just took the pawn on c5. Your answer? || أخذ الأسود للتو البيدق في c5. ما ردك؟
 LINE: g6 {[%cal Gg5g6]} Bxg6 hxg6 Kxb6 g7
 EXPLANATION: With so few pieces left, every move counts. g6 is the accurate one. White is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وg6 هي النقلة الدقيقة. الأبيض في وضع فائز.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 6ZUGJ
 
 ## PUZZLE:
@@ -15533,5 +15533,5 @@ OPPONENT PLAYS: g5
 QUESTION: Black just played g5. What did it allow? || لعب الأسود للتو g5. ماذا سمحت به هذه النقلة؟
 LINE: Re3 {[%cal Gc3e3]} Rc2 e6 Rc8 e7 Re8 Re6 a4 bxa4
 EXPLANATION: With so few pieces left, every move counts. Re3 is the accurate one. White is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وRe3 هي النقلة الدقيقة. الأبيض في وضع فائز.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle 5zpBS

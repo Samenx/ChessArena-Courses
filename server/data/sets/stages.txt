@@ -23,7 +23,7 @@ OPPONENT PLAYS: dxc3
 QUESTION: Black just took the pawn on c3. Was that wise? || أخذ الأسود للتو البيدق في c3. هل كان ذلك حكيمًا؟
 LINE: Qh7# {[%cal Ge4h7]}
 EXPLANATION: Only 13 moves into the game, Qh7# already decides it. || بعد 13 نقلة فقط، Qh7# تحسم الأمر.
-NOTE: A king still in the middle is the best target in the opening. || الملك الباقي في الوسط أفضل هدف في الافتتاح.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle eimSf
 
 ## PUZZLE:
@@ -45,7 +45,7 @@ OPPONENT PLAYS: dxe5
 QUESTION: Black just took the pawn on e5. Was that wise? || أخذ الأسود للتو البيدق في e5. هل كان ذلك حكيمًا؟
 LINE: Qxd8# {[%cal Gd2d8]}
 EXPLANATION: Only 8 moves into the game, Qxd8# already decides it. || بعد 8 نقلات فقط، Qxd8# تحسم الأمر.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: A king still in the middle is the best target in the opening. || الملك الباقي في الوسط أفضل هدف في الافتتاح.
 SOURCE: Lichess puzzle ycTiJ
 
 ## PUZZLE:
@@ -67,7 +67,7 @@ OPPONENT PLAYS: dxc6
 QUESTION: White just took the pawn on c6. Your answer? || أخذ الأبيض للتو البيدق في c6. ما ردك؟
 LINE: Qxh2# {[%cal Ge5h2]}
 EXPLANATION: Only 11 moves into the game, Qxh2# already decides it. || بعد 11 نقلة فقط، Qxh2# تحسم الأمر.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Greedy pawn hunting leaves pieces asleep at home. || الطمع في أكل البيادق يترك القطع نائمة في بيتها.
 SOURCE: Lichess puzzle urAgu
 
 ## PUZZLE:
@@ -243,7 +243,7 @@ OPPONENT PLAYS: hxg3
 QUESTION: White just took the knight on g3. Was that wise? || أخذ الأبيض للتو الحصان في g3. هل كان ذلك حكيمًا؟
 LINE: Qh5# {[%cal Ge5h5]}
 EXPLANATION: Only 8 moves into the game, Qh5# already decides it. || بعد 8 نقلات فقط، Qh5# تحسم الأمر.
-NOTE: A king still in the middle is the best target in the opening. || الملك الباقي في الوسط أفضل هدف في الافتتاح.
+NOTE: Know why each opening move is played, and the traps explain themselves. || افهم لماذا تُلعب كل نقلة في الافتتاح، فتشرح الفخاخ نفسها.
 SOURCE: Lichess puzzle yCrbh
 
 ## PUZZLE:
@@ -342,7 +342,7 @@ OPPONENT PLAYS: Be5
 QUESTION: Black just played Be5. How do you punish it? || لعب الأسود للتو Be5. كيف تعاقبه عليها؟
 LINE: Qxe5 {[%cal Gd4e5]} Qxe5 Bxe5
 EXPLANATION: Only 11 moves into the game, Qxe5 already decides it. In the end White has won 3 points of material. || بعد 11 نقلة فقط، Qxe5 تحسم الأمر. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: A king still in the middle is the best target in the opening. || الملك الباقي في الوسط أفضل هدف في الافتتاح.
 SOURCE: Lichess puzzle jBJiW
 
 ## PUZZLE:
@@ -430,7 +430,7 @@ OPPONENT PLAYS: b4
 QUESTION: White just played b4. What did it allow? || لعب الأبيض للتو b4. ماذا سمحت به هذه النقلة؟
 LINE: a3+ {[%cal Ga4a3]} Nxa3 Qxa3+
 EXPLANATION: Only 14 moves into the game, a3+ already decides it. In the end Black has won 2 points of material. || بعد 14 نقلة فقط، a3+ تحسم الأمر. في النهاية كسب الأسود مادة قيمتها نقطتان.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Know why each opening move is played, and the traps explain themselves. || افهم لماذا تُلعب كل نقلة في الافتتاح، فتشرح الفخاخ نفسها.
 SOURCE: Lichess puzzle MDRJq
 
 ## PUZZLE:
@@ -474,7 +474,7 @@ OPPONENT PLAYS: Ne2
 QUESTION: White just played Ne2. Find the best move. || لعب الأبيض للتو Ne2. جد أفضل نقلة.
 LINE: Nd3# {[%cal Gf4d3]}
 EXPLANATION: Only 7 moves into the game, Nd3# already decides it. || بعد 7 نقلات فقط، Nd3# تحسم الأمر.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: A king still in the middle is the best target in the opening. || الملك الباقي في الوسط أفضل هدف في الافتتاح.
 SOURCE: Lichess puzzle y6C9B
 
 ## PUZZLE:
@@ -540,7 +540,7 @@ OPPONENT PLAYS: Bg5
 QUESTION: White just played Bg5. What did it miss? || لعب الأبيض للتو Bg5. ما الذي فاته؟
 LINE: Nxf3+ {[%cal Ge5f3]} gxf3 Qxg5
 EXPLANATION: Only 8 moves into the game, Nxf3+ already decides it. In the end Black has won 3 points of material. || بعد 8 نقلات فقط، Nxf3+ تحسم الأمر. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Greedy pawn hunting leaves pieces asleep at home. || الطمع في أكل البيادق يترك القطع نائمة في بيتها.
 SOURCE: Lichess puzzle iIJ6X
 
 ## PUZZLE:
@@ -584,7 +584,7 @@ OPPONENT PLAYS: hxg4
 QUESTION: White just took the bishop on g4. What now? || أخذ الأبيض للتو الفيل في g4. ماذا الآن؟
 LINE: Qxg4+ {[%cal Gd7g4]} Kh1 Qxe4
 EXPLANATION: Only 12 moves into the game, Qxg4+ already decides it. In the end Black has won 4 points of material. || بعد 12 نقلة فقط، Qxg4+ تحسم الأمر. في النهاية كسب الأسود مادة قيمتها 4 نقاط.
-NOTE: A king still in the middle is the best target in the opening. || الملك الباقي في الوسط أفضل هدف في الافتتاح.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle qVfXJ
 
 ## PUZZLE:
@@ -661,7 +661,7 @@ OPPONENT PLAYS: Rb8
 QUESTION: Black just played Rb8. How do you punish it? || لعب الأسود للتو Rb8. كيف تعاقبه عليها؟
 LINE: Bc5# {[%cal Ge3c5]}
 EXPLANATION: Only 14 moves into the game, Bc5# already decides it. || بعد 14 نقلة فقط، Bc5# تحسم الأمر.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: A king still in the middle is the best target in the opening. || الملك الباقي في الوسط أفضل هدف في الافتتاح.
 SOURCE: Lichess puzzle hNgmd
 
 ## PUZZLE:
@@ -694,7 +694,7 @@ OPPONENT PLAYS: f3
 QUESTION: White just played f3. What did it allow? || لعب الأبيض للتو f3. ماذا سمحت به هذه النقلة؟
 LINE: Qh4+ {[%cal Gd8h4]} g3 Nxg3
 EXPLANATION: Only 8 moves into the game, Qh4+ already decides it. Black comes out better. || بعد 8 نقلات فقط، Qh4+ تحسم الأمر. الأسود يخرج بوضع أفضل.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: A king still in the middle is the best target in the opening. || الملك الباقي في الوسط أفضل هدف في الافتتاح.
 SOURCE: Lichess puzzle mLjny
 
 ## PUZZLE:
@@ -705,7 +705,7 @@ OPPONENT PLAYS: Nxe4
 QUESTION: White just took the knight on e4. Was that wise? || أخذ الأبيض للتو الحصان في e4. هل كان ذلك حكيمًا؟
 LINE: Qxd1+ {[%cal Gd8d1]} Kxd1 Bxf3+
 EXPLANATION: Only 7 moves into the game, Qxd1+ already decides it. In the end Black has won 3 points of material. || بعد 7 نقلات فقط، Qxd1+ تحسم الأمر. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: A king still in the middle is the best target in the opening. || الملك الباقي في الوسط أفضل هدف في الافتتاح.
 SOURCE: Lichess puzzle NxBLA
 
 ## PUZZLE:
@@ -760,7 +760,7 @@ OPPONENT PLAYS: Ne5
 QUESTION: White just played Ne5. How do you punish it? || لعب الأبيض للتو Ne5. كيف تعاقبه عليها؟
 LINE: Nh3+ {[%cal Gg5h3]} Kh1 Qxg2#
 EXPLANATION: Only 13 moves into the game, Nh3+ already decides it. It ends in checkmate. || بعد 13 نقلة فقط، Nh3+ تحسم الأمر. وتنتهي بكش مات.
-NOTE: A king still in the middle is the best target in the opening. || الملك الباقي في الوسط أفضل هدف في الافتتاح.
+NOTE: Know why each opening move is played, and the traps explain themselves. || افهم لماذا تُلعب كل نقلة في الافتتاح، فتشرح الفخاخ نفسها.
 SOURCE: Lichess puzzle nHhTT
 
 ## PUZZLE:
@@ -782,7 +782,7 @@ OPPONENT PLAYS: Ne4
 QUESTION: White just played Ne4. What did it miss? || لعب الأبيض للتو Ne4. ما الذي فاته؟
 LINE: Qa5+ {[%cal Gd8a5]} Qd2 Qxb5
 EXPLANATION: Only 12 moves into the game, Qa5+ already decides it. In the end Black has won 3 points of material. || بعد 12 نقلة فقط، Qa5+ تحسم الأمر. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle k9ees
 
 ## PUZZLE:
@@ -837,7 +837,7 @@ OPPONENT PLAYS: Qxf2
 QUESTION: Black just took the rook on f2. Your answer? || أخذ الأسود للتو الرخ في f2. ما ردك؟
 LINE: Nxe7+ {[%cal Gg6e7]} Kh7 Qh5+ Bh6 Qxh6#
 EXPLANATION: Only 13 moves into the game, Nxe7+ already decides it. It ends in checkmate. || بعد 13 نقلة فقط، Nxe7+ تحسم الأمر. وتنتهي بكش مات.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Greedy pawn hunting leaves pieces asleep at home. || الطمع في أكل البيادق يترك القطع نائمة في بيتها.
 SOURCE: Lichess puzzle Kos12
 
 ## PUZZLE:
@@ -914,7 +914,7 @@ OPPONENT PLAYS: Bxe6
 QUESTION: Black just took the bishop on e6. What now? || أخذ الأسود للتو الفيل في e6. ماذا الآن؟
 LINE: Qb5# {[%cal Gh5b5]}
 EXPLANATION: Only 12 moves into the game, Qb5# already decides it. || بعد 12 نقلة فقط، Qb5# تحسم الأمر.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Greedy pawn hunting leaves pieces asleep at home. || الطمع في أكل البيادق يترك القطع نائمة في بيتها.
 SOURCE: Lichess puzzle Rwlpo
 
 ## PUZZLE:
@@ -947,7 +947,7 @@ OPPONENT PLAYS: h6
 QUESTION: Black just played h6. What did it miss? || لعب الأسود للتو h6. ما الذي فاته؟
 LINE: Bf5+ {[%cal Gh3f5]} Bxf5 exf5#
 EXPLANATION: Only 12 moves into the game, Bf5+ already decides it. It ends in checkmate. || بعد 12 نقلة فقط، Bf5+ تحسم الأمر. وتنتهي بكش مات.
-NOTE: A king still in the middle is the best target in the opening. || الملك الباقي في الوسط أفضل هدف في الافتتاح.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle q5ZPE
 
 ## PUZZLE:
@@ -980,7 +980,7 @@ OPPONENT PLAYS: Nxe5
 QUESTION: Black just took the pawn on e5. Your answer? || أخذ الأسود للتو البيدق في e5. ما ردك؟
 LINE: Bxe4 {[%cal Gd3e4]} dxe4 Qxd8+ Rxd8 Nxe5
 EXPLANATION: Only 10 moves into the game, Bxe4 already decides it. In the end White has won 3 points of material. || بعد 10 نقلات فقط، Bxe4 تحسم الأمر. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: A king still in the middle is the best target in the opening. || الملك الباقي في الوسط أفضل هدف في الافتتاح.
 SOURCE: Lichess puzzle jHVYW
 
 ## PUZZLE:
@@ -1035,7 +1035,7 @@ OPPONENT PLAYS: Qxe5
 QUESTION: Black just took the knight on e5. Was that wise? || أخذ الأسود للتو الحصان في e5. هل كان ذلك حكيمًا؟
 LINE: Qc8# {[%cal Gb7c8]}
 EXPLANATION: Only 11 moves into the game, Qc8# already decides it. || بعد 11 نقلة فقط، Qc8# تحسم الأمر.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: A king still in the middle is the best target in the opening. || الملك الباقي في الوسط أفضل هدف في الافتتاح.
 SOURCE: Lichess puzzle NiWAE
 
 ## PUZZLE:
@@ -1057,7 +1057,7 @@ OPPONENT PLAYS: dxe5
 QUESTION: Black just took the bishop on e5. Was that wise? || أخذ الأسود للتو الفيل في e5. هل كان ذلك حكيمًا؟
 LINE: Rf7# {[%cal Gf1f7]}
 EXPLANATION: Only 11 moves into the game, Rf7# already decides it. || بعد 11 نقلة فقط، Rf7# تحسم الأمر.
-NOTE: A king still in the middle is the best target in the opening. || الملك الباقي في الوسط أفضل هدف في الافتتاح.
+NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
 SOURCE: Lichess puzzle r1eK5
 
 ## PUZZLE:
@@ -1134,7 +1134,7 @@ OPPONENT PLAYS: Rxe4
 QUESTION: White just took the knight on e4. Your answer? || أخذ الأبيض للتو الحصان في e4. ما ردك؟
 LINE: Qxe4 {[%cal Gh4e4]} Qxe4 Bxe4
 EXPLANATION: Only 11 moves into the game, Qxe4 already decides it. In the end Black has won 5 points of material. || بعد 11 نقلة فقط، Qxe4 تحسم الأمر. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: A king still in the middle is the best target in the opening. || الملك الباقي في الوسط أفضل هدف في الافتتاح.
+NOTE: Know why each opening move is played, and the traps explain themselves. || افهم لماذا تُلعب كل نقلة في الافتتاح، فتشرح الفخاخ نفسها.
 SOURCE: Lichess puzzle gbHpd
 
 ## PUZZLE:
@@ -1167,7 +1167,7 @@ OPPONENT PLAYS: Nxf6+
 QUESTION: White just took the pawn on f6. Your answer? || أخذ الأبيض للتو البيدق في f6. ما ردك؟
 LINE: Rxf6 {[%cal Gf8f6]} Bxe6+ Rxe6
 EXPLANATION: Only 11 moves into the game, Rxf6 already decides it. In the end Black has won 3 points of material. || بعد 11 نقلة فقط، Rxf6 تحسم الأمر. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Know why each opening move is played, and the traps explain themselves. || افهم لماذا تُلعب كل نقلة في الافتتاح، فتشرح الفخاخ نفسها.
 SOURCE: Lichess puzzle ZyDkT
 
 ## PUZZLE:
@@ -1222,7 +1222,7 @@ OPPONENT PLAYS: Qf4
 QUESTION: White just played Qf4. What did it miss? || لعب الأبيض للتو Qf4. ما الذي فاته؟
 LINE: Nf5+ {[%cal Gg3f5]} Kf3 Nd4+ Qxd4 Qxd4
 EXPLANATION: Only 11 moves into the game, Nf5+ already decides it. In the end Black has won 6 points of material. || بعد 11 نقلة فقط، Nf5+ تحسم الأمر. في النهاية كسب الأسود مادة قيمتها 6 نقاط.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: A king still in the middle is the best target in the opening. || الملك الباقي في الوسط أفضل هدف في الافتتاح.
 SOURCE: Lichess puzzle zyEhZ
 
 ## PUZZLE:
@@ -1277,7 +1277,7 @@ OPPONENT PLAYS: Kxh4
 QUESTION: Black just took the knight on h4. Your answer? || أخذ الأسود للتو الحصان في h4. ما ردك؟
 LINE: g3+ {[%cal Gg2g3]} Kxg3 Qxh5 Nf3+ Ke2 Qd3+ Kxd3
 EXPLANATION: Only 13 moves into the game, g3+ already decides it. In the end White has won 11 points of material. || بعد 13 نقلة فقط، g3+ تحسم الأمر. في النهاية كسب الأبيض مادة قيمتها 11 نقطة.
-NOTE: A king still in the middle is the best target in the opening. || الملك الباقي في الوسط أفضل هدف في الافتتاح.
+NOTE: Every pawn move leaves squares behind that it no longer guards. || كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.
 SOURCE: Lichess puzzle Vo4bw
 
 ## PUZZLE:
@@ -1288,7 +1288,7 @@ OPPONENT PLAYS: hxg5
 QUESTION: Black just took the bishop on g5. What now? || أخذ الأسود للتو الفيل في g5. ماذا الآن؟
 LINE: Qh5 {[%cal Ge2h5]} fxg6 Qh7+ Kf7 Nf3
 EXPLANATION: Only 14 moves into the game, Qh5 already decides it. White is winning. || بعد 14 نقلة فقط، Qh5 تحسم الأمر. الأبيض في وضع فائز.
-NOTE: Early on, f2 and f7 are guarded only by the king. || في البداية لا يحرس f2 وf7 إلا الملك.
+NOTE: Greedy pawn hunting leaves pieces asleep at home. || الطمع في أكل البيادق يترك القطع نائمة في بيتها.
 SOURCE: Lichess puzzle rzgpc
 
 ## PUZZLE:
@@ -1398,7 +1398,7 @@ OPPONENT PLAYS: Kxb6
 QUESTION: White just took the pawn on b6. Your answer? || أخذ الأبيض للتو البيدق في b6. ما ردك؟
 LINE: f3 a5 f2 a6 f1=Q {[%cal Gf2f1]}
 EXPLANATION: The pawn arrives on f1 and becomes a queen. In the end Black has won 8 points of material. || يصل البيدق إلى f1 ويصبح وزيرًا. في النهاية كسب الأسود مادة قيمتها 8 نقاط.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: Pieces win games by making way for a pawn. || القطع تفوز بالمباريات حين تفسح الطريق لبيدق.
 SOURCE: Lichess puzzle 5wxhJ
 
 ## PUZZLE:
@@ -1442,7 +1442,7 @@ OPPONENT PLAYS: Qd6
 QUESTION: Black just played Qd6. What did it allow? || لعب الأسود للتو Qd6. ماذا سمحت به هذه النقلة؟
 LINE: c7+ Kxd7 c8=Q+ {[%cal Gc7c8]}
 EXPLANATION: The pawn arrives on c8 and becomes a queen. In the end White has won 7 points of material. || يصل البيدق إلى c8 ويصبح وزيرًا. في النهاية كسب الأبيض مادة قيمتها 7 نقاط.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: Before you push, see which square the pawn still has to cross. || قبل أن تدفع البيدق انظر أي مربع بقي عليه أن يعبره.
 SOURCE: Lichess puzzle laA40
 
 ## PUZZLE:
@@ -1464,7 +1464,7 @@ OPPONENT PLAYS: Ra7
 QUESTION: Black just played Ra7. Find the best move. || لعب الأسود للتو Ra7. جد أفضل نقلة.
 LINE: Re8+ Rxe8 dxe8=Q# {[%cal Gd7e8]}
 EXPLANATION: The pawn arrives on e8 and becomes a queen. It ends in checkmate. || يصل البيدق إلى e8 ويصبح وزيرًا. وتنتهي بكش مات.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: A pawn two steps from the end is worth a piece. || البيدق على بعد خطوتين من النهاية يساوي قطعة.
 SOURCE: Lichess puzzle LxIcC
 
 ## PUZZLE:
@@ -1508,7 +1508,7 @@ OPPONENT PLAYS: Kh6
 QUESTION: White just played Kh6. What did it miss? || لعب الأبيض للتو Kh6. ما الذي فاته؟
 LINE: h3 g6 h2 g7 h1=Q+ {[%cal Gh2h1]}
 EXPLANATION: The pawn arrives on h1 and becomes a queen. In the end Black has won 8 points of material. || يصل البيدق إلى h1 ويصبح وزيرًا. في النهاية كسب الأسود مادة قيمتها 8 نقاط.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: A piece that blocks a pawn is busy. Attack it. || القطعة التي تسد طريق البيدق مشغولة. هاجمها.
 SOURCE: Lichess puzzle 3Erph
 
 ## PUZZLE:
@@ -1519,7 +1519,7 @@ OPPONENT PLAYS: Bxa5
 QUESTION: White just took the pawn on a5. Was that wise? || أخذ الأبيض للتو البيدق في a5. هل كان ذلك حكيمًا؟
 LINE: b2 Bc3 b1=Q {[%cal Gb2b1]}
 EXPLANATION: The pawn arrives on b1 and becomes a queen. In the end Black has won 8 points of material. || يصل البيدق إلى b1 ويصبح وزيرًا. في النهاية كسب الأسود مادة قيمتها 8 نقاط.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: Pieces win games by making way for a pawn. || القطع تفوز بالمباريات حين تفسح الطريق لبيدق.
 SOURCE: Lichess puzzle ufHm6
 
 ## PUZZLE:
@@ -1618,7 +1618,7 @@ OPPONENT PLAYS: b3
 QUESTION: White just played b3. What did it allow? || لعب الأبيض للتو b3. ماذا سمحت به هذه النقلة؟
 LINE: a4 bxa4 b3 cxb3 c2 Bg6 c1=Q {[%cal Gc2c1]}
 EXPLANATION: The pawn arrives on c1 and becomes a queen. In the end Black has won 6 points of material. || يصل البيدق إلى c1 ويصبح وزيرًا. في النهاية كسب الأسود مادة قيمتها 6 نقاط.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: A pawn two steps from the end is worth a piece. || البيدق على بعد خطوتين من النهاية يساوي قطعة.
 SOURCE: Lichess puzzle w4Kcs
 
 ## PUZZLE:
@@ -1662,7 +1662,7 @@ OPPONENT PLAYS: Qxe5
 QUESTION: Black just took the pawn on e5. Your answer? || أخذ الأسود للتو البيدق في e5. ما ردك؟
 LINE: Rf8+ Rxf8 Rxf8+ Kxf8 c8=Q+ {[%cal Gc7c8]}
 EXPLANATION: The pawn arrives on c8 and becomes a queen. In the end White has won 3 points of material. || يصل البيدق إلى c8 ويصبح وزيرًا. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: Before you push, see which square the pawn still has to cross. || قبل أن تدفع البيدق انظر أي مربع بقي عليه أن يعبره.
 SOURCE: Lichess puzzle Znfmq
 
 ## PUZZLE:
@@ -1739,7 +1739,7 @@ OPPONENT PLAYS: Rb7
 QUESTION: Black just played Rb7. What did it miss? || لعب الأسود للتو Rb7. ما الذي فاته؟
 LINE: Rd8+ Rxd8 cxd8=Q# {[%cal Gc7d8]}
 EXPLANATION: The pawn arrives on d8 and becomes a queen. It ends in checkmate. || يصل البيدق إلى d8 ويصبح وزيرًا. وتنتهي بكش مات.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: Pieces win games by making way for a pawn. || القطع تفوز بالمباريات حين تفسح الطريق لبيدق.
 SOURCE: Lichess puzzle rCfLN
 
 ## PUZZLE:
@@ -1805,7 +1805,7 @@ OPPONENT PLAYS: Qc8+
 QUESTION: Black gives check with Qc8+. How do you get out? || أعطى الأسود كشًا بـ Qc8+. كيف تخرج منه؟
 LINE: f8=Q {[%cal Gf7f8]} Qxc4+ Qf7+ Qxf7+ Kxf7
 EXPLANATION: The pawn arrives on f8 and becomes a queen. In the end White has won 7 points of material. || يصل البيدق إلى f8 ويصبح وزيرًا. في النهاية كسب الأبيض مادة قيمتها 7 نقاط.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: A piece that blocks a pawn is busy. Attack it. || القطعة التي تسد طريق البيدق مشغولة. هاجمها.
 SOURCE: Lichess puzzle JdrK6
 
 ## PUZZLE:
@@ -1860,7 +1860,7 @@ OPPONENT PLAYS: Rxd4
 QUESTION: White just took the pawn on d4. Your answer? || أخذ الأبيض للتو البيدق في d4. ما ردك؟
 LINE: c2 Rc4 a2 Rxc2 a1=Q {[%cal Ga2a1]}
 EXPLANATION: The pawn arrives on a1 and becomes a queen. In the end Black has won 7 points of material. || يصل البيدق إلى a1 ويصبح وزيرًا. في النهاية كسب الأسود مادة قيمتها 7 نقاط.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: A piece that blocks a pawn is busy. Attack it. || القطعة التي تسد طريق البيدق مشغولة. هاجمها.
 SOURCE: Lichess puzzle bZkue
 
 ## PUZZLE:
@@ -1871,7 +1871,7 @@ OPPONENT PLAYS: Bxb3
 QUESTION: White just took the pawn on b3. Was that wise? || أخذ الأبيض للتو البيدق في b3. هل كان ذلك حكيمًا؟
 LINE: h3 Bxc2 h2 Bd1 h1=Q {[%cal Gh2h1]}
 EXPLANATION: The pawn arrives on h1 and becomes a queen. In the end Black has won 7 points of material. || يصل البيدق إلى h1 ويصبح وزيرًا. في النهاية كسب الأسود مادة قيمتها 7 نقاط.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: A pawn two steps from the end is worth a piece. || البيدق على بعد خطوتين من النهاية يساوي قطعة.
 SOURCE: Lichess puzzle azSOJ
 
 ## PUZZLE:
@@ -1926,7 +1926,7 @@ OPPONENT PLAYS: Rxc7
 QUESTION: Black just took the rook on c7. What now? || أخذ الأسود للتو الرخ في c7. ماذا الآن؟
 LINE: bxc7 Kf7 Rb8 Rxb8 cxb8=Q {[%cal Gc7b8]}
 EXPLANATION: The pawn arrives on b8 and becomes a queen. In the end White has won 13 points of material. || يصل البيدق إلى b8 ويصبح وزيرًا. في النهاية كسب الأبيض مادة قيمتها 13 نقطة.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: Before you push, see which square the pawn still has to cross. || قبل أن تدفع البيدق انظر أي مربع بقي عليه أن يعبره.
 SOURCE: Lichess puzzle ussM2
 
 ## PUZZLE:
@@ -2036,7 +2036,7 @@ OPPONENT PLAYS: Kd7
 QUESTION: Black just played Kd7. How do you punish it? || لعب الأسود للتو Kd7. كيف تعاقبه عليها؟
 LINE: c6+ Kc7 e8=Q {[%cal Ge7e8]}
 EXPLANATION: The pawn arrives on e8 and becomes a queen. In the end White has won 8 points of material. || يصل البيدق إلى e8 ويصبح وزيرًا. في النهاية كسب الأبيض مادة قيمتها 8 نقاط.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: Before you push, see which square the pawn still has to cross. || قبل أن تدفع البيدق انظر أي مربع بقي عليه أن يعبره.
 SOURCE: Lichess puzzle zzIBP
 
 ## PUZZLE:
@@ -2157,7 +2157,7 @@ OPPONENT PLAYS: Qb3
 QUESTION: White just played Qb3. Find the best move. || لعب الأبيض للتو Qb3. جد أفضل نقلة.
 LINE: a2 Qxc3 a1=Q+ {[%cal Ga2a1]} Qxa1 Rxa1+
 EXPLANATION: The pawn arrives on a1 and becomes a queen. In the end Black has won 5 points of material. || يصل البيدق إلى a1 ويصبح وزيرًا. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: Pieces win games by making way for a pawn. || القطع تفوز بالمباريات حين تفسح الطريق لبيدق.
 SOURCE: Lichess puzzle x10gW
 
 ## PUZZLE:
@@ -2201,7 +2201,7 @@ OPPONENT PLAYS: Kxf2
 QUESTION: White just took the rook on f2. Your answer? || أخذ الأبيض للتو الرخ في f2. ما ردك؟
 LINE: Nd3+ Ke3 e1=Q+ {[%cal Ge2e1]} Qxe1 Nxe1
 EXPLANATION: The pawn arrives on e1 and becomes a queen. In the end Black has won 8 points of material. || يصل البيدق إلى e1 ويصبح وزيرًا. في النهاية كسب الأسود مادة قيمتها 8 نقاط.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: A pawn two steps from the end is worth a piece. || البيدق على بعد خطوتين من النهاية يساوي قطعة.
 SOURCE: Lichess puzzle yRVNG
 
 ## PUZZLE:
@@ -2267,7 +2267,7 @@ OPPONENT PLAYS: g6
 QUESTION: White just played g6. How do you punish it? || لعب الأبيض للتو g6. كيف تعاقبه عليها؟
 LINE: Rb3 Rxb3+ Kxb3 Kf6 b1=Q {[%cal Gb2b1]}
 EXPLANATION: The pawn arrives on b1 and becomes a queen. In the end Black has won 8 points of material. || يصل البيدق إلى b1 ويصبح وزيرًا. في النهاية كسب الأسود مادة قيمتها 8 نقاط.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: A piece that blocks a pawn is busy. Attack it. || القطعة التي تسد طريق البيدق مشغولة. هاجمها.
 SOURCE: Lichess puzzle vTp8l
 
 ## PUZZLE:
@@ -2311,7 +2311,7 @@ OPPONENT PLAYS: Bc1
 QUESTION: Black just played Bc1. What did it allow? || لعب الأسود للتو Bc1. ماذا سمحت به هذه النقلة؟
 LINE: g6 Bh6 f6 Bg5 g7 Bxf6 g8=Q+ {[%cal Gg7g8]}
 EXPLANATION: The pawn arrives on g8 and becomes a queen. In the end White has won 7 points of material. || يصل البيدق إلى g8 ويصبح وزيرًا. في النهاية كسب الأبيض مادة قيمتها 7 نقاط.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: A piece that blocks a pawn is busy. Attack it. || القطعة التي تسد طريق البيدق مشغولة. هاجمها.
 SOURCE: Lichess puzzle hbGzs
 
 ## PUZZLE:
@@ -2377,7 +2377,7 @@ OPPONENT PLAYS: Kxe5
 QUESTION: Black just took the pawn on e5. Your answer? || أخذ الأسود للتو البيدق في e5. ما ردك؟
 LINE: d7 Rd1 Kg8 Rxd7 h8=Q+ {[%cal Gh7h8]}
 EXPLANATION: The pawn arrives on h8 and becomes a queen. In the end White has won 7 points of material. || يصل البيدق إلى h8 ويصبح وزيرًا. في النهاية كسب الأبيض مادة قيمتها 7 نقاط.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: Pieces win games by making way for a pawn. || القطع تفوز بالمباريات حين تفسح الطريق لبيدق.
 SOURCE: Lichess puzzle TFFGY
 
 ## PUZZLE:
@@ -2410,7 +2410,7 @@ OPPONENT PLAYS: g4
 QUESTION: Black just played g4. What did it miss? || لعب الأسود للتو g4. ما الذي فاته؟
 LINE: e6 g3 e7 g2 e8=Q {[%cal Ge7e8]} g1=Q Qxh5+
 EXPLANATION: The pawn arrives on e8 and becomes a queen. White is winning. || يصل البيدق إلى e8 ويصبح وزيرًا. الأبيض في وضع فائز.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: A pawn two steps from the end is worth a piece. || البيدق على بعد خطوتين من النهاية يساوي قطعة.
 SOURCE: Lichess puzzle RXM2y
 
 ## PUZZLE:
@@ -2432,7 +2432,7 @@ OPPONENT PLAYS: Rh1
 QUESTION: White just played Rh1. How do you punish it? || لعب الأبيض للتو Rh1. كيف تعاقبه عليها؟
 LINE: Qxh1+ Kxh1 g2+ Kg1 Bh2+ Kf2 g1=Q+ {[%cal Gg2g1]}
 EXPLANATION: The pawn arrives on g1 and becomes a queen. In the end Black has won 4 points of material. || يصل البيدق إلى g1 ويصبح وزيرًا. في النهاية كسب الأسود مادة قيمتها 4 نقاط.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: Before you push, see which square the pawn still has to cross. || قبل أن تدفع البيدق انظر أي مربع بقي عليه أن يعبره.
 SOURCE: Lichess puzzle z2WSw
 
 ## PUZZLE:
@@ -2575,7 +2575,7 @@ OPPONENT PLAYS: Re8
 QUESTION: White just played Re8. Find the best move. || لعب الأبيض للتو Re8. جد أفضل نقلة.
 LINE: Rg4+ Kc5 b1=Q {[%cal Gb2b1]} Ra8+ Ra4 Rxa4+ Kxa4
 EXPLANATION: The pawn arrives on b1 and becomes a queen. In the end Black has won 8 points of material. || يصل البيدق إلى b1 ويصبح وزيرًا. في النهاية كسب الأسود مادة قيمتها 8 نقاط.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: A piece that blocks a pawn is busy. Attack it. || القطعة التي تسد طريق البيدق مشغولة. هاجمها.
 SOURCE: Lichess puzzle tdWZh
 
 ## PUZZLE:
@@ -2641,7 +2641,7 @@ OPPONENT PLAYS: Nxd1
 QUESTION: Black just took the rook on d1. What now? || أخذ الأسود للتو الرخ في d1. ماذا الآن؟
 LINE: bxa6 Qb2+ Qxb2 Nxb2 a7 Kc7 a8=Q {[%cal Ga7a8]}
 EXPLANATION: The pawn arrives on a8 and becomes a queen. In the end White has won 9 points of material. || يصل البيدق إلى a8 ويصبح وزيرًا. في النهاية كسب الأبيض مادة قيمتها 9 نقاط.
-NOTE: Not every promotion needs a queen. Look at the knight as well. || ليست كل ترقية إلى وزير. انظر إلى الحصان أيضًا.
+NOTE: A pawn two steps from the end is worth a piece. || البيدق على بعد خطوتين من النهاية يساوي قطعة.
 SOURCE: Lichess puzzle 6K1di
 
 ## PUZZLE:
@@ -2652,7 +2652,7 @@ OPPONENT PLAYS: Qf2
 QUESTION: Black just played Qf2. How do you punish it? || لعب الأسود للتو Qf2. كيف تعاقبه عليها؟
 LINE: Rxe2+ {[%cal Ge1e2]} Qxe2+ Kxe2
 EXPLANATION: With so few pieces left, every move counts. Rxe2+ is the accurate one. In the end White has won 5 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وRxe2+ هي النقلة الدقيقة. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
 SOURCE: Lichess puzzle dFXXI
 
 ## PUZZLE:
@@ -2663,7 +2663,7 @@ OPPONENT PLAYS: gxh3
 QUESTION: White just took the rook on h3. Was that wise? || أخذ الأبيض للتو الرخ في h3. هل كان ذلك حكيمًا؟
 LINE: Qxh3# {[%cal Ge3h3]}
 EXPLANATION: With so few pieces left, every move counts. Qxh3# is the accurate one. || مع بقاء قطع قليلة، كل نقلة مهمة. وQxh3# هي النقلة الدقيقة.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle wE67H
 
 ## PUZZLE:
@@ -2685,7 +2685,7 @@ OPPONENT PLAYS: Rh6
 QUESTION: Black just played Rh6. Find the best move. || لعب الأسود للتو Rh6. جد أفضل نقلة.
 LINE: Ra3# {[%cal Gh3a3]}
 EXPLANATION: With so few pieces left, every move counts. Ra3# is the accurate one. || مع بقاء قطع قليلة، كل نقلة مهمة. وRa3# هي النقلة الدقيقة.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Ask which exchange you want. Some endings win themselves, some are drawn. || اسأل أي تبادل تريد. بعض النهايات تكسب نفسها، وبعضها تعادل.
 SOURCE: Lichess puzzle z7RP1
 
 ## PUZZLE:
@@ -2696,7 +2696,7 @@ OPPONENT PLAYS: Kb1
 QUESTION: White just played Kb1. What did it allow? || لعب الأبيض للتو Kb1. ماذا سمحت به هذه النقلة؟
 LINE: Rd1# {[%cal Gd8d1]}
 EXPLANATION: With so few pieces left, every move counts. Rd1# is the accurate one. || مع بقاء قطع قليلة، كل نقلة مهمة. وRd1# هي النقلة الدقيقة.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle iY8t2
 
 ## PUZZLE:
@@ -2740,7 +2740,7 @@ OPPONENT PLAYS: Qxc7
 QUESTION: White just took the pawn on c7. Was that wise? || أخذ الأبيض للتو البيدق في c7. هل كان ذلك حكيمًا؟
 LINE: Qxe3# {[%cal Ge8e3]}
 EXPLANATION: With so few pieces left, every move counts. Qxe3# is the accurate one. || مع بقاء قطع قليلة، كل نقلة مهمة. وQxe3# هي النقلة الدقيقة.
-NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
+NOTE: Ask which exchange you want. Some endings win themselves, some are drawn. || اسأل أي تبادل تريد. بعض النهايات تكسب نفسها، وبعضها تعادل.
 SOURCE: Lichess puzzle stLbd
 
 ## PUZZLE:
@@ -2762,7 +2762,7 @@ OPPONENT PLAYS: h5
 QUESTION: Black just played h5. How do you punish it? || لعب الأسود للتو h5. كيف تعاقبه عليها؟
 LINE: Rxg8# {[%cal Gd8g8]}
 EXPLANATION: With so few pieces left, every move counts. Rxg8# is the accurate one. || مع بقاء قطع قليلة، كل نقلة مهمة. وRxg8# هي النقلة الدقيقة.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
 SOURCE: Lichess puzzle NCZqc
 
 ## PUZZLE:
@@ -2773,7 +2773,7 @@ OPPONENT PLAYS: Rxd5
 QUESTION: White just took the pawn on d5. What now? || أخذ الأبيض للتو البيدق في d5. ماذا الآن؟
 LINE: Nxe3+ {[%cal Gg4e3]} Kd3 Nxd5
 EXPLANATION: With so few pieces left, every move counts. Nxe3+ is the accurate one. In the end Black has won 6 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وNxe3+ هي النقلة الدقيقة. في النهاية كسب الأسود مادة قيمتها 6 نقاط.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
 SOURCE: Lichess puzzle lsBNc
 
 ## PUZZLE:
@@ -2795,7 +2795,7 @@ OPPONENT PLAYS: Qd5
 QUESTION: Black just played Qd5. What did it allow? || لعب الأسود للتو Qd5. ماذا سمحت به هذه النقلة؟
 LINE: Nf6+ {[%cal Gd7f6]} Kg5 Nxd5
 EXPLANATION: With so few pieces left, every move counts. Nf6+ is the accurate one. In the end White has won 9 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وNf6+ هي النقلة الدقيقة. في النهاية كسب الأبيض مادة قيمتها 9 نقاط.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: Ask which exchange you want. Some endings win themselves, some are drawn. || اسأل أي تبادل تريد. بعض النهايات تكسب نفسها، وبعضها تعادل.
 SOURCE: Lichess puzzle 6CqmM
 
 ## PUZZLE:
@@ -2817,7 +2817,7 @@ OPPONENT PLAYS: Nxa1
 QUESTION: White just took the queen on a1. What now? || أخذ الأبيض للتو الوزير في a1. ماذا الآن؟
 LINE: Qa3# {[%cal Gf3a3]}
 EXPLANATION: With so few pieces left, every move counts. Qa3# is the accurate one. || مع بقاء قطع قليلة، كل نقلة مهمة. وQa3# هي النقلة الدقيقة.
-NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle lrr7y
 
 ## PUZZLE:
@@ -2850,7 +2850,7 @@ OPPONENT PLAYS: Kf6
 QUESTION: Black just played Kf6. Find the best move. || لعب الأسود للتو Kf6. جد أفضل نقلة.
 LINE: Nxh5+ {[%cal Gg7h5]} Ke6 Nxf4+
 EXPLANATION: With so few pieces left, every move counts. Nxh5+ is the accurate one. In the end White has won 4 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وNxh5+ هي النقلة الدقيقة. في النهاية كسب الأبيض مادة قيمتها 4 نقاط.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: Ask which exchange you want. Some endings win themselves, some are drawn. || اسأل أي تبادل تريد. بعض النهايات تكسب نفسها، وبعضها تعادل.
 SOURCE: Lichess puzzle Va64g
 
 ## PUZZLE:
@@ -2861,7 +2861,7 @@ OPPONENT PLAYS: Ng3
 QUESTION: White just played Ng3. What did it miss? || لعب الأبيض للتو Ng3. ما الذي فاته؟
 LINE: g6# {[%cal Gg7g6]}
 EXPLANATION: With so few pieces left, every move counts. g6# is the accurate one. || مع بقاء قطع قليلة، كل نقلة مهمة. وg6# هي النقلة الدقيقة.
-NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
+NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
 SOURCE: Lichess puzzle YsziB
 
 ## PUZZLE:
@@ -2883,7 +2883,7 @@ OPPONENT PLAYS: Kf1
 QUESTION: Black just played Kf1. Find the best move. || لعب الأسود للتو Kf1. جد أفضل نقلة.
 LINE: Rh1# {[%cal Gh3h1]}
 EXPLANATION: With so few pieces left, every move counts. Rh1# is the accurate one. || مع بقاء قطع قليلة، كل نقلة مهمة. وRh1# هي النقلة الدقيقة.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
 SOURCE: Lichess puzzle NINBF
 
 ## PUZZLE:
@@ -2894,7 +2894,7 @@ OPPONENT PLAYS: Kf5
 QUESTION: Black just played Kf5. How do you punish it? || لعب الأسود للتو Kf5. كيف تعاقبه عليها؟
 LINE: Bc8# {[%cal Ga6c8]}
 EXPLANATION: With so few pieces left, every move counts. Bc8# is the accurate one. || مع بقاء قطع قليلة، كل نقلة مهمة. وBc8# هي النقلة الدقيقة.
-NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle ChUJ6
 
 ## PUZZLE:
@@ -2905,7 +2905,7 @@ OPPONENT PLAYS: Qb5
 QUESTION: White just played Qb5. What did it allow? || لعب الأبيض للتو Qb5. ماذا سمحت به هذه النقلة؟
 LINE: Qa1# {[%cal Gf6a1]}
 EXPLANATION: With so few pieces left, every move counts. Qa1# is the accurate one. || مع بقاء قطع قليلة، كل نقلة مهمة. وQa1# هي النقلة الدقيقة.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Ask which exchange you want. Some endings win themselves, some are drawn. || اسأل أي تبادل تريد. بعض النهايات تكسب نفسها، وبعضها تعادل.
 SOURCE: Lichess puzzle bWvlI
 
 ## PUZZLE:
@@ -2927,7 +2927,7 @@ OPPONENT PLAYS: Rc5
 QUESTION: White just played Rc5. How do you punish it? || لعب الأبيض للتو Rc5. كيف تعاقبه عليها؟
 LINE: Rb1+ {[%cal Gb2b1]} Rc1 Rxc1#
 EXPLANATION: With so few pieces left, every move counts. Rb1+ is the accurate one. It ends in checkmate. || مع بقاء قطع قليلة، كل نقلة مهمة. وRb1+ هي النقلة الدقيقة. وتنتهي بكش مات.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
 SOURCE: Lichess puzzle O85G9
 
 ## PUZZLE:
@@ -2949,7 +2949,7 @@ OPPONENT PLAYS: Rxc4
 QUESTION: White just took the rook on c4. What now? || أخذ الأبيض للتو الرخ في c4. ماذا الآن؟
 LINE: Qd1+ {[%cal Gd4d1]} Qe1 Qxe1#
 EXPLANATION: With so few pieces left, every move counts. Qd1+ is the accurate one. It ends in checkmate. || مع بقاء قطع قليلة، كل نقلة مهمة. وQd1+ هي النقلة الدقيقة. وتنتهي بكش مات.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
 SOURCE: Lichess puzzle aLkY8
 
 ## PUZZLE:
@@ -2993,7 +2993,7 @@ OPPONENT PLAYS: Bb7
 QUESTION: White just played Bb7. What did it allow? || لعب الأبيض للتو Bb7. ماذا سمحت به هذه النقلة؟
 LINE: Qa4+ {[%cal Gd7a4]} Ba6 Qxa6#
 EXPLANATION: With so few pieces left, every move counts. Qa4+ is the accurate one. It ends in checkmate. || مع بقاء قطع قليلة، كل نقلة مهمة. وQa4+ هي النقلة الدقيقة. وتنتهي بكش مات.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
 SOURCE: Lichess puzzle 7XZVa
 
 ## PUZZLE:
@@ -3004,7 +3004,7 @@ OPPONENT PLAYS: Nb6
 QUESTION: White just played Nb6. What did it miss? || لعب الأبيض للتو Nb6. ما الذي فاته؟
 LINE: a3 {[%cal Ga4a3]} Nxd5 a2
 EXPLANATION: With so few pieces left, every move counts. a3 is the accurate one. Black is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وa3 هي النقلة الدقيقة. الأسود في وضع فائز.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
 SOURCE: Lichess puzzle hMBSh
 
 ## PUZZLE:
@@ -3015,7 +3015,7 @@ OPPONENT PLAYS: h8=Q
 QUESTION: White just played h8=Q. How do you punish it? || لعب الأبيض للتو h8=Q. كيف تعاقبه عليها؟
 LINE: Qb5# {[%cal Gf1b5]}
 EXPLANATION: With so few pieces left, every move counts. Qb5# is the accurate one. || مع بقاء قطع قليلة، كل نقلة مهمة. وQb5# هي النقلة الدقيقة.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle HTh7U
 
 ## PUZZLE:
@@ -3070,7 +3070,7 @@ OPPONENT PLAYS: Rxe6
 QUESTION: White just took the pawn on e6. What now? || أخذ الأبيض للتو البيدق في e6. ماذا الآن؟
 LINE: Qxg3+ {[%cal Ge5g3]} Kg1 Rc1+
 EXPLANATION: With so few pieces left, every move counts. Qxg3+ is the accurate one. Black is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وQxg3+ هي النقلة الدقيقة. الأسود في وضع فائز.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
 SOURCE: Lichess puzzle uYwcf
 
 ## PUZZLE:
@@ -3092,7 +3092,7 @@ OPPONENT PLAYS: Qxa1
 QUESTION: White just took the rook on a1. Was that wise? || أخذ الأبيض للتو الرخ في a1. هل كان ذلك حكيمًا؟
 LINE: Nxf3+ {[%cal Ge5f3]} Kh1 Qxh2#
 EXPLANATION: With so few pieces left, every move counts. Nxf3+ is the accurate one. It ends in checkmate. || مع بقاء قطع قليلة، كل نقلة مهمة. وNxf3+ هي النقلة الدقيقة. وتنتهي بكش مات.
-NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
+NOTE: Ask which exchange you want. Some endings win themselves, some are drawn. || اسأل أي تبادل تريد. بعض النهايات تكسب نفسها، وبعضها تعادل.
 SOURCE: Lichess puzzle ePRni
 
 ## PUZZLE:
@@ -3103,7 +3103,7 @@ OPPONENT PLAYS: Qc6
 QUESTION: White just played Qc6. Find the best move. || لعب الأبيض للتو Qc6. جد أفضل نقلة.
 LINE: Qxc6 {[%cal Ge6c6]} Rxc6 Bxc6
 EXPLANATION: With so few pieces left, every move counts. Qxc6 is the accurate one. In the end Black has won 5 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وQxc6 هي النقلة الدقيقة. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
 SOURCE: Lichess puzzle YLsmM
 
 ## PUZZLE:
@@ -3125,7 +3125,7 @@ OPPONENT PLAYS: Ke3
 QUESTION: White just played Ke3. How do you punish it? || لعب الأبيض للتو Ke3. كيف تعاقبه عليها؟
 LINE: Kxc4 {[%cal Gc5c4]} a4 Kb4 a5 Kxa5
 EXPLANATION: With so few pieces left, every move counts. Kxc4 is the accurate one. In the end Black has won 2 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وKxc4 هي النقلة الدقيقة. في النهاية كسب الأسود مادة قيمتها نقطتان.
-NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
+NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
 SOURCE: Lichess puzzle oejPX
 
 ## PUZZLE:
@@ -3136,7 +3136,7 @@ OPPONENT PLAYS: Rf3
 QUESTION: White just played Rf3. What did it miss? || لعب الأبيض للتو Rf3. ما الذي فاته؟
 LINE: Rxf3 {[%cal Gf6f3]} Kxf3 Kc4 Ke4 Kb3
 EXPLANATION: With so few pieces left, every move counts. Rxf3 is the accurate one. Black is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وRxf3 هي النقلة الدقيقة. الأسود في وضع فائز.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
 SOURCE: Lichess puzzle GUg7K
 
 ## PUZZLE:
@@ -3147,7 +3147,7 @@ OPPONENT PLAYS: Rd3
 QUESTION: White just played Rd3. How do you punish it? || لعب الأبيض للتو Rd3. كيف تعاقبه عليها؟
 LINE: Ne1+ {[%cal Gg2e1]} Ke3 Nxd3
 EXPLANATION: With so few pieces left, every move counts. Ne1+ is the accurate one. In the end Black has won 5 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وNe1+ هي النقلة الدقيقة. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
 SOURCE: Lichess puzzle jjLjP
 
 ## PUZZLE:
@@ -3169,7 +3169,7 @@ OPPONENT PLAYS: Kc5
 QUESTION: White just played Kc5. Find the best move. || لعب الأبيض للتو Kc5. جد أفضل نقلة.
 LINE: Ne6+ {[%cal Gf4e6]} Kxc6 Nxg5
 EXPLANATION: With so few pieces left, every move counts. Ne6+ is the accurate one. In the end Black has won 4 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وNe6+ هي النقلة الدقيقة. في النهاية كسب الأسود مادة قيمتها 4 نقاط.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
 SOURCE: Lichess puzzle JKtIm
 
 ## PUZZLE:
@@ -3202,7 +3202,7 @@ OPPONENT PLAYS: Kf7
 QUESTION: Black just played Kf7. Find the best move. || لعب الأسود للتو Kf7. جد أفضل نقلة.
 LINE: Rf6+ {[%cal Gg6f6]} Kg8 Rxf5
 EXPLANATION: With so few pieces left, every move counts. Rf6+ is the accurate one. In the end White has won 3 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وRf6+ هي النقلة الدقيقة. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
 SOURCE: Lichess puzzle yZd65
 
 ## PUZZLE:
@@ -3213,7 +3213,7 @@ OPPONENT PLAYS: g5
 QUESTION: White just played g5. What did it allow? || لعب الأبيض للتو g5. ماذا سمحت به هذه النقلة؟
 LINE: Nd6+ {[%cal Gf7d6]} Ke5 Nxb7
 EXPLANATION: With so few pieces left, every move counts. Nd6+ is the accurate one. In the end Black has won 5 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وNd6+ هي النقلة الدقيقة. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
 SOURCE: Lichess puzzle ujP5x
 
 ## PUZZLE:
@@ -3235,7 +3235,7 @@ OPPONENT PLAYS: Ke2
 QUESTION: White just played Ke2. What did it allow? || لعب الأبيض للتو Ke2. ماذا سمحت به هذه النقلة؟
 LINE: Kg2 {[%cal Gh2g2]} Ke3 h2
 EXPLANATION: With so few pieces left, every move counts. Kg2 is the accurate one. Black is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وKg2 هي النقلة الدقيقة. الأسود في وضع فائز.
-NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
+NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
 SOURCE: Lichess puzzle NHH1j
 
 ## PUZZLE:
@@ -3290,7 +3290,7 @@ OPPONENT PLAYS: Bf7
 QUESTION: Black just played Bf7. How do you punish it? || لعب الأسود للتو Bf7. كيف تعاقبه عليها؟
 LINE: b6 {[%cal Gb5b6]} Bxc4 b7
 EXPLANATION: With so few pieces left, every move counts. b6 is the accurate one. White is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وb6 هي النقلة الدقيقة. الأبيض في وضع فائز.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
 SOURCE: Lichess puzzle pjG9K
 
 ## PUZZLE:
@@ -3301,7 +3301,7 @@ OPPONENT PLAYS: Nd4
 QUESTION: Black just played Nd4. Find the best move. || لعب الأسود للتو Nd4. جد أفضل نقلة.
 LINE: Bf6+ {[%cal Gg5f6]} Kf7 Bxd4
 EXPLANATION: With so few pieces left, every move counts. Bf6+ is the accurate one. In the end White has won 3 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وBf6+ هي النقلة الدقيقة. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle RJpKc
 
 ## PUZZLE:
@@ -3345,7 +3345,7 @@ OPPONENT PLAYS: Kh5
 QUESTION: White just played Kh5. Find the best move. || لعب الأبيض للتو Kh5. جد أفضل نقلة.
 LINE: Qe2+ {[%cal Gc4e2]} g4 Qxh2+ Nh4 Qxh4#
 EXPLANATION: With so few pieces left, every move counts. Qe2+ is the accurate one. It ends in checkmate. || مع بقاء قطع قليلة، كل نقلة مهمة. وQe2+ هي النقلة الدقيقة. وتنتهي بكش مات.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle UPxPK
 
 ## PUZZLE:
@@ -3367,7 +3367,7 @@ OPPONENT PLAYS: Kxh7
 QUESTION: White just took the pawn on h7. Was that wise? || أخذ الأبيض للتو البيدق في h7. هل كان ذلك حكيمًا؟
 LINE: Rxh5+ {[%cal Gh2h5]} Kg8 Rxf5
 EXPLANATION: With so few pieces left, every move counts. Rxh5+ is the accurate one. In the end Black has won 2 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وRxh5+ هي النقلة الدقيقة. في النهاية كسب الأسود مادة قيمتها نقطتان.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
 SOURCE: Lichess puzzle Z2FvV
 
 ## PUZZLE:
@@ -3455,7 +3455,7 @@ OPPONENT PLAYS: Nxg5
 QUESTION: Black just took the pawn on g5. Your answer? || أخذ الأسود للتو البيدق في g5. ما ردك؟
 LINE: Rf5+ {[%cal Gc5f5]} Kg7 Rxf4
 EXPLANATION: With so few pieces left, every move counts. Rf5+ is the accurate one. In the end White has won 3 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وRf5+ هي النقلة الدقيقة. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
 SOURCE: Lichess puzzle EoHkI
 
 ## PUZZLE:
@@ -3488,7 +3488,7 @@ OPPONENT PLAYS: c8=Q
 QUESTION: White just played c8=Q. What did it allow? || لعب الأبيض للتو c8=Q. ماذا سمحت به هذه النقلة؟
 LINE: Bg7+ {[%cal Gf8g7]} Bc3 Bxc3+ Qxc3 Rxc3
 EXPLANATION: With so few pieces left, every move counts. Bg7+ is the accurate one. In the end Black has won 9 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وBg7+ هي النقلة الدقيقة. في النهاية كسب الأسود مادة قيمتها 9 نقاط.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: Ask which exchange you want. Some endings win themselves, some are drawn. || اسأل أي تبادل تريد. بعض النهايات تكسب نفسها، وبعضها تعادل.
 SOURCE: Lichess puzzle dnKbA
 
 ## PUZZLE:
@@ -3521,7 +3521,7 @@ OPPONENT PLAYS: g5
 QUESTION: White just played g5. What did it allow? || لعب الأبيض للتو g5. ماذا سمحت به هذه النقلة؟
 LINE: Ra2+ {[%cal Ga4a2]} Kf3 Ra3+ Kf2 Rxg3
 EXPLANATION: With so few pieces left, every move counts. Ra2+ is the accurate one. In the end Black has won 5 points of material. || مع بقاء قطع قليلة، كل نقلة مهمة. وRa2+ هي النقلة الدقيقة. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
 SOURCE: Lichess puzzle t2RNN
 
 ## PUZZLE:
@@ -3532,7 +3532,7 @@ OPPONENT PLAYS: Kd5
 QUESTION: White just played Kd5. What did it miss? || لعب الأبيض للتو Kd5. ما الذي فاته؟
 LINE: Kd7 {[%cal Gd8d7]} Kc4 Ke6
 EXPLANATION: With so few pieces left, every move counts. Kd7 is the accurate one. Black is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وKd7 هي النقلة الدقيقة. الأسود في وضع فائز.
-NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
+NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
 SOURCE: Lichess puzzle MDK0k
 
 ## PUZZLE:
@@ -3565,7 +3565,7 @@ OPPONENT PLAYS: Qxg3
 QUESTION: Black just took the pawn on g3. What now? || أخذ الأسود للتو البيدق في g3. ماذا الآن؟
 LINE: Re8+ {[%cal Ge6e8]} Rd8 Bb7+ Kb8 Rxd8+ Ka7 Ra8+ Kb6 Rxa6#
 EXPLANATION: With so few pieces left, every move counts. Re8+ is the accurate one. It ends in checkmate. || مع بقاء قطع قليلة، كل نقلة مهمة. وRe8+ هي النقلة الدقيقة. وتنتهي بكش مات.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
 SOURCE: Lichess puzzle E9Hod
 
 ## PUZZLE:
@@ -3675,7 +3675,7 @@ OPPONENT PLAYS: Ke4
 QUESTION: White just played Ke4. What did it allow? || لعب الأبيض للتو Ke4. ماذا سمحت به هذه النقلة؟
 LINE: Rxf4+ {[%cal Gf5f4]} gxf4+ Kf6
 EXPLANATION: With so few pieces left, every move counts. Rxf4+ is the accurate one. Black is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وRxf4+ هي النقلة الدقيقة. الأسود في وضع فائز.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
 SOURCE: Lichess puzzle PqQcL
 
 ## PUZZLE:
@@ -3686,7 +3686,7 @@ OPPONENT PLAYS: Ke8
 QUESTION: Black just played Ke8. Find the best move. || لعب الأسود للتو Ke8. جد أفضل نقلة.
 LINE: Qh8+ {[%cal Gf6h8]} Ng8 Qxg8+ Ke7 Qf7+ Kd6 Qd7#
 EXPLANATION: With so few pieces left, every move counts. Qh8+ is the accurate one. It ends in checkmate. || مع بقاء قطع قليلة، كل نقلة مهمة. وQh8+ هي النقلة الدقيقة. وتنتهي بكش مات.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Count moves before you run. One tempo is the whole game. || احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.
 SOURCE: Lichess puzzle htQeM
 
 ## PUZZLE:
@@ -3719,7 +3719,7 @@ OPPONENT PLAYS: Ke7
 QUESTION: Black just played Ke7. Find the best move. || لعب الأسود للتو Ke7. جد أفضل نقلة.
 LINE: Ke5 {[%cal Ge4e5]} Kf7 Kf5
 EXPLANATION: With so few pieces left, every move counts. Ke5 is the accurate one. White is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وKe5 هي النقلة الدقيقة. الأبيض في وضع فائز.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
 SOURCE: Lichess puzzle LB7Ij
 
 ## PUZZLE:
@@ -3763,7 +3763,7 @@ OPPONENT PLAYS: Ke5
 QUESTION: White just played Ke5. What did it allow? || لعب الأبيض للتو Ke5. ماذا سمحت به هذه النقلة؟
 LINE: b3 {[%cal Gb4b3]} cxb3 a3 bxa3 c3
 EXPLANATION: With so few pieces left, every move counts. b3 is the accurate one. Black is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وb3 هي النقلة الدقيقة. الأسود في وضع فائز.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
 SOURCE: Lichess puzzle mzN38
 
 ## PUZZLE:
@@ -3774,7 +3774,7 @@ OPPONENT PLAYS: e4
 QUESTION: White just played e4. How do you punish it? || لعب الأبيض للتو e4. كيف تعاقبه عليها؟
 LINE: e5 {[%cal Ge6e5]} f5 gxf5
 EXPLANATION: With so few pieces left, every move counts. e5 is the accurate one. Black is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وe5 هي النقلة الدقيقة. الأسود في وضع فائز.
-NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
+NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
 SOURCE: Lichess puzzle IIwf6
 
 ## PUZZLE:
@@ -3796,7 +3796,7 @@ OPPONENT PLAYS: Qf2
 QUESTION: White just played Qf2. Find the best move. || لعب الأبيض للتو Qf2. جد أفضل نقلة.
 LINE: Qxf2+ {[%cal Ge2f2]} Kxf2 Kf8
 EXPLANATION: With so few pieces left, every move counts. Qxf2+ is the accurate one. Black is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وQxf2+ هي النقلة الدقيقة. الأسود في وضع فائز.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
 SOURCE: Lichess puzzle WiGEl
 
 ## PUZZLE:
@@ -3829,7 +3829,7 @@ OPPONENT PLAYS: Ke5
 QUESTION: White just played Ke5. Find the best move. || لعب الأبيض للتو Ke5. جد أفضل نقلة.
 LINE: h2 {[%cal Gh3h2]} Rh7 Rxe7+
 EXPLANATION: With so few pieces left, every move counts. h2 is the accurate one. Black is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وh2 هي النقلة الدقيقة. الأسود في وضع فائز.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
 SOURCE: Lichess puzzle VtvcA
 
 ## PUZZLE:
@@ -3884,7 +3884,7 @@ OPPONENT PLAYS: h6
 QUESTION: White just played h6. What did it miss? || لعب الأبيض للتو h6. ما الذي فاته؟
 LINE: gxh6 {[%cal Gg7h6]} gxh6 a4
 EXPLANATION: With so few pieces left, every move counts. gxh6 is the accurate one. Black is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وgxh6 هي النقلة الدقيقة. الأسود في وضع فائز.
-NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
+NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
 SOURCE: Lichess puzzle 12kUF
 
 ## PUZZLE:
@@ -3895,7 +3895,7 @@ OPPONENT PLAYS: Kc4
 QUESTION: Black just played Kc4. Find the best move. || لعب الأسود للتو Kc4. جد أفضل نقلة.
 LINE: Kxe4 {[%cal Gf5e4]} Kc3 Kf5 Kd3 Kg6
 EXPLANATION: With so few pieces left, every move counts. Kxe4 is the accurate one. White is winning. || مع بقاء قطع قليلة، كل نقلة مهمة. وKxe4 هي النقلة الدقيقة. الأبيض في وضع فائز.
-NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
+NOTE: In the endgame the king is a fighting piece. Use it. || في النهايات الملك قطعة مقاتلة. استخدمه.
 SOURCE: Lichess puzzle lsXU0
 
 ## PUZZLE:
@@ -3917,7 +3917,7 @@ OPPONENT PLAYS: Kh6
 QUESTION: Black just played Kh6. Find the best move. || لعب الأسود للتو Kh6. جد أفضل نقلة.
 LINE: Qf8+ {[%cal Gf7f8]} Kg5 Qf4+ Kh5 Rh7#
 EXPLANATION: With so few pieces left, every move counts. Qf8+ is the accurate one. It ends in checkmate. || مع بقاء قطع قليلة، كل نقلة مهمة. وQf8+ هي النقلة الدقيقة. وتنتهي بكش مات.
-NOTE: Passed pawns must be pushed, at the right moment. || البيادق السالكة يجب أن تتقدم، في اللحظة المناسبة.
+NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
 SOURCE: Lichess puzzle t8640
 
 ## PUZZLE:
@@ -3950,7 +3950,7 @@ OPPONENT PLAYS: Ke6
 QUESTION: Black just played Ke6. Find the best move. || لعب الأسود للتو Ke6. جد أفضل نقلة.
 LINE: Bf5+ {[%cal Gd3f5]} Kd5 Qg8+ Kd6 Qd8+ Nd7 Qxd7#
 EXPLANATION: With so few pieces left, every move counts. Bf5+ is the accurate one. It ends in checkmate. || مع بقاء قطع قليلة، كل نقلة مهمة. وBf5+ هي النقلة الدقيقة. وتنتهي بكش مات.
-NOTE: Put your rook behind the passed pawn, yours or theirs. || ضع رخك خلف البيدق السالك، لك كان أم للخصم.
+NOTE: Ask which exchange you want. Some endings win themselves, some are drawn. || اسأل أي تبادل تريد. بعض النهايات تكسب نفسها، وبعضها تعادل.
 SOURCE: Lichess puzzle ecjUW
 
 ## PUZZLE:

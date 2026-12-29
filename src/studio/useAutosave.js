@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { t } from '../i18n.js';
 
 /**
  * Debounced, serialized autosave.
@@ -33,7 +34,7 @@ export function useAutosave(value, save, { delay = 900 } = {}) {
         return true;
       } catch (e) {
         dirty.current = true;
-        setError(e.message || 'Could not save.');
+        setError(e.message || t('Could not save.'));
         setStatus('error');
         // Try again on its own: 3 s, 6 s, 12 s … up to a minute, and at once when the connection returns.
         // Only for failures that may pass later (no connection, server trouble), not for rejected content.

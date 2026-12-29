@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { directionFor, translate } from './i18n.arabic.js';
+import './i18n.studio.ar.js';
 
 test('English is the default and unknown authored copy stays intact', () => {
   assert.equal(translate('Courses'), 'Courses');
@@ -22,19 +23,20 @@ test('Arabic translates core navigation and declares RTL direction', () => {
   assert.equal(directionFor('en'), 'ltr');
 });
 
-test('every phrase the learner screens pass to t() has an Arabic translation', async () => {
+test('every phrase the screens pass to t() has an Arabic translation', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
   const root = path.dirname(new URL(import.meta.url).pathname);
-  // Learner-facing code. The admin Studio is English-only.
-  const dirs = ['app', 'store', 'reader', 'practice', 'ui', 'bots', 'events', 'guessElo', 'puzzleRoad', 'puzzles', 'evaluate'];
+  // names that are the same in Arabic
+  const same = new Set(['Elo', 'FEN', 'Google Play']);
+  const dirs = ['app', 'store', 'reader', 'practice', 'ui', 'bots', 'events', 'guessElo', 'puzzleRoad', 'puzzles', 'evaluate', 'studio'];
   const files = dirs.flatMap(dir => fs.readdirSync(path.join(root, dir)).filter(name => /\.jsx?$/.test(name) && !/test/.test(name)).map(name => path.join(root, dir, name)));
   const missing = [];
   for (const file of files) {
     const source = fs.readFileSync(file, 'utf8');
     for (const match of source.matchAll(/\bt\('((?:[^'\\]|\\.)+)'/g)) {
-      const phrase = match[1].replace(/\\'/g, "'");
-      if (translate(phrase, 'ar') === phrase) missing.push(`${path.basename(file)}: ${phrase}`);
+      const phrase = match[1].replace(/\\'/g, "'").replace(/\\n/g, '\n');
+      if (translate(phrase, 'ar') === phrase && !same.has(phrase)) missing.push(`${path.basename(file)}: ${phrase}`);
     }
     for (const match of source.matchAll(/\btn\([^,]+,\s*'((?:[^'\\]|\\.)+)',\s*'((?:[^'\\]|\\.)+)'/g)) {
       for (const phrase of [match[1], match[2]]) if (translate(phrase, 'ar') === phrase) missing.push(`${path.basename(file)}: ${phrase}`);
@@ -65,4 +67,20 @@ test('placeholders are filled and server messages with names are translated', ()
   assert.equal(translate('Step {n} of {total}', 'ar', { n: 2, total: 9 }), 'الخطوة 2 من 9');
   assert.equal(translate('Step {n} of {total}', 'en', { n: 2, total: 9 }), 'Step 2 of 9');
   assert.match(translate('This promo code only works for “Tactics”. It cannot be used on the courses in your cart.', 'ar'), /«Tactics»/);
+});
+
+test('import guides are translated', async () => {
+  const guides = [await import('./import/template.js'), await import('./import/puzzleTemplate.js')];
+  const groups = guides.flatMap(guide => Object.values(guide).filter(Array.isArray).flat()).filter(group => group?.title && group.items);
+  assert.ok(groups.length > 10);
+  const texts = groups.flatMap(group => [group.title, ...group.items.map(item => item.use)]);
+  assert.deepEqual(texts.filter(text => translate(text, 'ar') === text), []);
+});
+
+test('problems the importer finds are translated, also inside each other', () => {
+  const arabic = text => translate(text, 'ar').replace(/[\u2066-\u2069]/g, '');
+  assert.equal(arabic('EXERCISE: must be inside a lesson. Start a “### LESSON:” first.'), 'يجب أن يكون EXERCISE: داخل درس. ابدأ “### LESSON:” أولًا.');
+  assert.equal(arabic('This set-up cannot be used: A side can have at most one king.'), 'لا يمكن استخدام هذا الترتيب: لا يمكن أن يكون لأي طرف أكثر من ملك واحد.');
+  assert.equal(arabic('Square e4 is used twice (White king and Black pawn).'), 'المربع e4 مستخدم مرتين (ملك أبيض وبيدق أسود).');
+  assert.equal(translate('Lesson 4', 'en'), 'Lesson 4');
 });

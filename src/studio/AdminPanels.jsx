@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, EyeOff, RefreshCw, Trash2 } from 'lucide-react';
 import { api, enc } from '../app/api.js';
-import { describePromo, promoProblem } from '../commerce/promo.js';
+import { promoProblem } from '../commerce/promo.js';
 import { EmptyState } from '../ui/common.jsx';
 import { currentCurrency, formatMoney } from '../commerce/money.js';
 import { KingGlyph } from '../ui/pieces.jsx';
@@ -173,6 +173,8 @@ const scopeLabel = promo => (promo.appliesTo === 'subscriptions'
   : promo.appliesTo === 'all' ? t('Courses and subscriptions') : null);
 const dateInput = iso => (iso ? new Date(iso).toISOString().slice(0, 10) : '');
 
+const sentence = text => text.charAt(0).toUpperCase() + text.slice(1);
+
 /**
  * Promo codes. `mine`: an instructor's own codes, each for one of their books (`books` holds only those).
  * `added`: a code made elsewhere on the page, to show in the list.
@@ -219,7 +221,7 @@ export function PromoPanel({ notify, books = [], mine = false, added = null }) {
         <div className="field-row">
           <label className="field"><span className="field-label">{t('Code')}</span><input className="input" required value={form.code} onChange={e => setForm({ ...form, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '') })} maxLength={40} placeholder="SPRING25" dir="ltr" /></label>
           <label className="field"><span className="field-label">{t('Discount')}</span>
-            <span className="inline-form">
+            <span className="inline-form one-line">
               <input className="input" required type="number" min="0.01" step="0.01" max={form.type === 'percent' ? 100 : undefined} value={form.value} onChange={e => setForm({ ...form, value: e.target.value })} />
               <select className="select" value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}><option value="percent">{t('% off')}</option><option value="amount">{t('{symbol} off', { symbol: currentCurrency().symbol })}</option></select>
             </span>
@@ -269,16 +271,16 @@ export function PromoPanel({ notify, books = [], mine = false, added = null }) {
               return (
                 <tr key={promo.id}>
                   <td><code>{promo.code}</code></td>
-                  <td>{describePromo({ ...promo, bookTitle: null, appliesTo: null })}</td>
+                  <td>{rewardOff(promo)}</td>
                   <td>{scopeLabel(promo) || (promo.bookId ? <span dir="auto">{promo.bookTitle}</span> : promo.oneBook ? t('Any one course') : <span className="muted">{t('All courses')}</span>)}</td>
                   <td>{promo.expiresAt ? new Date(promo.expiresAt).toLocaleDateString(dateLocale()) : t('Never')}</td>
                   <td className="num">{promo.usedCount}{promo.maxUses ? ` / ${promo.maxUses}` : ''}</td>
-                  <td>{problem ? <span className="badge badge-draft">{t(problem.replace('That promo code ', '').replace(/\.$/, ''))}</span> : <span className="badge badge-published"><Check size={11} /> {t('Usable')}</span>}</td>
-                  <td className="row-actions">
+                  <td>{problem ? <span className="badge badge-draft badge-off">{sentence(t(problem.replace('That promo code ', '').replace(/\.$/, '')))}</span> : <span className="badge badge-published"><Check size={11} /> {t('Usable')}</span>}</td>
+                  <td><div className="row-actions">
                     <button className="btn btn-sm btn-quiet" onClick={() => toggle(promo)}>{promo.active ? t('Deactivate') : t('Activate')}</button>
                     <button className="btn btn-sm btn-quiet" onClick={() => { setEditing(promo.id); setForm({ code: promo.code, type: promo.type, value: promo.value, expiresAt: dateInput(promo.expiresAt), maxUses: promo.maxUses ?? '', active: promo.active, appliesTo: promo.appliesTo || 'courses', bookId: promo.bookId || '', subTier: promo.subTier || '', oneBook: promo.oneBook === true }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t('Edit')}</button>
                     <button className="icon-btn icon-btn-sm danger-text" onClick={() => remove(promo)} aria-label={t('Delete {code}', { code: promo.code })}><Trash2 size={14} /></button>
-                  </td>
+                  </div></td>
                 </tr>
               );
             })}</tbody>
@@ -294,7 +296,7 @@ export function PromoPanel({ notify, books = [], mine = false, added = null }) {
 
 const EMPTY_REWARD = { bookId: '', type: 'percent', value: '', use: 'all', targetBookId: '', validDays: '', active: true };
 const rewardUse = r => (r.targetBookId ? t('Only “{targetTitle}”', { targetTitle: r.targetTitle || t('a course') }) : r.oneBook ? t('Any one course') : t('All courses in the cart'));
-const rewardOff = r => (r.type === 'amount' ? t('{price} off', { price: formatMoney(r.value) }) : `${Number(r.value)}% off`);
+const rewardOff = r => (r.type === 'amount' ? t('{price} off', { price: formatMoney(r.value) }) : `${Number(r.value)}${t('% off')}`);
 
 /** Courses that give each learner a personal one-use voucher when they finish every lesson. */
 function RewardPanel({ notify, courses }) {
@@ -347,7 +349,7 @@ function RewardPanel({ notify, courses }) {
         </label>
         <div className="field-row">
           <label className="field"><span className="field-label">{t('Discount')}</span>
-            <span className="inline-form">
+            <span className="inline-form one-line">
               <input className="input" required type="number" min="0.01" step="0.01" max={form.type === 'percent' ? 100 : undefined} value={form.value} onChange={e => setForm({ ...form, value: e.target.value })} />
               <select className="select" value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}><option value="percent">{t('% off')}</option><option value="amount">{t('{symbol} off', { symbol: currentCurrency().symbol })}</option></select>
             </span>
@@ -392,11 +394,11 @@ function RewardPanel({ notify, courses }) {
                 <td>{r.validDays ? t('{validDays} days', { validDays: r.validDays }) : t('Always')}</td>
                 <td className="num">{r.earned}</td>
                 <td className="num">{r.used}</td>
-                <td className="row-actions">
+                <td><div className="row-actions">
                   <button className="btn btn-sm btn-quiet" onClick={() => toggle(r)}>{r.active ? t('Turn off') : t('Turn on')}</button>
                   <button className="btn btn-sm btn-quiet" onClick={() => edit(r)}>{t('Edit')}</button>
                   <button className="icon-btn icon-btn-sm danger-text" onClick={() => remove(r)} aria-label={t('Delete the voucher for {bookTitle}', { bookTitle: r.bookTitle })}><Trash2 size={14} /></button>
-                </td>
+                </div></td>
               </tr>
             ))}</tbody>
           </table></div>

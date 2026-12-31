@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
 import { api, uploadFile } from '../app/api.js';
-import { boardFor, initials, MAX_PARTNERS, normalizePartners, PARTNER_LIMITS } from '../partners/core.js';
+import { MAX_PARTNERS, normalizePartners, PARTNER_LIMITS, posterFor } from '../partners/core.js';
+import { PALETTE, Piece } from '../puzzles/Art.jsx';
 import { AutoTextarea } from './fields.jsx';
 import { moveItem } from './dragReorder.js';
 import { t } from '../i18n.js';
@@ -21,7 +22,6 @@ export default function PartnersSettings({ visible, setVisible, notify }) {
   useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const changed = saved !== null && JSON.stringify(saved) !== JSON.stringify(draft);
-  const { squares } = boardFor(Math.min(draft.length, MAX_PARTNERS));
   const patch = (id, next) => { setError(''); setDraft(all => all.map(item => (item.id === id ? { ...item, ...next } : item))); };
   const add = () => {
     const item = blank();
@@ -80,7 +80,7 @@ export default function PartnersSettings({ visible, setVisible, notify }) {
   return (
     <section className="panel">
       <header className="panel-head">
-        <div><h3>{t('Partners')}</h3><p className="muted small">{t('Each partner stands on a square of a chessboard, and a knight jumps between them in this order.')}</p></div>
+        <div><h3>{t('Partners')}</h3><p className="muted small">{t('Everyone is on the page at once, in this order. Each partner gets a chess piece and a colour of their own.')}</p></div>
         <span className="inline-form">
           {changed && <button className="btn btn-quiet btn-sm" onClick={() => { setDraft(saved); setError(''); }}>{t('Discard changes')}</button>}
           <button className="btn btn-primary" disabled={!changed || Boolean(busy)} onClick={save}>{busy === 'save' ? t('Saving…') : t('Save partners')}</button>
@@ -106,8 +106,8 @@ export default function PartnersSettings({ visible, setVisible, notify }) {
           <li key={item.id} className={open === item.id ? 'is-open' : ''}>
             <div className="pts-row">
               <button type="button" className="pts-toggle" aria-expanded={open === item.id} onClick={() => setOpen(open === item.id ? '' : item.id)}>
-                <span className={`pt-plate ${item.image ? '' : 'is-letters'}`} aria-hidden="true">{item.image ? <img src={item.image} alt="" /> : <b>{initials(item.name) || '♞'}</b>}</span>
-                <span className="pts-name"><b dir="auto">{item.name || t('New partner')}</b><small className="muted">{t('Square {square}', { square: squares[index] || '' })}</small></span>
+                <span className="pts-plate" style={item.image ? undefined : { background: PALETTE[posterFor(index).color][0] }} aria-hidden="true">{item.image ? <img src={item.image} alt="" /> : <Piece name={posterFor(index).piece} />}</span>
+                <span className="pts-name"><b dir="auto">{item.name || t('New partner')}</b><small className="muted" dir={item.link ? 'ltr' : undefined}>{item.link ? item.link.replace(/^https?:\/\/(www\.)?|\/$/g, '') : t('No link')}</small></span>
                 <ChevronDown className="pts-chevron" size={16} aria-hidden="true" />
               </button>
               <button type="button" className="icon-btn" disabled={index === 0} onClick={() => setDraft(moveItem(draft, index, index - 1))} aria-label={t('Move up')}><ArrowUp size={16} /></button>
@@ -121,11 +121,11 @@ export default function PartnersSettings({ visible, setVisible, notify }) {
                   <label className="field"><span className="field-label">{t('Link')} <i>{t('optional')}</i></span><input className="input" value={item.link} maxLength={500} inputMode="url" onChange={e => patch(item.id, { link: e.target.value })} placeholder="https://" dir="ltr" /></label>
                 </div>
                 <div className="field">
-                  <span className="field-label">{t('Image or logo')} <i>{t('empty = their initials')}</i></span>
+                  <span className="field-label">{t('Image or logo')} <i>{t('empty = only the chess piece')}</i></span>
                   <span className="inline-form">
                     <label className="btn btn-sm">{busy === item.id ? t('Uploading…') : item.image ? t('Replace') : t('Upload')}<input hidden type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={e => { upload(item.id, e.target.files?.[0]); e.target.value = ''; }} /></label>
                     {item.image && <button type="button" className="btn btn-sm btn-quiet" onClick={() => patch(item.id, { image: '' })}>{t('Remove')}</button>}
-                    <span className="field-hint">{t('A square image works best.')}</span>
+                    <span className="field-hint">{t('A logo or a photo. It is shown whole, on a white card.')}</span>
                   </span>
                 </div>
                 <label className="field"><span className="field-label">{t('About them')}</span><AutoTextarea value={item.info} maxLength={PARTNER_LIMITS.info} onChange={info => patch(item.id, { info })} rows={3} /></label>

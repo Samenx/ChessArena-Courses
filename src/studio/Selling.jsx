@@ -70,7 +70,7 @@ function PaidStudentCode({ courses, onCreated, notify }) {
   return (
     <section className="panel stack">
       <header className="panel-head"><div><h3>{t('Code for a paid student')}</h3><p className="muted small">{t('A student paid you? Make a code and send it to them. It gives them the book for free and works once.')}</p></div></header>
-      <span className="inline-form">
+      <span className="inline-form one-line">
         <select className="select" aria-label={t('Works on this book')} value={bookId} onChange={e => { setBookId(e.target.value); setMade(null); }}>{courses.map(b => <option key={b.id} value={b.id}>{b.title}</option>)}</select>
         <button type="button" className="btn btn-primary" disabled={busy} onClick={make}>{made ? t('Make another code') : t('Make a code')}</button>
       </span>

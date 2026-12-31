@@ -73,6 +73,7 @@ p { margin: 0; }
 .field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
 /* a field never pushes its row wider than the screen (inputs keep their own minimum widths otherwise) */
 .field-row > * { min-width: 0; }
+.field-row > .field { align-content: start; }
 .input, .select {
   width: 100%; min-height: 38px; padding: 7px 11px; border: 1px solid var(--border-strong); border-radius: var(--r);
   background: var(--surface); color: var(--ink); transition: border-color 0.15s, box-shadow 0.15s;
@@ -89,6 +90,11 @@ p { margin: 0; }
 .color-input { padding: 3px; height: 38px; }
 .inline-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .inline-form .input { flex: 1; min-width: 140px; }
+/* a field with its select or button, never broken over two lines */
+.inline-form.one-line { flex-wrap: nowrap; }
+.inline-form.one-line .input { min-width: 0; }
+.inline-form.one-line .select { flex: 0 1 auto; width: auto; min-width: 0; max-width: 100%; }
+.inline-form.one-line .btn { flex: none; }
 .inline-select { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
 .inline-select .select { width: auto; }
 

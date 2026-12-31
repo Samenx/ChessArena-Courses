@@ -11,6 +11,15 @@ export function normalizeWhatsapp(value) {
   return digits.length >= 8 && digits.length <= 15 ? digits : '';
 }
 
+/**
+ * An instructor's own number. It must hold the country code: a local number (07…) opens no chat, so it is
+ * refused instead of failing for every student.
+ */
+export function normalizeSellerWhatsapp(value) {
+  const digits = normalizeWhatsapp(value);
+  return digits.startsWith('0') ? '' : digits;
+}
+
 const TEXT = {
   en: {
     hello: 'Hello, I would like to pay for my order.',
@@ -50,5 +59,25 @@ export function orderMessage(order, currency, language = 'en') {
 export function whatsappLink(number, order, currency, language = 'en') {
   const phone = normalizeWhatsapp(number);
   if (!phone) return '';
-  return `https://wa.me/${phone}?text=${encodeURIComponent(orderMessage(order, currency, language))}`;
+  return chatLink(phone, orderMessage(order, currency, language));
 }
+
+/** A wa.me link with the message already written, or '' without a number. */
+export function chatLink(number, message) {
+  const phone = normalizeWhatsapp(number);
+  return phone ? `https://wa.me/${phone}?text=${encodeURIComponent(message)}` : '';
+}
+
+/** What a student writes to the instructor whose book they want: { title, price, code?, url }. */
+export function bookMessage({ title, price, code = '', url }, currency, language = 'en') {
+  const amount = formatMoney(price, currency);
+  const lines = language === 'ar'
+    ? ['مرحبا، بدي أشتري كتابك.', '', `الكتاب: ${title}`, ...(code ? [`الكود: ${code}`, `السعر مع الكود: ${amount}`] : [`السعر: ${amount}`])]
+    : ['Hello, I would like to buy your book.', '', `Book: ${title}`, ...(code ? [`Code: ${code}`, `Price with the code: ${amount}`] : [`Price: ${amount}`])];
+  return [...lines, url].join('\n');
+}
+
+/** What an instructor writes to the store to pay the one-time fee for a book. */
+export const feeMessage = (title, fee, language = 'en') => (language === 'ar'
+  ? `مرحبا، بدي أدفع رسوم نشر كتابي (${fee}).\nالكتاب: ${title}`
+  : `Hello, I would like to pay the fee for my book (${fee}).\nBook: ${title}`);

@@ -233,7 +233,7 @@ function PriceField({ form, set }) {
   );
 }
 
-export default function BookSettings({ brandLogo, isAdmin = false, book, allBooks = [], refreshBooks, onOpenBook, notify, onSaved, onSaveState, onDelete, onViewPage, onTryPractice, onOpenLesson, onPublish, onUnpublish, onCancelReview }) {
+export default function BookSettings({ brandLogo, isAdmin = false, book, allBooks = [], refreshBooks, onOpenBook, notify, onSaved, onSaveState, onDelete, onViewPage, onTryPractice, onOpenLesson, onPublish, onUnpublish, onCancelReview, fee = null }) {
   const [form, setForm] = useState(() => ({
     title: book.title || '', author: book.author || '', authorBio: book.authorBio || '', description: book.description || '',
     objectives: (book.objectives || []).join('\n'),
@@ -314,6 +314,7 @@ export default function BookSettings({ brandLogo, isAdmin = false, book, allBook
               ? <button className="btn" onClick={onCancelReview}>{t('Take back')}</button>
               : <button className="btn btn-primary" onClick={onPublish} disabled={!readiness.ready}>{isAdmin ? t('Publish book') : t('Send for review')}</button>}
         </div>
+        {fee}
         {book.status !== 'published' && <ReadinessList book={live} onOpenLesson={onOpenLesson} />}
       </section>
 
@@ -382,7 +383,7 @@ export default function BookSettings({ brandLogo, isAdmin = false, book, allBook
             </label>
           </div>
           <PriceField form={form} set={set} />
-          {isAdmin && Number(form.regular) > 0 && (
+          {isAdmin && !book.byInstructor && Number(form.regular) > 0 && (
             <label className="field">
               <span className="field-label">{t('Google Play product ID')} <i>{t('Android app · empty = not sold in the app')}</i></span>
               <input className="input" dir="ltr" maxLength={99} value={form.playProductId} placeholder={`course_${book.id.replace(/[^a-z0-9]+/gi, '_').toLowerCase().slice(0, 40)}`}

@@ -330,3 +330,10 @@ html[lang='ar'] .hero[style*='--hero-font-ar:'] .hero-copy h1 { font-family: var
 .voucher-chip.is-on { border-style: solid; border-color: var(--accent); }
 .voucher-chip code { font-weight: 700; letter-spacing: .05em; }
 .voucher-chip span { font-size: 13px; color: var(--muted); }
+
+/* An instructor's paid book: the code field under the Buy button */
+.sale-form { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--border); }
+.sale-form > span:not(.field-error) { display: flex; gap: 8px; }
+.sale-form .input { flex: 1; min-width: 0; }
+.sale-code { display: flex; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
+.sale-signin { justify-self: start; text-align: start; }

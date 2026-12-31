@@ -17,8 +17,8 @@ export async function paymentSettings(db) {
 }
 
 /** Characters that cannot be confused when read aloud or typed: no 0/O, 1/I/L. */
-const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export const newReference = () => `CA-${Array.from({ length: 5 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('')}`;
+export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const newReference = () => `CA-${Array.from({ length: 5 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('')}`;
 
 async function freeReference(db) {
   for (let i = 0; i < 8; i++) {
@@ -44,7 +44,8 @@ export async function courseInstructor(db, bookId) {
  * Inserts a pending order and its items. `items`: [{ id, title, price, paid? }] where `paid` is what
  * the buyer pays for that line after the discount (else the discount is spread over `discounted`, the
  * lines it covered, or all of them); `price`: { subtotal, discount, total }. Each line records whose
- * course it is and their share then. Runs inside the caller's transaction.
+ * course it is and their share then, but only when the store was paid for it: a book given with a code that
+ * covers its whole price owes the instructor nothing. Runs inside the caller's transaction.
  */
 export async function createOrder(client, { user, clientKey, items, price, promoId = null, currency, discounted = null }) {
   const orderNumber = `CA-${Date.now().toString(36).toUpperCase()}-${randomBytes(2).toString('hex').toUpperCase()}`;
@@ -55,10 +56,11 @@ export async function createOrder(client, { user, clientKey, items, price, promo
     [orderNumber, reference, user.email, clientKey, user.id, currency.code, price.subtotal, promoId, price.discount || 0, PENDING_DAYS]);
   const paid = splitPaid(items, price.discount || 0, discounted);
   for (const [i, item] of items.entries()) {
-    const instructor = await courseInstructor(client, item.id);
+    const linePaid = item.paid ?? paid[i];
+    const instructor = linePaid > 0 ? await courseInstructor(client, item.id) : null;
     await client.query(
       'INSERT INTO order_items(order_id,book_id,title_at_purchase,unit_price,paid_price,instructor_id,instructor_share) VALUES($1,$2,$3,$4,$5,$6,$7)',
-      [order.id, item.id, item.title, item.price, item.paid ?? paid[i], instructor?.id || null, instructor?.share ?? null]);
+      [order.id, item.id, item.title, item.price, linePaid, instructor?.id || null, instructor?.share ?? null]);
   }
   return order;
 }

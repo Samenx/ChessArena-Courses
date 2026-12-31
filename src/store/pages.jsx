@@ -18,6 +18,8 @@ import { currencyOf, currentCurrency, formatMoney } from '../commerce/money.js';
 import { cardCurrencySupported, cardPriceText, cardQuote, MIN_CARD_CENTS } from '../commerce/cardPrice.js';
 import { useCards } from '../commerce/cardPayments.js';
 import { whatsappLink } from '../commerce/whatsapp.js';
+import { soldByInstructor } from '../commerce/instructor.js';
+import { InstructorSale, useInstructorSale } from './InstructorSale.jsx';
 import Reviews, { Stars } from './Reviews.jsx';
 import LearningStats from './LearningStats.jsx';
 export { default as Account } from './AccountSettings.jsx';
@@ -223,8 +225,9 @@ function RewardBox({ book, books, voucher, lessonsLeft, notify }) {
   );
 }
 
-export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange, cliqOn = false, practice = null, road = null, playBuy = null, voucher = null }) {
+export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange, cliqOn = false, practice = null, road = null, playBuy = null, voucher = null, user = null, language = 'en', onSignIn, onBought }) {
   const cards = useCards();
+  const sale = useInstructorSale({ book, user, language, notify, onBought });
   const lessons = book.lessons || [];
   const done = completedLessonIds(progress);
   const canRead = book.owned || book.canManage;
@@ -268,6 +271,8 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
     ) : playBuy.checked
       ? <p className="muted">{t('This course is not sold in the app.')}</p>
       : <button className="btn btn-primary btn-lg btn-block" disabled aria-busy="true">{t('Loading…')}</button>;
+  } else if (soldByInstructor(book)) {
+    action = <InstructorSale book={book} sale={sale} user={user} onSignIn={onSignIn} />;
   } else {
     action = (
       <>
@@ -282,6 +287,7 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
   if (book.owned) mobileAction = <button className="btn btn-primary btn-block" onClick={() => startBook(book)}>{resumeLesson ? t('Continue') : t('Start learning')} <ArrowRight size={16} className="flip-rtl" /></button>;
   else if (!book.canManage && lessons.length && !price) mobileAction = <button className="btn btn-primary btn-block" onClick={() => addToLibrary(book)}>{t('Add to my library — free')}</button>;
   else if (!book.canManage && lessons.length && playBuy) mobileAction = playBuy.offer ? <><Price book={book} /><button className="btn btn-primary" onClick={playBuy.buy}><ShoppingBag size={16} /> {t('Buy')}</button></> : null;
+  else if (!book.canManage && lessons.length && soldByInstructor(book)) mobileAction = book.sellerReady ? <><Price book={sale.shown} /><button className="btn btn-primary" disabled={sale.busy} onClick={sale.buy}><MessageCircle size={16} aria-hidden="true" /> {t('Buy')}</button></> : null;
   else if (!book.canManage && lessons.length) mobileAction = <><Price book={book} /><button className="btn btn-primary" onClick={() => (inCart ? go('cart') : addToLibrary(book))}><ShoppingBag size={16} /> {inCart ? t('In your cart') : t('Add to cart')}</button></>;
   const sampleAction = !book.owned && !book.canManage && samples.length > 0 && (
     <button className="btn btn-block" onClick={() => startBook(book, lessons.indexOf(samples[0]), true)}><PlayCircle size={16} /> {t('Try a free lesson')}</button>

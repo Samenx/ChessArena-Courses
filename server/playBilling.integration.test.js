@@ -114,6 +114,17 @@ test('Google Play purchases and account deletion', { skip: !DB && 'set TEST_DATA
     assert.equal((await call('PATCH', `/api/books/${encodeURIComponent(second.data.id)}`, { cookie: admin, body: { playProductId: 'pro_d30' } })).status, 400);
   });
 
+  await t.test('a paid book by an instructor is never offered in the app', async () => {
+    const writer = await signup('writer');
+    const people = (await call('GET', '/api/admin/people?q=writer', { cookie: admin })).data.users;
+    const { id } = people.find(person => person.email === writer.email);
+    await call('PATCH', `/api/admin/users/${id}`, { cookie: admin, body: { role: 'instructor' } });
+    const made = (await call('POST', '/api/books', { cookie: writer.cookie, body: { title: 'By an instructor', price: 9, status: 'draft' } })).data.id;
+    await call('POST', `/api/books/${made}/lessons`, { cookie: writer.cookie, body: { title: 'Lesson', content: [{ type: 'text', text: 'Hello' }] } });
+    assert.equal((await call('PATCH', `/api/books/${made}`, { cookie: admin, body: { feePaid: true, status: 'published', playProductId: `course_writer_${stamp}` } })).status, 200);
+    assert.equal((await call('GET', '/api/play/config')).data.courses.some(c => c.bookId === made), false);
+  });
+
   await t.test('language editions share one product: linking, saving and unlinking keep it in step', async () => {
     const ar = (await call('POST', '/api/books', { cookie: admin, body: { title: 'كورس', price: 7, status: 'draft', language: 'ar' } })).data.id;
     const book = async id => (await call('GET', '/api/books?includeDrafts=1', { cookie: admin })).data.find(b => b.id === id);

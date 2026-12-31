@@ -479,3 +479,12 @@ button.answer-move:hover { text-decoration: underline; text-underline-offset: 3p
 /* English titles and moves inside the Arabic Studio read in their own direction. */
 [dir="rtl"] :is(input:not([dir]), textarea:not([dir]), .problem-source, .price-rows-name) { unicode-bidi: plaintext; }
 [dir="rtl"] :is(.outline-text, .outline-book b) { text-align: right; }
+
+/* Instructors selling their books */
+.inline-form .selling-number { flex: 0 1 260px; min-width: 0; }
+.made-code { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.made-code code { font-size: 20px; user-select: all; }
+.fee-note > div { display: grid; gap: 8px; justify-items: start; }
+.fee-note .btn { text-decoration: none; }
+.fee-check { align-items: flex-start; }
+.fee-check small { display: block; }

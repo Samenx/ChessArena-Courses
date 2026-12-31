@@ -18,6 +18,8 @@ import EvaluatePanel from './EvaluatePanel.jsx';
 import PeoplePanel from './PeoplePanel.jsx';
 import PuzzlesPanel from './PuzzlesPanel.jsx';
 import { InstructorEarnings, InstructorsPanel } from './Instructors.jsx';
+import SellingPanel, { FeeCheck, FeeNote, WhatsappForm, useSales } from './Selling.jsx';
+import { soldByInstructor } from '../commerce/instructor.js';
 import { t } from '../i18n.js';
 import '../i18n.studio.ar.js';
 
@@ -67,7 +69,7 @@ const STUDIO_GROUPS = [
   { key: 'inbox', label: 'Inbox', icon: Inbox, items: [['support', 'Help requests'], ['reviews', 'Reported reviews']] },
   { key: 'site', label: 'Site settings', icon: Settings, items: [['site', 'Site settings']] },
 ];
-const INSTRUCTOR_GROUPS = [{ key: 'mine', label: 'My books', icon: BookOpen, items: [['books', 'My books'], ['earnings', 'Earnings']] }];
+const INSTRUCTOR_GROUPS = [{ key: 'mine', label: 'My books', icon: BookOpen, items: [['books', 'My books'], ['selling', 'Selling'], ['earnings', 'Earnings']] }];
 
 /** An instructor's draft that waits for an admin to publish it. */
 const ReviewBadge = () => <span className="badge badge-review">{t('Waiting for review')}</span>;
@@ -211,6 +213,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
   const [saveState, setSaveState] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [sales, setSales] = useSales(!isAdmin, notify);
   const book = books.find(item => item.id === bookId);
   const chapter = sel.type === 'chapter' ? book?.chapterList?.find(c => c.id === sel.id)
     : sel.type === 'lesson' ? book?.chapterList?.find(c => c.lessons?.some(l => l.id === sel.id)) : null;
@@ -289,6 +292,11 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
     patchBook(book.id, b => ({ ...b, status, reviewRequested: false }));
     setDialog(null);
   }, status === 'published' ? t('Your book is published.') : t('Book moved back to drafts.'));
+  // admins: the instructor's one-time fee for this book arrived
+  const setFee = feePaid => run(async () => {
+    await api(`/api/books/${enc(book.id)}`, { method: 'PATCH', body: { feePaid } });
+    await refreshBooks();
+  }, feePaid ? t('Marked as paid.') : t('Marked as not paid.'));
   const lessonSaved = saved => patchBook(book.id, b => {
     const swap = item => (item.id === saved.id ? { ...item, ...saved } : item);
     return { ...b, lessons: b.lessons.map(swap), chapterList: b.chapterList.map(c => ({ ...c, lessons: c.lessons.map(swap) })) };
@@ -348,6 +356,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
           );
         })()}
         {area === 'books' && <Shelf isAdmin={isAdmin} books={studioBooks(books)} allBooks={books} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onNew={() => setDialog('new')} onImport={() => setArea('importer')} />}
+        {area === 'selling' && !isAdmin && <SellingPanel books={books} sales={sales} onSales={setSales} notify={notify} />}
         {area === 'earnings' && !isAdmin && <InstructorEarnings />}
         {area === 'instructors' && isAdmin && <InstructorsPanel notify={notify} />}
         {area === 'import' && isAdmin && <PgnImport notify={notify} onCreated={async id => { await refreshBooks(); setArea('books'); setBookId(id); setSel({ type: 'book' }); }} />}
@@ -369,6 +378,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
   }
 
   const readiness = bookReadiness(book);
+  const sold = soldByInstructor(book); // a paid book by an instructor: needs the fee, and a number to write to
   const chapterIndex = chapter ? book.chapterList.indexOf(chapter) : -1;
   const hasLessons = (book.chapterList || []).some(c => c.lessons?.length);
   return (
@@ -414,6 +424,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
               onViewPage={() => openBookPage(book.id)}
               onTryPractice={async () => { await flushPending(); openPractice?.(book.id); }}
               onPublish={() => setDialog('publish')}
+              fee={!sold ? null : isAdmin ? <FeeCheck book={book} busy={busy} onChange={setFee} /> : book.status !== 'published' && <FeeNote book={book} sales={sales} />}
               onUnpublish={() => setStatus('draft')}
               onCancelReview={() => setReview(false)}
               onDelete={() => {
@@ -443,11 +454,17 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
           title={readiness.ready ? isAdmin ? t('Publish this book?') : t('Send this book for review?') : t('Not quite ready to publish')}
           onClose={() => setDialog(null)}
           footer={<><button className="btn btn-quiet" onClick={() => setDialog(null)}>{readiness.ready ? t('Cancel') : t('Keep writing')}</button>{isAdmin
-            ? <button className="btn btn-primary" disabled={!readiness.ready || busy} onClick={() => setStatus('published')}>{t('Publish')}</button>
-            : <button className="btn btn-primary" disabled={!readiness.ready || busy} onClick={() => setReview(true)}>{t('Send for review')}</button>}</>}
+            ? <button className="btn btn-primary" disabled={!readiness.ready || busy || (sold && !book.feePaid)} onClick={() => setStatus('published')}>{t('Publish')}</button>
+            : <button className="btn btn-primary" disabled={!readiness.ready || busy || (sold && !sales?.whatsapp)} onClick={() => setReview(true)}>{t('Send for review')}</button>}</>}
         >
           <p className="muted">{!readiness.ready ? t('Students would meet empty or broken pages. Finish these first:') : isAdmin ? book.instructor ? t('Students will be able to find “{title}” in the catalogue. You can keep editing after publishing. It was written by the instructor {instructor}.', { title: book.title, instructor: book.instructor }) : t('Students will be able to find “{title}” in the catalogue. You can keep editing after publishing.', { title: book.title }) : t('An admin reads “{title}” and publishes it. You can keep editing while you wait.', { title: book.title })}</p>
           <ReadinessList book={book} onOpenLesson={id => { setDialog(null); select({ type: 'lesson', id }); }} />
+          {readiness.ready && sold && (isAdmin ? <FeeCheck book={book} busy={busy} onChange={setFee} /> : (
+            <div className="stack">
+              {sales && !sales.whatsapp && <WhatsappForm sales={sales} onSaved={setSales} notify={notify} />}
+              <FeeNote book={book} sales={sales} />
+            </div>
+          ))}
         </Dialog>
       )}
     </div>

@@ -1,7 +1,14 @@
 /**
- * Instructor earnings. Course money goes to the store; each instructor is owed a share of what buyers
- * paid for their courses, which the admin transfers by hand and records as a payout.
+ * Instructors' books. A paid one is sold by the instructor on WhatsApp, and the store takes one fixed fee
+ * per book. The earnings below are for sales made through the store before that: each instructor is owed a
+ * share of what buyers paid, which the admin transfers by hand and records as a payout.
  */
+
+/** The one-time fee for publishing a paid book, in US dollars. */
+export const BOOK_FEE = '$10';
+
+/** A paid book bought from its instructor on WhatsApp, not from the store. */
+export const soldByInstructor = book => Boolean(book?.byInstructor) && Number(book.price) > 0;
 
 const cents = value => Math.round(Number(value || 0) * 100);
 

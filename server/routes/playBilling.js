@@ -14,6 +14,7 @@ import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { requireUser, requireAdmin } from '../lib/auth.js';
 import { userCartKey } from '../lib/cart.js';
 import { createOrder, fulfilOrder } from '../lib/orders.js';
+import { instructorSoldSql } from '../lib/instructorSales.js';
 import { playClient, PlayError } from '../lib/googlePlay.js';
 import { activate, activeSubscription, botSettings } from '../bots/routes.js';
 import { parsePass, passProducts } from '../../src/commerce/playProducts.js';
@@ -160,7 +161,8 @@ export async function handlePlayBillingRoute(req, res, url) {
   if (req.method === 'GET' && pathname === '/api/play/config') {
     if (!play.enabled) return send(res, 200, { enabled: false });
     const [{ rows: courses }, settings] = await Promise.all([
-      pool.query("SELECT id AS \"bookId\",play_product_id AS \"productId\" FROM books WHERE play_product_id IS NOT NULL AND status='published'"),
+      // instructors sell their paid books themselves: the app never offers them
+      pool.query(`SELECT b.id AS "bookId",b.play_product_id AS "productId" FROM books b WHERE b.play_product_id IS NOT NULL AND b.status='published' AND NOT ${instructorSoldSql('b')}`),
       botSettings(pool),
     ]);
     return send(res, 200, { enabled: true, courses, passes: passProducts(settings) });

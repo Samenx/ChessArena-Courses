@@ -2,6 +2,20 @@ import { filled } from './i18n.js';
 
 /* Arabic for messages the server and the lesson checks send back whole. */
 export const AR_MESSAGES = {
+  'Mark the $10 fee as paid first. A paid book by an instructor cannot be published without it.': 'سجّل دفع رسوم 10$ أولًا. لا يُنشر كتاب مدفوع لمدرّب بدونها.',
+  'Only an admin can mark the fee as paid.': 'المشرف وحده يسجّل دفع الرسوم.',
+  'Add your WhatsApp number first, so students can buy the book from you.': 'أضف رقم الواتساب أولًا ليتمكن الطلاب من شراء الكتاب منك.',
+  'Choose the book this code is for.': 'اختر الكتاب الذي يعمل عليه الرمز.',
+  'You can only make codes for your own books.': 'يمكنك إنشاء رموز لكتبك فقط.',
+  'Only instructors can do this.': 'هذا متاح للمدرّبين فقط.',
+  'This book is not sold by an instructor.': 'هذا الكتاب لا يبيعه مدرّب.',
+  'This promo code does not work on this book.': 'لا يعمل هذا الرمز على هذا الكتاب.',
+  'This code does not cover the whole price. Buy the book on WhatsApp.': 'لا يغطي هذا الرمز السعر كاملًا. اشترِ الكتاب عبر واتساب.',
+  'This code covers the whole price. Use it on the book’s page.': 'يغطي هذا الرمز السعر كاملًا. استخدمه في صفحة الكتاب.',
+  'Sign in to use a code.': 'سجّل الدخول لاستخدام رمز.',
+  'The instructor has not added a WhatsApp number yet.': 'لم يُضف المدرّب رقم واتساب بعد.',
+  'This code is from an instructor. Use it on the page of their book.': 'هذا الرمز من مدرّب. استخدمه في صفحة كتابه.',
+  'This book is sold by its instructor. Buy it from the book’s page.': 'يبيع هذا الكتاب مدرّبه. اشترِه من صفحة الكتاب.',
   'Paste a Lichess study link.': 'الصق رابط دراسة من Lichess.',
   'Paste a YouTube video link.': 'الصق رابط فيديو من YouTube.',
   'This is not a YouTube video link.': 'هذا ليس رابط فيديو من YouTube.',

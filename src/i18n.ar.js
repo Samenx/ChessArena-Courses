@@ -3,6 +3,12 @@
  * Keys are the exact English text passed to t(); {name} placeholders are filled at runtime.
  */
 export const AR_EXTRA = {
+  'This book cannot be bought yet. The instructor has not added a WhatsApp number.': 'لا يمكن شراء هذا الكتاب بعد. لم يُضف المدرّب رقم واتساب.',
+  'Opens WhatsApp. You agree on the payment with the instructor, who then sends you a code for the book.': 'يفتح واتساب. تتفق مع المدرّب على الدفع، ثم يرسل لك رمزًا للكتاب.',
+  'Have a code? Sign in to use it': 'معك رمز؟ سجّل الدخول لاستخدامه',
+  'Have a code?': 'معك رمز؟',
+  'Use code': 'استخدم الرمز',
+  'Code': 'الرمز',
   'Training': 'تدريب', 'YouTube video': 'فيديو يوتيوب', 'Play More In-depth bots': 'العب ضد مزيد من البوتات المتعمّقة',
   "Rate Chess Arena on Google Play": "قيّم Chess Arena على Google Play",
   "A short review helps other players find the app.": "مراجعة قصيرة تساعد لاعبين آخرين على إيجاد التطبيق.",

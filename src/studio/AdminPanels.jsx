@@ -173,14 +173,21 @@ const scopeLabel = promo => (promo.appliesTo === 'subscriptions'
   : promo.appliesTo === 'all' ? t('Courses and subscriptions') : null);
 const dateInput = iso => (iso ? new Date(iso).toISOString().slice(0, 10) : '');
 
-export function PromoPanel({ notify, books = [] }) {
+/**
+ * Promo codes. `mine`: an instructor's own codes, each for one of their books (`books` holds only those).
+ * `added`: a code made elsewhere on the page, to show in the list.
+ */
+export function PromoPanel({ notify, books = [], mine = false, added = null }) {
+  const url = mine ? '/api/instructor/promos' : '/api/admin/promos';
+  const empty = mine ? { ...EMPTY_PROMO, bookId: books[0]?.id || '' } : EMPTY_PROMO;
   // One entry per course: language editions share a code, so list only the main (first) edition.
   const courses = books.filter(book => !book.editionGroup || books.find(item => item.editionGroup === book.editionGroup)?.id === book.id);
   const [list, setList] = useState(null);
-  const [form, setForm] = useState(EMPTY_PROMO);
+  const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { api('/api/admin/promos').then(setList).catch(e => notify(e.message)); }, []);
+  useEffect(() => { api(url).then(setList).catch(e => notify(e.message)); }, []);
+  useEffect(() => { if (added) setList(old => [added, ...(old || []).filter(p => p.id !== added.id)]); }, [added]);
   const submit = async event => {
     event.preventDefault();
     setBusy(true);
@@ -188,27 +195,27 @@ export function PromoPanel({ notify, books = [] }) {
     const body = { ...form, expiresAt: form.expiresAt ? `${form.expiresAt}T23:59:59` : '' };
     try {
       const saved = editing
-        ? await api(`/api/admin/promos/${enc(editing)}`, { method: 'PATCH', body })
-        : await api('/api/admin/promos', { method: 'POST', body });
+        ? await api(`${url}/${enc(editing)}`, { method: 'PATCH', body })
+        : await api(url, { method: 'POST', body });
       setList(old => (editing ? old.map(p => (p.id === saved.id ? saved : p)) : [saved, ...old]));
-      setForm(EMPTY_PROMO); setEditing(null);
+      setForm(empty); setEditing(null);
       notify(editing ? t('Promo code updated.') : t('Promo code {code} created.', { code: saved.code }));
     } catch (e) { notify(e.message); } finally { setBusy(false); }
   };
   const toggle = async promo => {
     try {
-      const saved = await api(`/api/admin/promos/${enc(promo.id)}`, { method: 'PATCH', body: { ...promo, active: !promo.active } });
+      const saved = await api(`${url}/${enc(promo.id)}`, { method: 'PATCH', body: { ...promo, active: !promo.active } });
       setList(old => old.map(p => (p.id === saved.id ? saved : p)));
     } catch (e) { notify(e.message); }
   };
   const remove = async promo => {
     if (!window.confirm(t('Delete the promo code {code}?', { code: promo.code }))) return;
-    try { await api(`/api/admin/promos/${enc(promo.id)}`, { method: 'DELETE' }); setList(old => old.filter(p => p.id !== promo.id)); } catch (e) { notify(e.message); }
+    try { await api(`${url}/${enc(promo.id)}`, { method: 'DELETE' }); setList(old => old.filter(p => p.id !== promo.id)); } catch (e) { notify(e.message); }
   };
   return (
     <div className="stack">
       <form className="panel stack" onSubmit={submit}>
-        <header className="panel-head"><div><h3>{editing ? t('Edit {code}', { code: form.code }) : t('New promo code')}</h3><p className="muted small">{t('Learners type the code in their cart, or when subscribing to the chess bots. Each account can use a code once. A 100% code makes it free.')}</p></div></header>
+        <header className="panel-head"><div><h3>{editing ? t('Edit {code}', { code: form.code }) : t('New promo code')}</h3><p className="muted small">{mine ? t('Students type the code on the page of your book. Below 100% the price goes down and they pay you the rest on WhatsApp. A 100% code gives them the book at once.') : t('Learners type the code in their cart, or when subscribing to the chess bots. Each account can use a code once. A 100% code makes it free.')}</p></div></header>
         <div className="field-row">
           <label className="field"><span className="field-label">{t('Code')}</span><input className="input" required value={form.code} onChange={e => setForm({ ...form, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '') })} maxLength={40} placeholder="SPRING25" dir="ltr" /></label>
           <label className="field"><span className="field-label">{t('Discount')}</span>
@@ -222,7 +229,12 @@ export function PromoPanel({ notify, books = [] }) {
           <label className="field"><span className="field-label">{t('Expires')} <i>{t('last day it works · empty = never')}</i></span><input className="input" type="date" value={form.expiresAt} onChange={e => setForm({ ...form, expiresAt: e.target.value })} /></label>
           <label className="field"><span className="field-label">{t('How many people can use it')} <i>{t('empty = unlimited')}</i></span><input className="input" type="number" min="1" step="1" value={form.maxUses} onChange={e => setForm({ ...form, maxUses: e.target.value })} /></label>
         </div>
-        <label className="field"><span className="field-label">{t('Works on')}</span>
+        {mine ? (
+          <label className="field"><span className="field-label">{t('Works on this book')}</span>
+            <select className="select" required value={form.bookId} onChange={e => setForm({ ...form, bookId: e.target.value })}>{courses.map(book => <option key={book.id} value={book.id}>{book.title}</option>)}</select>
+            <span className="field-hint">{t('Each student who presses Buy with the code counts as one use.')}</span>
+          </label>
+        ) : <label className="field"><span className="field-label">{t('Works on')}</span>
           <select className="select" value={scopeValue(form)} onChange={e => setForm({ ...form, ...fromScope(e.target.value) })}>
             <optgroup label={t('Courses')}>
               <option value="courses:">{t('All courses — the whole cart')}</option>
@@ -240,11 +252,11 @@ export function PromoPanel({ notify, books = [] }) {
             </optgroup>
           </select>
           {(form.bookId || form.oneBook || form.appliesTo !== 'courses') && <span className="field-hint">{form.bookId ? t(SCOPE_HINTS.course) : form.oneBook ? t(SCOPE_HINTS.one) : t(SCOPE_HINTS[form.appliesTo])}</span>}
-        </label>
+        </label>}
         <label className="check"><input type="checkbox" checked={form.active} onChange={e => setForm({ ...form, active: e.target.checked })} /> {t('Active')}</label>
         <div className="inline-form">
           <button className="btn btn-primary" disabled={busy}>{editing ? t('Save changes') : t('Create promo code')}</button>
-          {editing && <button type="button" className="btn btn-quiet" onClick={() => { setEditing(null); setForm(EMPTY_PROMO); }}>{t('Cancel')}</button>}
+          {editing && <button type="button" className="btn btn-quiet" onClick={() => { setEditing(null); setForm(empty); }}>{t('Cancel')}</button>}
         </div>
       </form>
       <section className="panel">
@@ -273,7 +285,7 @@ export function PromoPanel({ notify, books = [] }) {
           </table></div>
         ) : <EmptyState glyph="%" title={t('No promo codes yet')}>{t('Create one above.')}</EmptyState>}
       </section>
-      <RewardPanel notify={notify} courses={courses} />
+      {!mine && <RewardPanel notify={notify} courses={courses} />}
     </div>
   );
 }

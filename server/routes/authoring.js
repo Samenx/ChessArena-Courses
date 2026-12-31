@@ -16,6 +16,8 @@ import { normalizeBadgeSettings } from '../../src/courses/badge.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { requireAdmin, requireCourseManager, requireBookManager } from '../lib/auth.js';
 import { emailAdminsBookReview } from '../lib/instructors.js';
+import { FEE_ERROR, feeMissing, feePaidSql, instructorSoldSql } from '../lib/instructorSales.js';
+import { courseInstructor } from '../lib/orders.js';
 import {
   validBookInput,
   validateLessonContent,
@@ -245,6 +247,12 @@ export async function handleAuthoringRoute(req, res, url) {
         return send(res, 404, { error: 'Course not found.' });
       }
       if (!data.otherId) {
+        // the fee covered both as one book. On its own, a paid book whose own fee is not marked goes back to drafts
+        if (self.edition_group)
+          await client.query(
+            `UPDATE books b SET status='draft' WHERE b.edition_group=$1 AND b.status='published' AND b.fee_paid_at IS NULL AND ${instructorSoldSql('b')} AND ${feePaidSql('b')}`,
+            [self.edition_group],
+          );
         // a course on its own gets its own Google Play product: it no longer shares the old one
         await client.query('UPDATE books SET edition_group=NULL,play_product_id=NULL WHERE id=$1 AND edition_group IS NOT NULL', [self.id]);
         await client.query('UPDATE books SET edition_group=NULL WHERE id=$1', [self.id]);
@@ -287,6 +295,13 @@ export async function handleAuthoringRoute(req, res, url) {
         `UPDATE books SET play_product_id=(SELECT play_product_id FROM books WHERE edition_group=$1 AND play_product_id IS NOT NULL ORDER BY (language='en') DESC, created_at LIMIT 1) WHERE edition_group=$1`,
         [group],
       );
+      // linking must not turn a live book of the store into an instructor's book without the fee
+      const { rowCount: unpaid } = await client.query(
+        `SELECT 1 FROM books b WHERE b.edition_group=$1 AND b.status='published' AND ${instructorSoldSql('b')} AND NOT ${feePaidSql('b')}`, [group]);
+      if (unpaid) {
+        await client.query('ROLLBACK');
+        return send(res, 409, { error: FEE_ERROR });
+      }
       await client.query('COMMIT');
       return send(res, 200, { ok: true, editionGroup: group });
     } catch (error) {
@@ -393,6 +408,11 @@ export async function handleAuthoringRoute(req, res, url) {
       // one product per course: its language editions share it, anything else may not
       if (data.playProductId && (await pool.query('SELECT 1 FROM books o WHERE o.play_product_id=$1 AND o.id<>$2 AND (o.edition_group IS NULL OR o.edition_group IS DISTINCT FROM (SELECT edition_group FROM books WHERE id=$2))', [data.playProductId, bookMatch[1]])).rowCount)
         return send(res, 409, { error: 'Another course already uses that Google Play product ID.' });
+    }
+    // the one-time fee is paid outside the app; an admin marks it
+    if (data.feePaid !== undefined) {
+      if (manager.role !== 'admin') return send(res, 403, { error: 'Only an admin can mark the fee as paid.' });
+      if (typeof data.feePaid !== 'boolean') return send(res, 400, { error: 'No supported changes provided.' });
     }
     if (data.title !== undefined && !validBookInput(data)) return send(res, 400, { error: 'Book title is required.' });
     if (data.language !== undefined && !['en', 'ar'].includes(data.language))
@@ -519,9 +539,14 @@ export async function handleAuthoringRoute(req, res, url) {
       if (typeof data.review !== 'boolean') return send(res, 400, { error: 'Invalid review request.' });
       const { rows: [current] } = await pool.query('SELECT status FROM books WHERE id=$1', [bookMatch[1]]);
       if (data.review && current?.status !== 'draft') return send(res, 409, { error: 'Only a draft can be sent for review.' });
+      if (data.review && (await pool.query(`SELECT 1 FROM books b JOIN users u ON u.id=$2 AND u.role='instructor' WHERE b.id=$1 AND b.price>0 AND u.whatsapp IS NULL`, [bookMatch[1], manager.id])).rowCount)
+        return send(res, 409, { error: 'Add your WhatsApp number first, so students can buy the book from you.' });
       sets.push(data.review ? 'review_requested_at=NOW()' : 'review_requested_at=NULL');
     }
+    if (data.feePaid !== undefined) sets.push(data.feePaid ? 'fee_paid_at=COALESCE(fee_paid_at,NOW())' : 'fee_paid_at=NULL');
     if (!sets.length) return send(res, 400, { error: 'No supported changes provided.' });
+    if ((data.status !== undefined || data.price !== undefined) && data.feePaid !== true && await feeMissing(pool, bookMatch[1], data))
+      return send(res, 409, { error: FEE_ERROR });
     values.push(bookMatch[1]);
     const result = await pool.query(
       `UPDATE books SET ${sets.join(',')},updated_at=NOW() WHERE id=$${values.length} RETURNING id`,
@@ -529,6 +554,9 @@ export async function handleAuthoringRoute(req, res, url) {
     );
     if (!result.rowCount) return send(res, 404, { error: 'Book not found.' });
     if (data.freePuzzles !== undefined) await syncFreePuzzles(pool, bookMatch[1]);
+    // one fee for the book in every language
+    if (data.feePaid !== undefined)
+      await pool.query('UPDATE books o SET fee_paid_at=b.fee_paid_at FROM books b WHERE b.id=$1 AND b.edition_group IS NOT NULL AND o.edition_group=b.edition_group AND o.id<>b.id', [bookMatch[1]]);
     if (data.review === true && data.status === undefined) {
       const { rows: [book] } = await pool.query('SELECT title FROM books WHERE id=$1', [bookMatch[1]]);
       emailAdminsBookReview(pool, { title: book?.title || 'A book', instructor: manager.name });

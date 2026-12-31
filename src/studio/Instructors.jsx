@@ -6,8 +6,9 @@ import { currencyOf, currentCurrency, formatMoney } from '../commerce/money.js';
 import { dateLocale, t } from '../i18n.js';
 
 /*
- * Instructors' money. Buyers pay the store; an instructor earns their share of what was paid for their
- * books. Admins send that share by hand and record each transfer here, so both sides see what is owed.
+ * Instructors' money from sales through the store: an instructor is owed a share of what was paid for their
+ * books. Admins send it by hand and record each transfer here, so both sides see what is owed. New sales
+ * happen on WhatsApp and are not listed here.
  */
 
 const money = (amount, code) => formatMoney(amount, currencyOf(code));
@@ -41,11 +42,11 @@ function EarningsView({ data, admin = false, onPayout, onUndo, busy }) {
           <div>
             <h3>{admin ? instructor.name || instructor.email : t('Your earnings')}</h3>
             <p className="muted small">
-              {admin ? instructor.role === 'instructor' ? `${t('Earns {share}% of what buyers pay for their books.', { share: instructor.share })} ` : t('Earns {share}% of what buyers pay for their books. No longer an instructor, so new sales earn nothing.', { share: instructor.share }) : t('You earn {share}% of what buyers pay for your books, after any discount code. Buyers pay the store, and the store sends your share to you.', { share: instructor.share })}
+              {admin ? t('Sales made through the store, from before instructors sold their books themselves.') : t('Students now pay you directly on WhatsApp. This page keeps the sales made through the store before that.')}
             </p>
           </div>
         </header>
-        {totals.length ? <Totals totals={totals} admin={admin} /> : <p className="muted">{admin ? t('No sales yet.') : t('No sales yet. Your share appears here as soon as someone buys one of your books.')}</p>}
+        {totals.length ? <Totals totals={totals} admin={admin} /> : <p className="muted">{admin ? t('No sales yet.') : t('No sales yet.')}</p>}
       </section>
 
       {admin && (
@@ -164,15 +165,14 @@ export function InstructorsPanel({ notify }) {
   const owed = person => person.totals.filter(sum => sum.owed > 0).map(sum => money(sum.owed, sum.currency)).join(' + ') || '–';
   return (
     <section className="panel">
-      <header className="panel-head"><div><h3>{t('Instructors')}</h3><p className="muted small">{t('Course payments come to you. Each instructor earns their share of what buyers paid for their books; send it to them and record the transfer here. Change someone\'s share or role in People → Accounts.')}</p></div><span className="muted small" style={{ whiteSpace: 'nowrap' }}>{list.length} {list.length === 1 ? t('instructor') : t('instructors')}</span></header>
+      <header className="panel-head"><div><h3>{t('Instructors')}</h3><p className="muted small">{t('Instructors sell their paid books on WhatsApp and are paid directly. What is listed here is from sales made through the store before that. You can change someone’s role in People → Accounts.')}</p></div><span className="muted small" style={{ whiteSpace: 'nowrap' }}>{list.length} {list.length === 1 ? t('instructor') : t('instructors')}</span></header>
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th>{t('Instructor')}</th><th className="num">{t('Share')}</th><th className="num">{t('Books')}</th><th className="num">{t('Sold')}</th><th className="num">{t('You still owe')}</th><th /></tr></thead>
+          <thead><tr><th>{t('Instructor')}</th><th className="num">{t('Books')}</th><th className="num">{t('Sold')}</th><th className="num">{t('You still owe')}</th><th /></tr></thead>
           <tbody>
             {list.map(p => (
               <tr key={p.id} className="is-clickable" onClick={() => openOne(p.id)}>
                 <td><b>{p.name || t('No name')}</b> <small className="muted">{p.email}</small>{p.role !== 'instructor' &&  <span className="badge badge-off">{t('No longer an instructor')}</span>}{p.waiting > 0 && <> <span className="badge badge-review">{t('{waiting} waiting for review', { waiting: p.waiting })}</span></>}</td>
-                <td className="num">{p.share}%</td>
                 <td className="num">{p.books}</td>
                 <td className="num">{p.totals.reduce((all, sum) => all + sum.sales, 0)}</td>
                 <td className="num"><b>{owed(p)}</b></td>

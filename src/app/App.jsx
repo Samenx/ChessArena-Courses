@@ -46,6 +46,7 @@ import { DEFAULT_CURRENCY, formatMoney, setCurrency, setDisplayCurrency } from '
 import { currencyForCountry, detectCountry, inJordan, saveCurrency, savedCurrency } from '../commerce/region.js';
 import { payByCard, readCardReturn, waitForUnlock, startCardPayments } from '../commerce/cardPayments.js';
 import { buyWithPlay, coursePlayOffer, openedFromApp, playPriceLabel, restorePlayPurchases, startPlayBilling, usePlay } from '../commerce/playBilling.js';
+import { soldByInstructor } from '../commerce/instructor.js';
 import { pageKeyFor, pageSections } from '../branding/pages.js';
 import HomeSections from '../store/HomeSections.jsx';
 import { parsePath, pathFor, titleFor } from './routes.js';
@@ -481,6 +482,8 @@ export default function App() {
   const buyCourse = async b => {
     // never decide app or website before the check has finished
     const now = play.checked ? play : await startPlayBilling();
+    // an instructor's book is bought on its page, from the instructor
+    if (!now.inApp && soldByInstructor(b)) { if (view !== 'product') openBook(b); else document.querySelector('.buy-box')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     if (!now.inApp) { if (cart.includes(b.id)) { go('cart'); return; } const ok = await addToLibrary(b); if (ok) go('cart'); return; }
     if (!user) { setReturnAfterAuth('product'); navigate('signin'); notify(t('Sign in to buy this course.')); return; }
     const offer = coursePlayOffer(b.id, now);
@@ -495,6 +498,7 @@ export default function App() {
   };
   /** What the buy buttons say: the price, in Google Play's currency inside the app. */
   const buyLabel = b => {
+    if (!play.inApp && soldByInstructor(b)) return `${t('Buy the course')} — ${formatMoney(Number(b.price) || 0)}`;
     if (!play.inApp) return cart.includes(b.id) ? t('Go to your cart') : `${t('Add the course to my cart')} — ${formatMoney(Number(b.price) || 0)}`;
     const offer = coursePlayOffer(b.id, play);
     return offer ? `${t('Buy the course')} — ${playPriceLabel(offer.price, language)}` : t('Not sold in the app');
@@ -673,6 +677,8 @@ export default function App() {
         playBuy={play.inApp ? { offer: coursePlayOffer(book.id, play), checked: play.checked, buy: () => buyCourse(book) } : null}
         openStudio={() => { setStudioBook(book.id); go('editor'); }} openBook={openBook}
         notes={notes[book.id] || []} openLessonAt={(index, step) => openLessonAt(index, step)} badge={badgeFor(book.id)} voucher={voucherFor(book)} brand={brand} notify={notify} cliqOn={Boolean(payments.whatsapp)} onReviewsChange={() => refreshBooks().catch(() => {})}
+        user={user} language={language} onSignIn={() => { setReturnAfterAuth('product'); navigate('signin'); }}
+        onBought={async () => { await refreshBooks(); celebrate(); notify(t('Added to your library. Enjoy the course!')); }}
         practice={<PracticeButton book={book} clientId={clientId} onOpen={() => openPractice(book)} {...unlockFor(book)} />}
         road={<RoadBanner key={`${book.id}-${user?.id || ''}`} book={book} user={user} onOpen={() => openRoad(book)} />}
       />

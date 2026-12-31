@@ -137,19 +137,16 @@ function AccountList({ onOpen }) {
 }
 
 /**
- * The account's role. An instructor writes their own books in the Studio and earns `share` percent of
- * what buyers pay for them.
+ * The account's role. An instructor writes their own books in the Studio and sells the paid ones on WhatsApp.
  */
 function RoleControl({ user, onChanged, notify }) {
-  const [share, setShare] = useState(String(user.share ?? 70));
   const [busy, setBusy] = useState(false);
-  useEffect(() => setShare(String(user.share ?? 70)), [user.id, user.share]);
   const save = async changes => {
     setBusy(true);
     try {
       const saved = await api(`/api/admin/users/${enc(user.id)}`, { method: 'PATCH', body: changes });
       onChanged(saved);
-      notify?.(changes.role ? changes.role === 'instructor' ? t('{name} can now write books in the Studio.', { name: user.name || t('They') }) : t('Role updated.') : t('Share saved.'));
+      notify?.(changes.role ? changes.role === 'instructor' ? t('{name} can now write books in the Studio.', { name: user.name || t('They') }) : t('Role updated.') : t('Saved.'));
     } catch (e) { notify?.(e.message); } finally { setBusy(false); }
   };
   return (
@@ -165,16 +162,7 @@ function RoleControl({ user, onChanged, notify }) {
           <option value="admin">{t('Admin')}</option>
         </select>
       </label>
-      {user.role === 'instructor' && (
-        <form className="field" onSubmit={e => { e.preventDefault(); save({ share }); }}>
-          <span className="field-label">{t('Their share of each sale')}</span>
-          <span className="inline-form">
-            <span className="input-suffix"><input className="input input-sm" type="number" min="0" max="100" step="0.01" required value={share} onChange={e => setShare(e.target.value)} aria-label={t('Share in percent')} /><span>%</span></span>
-            <button className="btn btn-sm" disabled={busy || Number(share) === Number(user.share)}>{t('Save')}</button>
-          </span>
-        </form>
-      )}
-      {user.role === 'instructor' && <p className="muted small">{t('They see the Studio with only their own books, without importing. Their share counts from what buyers pay after discounts; a change applies to new sales only.')}</p>}
+      {user.role === 'instructor' && <p className="muted small">{t('They see the Studio with only their own books. Students buy their paid books from them on WhatsApp.')}</p>}
     </div>
   );
 }

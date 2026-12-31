@@ -52,6 +52,7 @@ const seoLookup = {
     return links;
   },
   puzzleCatalog: () => readCatalog(),
+  partnersVisible: () => partnersVisible(),
   brandName: () => cachedBrandName(async () => {
     const { rows } = await pool.query("SELECT value FROM app_settings WHERE key='brand'");
     return rows[0]?.value?.name || '';
@@ -75,6 +76,7 @@ async function sendPage(req, res, url) {
 import { scrypt, currentUser, requireUser, requireAdmin, requireCourseManager, issueSession } from './lib/auth.js';
 import { userCartKey } from './lib/cart.js';
 import { handleSettingsRoute } from './routes/settings.js';
+import { handlePartnerRoute, partnersVisible } from './routes/partners.js';
 import { handleLineRoute } from './routes/lines.js';
 import { handleExtLinksRoute } from './routes/extLinks.js';
 import { handleAuthRoute } from './routes/auth.js';
@@ -167,6 +169,7 @@ async function api(req, res, url) {
       return;
     if (await handleBotRoute(req, res, url, { pool, send, body, requireUser, requireAdmin })) return;
     if ((await handleSettingsRoute(req, res, url)) !== NOT_HANDLED) return;
+    if ((await handlePartnerRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleLineRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleExtLinksRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handleAuthRoute(req, res, url)) !== NOT_HANDLED) return;
@@ -341,7 +344,7 @@ async function handleRequest(req, res) {
       `SELECT e.slug,e.updated_at FROM chess_events e JOIN event_organizers o ON o.id=e.organizer_id
        WHERE e.review_status='approved' AND NOT o.suspended AND e.ends_at >= NOW() ORDER BY e.starts_at LIMIT 500`);
     res.writeHead(200, { 'content-type': 'application/xml; charset=utf-8' });
-    return res.end(sitemapXml(rows, siteOrigin(req), events, await readCatalog()));
+    return res.end(sitemapXml(rows, siteOrigin(req), events, await readCatalog(), (await partnersVisible()) ? ['/partners'] : []));
   }
   if (url.pathname === '/' || url.pathname === '/index.html') {
     try {

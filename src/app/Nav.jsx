@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, BookOpen, BookOpenText, CalendarCheck, CalendarPlus, ChevronDown, Compass, Crown, Dumbbell, Gauge, History, Library, MapPin, Puzzle, Scale, Swords, Trophy, LifeBuoy, LogOut, Menu, Moon, PenLine, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react';
+import { Bot, BookOpen, BookOpenText, CalendarCheck, CalendarPlus, ChevronDown, Compass, Crown, Dumbbell, Gauge, Handshake, History, Library, MapPin, Puzzle, Scale, Swords, Trophy, LifeBuoy, LogOut, Menu, Moon, PenLine, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react';
 import { t } from '../i18n.js';
 import Avatar from '../ui/Avatar.jsx';
 import { pathFor } from './routes.js';
@@ -36,6 +36,9 @@ const GROUPS = [
     { view: 'eventNew', Icon: CalendarPlus, fx: 'pop', label: 'Create an event', hint: 'Put your tournament or club night on the map' },
   ] },
 ];
+// Shown when an admin turns the page on. Wide screens have room for its own button in the bar; below that
+// it is the last item of Events, so the bar never gets wider (see partners.css).
+const PARTNERS = { view: 'partners', Icon: Handshake, fx: 'lift', label: 'Our partners', hint: 'Who works with Chess Arena' };
 const itemOn = (item, view) => view === item.view || Boolean(item.also?.includes(view));
 const visibleItems = (group, user) => group.items.filter(item => !item.who || (item.who === 'in') === Boolean(user));
 
@@ -56,7 +59,7 @@ const canHover = () => typeof window !== 'undefined' && window.matchMedia?.('(ho
 function NavItem({ item, view, go, onDone, dueCount }) {
   const on = itemOn(item, view);
   return (
-    <a href={pathFor({ view: item.view })} className={`nav-item has-icon ${on ? 'is-on' : ''}`} aria-current={on ? 'page' : undefined}
+    <a href={pathFor({ view: item.view })} className={`nav-item has-icon ${item === PARTNERS ? 'is-partners' : ''} ${on ? 'is-on' : ''}`} aria-current={on ? 'page' : undefined}
       onClick={event => inAppClick(event, () => { go(item.view); onDone(); })}>
       <span className={`nav-tile fx-${item.fx}`} aria-hidden="true"><item.Icon size={19} strokeWidth={2.1} /></span>
       <span className="nav-item-title">{t(item.label)}{item.due && dueCount > 0 && <span className="nav-count" aria-label={t('{n} due', { n: dueCount })}>{dueCount}</span>}</span>
@@ -68,7 +71,7 @@ function NavItem({ item, view, go, onDone, dueCount }) {
 /** One desktop group: a button that opens its list on click, and on hover where a mouse is used. */
 function NavGroup({ group, items, view, go, open, setOpen, dueCount }) {
   const ref = useRef(null), trigger = useRef(null), timer = useRef(0), hoveredAt = useRef(0);
-  const on = items.some(item => itemOn(item, view)) || group.items.some(item => itemOn(item, view));
+  const on = items.some(item => item !== PARTNERS && itemOn(item, view)) || group.items.some(item => itemOn(item, view));
   useDismiss(ref, open, refocus => { setOpen(null); if (refocus) trigger.current?.focus(); });
   useEffect(() => () => clearTimeout(timer.current), []);
   const hover = next => {
@@ -103,7 +106,7 @@ function NavGroup({ group, items, view, go, open, setOpen, dueCount }) {
   );
 }
 
-export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, dark, toggleTheme, language, setLanguage, query, setQuery, signOut, canAuthor, inApp = false }) {
+export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, dark, toggleTheme, language, setLanguage, query, setQuery, signOut, canAuthor, inApp = false, showPartners = false }) {
   const [open, setOpen] = useState(false);
   const [group, setGroup] = useState(null);
   const [menu, setMenu] = useState(false);
@@ -135,6 +138,13 @@ export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, da
       <span className="pricing-pill"><Crown size={14} aria-hidden="true" />{t('Pricing')}</span>
     </a>
   );
+  const itemsOf = g => (g.key === 'events' && showPartners ? [...visibleItems(g, user), PARTNERS] : visibleItems(g, user));
+  const partnersOn = view === 'partners';
+  const partners = showPartners && (
+    <a href={pathFor({ view: 'partners' })} className={`topnav-link is-partners ${partnersOn ? 'is-on' : ''}`} aria-current={partnersOn ? 'page' : undefined} onClick={event => inAppClick(event, () => { go('partners'); })}>
+      <Handshake className="nav-icon" size={18} strokeWidth={2.1} aria-hidden="true" />{t('Our partners')}
+    </a>
+  );
   const closeAll = () => { setOpen(false); setGroup(null); };
   const account = [
     ['account', UserRound, 'Account settings'],
@@ -149,8 +159,9 @@ export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, da
           <span className="brand-name">{brand.name}</span>
         </a>
         <nav className="topnav" aria-label={t('Main')}>
-          {GROUPS.map(g => <NavGroup key={g.key} group={g} items={visibleItems(g, user)} view={view} go={go} dueCount={dueCount}
+          {GROUPS.map(g => <NavGroup key={g.key} group={g} items={itemsOf(g)} view={view} go={go} dueCount={dueCount}
             open={group === g.key} setOpen={setGroup} />)}
+          {partners}
           {pricing}
         </nav>
         {open && (
@@ -158,7 +169,7 @@ export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, da
             {GROUPS.map(g => (
               <section key={g.key} className="phone-menu-section" aria-labelledby={`phone-${g.key}`}>
                 <h2 className="nav-section-title" id={`phone-${g.key}`}>{t(g.label)}</h2>
-                {visibleItems(g, user).map(item => <NavItem key={item.view} item={item} view={view} go={go} dueCount={dueCount} onDone={closeAll} />)}
+                {itemsOf(g).map(item => <NavItem key={item.view} item={item} view={view} go={go} dueCount={dueCount} onDone={closeAll} />)}
               </section>
             ))}
             <div className="phone-menu-section phone-menu-pricing">{pricing}</div>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parsePath, pathFor, titleFor } from './routes.js';
 
 test('simple views round-trip', () => {
-  for (const view of ['home', 'store', 'start', 'library', 'cart', 'account', 'signin', 'signup', 'recover', 'help', 'review', 'bots', 'editor']) {
+  for (const view of ['home', 'store', 'start', 'library', 'cart', 'account', 'signin', 'signup', 'recover', 'help', 'review', 'bots', 'partners', 'editor']) {
     assert.equal(parsePath(pathFor({ view })).view, view);
   }
 });

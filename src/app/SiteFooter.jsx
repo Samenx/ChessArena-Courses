@@ -13,7 +13,7 @@ const LEGAL_LABELS = { terms: 'Terms of Service', privacy: 'Privacy Policy', ref
 const ICONS = { facebook: Facebook, instagram: Instagram, youtube: Youtube, tiktok: TikTok, x: XLogo, whatsapp: MessageCircle };
 
 /** The site footer: about, link columns, contact details and social links. Edited in Site settings. */
-export default function SiteFooter({ footer, brand, user, go, onReport, support, hasImage = false, preview = false }) {
+export default function SiteFooter({ footer, brand, user, go, onReport, support, hasImage = false, preview = false, showPartners = false }) {
   const socials = Object.keys(SOCIAL_NETWORKS).filter(key => footer.socials?.[key]);
   const email = footer.email || support?.email || '';
   const year = new Date().getFullYear();
@@ -74,6 +74,7 @@ export default function SiteFooter({ footer, brand, user, go, onReport, support,
         <span>{footer.copyright || `© ${year} ${brand.name}. ${t('All rights reserved.')}`}</span>
         {/* Always shown: the legal pages must stay reachable whatever the footer settings say. */}
         <nav className="foot-legal" aria-label={t('Legal')}>
+          {showPartners && <button className="link-quiet" onClick={() => follow('partners')}>{t('Our partners')}</button>}
           {['terms', 'privacy', 'refunds'].map(link => (
             <button key={link} className="link-quiet" onClick={() => follow(link)} tabIndex={preview ? -1 : undefined}>{t(LEGAL_LABELS[link])}</button>
           ))}

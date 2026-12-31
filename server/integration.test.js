@@ -1115,6 +1115,30 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
     assert.equal((await put([])).status, 400);
   });
 
+  await t.test('Partners: hidden until an admin shows the page', async () => {
+    const read = cookie => call('GET', '/api/partners', { cookie });
+    const put = (cookie, body) => call('PUT', '/api/partners', { cookie, body });
+    const inSitemap = async () => (await (await fetch(`${base}/sitemap.xml`)).text()).includes('/partners<');
+    assert.equal((await call('GET', '/api/settings')).data.partnersVisible, false, 'off by default');
+    for (const cookie of ['', student]) {
+      assert.equal((await read(cookie)).status, 404);
+      assert.ok([401, 403].includes((await put(cookie, { visible: true, items: [] })).status), 'only admins change it');
+    }
+    const saved = await put(admin, { items: [{ id: 'one', name: 'Royal Club', link: 'royal.example', info: 'A club.' }] });
+    assert.deepEqual([saved.status, saved.data.visible, saved.data.items[0].link], [200, false, 'https://royal.example/']);
+    assert.equal((await put(admin, { items: [{ name: 'X', link: 'javascript:alert(1)' }] })).status, 400);
+    assert.equal((await put(admin, { visible: 'yes' })).status, 400);
+    assert.equal((await read('')).status, 404, 'saving does not show it');
+    assert.equal(await inSitemap(), false);
+
+    assert.equal((await put(admin, { visible: true })).data.items.length, 1, 'showing keeps the list');
+    assert.equal((await read('')).data.items[0].name, 'Royal Club');
+    assert.equal((await call('GET', '/api/settings')).data.partnersVisible, true);
+    assert.equal(await inSitemap(), true);
+    await put(admin, { visible: false });
+    assert.equal((await read(student)).status, 404);
+  });
+
   await t.test('the admin can delete the course', async () => {
     assert.equal((await call('DELETE', `/api/books/${encodeURIComponent(id)}`, { cookie: admin })).status, 200);
   });

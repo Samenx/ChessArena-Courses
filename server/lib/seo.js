@@ -24,6 +24,7 @@ const DESCRIPTIONS = {
   guess: 'Elodle is the daily Guess the Elo chess game: watch a real game with the names hidden and guess both players’ ratings.',
   evaluate: 'A calm position from a real master game. Judge who stands better, then find the quiet strategic move. A new one every day.',
   puzzleHome: 'Free chess puzzles with a rating: checkmates, forks, pins, sacrifices and endgames. Pick an idea or play them mixed, and get harder puzzles as you improve.',
+  partners: 'The people and organizations that work with Chess Arena.',
   events: 'Chess tournaments, simuls, camps and online arenas. Find one near you and sign up in a minute.',
 };
 const PRIVATE_VIEWS = new Set(['eventNew', 'myEvents', 'eventEdit', 'eventManage', 'library', 'cart', 'account', 'review', 'editor', 'signin', 'signup', 'recover', 'reset']);
@@ -116,6 +117,14 @@ export async function metaFor(pathname, search, lookup, origin = appUrl()) {
     crumbs: null,
   };
   meta.heading = meta.title.split(' · ')[0];
+  // hidden until an admin turns it on: until then the address does not exist for visitors
+  if (route.view === 'partners' && !(await lookup.partnersVisible?.())) {
+    meta.title = titleFor('notfound', { brandName, t: tr });
+    meta.description = tr(DESCRIPTIONS.home);
+    meta.heading = meta.title.split(' · ')[0];
+    meta.noindex = true;
+    meta.missing = true;
+  }
   if (route.view === 'home') {
     meta.title = tr('{brand}: chess bots, courses and Elodle', { brand: brandName });
     meta.heading = brandName;
@@ -293,15 +302,16 @@ export function robotsTxt(origin = appUrl()) {
 
 /**
  * `books`: [{ id, updated_at }] of published courses; `events`: [{ slug, updated_at }] of approved upcoming events.
+ * `extra`: more addresses to list, for pages an admin can switch on.
  * Each page is listed in English and Arabic, each naming the other as its alternate.
  */
-export function sitemapXml(books, origin = appUrl(), events = [], catalog = DEFAULT_CATALOG) {
+export function sitemapXml(books, origin = appUrl(), events = [], catalog = DEFAULT_CATALOG, extra = []) {
   const entry = (loc, lastmod) => {
     const alt = `<xhtml:link rel="alternate" hreflang="en" href="${escapeHtml(loc)}"/><xhtml:link rel="alternate" hreflang="ar" href="${escapeHtml(withLang(loc, 'ar'))}"/>`;
     const mod = lastmod ? `<lastmod>${new Date(lastmod).toISOString().slice(0, 10)}</lastmod>` : '';
     return [loc, withLang(loc, 'ar')].map(url => `  <url><loc>${escapeHtml(url)}</loc>${mod}${alt}</url>`).join('\n');
   };
-  const pages = ['/', '/courses', '/bots', '/puzzles', ...catalog.themes.filter(theme => theme.open).map(theme => `/puzzles/play/${theme.key}`), '/elodle', '/evaluate', '/events', '/pricing', '/get-started', '/terms', '/privacy', '/refunds'];
+  const pages = ['/', '/courses', '/bots', '/puzzles', ...catalog.themes.filter(theme => theme.open).map(theme => `/puzzles/play/${theme.key}`), '/elodle', '/evaluate', '/events', '/pricing', '/get-started', '/terms', '/privacy', '/refunds', ...extra];
   const urls = [
     ...pages.map(p => entry(`${origin}${p}`)),
     ...books.map(book => entry(`${origin}/courses/${encodeURIComponent(book.id)}`, book.updated_at)),

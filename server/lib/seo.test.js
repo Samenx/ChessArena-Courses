@@ -116,3 +116,13 @@ test('the sitemap lists English and Arabic addresses with each other as alternat
   assert.match(xml, /<loc>https:\/\/arena.test\/elodle\?lang=ar<\/loc>/);
   assert.doesNotMatch(xml, /guess-the-elo/);
 });
+
+test('the partners page does not exist for visitors until it is shown', async () => {
+  const hidden = await metaFor('/partners', '', { ...lookup, partnersVisible: async () => false }, origin);
+  assert.deepEqual([hidden.missing, hidden.noindex], [true, true]);
+  assert.doesNotMatch(JSON.stringify([hidden.title, hidden.heading, hidden.description]), /partner/i);
+  const shown = await metaFor('/partners', '', { ...lookup, partnersVisible: async () => true }, origin);
+  assert.deepEqual([shown.missing, shown.noindex, shown.title], [false, false, 'Our partners · Arena']);
+  assert.doesNotMatch(sitemapXml([], origin), /partners/);
+  assert.match(sitemapXml([], origin, [], undefined, ['/partners']), /arena\.test\/partners</);
+});

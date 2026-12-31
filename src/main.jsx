@@ -18,6 +18,7 @@ import './styles/evaluate.css';
 import './styles/road.css';
 import './styles/puzzles.css';
 import './styles/home.css';
+import './styles/partners.css';
 
 const start = () => createRoot(document.getElementById('root')).render(<ErrorBoundary><App /></ErrorBoundary>);
 reloadForNewVersion();

@@ -29,6 +29,7 @@ const SIMPLE = {
   eventNew: '/events/new',
   myEvents: '/events/mine',
   pricing: '/pricing',
+  partners: '/partners',
   terms: '/terms',
   privacy: '/privacy',
   refunds: '/refunds',
@@ -94,7 +95,7 @@ export function parsePath(pathname = '/') {
 const TITLES = {
   home: '', store: 'Courses', start: 'Get started', library: 'My library', cart: 'Cart', account: 'Account', deleteAccount: 'Delete your account',
   signin: 'Sign in', signup: 'Sign up', recover: 'Recover your account', reset: 'New password', help: 'Help',
-  review: 'Review', bots: 'Chess bots', games: 'My games', guess: 'Elodle', evaluate: 'Evaluate the Position', puzzleHome: 'Puzzles', puzzlePlay: 'Puzzles', pricing: 'Pricing',
+  review: 'Review', bots: 'Chess bots', games: 'My games', guess: 'Elodle', evaluate: 'Evaluate the Position', puzzleHome: 'Puzzles', puzzlePlay: 'Puzzles', pricing: 'Pricing', partners: 'Our partners',
   events: 'Chess events', eventNew: 'Create an event', myEvents: 'My events', event: 'Chess events', eventEdit: 'Edit event', eventManage: 'Manage event', organizer: 'Organizer',
   terms: 'Terms of Service', privacy: 'Privacy Policy', refunds: 'Refund Policy', editor: 'Studio', notfound: 'Page not found',
 };

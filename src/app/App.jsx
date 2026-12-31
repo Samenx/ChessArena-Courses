@@ -32,6 +32,7 @@ const MyEvents = lazy(() => import('../events/MyEvents.jsx'));
 const OrganizerPage = lazy(() => import('../events/OrganizerPage.jsx'));
 const GuessElo = lazy(() => import('../guessElo/GuessElo.jsx'));
 const EvaluatePage = lazy(() => import('../evaluate/EvaluatePage.jsx'));
+const PartnersPage = lazy(() => import('../partners/PartnersPage.jsx'));
 const Puzzles = lazy(() => import('../puzzles/Puzzles.jsx'));
 const PuzzleRoad = lazy(() => import('../puzzleRoad/PuzzleRoad.jsx'));
 /** Event pages only open for someone signed in. */
@@ -112,6 +113,7 @@ export default function App() {
   const [footer, setFooter] = useState(DEFAULT_FOOTER);
   const [currency, setCurrencyState] = useState(DEFAULT_CURRENCY);
   const [pages, setPages] = useState({});
+  const [partnersVisible, setPartnersVisible] = useState(false); // an admin turns the partners page on
   setCurrency(currency); // prices below render in the site currency
   const [chosenCurrency, setChosenCurrency] = useState(savedCurrency);
   // what this visitor reads prices in: their choice, else their country's currency (the Studio always shows the site currency)
@@ -199,6 +201,7 @@ export default function App() {
         if (settings.footer) setFooter(settings.footer);
         if (settings.currency) setCurrencyState(settings.currency);
         if (settings.pages) setPages(settings.pages);
+        setPartnersVisible(settings.partnersVisible === true);
         setGoogleAuth(Boolean(settings.googleAuth));
         setMailOn(Boolean(settings.mail));
         // CliQ is a Jordanian bank transfer: only visitors in Jordan are offered it
@@ -311,6 +314,7 @@ export default function App() {
   useEffect(() => {
     if (loadState !== 'ready') return;
     if ([...['library', 'review', 'account', 'games'], ...SIGNED_IN_EVENT_VIEWS].includes(view) && !user) { setReturnAfterAuth(view); navigate('signin', {}, true); return; }
+    if (view === 'partners' && !partnersVisible && user?.role !== 'admin') { navigate('notfound', {}, true); return; }
     if (view === 'editor' && !canAuthor) { navigate(user ? 'notfound' : 'signin', {}, true); if (!user) setReturnAfterAuth('editor'); return; }
     if (['product', 'learn', 'practice', 'puzzles'].includes(view) && !books.some(b => b.id === activeId)) { navigate('notfound', {}, true); return; }
     if (view === 'practice' && !books.find(b => b.id === activeId)?.practice?.enabled) { navigate('product', {}, true); return; }
@@ -321,7 +325,7 @@ export default function App() {
       if (!lesson) { navigate('product', {}, true); return; }
       if (!(target.owned || target.canManage || lesson.isPreview === true)) navigate('product', {}, true);
     }
-  }, [loadState, view, activeId, lessonNo, user?.id, books]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loadState, view, activeId, lessonNo, user?.id, books, partnersVisible]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const current = books.find(b => b.id === activeId);
     document.title = titleFor(view, { brandName: brand.name || 'Chess Arena', bookTitle: current?.title || '', lessonTitle: current?.lessons?.[lessonNo]?.title || '', pageTitle, puzzle: view === 'puzzlePlay' ? activeId : '', t });
@@ -719,6 +723,7 @@ export default function App() {
   else if (view === 'help') page = <HelpPage support={support} user={user} clientId={clientId} go={go} />;
   else if (view === 'deleteAccount') page = <DeleteAccountPage user={user} go={go} />;
   else if (view === 'review' && user) page = <Practice notify={notify} onDueChange={setDueCount} onOpenBook={id => { const found = books.find(item => item.id === id); if (found) openBook(found); }} />;
+  else if (view === 'partners') page = <PartnersPage language={language} />;
   else if (view === 'pricing') page = <Pricing user={user} go={go} notify={notify} />;
   else if (view === 'terms' || view === 'privacy' || view === 'refunds') page = <LegalPage view={view} language={language} brand={brand} support={support} footer={footer} go={go} />;
   else if (view === 'games' && user) page = <MyGames user={user} notify={notify} go={go} />;
@@ -760,7 +765,7 @@ export default function App() {
           if (fresh) startBook(fresh, 0, true);
         }}
         notify={notify}
-        site={{ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, appearance, setAppearanceDraft, saveAppearance, footer, saveFooter, currency, saveCurrency, pages, savePages, books, user, progressFor }}
+        site={{ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, appearance, setAppearanceDraft, saveAppearance, footer, saveFooter, currency, saveCurrency, pages, savePages, books, user, progressFor, partnersVisible, setPartnersVisible }}
       />
     );
   } else if (view === 'notfound') {
@@ -785,7 +790,7 @@ export default function App() {
     <div className={`app ${immersive ? 'is-immersive' : ''} ${shownAppearance.page.backgroundImage ? 'has-app-image' : ''} ${shownAppearance.page.fixed ? 'is-bg-fixed' : ''}`} style={{ '--brand': brand.primary, '--brand-strong': darkenHex(brand.primary), ...appearanceVars(shownAppearance, dark) }}>
       <a className="skip" href="#main">{t('Skip to content')}</a>
       <Nav
-        brand={brand} view={view} go={go} user={user} cartCount={play.inApp ? 0 : cart.length} inApp={play.inApp} dueCount={dueCount} canAuthor={canAuthor}
+        brand={brand} view={view} go={go} user={user} cartCount={play.inApp ? 0 : cart.length} inApp={play.inApp} dueCount={dueCount} canAuthor={canAuthor} showPartners={partnersVisible}
         dark={dark} toggleTheme={() => { const next = !dark; writeStore('chessarena-theme', next ? 'dark' : 'light'); setDark(next); }}
         language={language} setLanguage={setLanguage} query={shelf.query} setQuery={setQuery} signOut={signOut}
       />
@@ -797,7 +802,7 @@ export default function App() {
         </ErrorBoundary>
       </main>
       {!immersive && (
-        <SiteFooter footer={footer} brand={brand} user={user} go={go} support={support} hasImage={Boolean(shownAppearance.footer.backgroundImage)} onReport={() => setReport({ bookId: null, context: view })} />
+        <SiteFooter footer={footer} brand={brand} user={user} go={go} showPartners={partnersVisible} support={support} hasImage={Boolean(shownAppearance.footer.backgroundImage)} onReport={() => setReport({ bookId: null, context: view })} />
       )}
       {report && <ReportDialog user={user} clientId={clientId} context={report.context} bookId={report.bookId} onClose={() => setReport(null)} />}
       {earnedBadge && (

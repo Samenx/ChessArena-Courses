@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { HERO_FONTS, HERO_FONTS_AR, HERO_SIZE } from '../branding/heroFonts.js';
 import { defaultPageSections, EDITABLE_PAGES, PAGE_FIELD_LABELS, pageSections } from '../branding/pages.js';
-import { AlertCircle, ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Coins, Copy, Eye, EyeOff, Files, Image as ImageIcon, KeyRound, LayoutTemplate, LifeBuoy, Paintbrush, PanelBottom, Plus, Shapes, Tags, Trash2, Users } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Coins, Copy, Eye, EyeOff, Files, Handshake, Image as ImageIcon, KeyRound, LayoutTemplate, LifeBuoy, Paintbrush, PanelBottom, Plus, Shapes, Tags, Trash2, Users } from 'lucide-react';
 import { api, enc, uploadFile } from '../app/api.js';
 import { COURSE_SOURCES, DEFAULT_HOME, HOME_TARGETS, homeSections, newSection, SECTION_TYPES, VISIBILITY } from '../branding/home.js';
 import { DEFAULT_FAQ } from '../branding/support.js';
@@ -12,6 +12,7 @@ import HomeSections from '../store/HomeSections.jsx';
 import { BookCover } from '../ui/common.jsx';
 import ExerciseEditor from './ExerciseEditor.jsx';
 import { AutoTextarea } from './fields.jsx';
+import PartnersSettings from './PartnersSettings.jsx';
 import PricingSettings from './PricingSettings.jsx';
 
 function TargetSelect({ value, onChange, label, books = [] }) {
@@ -693,6 +694,7 @@ const SETTINGS_NAV = [
     { key: 'hero', label: 'Hero image', icon: ImageIcon },
     { key: 'backgrounds', label: 'Backgrounds', icon: Paintbrush },
     { key: 'footer', label: 'Footer', icon: PanelBottom },
+    { key: 'partners', label: 'Partners', icon: Handshake },
   ] },
   { group: 'Store', items: [{ key: 'pricing', label: 'Pricing', icon: Tags }, { key: 'currency', label: 'Currency', icon: Coins }] },
   { group: 'Support', items: [{ key: 'help', label: 'Help page', icon: LifeBuoy }] },
@@ -715,7 +717,7 @@ function ShareInput({ value, onSave }) {
   );
 }
 
-export default function SiteSettings({ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, appearance, setAppearanceDraft, saveAppearance, footer, saveFooter, currency, saveCurrency, pages = {}, savePages, books = [], user, notify }) {
+export default function SiteSettings({ heroDraft, setHeroDraft, saveHero, heroImage, home, homeDraft, setHomeDraft, saveHome, brand, brandDraft, setBrandDraft, saveBrand, adminUsers, updateUserRole, support, saveSupport, appearance, setAppearanceDraft, saveAppearance, footer, saveFooter, currency, saveCurrency, pages = {}, savePages, books = [], user, notify, partnersVisible, setPartnersVisible }) {
   const [error, setError] = useState('');
   const [links, setLinks] = useState({});
   const [section, setSection] = useState(readSection);
@@ -802,6 +804,8 @@ export default function SiteSettings({ heroDraft, setHeroDraft, saveHero, heroIm
         {pane('backgrounds', appearance && <BackgroundSettings appearance={appearance} setAppearanceDraft={setAppearanceDraft} saveAppearance={saveAppearance} home={home} homeDraft={homeDraft} setHomeDraft={setHomeDraft} saveHome={saveHome} />)}
 
         {pane('footer', footer && <FooterSettings footer={footer} saveFooter={saveFooter} brand={brandDraft} support={support} />)}
+
+        {pane('partners', <PartnersSettings visible={partnersVisible} setVisible={setPartnersVisible} notify={notify} />)}
 
         {pane('pricing', <PricingSettings notify={notify} />)}
 

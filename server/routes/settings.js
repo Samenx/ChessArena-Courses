@@ -17,7 +17,7 @@ import { requireAdmin, requireCourseManager } from '../lib/auth.js';
 export async function handleSettingsRoute(req, res, url) {
   if (req.method === 'GET' && url.pathname === '/api/settings') {
     const { rows } = await pool.query(
-      "SELECT key,value FROM app_settings WHERE key IN ('hero_image','brand','home','support','appearance','footer','currency','pages')",
+      "SELECT key,value FROM app_settings WHERE key IN ('hero_image','brand','home','support','appearance','footer','currency','pages','partners_visible')",
     );
     const stored = Object.fromEntries(rows.map(row => [row.key, row.value]));
     let home = DEFAULT_HOME;
@@ -53,6 +53,7 @@ export async function handleSettingsRoute(req, res, url) {
       footer,
       currency,
       pages,
+      partnersVisible: stored.partners_visible?.on === true,
       googleAuth: googleEnabled(),
       mail: mailEnabled(),
       payments: await paymentSettings(pool),

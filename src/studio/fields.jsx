@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef } from 'react';
 
-export function AutoTextarea({ value, onChange, placeholder, rows = 3, serif = false, dir, id, autoFocus, onBlur }) {
+export function AutoTextarea({ value, onChange, placeholder, rows = 3, serif = false, dir, id, autoFocus, onBlur, maxLength }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -15,6 +15,7 @@ export function AutoTextarea({ value, onChange, placeholder, rows = 3, serif = f
       className={`input textarea ${serif ? 'textarea-serif' : ''}`}
       value={value}
       rows={rows}
+      maxLength={maxLength}
       dir={dir}
       autoFocus={autoFocus}
       placeholder={placeholder}

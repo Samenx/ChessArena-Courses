@@ -70,6 +70,20 @@ const STUDIO_GROUPS = [
   { key: 'site', label: 'Site settings', icon: Settings, items: [['site', 'Site settings']] },
 ];
 const INSTRUCTOR_GROUPS = [{ key: 'mine', label: 'My books', icon: BookOpen, items: [['books', 'My books'], ['selling', 'Selling'], ['earnings', 'Earnings']] }];
+/** Earnings are only from sales made through the store before; without any there is no such page. */
+const instructorGroups = sales => (sales?.storeSales ? INSTRUCTOR_GROUPS : INSTRUCTOR_GROUPS.map(g => ({ ...g, items: g.items.filter(([key]) => key !== 'earnings') })));
+
+/** For admins: what to change before the book can be published. */
+function SendBack({ instructor, busy, onSend }) {
+  const [note, setNote] = useState('');
+  return (
+    <form className="send-back" onSubmit={e => { e.preventDefault(); if (note.trim()) onSend(note.trim()); }}>
+      <label className="field"><span className="field-label">{t('Or ask {instructor} for changes', { instructor })}</span>
+        <textarea className="input" rows={3} maxLength={2000} dir="auto" value={note} onChange={e => setNote(e.target.value)} placeholder={t('What should they change?')} /></label>
+      <button className="btn" disabled={busy || !note.trim()}>{t('Send back')}</button>
+    </form>
+  );
+}
 
 /** An instructor's draft that waits for an admin to publish it. */
 const ReviewBadge = () => <span className="badge badge-review">{t('Waiting for review')}</span>;
@@ -95,7 +109,7 @@ function Shelf({ books, allBooks = books, onOpen, onNew, onImport, isAdmin = tru
               <small>{book.instructor ? t('By instructor {instructor} · {author} · {n} chapters · {lessonCount} lessons · {exerciseCount} exercises', { instructor: book.instructor, author: book.author || t('No author yet'), n: book.chapterList?.length || 0, lessonCount: r.lessonCount, exerciseCount: r.exerciseCount }) : t('{author} · {n} chapters · {lessonCount} lessons · {exerciseCount} exercises', { author: book.author || t('No author yet'), n: book.chapterList?.length || 0, lessonCount: r.lessonCount, exerciseCount: r.exerciseCount })}</small>
             </span>
             <span className="shelf-state">
-              {book.reviewRequested ? <ReviewBadge /> : <StatusBadge status={book.status} />}
+              {book.reviewRequested ? <ReviewBadge /> : book.reviewNote ? <span className="badge badge-review">{t('Needs changes')}</span> : <StatusBadge status={book.status} />}
               <small className={r.needsWork.length ? 'is-warn' : 'is-ok'}>{r.needsWork.length ? r.needsWork.length === 1 ? t('{n} lesson to finish', { n: r.needsWork.length }) : t('{n} lessons to finish', { n: r.needsWork.length }) : r.lessonCount ? t('All lessons ready') : t('No lessons yet')}</small>
             </span>
             <ChevronRight size={18} className="flip-rtl muted" />
@@ -283,15 +297,21 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
   const setReview = review => run(async () => {
     await flushPending();
     await api(`/api/books/${enc(book.id)}`, { method: 'PATCH', body: { review } });
-    patchBook(book.id, b => ({ ...b, reviewRequested: review }));
+    patchBook(book.id, b => ({ ...b, reviewRequested: review, reviewNote: review ? '' : b.reviewNote }));
     setDialog(null);
   }, review ? t('Sent for review. An admin will publish it.') : t('Review request taken back.'));
   const setStatus = status => run(async () => {
     await flushPending();
     await api(`/api/books/${enc(book.id)}`, { method: 'PATCH', body: { status } });
-    patchBook(book.id, b => ({ ...b, status, reviewRequested: false }));
+    patchBook(book.id, b => ({ ...b, status, reviewRequested: false, reviewNote: status === 'published' ? '' : b.reviewNote }));
     setDialog(null);
   }, status === 'published' ? t('Your book is published.') : t('Book moved back to drafts.'));
+  // admins: not ready; the instructor reads why in their Studio (and by email)
+  const sendBack = reviewNote => run(async () => {
+    await api(`/api/books/${enc(book.id)}`, { method: 'PATCH', body: { review: false, reviewNote } });
+    patchBook(book.id, b => ({ ...b, reviewRequested: false, reviewNote }));
+    setDialog(null);
+  }, t('Sent back to the instructor.'));
   // admins: the instructor's one-time fee for this book arrived
   const setFee = feePaid => run(async () => {
     await api(`/api/books/${enc(book.id)}`, { method: 'PATCH', body: { feePaid } });
@@ -335,7 +355,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
         </header>
         {(() => {
           // Admins have many pages: four groups on top, the chosen group's pages underneath.
-          const groups = isAdmin ? STUDIO_GROUPS : INSTRUCTOR_GROUPS;
+          const groups = isAdmin ? STUDIO_GROUPS : instructorGroups(sales);
           const current = groups.find(g => g.items.some(([key]) => key === area)) || groups[0];
           return (
             <nav className="studio-nav" aria-label={t('Studio')}>
@@ -408,6 +428,9 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
               : <button className="btn btn-sm btn-primary" onClick={() => setDialog('publish')}>{isAdmin ? t('Publish…') : t('Send for review…')}</button>}
         </header>
         <div className="ws-content">
+          {book.reviewNote && !book.reviewRequested && (
+            <div className="callout callout-hint review-note"><AlertCircle size={16} aria-hidden="true" /><div><b>{isAdmin ? t('You asked for changes') : t('An admin asks for some changes')}</b><p dir="auto">{book.reviewNote}</p></div></div>
+          )}
           {sel.type === 'book' && (
             <BookSettings
               key={book.id}
@@ -465,6 +488,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
               <FeeNote book={book} sales={sales} />
             </div>
           ))}
+          {isAdmin && book.instructor && book.reviewRequested && <SendBack instructor={book.instructor} busy={busy} onSend={sendBack} />}
         </Dialog>
       )}
     </div>

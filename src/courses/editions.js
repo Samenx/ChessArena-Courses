@@ -54,3 +54,16 @@ export function localizeBooks(books, language) {
 export function studioBooks(books) {
   return books.filter(book => mainEdition(book, books).id === book.id);
 }
+
+/** Other published books by the same instructor, one for each book, in the reader's language when there is one. */
+export function otherBooksBy(book, books, language) {
+  const name = String(book.author || '').trim().toLowerCase();
+  if (!name) return [];
+  const group = item => item.editionGroup || item.id;
+  const seen = new Map();
+  for (const item of books) {
+    if (!item.byInstructor || item.status !== 'published' || group(item) === group(book) || String(item.author || '').trim().toLowerCase() !== name) continue;
+    if (!seen.has(group(item)) || item.language === language) seen.set(group(item), item);
+  }
+  return [...seen.values()];
+}

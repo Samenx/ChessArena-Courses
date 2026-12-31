@@ -23,6 +23,7 @@ export const RULES = [
   { method: 'POST', path: '/api/play/verify', limit: 60, windowMs: 10 * MINUTE, max: 10_000 },
   { method: 'POST', path: '/api/card/checkout', limit: 30, windowMs: 10 * MINUTE, max: 10_000 },
   { method: 'POST', path: '/api/card/webhook', limit: 600, windowMs: MINUTE, max: 1_000_000 },
+  { method: 'POST', path: /^\/api\/instructor\/sales\/[^/]+\/give$/, limit: 120, windowMs: 10 * MINUTE, max: 2_000 },
   // An instructor's book: trying a code on it, and opening the seller's chat (which takes a code too).
   { method: 'POST', path: /^\/api\/books\/[^/]+\/(code|redeem)$/, limit: 30, windowMs: 10 * MINUTE, max: 10_000 },
   { method: 'POST', path: /^\/api\/books\/[^/]+\/whatsapp$/, limit: 60, windowMs: 10 * MINUTE, max: 10_000 },

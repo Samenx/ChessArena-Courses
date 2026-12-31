@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import { X } from 'lucide-react';
 import { api, enc, PLAN_CHANGED } from './api.js';
 import Nav from './Nav.jsx';
+import { codeFromLink, saveBookCode, savedBookCode } from '../commerce/bookCode.js';
 import { DEFAULT_BRAND, darkenHex, normalizeBrand } from '../branding/brand.js';
 import { DEFAULT_HOME, normalizeHome } from '../branding/home.js';
 import { appearanceVars, DEFAULT_APPEARANCE, DEFAULT_FOOTER } from '../branding/site.js';
@@ -73,8 +74,11 @@ function readLaunchParams() {
   openedFromApp(window); // the app's referrer is read on the first page, before the address changes
   const params = new URLSearchParams(window.location.search);
   const launch = { reset: params.get('reset') || '', google: params.get('signed_in') === 'google', isNew: params.get('new') === '1', authError: params.get('auth_error') || '', verify: params.get('verify') || '', bot: /^[A-Za-z0-9_-]{16,64}$/.test(params.get('bot') || '') ? params.get('bot') : '', card: readCardReturn(window.location.search) };
-  if (launch.reset || launch.google || launch.authError || launch.bot || launch.verify || launch.card) window.history.replaceState(null, '', window.location.pathname);
+  const code = codeFromLink(window.location.search);
+  if (launch.reset || launch.google || launch.authError || launch.bot || launch.verify || launch.card || code) window.history.replaceState(null, '', window.location.pathname);
   launch.route = parsePath(window.location.pathname);
+  // a book link from its instructor: the code waits until the student has signed in
+  if (code && launch.route?.view === 'product' && launch.route.activeId) saveBookCode(launch.route.activeId, code);
   return launch;
 }
 
@@ -92,6 +96,9 @@ function PageSkeleton({ view }) {
     </div>
   );
 }
+
+/** The id of the book whose link brought a code along, while it is still in the catalogue. */
+const bookWithCode = rows => { const id = savedBookCode()?.bookId; return id && rows.some(b => b.id === id && !b.owned) ? id : null; };
 
 export default function App() {
   const [clientId] = useState(getClientId);
@@ -216,7 +223,9 @@ export default function App() {
         }
         if (launch.google && me?.user) {
           setToast(launch.isNew ? 'Your account is ready.' : 'Welcome back.');
-          if (launch.isNew) setView('start');
+          const waiting = bookWithCode(rows);
+          if (waiting) { setActiveId(waiting); setView('product'); }
+          else if (launch.isNew) setView('start');
         }
       } catch {
         if (live) setLoadState('error');
@@ -572,10 +581,12 @@ export default function App() {
     try {
       const result = await api(`/api/auth/${mode}`, { method: 'POST', body: { ...authForm, clientId, language } });
       setUser(result.user);
-      await refreshBooks();
+      const rows = await refreshBooks();
       setAuthForm({ name: '', email: '', password: '' });
-      const next = mode === 'signup' && (!returnAfterAuth || returnAfterAuth === 'home') ? 'start' : returnAfterAuth || 'home';
-      navigate(next, {}, true);
+      const waiting = (!returnAfterAuth || returnAfterAuth === 'home') && bookWithCode(rows || books);
+      if (waiting) setActiveId(waiting);
+      const next = waiting ? 'product' : mode === 'signup' && (!returnAfterAuth || returnAfterAuth === 'home') ? 'start' : returnAfterAuth || 'home';
+      navigate(next, waiting ? { activeId: waiting } : {}, true);
       notify(mode === 'signup' ? 'Your account is ready.' : 'Welcome back.');
     } catch (error) { setAuthError(error.message); } finally { setAuthBusy(false); }
   };
@@ -677,7 +688,7 @@ export default function App() {
         playBuy={play.inApp ? { offer: coursePlayOffer(book.id, play), checked: play.checked, buy: () => buyCourse(book) } : null}
         openStudio={() => { setStudioBook(book.id); go('editor'); }} openBook={openBook}
         notes={notes[book.id] || []} openLessonAt={(index, step) => openLessonAt(index, step)} badge={badgeFor(book.id)} voucher={voucherFor(book)} brand={brand} notify={notify} cliqOn={Boolean(payments.whatsapp)} onReviewsChange={() => refreshBooks().catch(() => {})}
-        user={user} language={language} onSignIn={() => { setReturnAfterAuth('product'); navigate('signin'); }}
+        user={user} language={language} onSignIn={(mode = 'signin') => { setReturnAfterAuth('product'); navigate(mode); }}
         onBought={async () => { await refreshBooks(); celebrate(); notify(t('Added to your library. Enjoy the course!')); }}
         practice={<PracticeButton book={book} clientId={clientId} onOpen={() => openPractice(book)} {...unlockFor(book)} />}
         road={<RoadBanner key={`${book.id}-${user?.id || ''}`} book={book} user={user} onOpen={() => openRoad(book)} />}

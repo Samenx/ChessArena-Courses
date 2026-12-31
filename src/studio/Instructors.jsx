@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Banknote, RefreshCw, Undo2 } from 'lucide-react';
 import { api, enc } from '../app/api.js';
 import { EmptyState } from '../ui/common.jsx';
+import { BOOK_FEE, feesOf } from '../commerce/instructor.js';
 import { currencyOf, currentCurrency, formatMoney } from '../commerce/money.js';
 import { dateLocale, t } from '../i18n.js';
 
@@ -72,7 +73,7 @@ function EarningsView({ data, admin = false, onPayout, onUndo, busy }) {
         {books.length ? (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>{t('Book')}</th><th className="earn-opt">{t('State')}</th><th className="num earn-opt">{t('Price')}</th><th className="num">{t('Sold')}</th><th className="num">{t('Buyers paid')}</th><th className="num">{admin ? t('Their share') : t('Your share')}</th></tr></thead>
+              <thead><tr><th>{t('Book title')}</th><th className="earn-opt">{t('State')}</th><th className="num earn-opt">{t('Price')}</th><th className="num">{t('Sold')}</th><th className="num">{t('Buyers paid')}</th><th className="num">{admin ? t('Their share') : t('Your share')}</th></tr></thead>
               <tbody>
                 {books.map(b => {
                   const sums = Object.entries(b.byCurrency);
@@ -98,7 +99,7 @@ function EarningsView({ data, admin = false, onPayout, onUndo, busy }) {
           <header className="panel-head"><div><h3>{t('Latest sales')}</h3><p className="muted small">{t('Refunded sales are left out.')}</p></div></header>
           {recent.length ? (
             <table className="table">
-              <thead><tr><th>{t('Date')}</th><th>{t('Book')}</th><th className="num">{t('Paid')}</th><th className="num">{admin ? t('Their share') : t('Your share')}</th></tr></thead>
+              <thead><tr><th>{t('Date')}</th><th>{t('Book title')}</th><th className="num">{t('Paid')}</th><th className="num">{admin ? t('Their share') : t('Your share')}</th></tr></thead>
               <tbody>{recent.map((s, i) => <tr key={i}><td>{day(s.at)}</td><td dir="auto">{s.title}</td><td className="num">{money(s.paid, s.currency)}</td><td className="num">{money(s.earned, s.currency)} <small className="muted">{s.share}%</small></td></tr>)}</tbody>
             </table>
           ) : <p className="muted">{t('None yet.')}</p>}
@@ -133,6 +134,30 @@ export function InstructorEarnings() {
   return <EarningsView data={data} />;
 }
 
+/** The one-time fee of each paid instructor book: who paid, when, and the total. */
+function FeesList() {
+  const [fees, setFees] = useState(null);
+  useEffect(() => { api('/api/admin/instructors/fees').then(setFees).catch(() => {}); }, []);
+  if (!fees?.length) return null;
+  const paid = fees.filter(fee => fee.paidAt).length;
+  return (
+    <section className="panel">
+      <header className="panel-head"><div><h3>{t('Publishing fees')}</h3><p className="muted small">{t('{paid} of {n} books paid: {total}. Tick “{fee} paid” inside a book when its fee arrives.', { paid, n: fees.length, total: feesOf(paid), fee: BOOK_FEE })}</p></div></header>
+      <table className="table table-cards">
+        <thead><tr><th>{t('Book title')}</th><th>{t('Instructor')}</th><th>{t('State')}</th><th>{t('Fee')}</th></tr></thead>
+        <tbody>{fees.map((fee, i) => (
+          <tr key={i}>
+            <td><b dir="auto">{fee.title}</b></td>
+            <td data-label={t('Instructor')}><span dir="auto">{fee.instructor || t('No name')}</span></td>
+            <td data-label={t('State')}>{fee.live ? <span className="badge badge-published">{t('Live')}</span> : <span className="badge badge-draft">{t('Draft')}</span>}</td>
+            <td data-label={t('Fee')}>{fee.paidAt ? t('Paid on {date}', { date: day(fee.paidAt) }) : <span className="muted">{t('Not paid')}</span>}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </section>
+  );
+}
+
 /** Studio → People and sales → Instructors, for admins. */
 export function InstructorsPanel({ notify }) {
   const [list, setList] = useState(null);
@@ -164,8 +189,9 @@ export function InstructorsPanel({ notify }) {
   );
   const owed = person => person.totals.filter(sum => sum.owed > 0).map(sum => money(sum.owed, sum.currency)).join(' + ') || '–';
   return (
+    <div className="stack">
     <section className="panel">
-      <header className="panel-head"><div><h3>{t('Instructors')}</h3><p className="muted small">{t('Instructors sell their paid books on WhatsApp and are paid directly. What is listed here is from sales made through the store before that. You can change someone’s role in People → Accounts.')}</p></div><span className="muted small" style={{ whiteSpace: 'nowrap' }}>{list.length} {list.length === 1 ? t('instructor') : t('instructors')}</span></header>
+      <header className="panel-head"><div><h3>{t('Instructors')}</h3><p className="muted small">{t('Instructors sell their paid books on WhatsApp and are paid directly. What you still owe is only from older sales made through the store. You can change someone’s role in People → Accounts.')}</p></div><span className="muted small" style={{ whiteSpace: 'nowrap' }}>{list.length} {list.length === 1 ? t('instructor') : t('instructors')}</span></header>
       <div className="table-wrap">
         <table className="table">
           <thead><tr><th>{t('Instructor')}</th><th className="num">{t('Books')}</th><th className="num">{t('Sold')}</th><th className="num">{t('You still owe')}</th><th /></tr></thead>
@@ -174,7 +200,7 @@ export function InstructorsPanel({ notify }) {
               <tr key={p.id} className="is-clickable" onClick={() => openOne(p.id)}>
                 <td><b>{p.name || t('No name')}</b> <small className="muted">{p.email}</small>{p.role !== 'instructor' &&  <span className="badge badge-off">{t('No longer an instructor')}</span>}{p.waiting > 0 && <> <span className="badge badge-review">{t('{waiting} waiting for review', { waiting: p.waiting })}</span></>}</td>
                 <td className="num">{p.books}</td>
-                <td className="num">{p.totals.reduce((all, sum) => all + sum.sales, 0)}</td>
+                <td className="num">{p.totals.reduce((all, sum) => all + sum.sales, p.sold)}</td>
                 <td className="num"><b>{owed(p)}</b></td>
                 <td><button className="btn btn-sm" onClick={e => { e.stopPropagation(); openOne(p.id); }}>{t('Open')}</button></td>
               </tr>
@@ -183,5 +209,7 @@ export function InstructorsPanel({ notify }) {
         </table>
       </div>
     </section>
+    <FeesList />
+    </div>
   );
 }

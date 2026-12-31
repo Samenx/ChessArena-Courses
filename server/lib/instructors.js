@@ -56,7 +56,8 @@ export async function instructorList(db) {
   const { rows: people } = await db.query(
     `SELECT u.id,u.display_name AS name,u.email,u.role,u.instructor_share::float AS share,
             (SELECT COUNT(*) FROM books b WHERE b.created_by=u.id AND b.status<>'archived')::int AS books,
-            (SELECT COUNT(*) FROM books b WHERE b.created_by=u.id AND b.review_requested_at IS NOT NULL AND b.status='draft')::int AS waiting
+            (SELECT COUNT(*) FROM books b WHERE b.created_by=u.id AND b.review_requested_at IS NOT NULL AND b.status='draft')::int AS waiting,
+            (SELECT COUNT(*) FROM instructor_sales s WHERE s.instructor_id=u.id AND s.status='sold')::int AS sold
      FROM users u
      WHERE u.role='instructor' OR EXISTS(SELECT 1 FROM order_items oi WHERE oi.instructor_id=u.id)
      ORDER BY u.display_name`);
@@ -74,6 +75,15 @@ export async function instructorList(db) {
       payouts.filter(p => p.id === person.id),
     ),
   }));
+}
+
+/** Paid books by instructors with their one-time fee, one row for each book (translations share the fee). */
+export async function instructorFees(db) {
+  const { rows } = await db.query(
+    `SELECT (array_agg(b.title ORDER BY (b.language='en') DESC))[1] AS title,(array_agg(u.display_name))[1] AS instructor,MAX(b.fee_paid_at) AS "paidAt",bool_or(b.status='published') AS live
+     FROM books b JOIN users u ON u.id=b.created_by AND u.role='instructor' WHERE b.price>0 AND b.status<>'archived'
+     GROUP BY COALESCE(b.edition_group::text,b.id) ORDER BY MAX(b.fee_paid_at) DESC NULLS FIRST,1`);
+  return rows;
 }
 
 /** Tells the admins that an instructor sent a book for review. Fire-and-forget; nothing without SMTP. */

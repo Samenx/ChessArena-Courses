@@ -482,9 +482,26 @@ button.answer-move:hover { text-decoration: underline; text-underline-offset: 3p
 
 /* Instructors selling their books */
 .inline-form .selling-number { flex: 0 1 260px; min-width: 0; }
-.made-code { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.made-code code { font-size: 20px; user-select: all; }
+.made-code { display: grid; gap: 12px; justify-items: start; }
+.made-code code { font-size: 14px; user-select: all; overflow-wrap: anywhere; }
+.made-code .btn { text-decoration: none; }
+.sale-note { display: block; }
+.review-note { margin-bottom: 20px; }
+.review-note p { white-space: pre-line; overflow-wrap: anywhere; }
+.send-back { display: grid; gap: 10px; justify-items: start; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+.send-back .field { width: 100%; }
 .fee-note > div { display: grid; gap: 8px; justify-items: start; }
 .fee-note .btn { text-decoration: none; }
 .fee-check { align-items: flex-start; }
 .fee-check small { display: block; }
+
+/* A table whose rows become cards on phones: the first cell is the title, the others show their column's name. */
+@media (max-width: 640px) {
+  .table-cards, .table-cards tbody { display: block; }
+  .table-cards thead { display: none; }
+  .table-cards tr { display: grid; gap: 6px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .table-cards tr:last-child { border-bottom: 0; }
+  .table-cards td, .table-cards td.num { display: block; padding: 0; border: 0; text-align: start; overflow-wrap: anywhere; }
+  .table-cards td[data-label]::before { content: attr(data-label) ': '; color: var(--muted); font-size: 13px; }
+  .table-cards .row-actions { flex-wrap: wrap; justify-content: flex-start; margin-top: 4px; }
+}

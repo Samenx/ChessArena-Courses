@@ -41,6 +41,10 @@ function fakeGoogle() {
       if (!url.pathname.startsWith(prefix)) return reply(404, {});
       const rest = url.pathname.slice(prefix.length);
       if (rest === '/purchases/voidedpurchases') return reply(200, { voidedPurchases: voided });
+      if (rest === '/oneTimeProducts/course_priced') return reply(200, { purchaseOptions: [
+        { state: 'INACTIVE', regionalPricingAndAvailabilityConfigs: [{ regionCode: 'JO', availability: 'AVAILABLE', price: { currencyCode: 'JOD', units: '9' } }] },
+        { state: 'ACTIVE', regionalPricingAndAvailabilityConfigs: [{ regionCode: 'US', availability: 'AVAILABLE', price: { currencyCode: 'USD', units: '8' } }, { regionCode: 'JO', availability: 'AVAILABLE', price: { currencyCode: 'JOD', units: '6', nanos: 160000000 } }] },
+      ] });
       const m = /^\/purchases\/products\/([^/]+)\/tokens\/([^/:]+)(?::(acknowledge|consume))?$/.exec(rest);
       const p = m && purchases.get(decodeURIComponent(m[2]));
       if (!p || p.productId !== decodeURIComponent(m[1])) return reply(404, { error: { message: 'not found' } });
@@ -100,6 +104,15 @@ test('Google Play purchases and account deletion', { skip: !DB && 'set TEST_DATA
   await call('POST', `/api/books/${encodeURIComponent(bookId)}/lessons`, { cookie: admin, body: { title: 'Lesson', body: 'Paid words', pgn: '1. e4 e5', content: [{ type: 'text', text: 'Paid words' }] } });
   assert.equal((await call('PATCH', `/api/books/${encodeURIComponent(bookId)}`, { cookie: admin, body: { status: 'published', playProductId: ` ${productId.toUpperCase()} ` } })).status, 200);
   const owns = async cookie => (await call('GET', '/api/books', { cookie })).data.find(b => b.id === bookId)?.owned;
+
+  await t.test('an admin sees what the app charges in Jordan', async () => {
+    const priceOf = (cookie, productId) => call('GET', `/api/admin/play-price?productId=${encodeURIComponent(productId)}`, { cookie });
+    const boss = (await call('POST', '/api/auth/signin', { body: { email: adminEmail, password: adminPassword } })).cookie;
+    assert.equal((await priceOf('', 'course_priced')).status, 401);
+    assert.deepEqual((await priceOf(boss, 'course_priced')).data, { known: true, price: 6.16, currency: 'JOD' });
+    assert.deepEqual((await priceOf(boss, 'course_none')).data, { known: false, missing: true });
+    assert.deepEqual((await priceOf(boss, '../../purchases')).data, { known: false });
+  });
 
   await t.test('the config lists the course and the passes', async () => {
     const { data } = await call('GET', '/api/play/config');

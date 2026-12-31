@@ -48,6 +48,18 @@ const COPY = {
       note: 'تنتهي صلاحية الرابط بعد ثلاثة أيام. إن لم تنشئ حسابًا فتجاهل هذه الرسالة.',
     },
   },
+  bookGiven: {
+    en: { subject: 'Your book is ready', lead: '“{title}” is now in your library.', button: 'Open the book', note: 'Questions about the book or the payment? Write to its instructor.' },
+    ar: { subject: 'كتابك جاهز', lead: 'أصبح كتاب «{title}» الآن في مكتبتك.', button: 'افتح الكتاب', note: 'لديك سؤال عن الكتاب أو الدفع؟ راسل المدرّب.' },
+  },
+  bookPublished: {
+    en: { subject: 'Your book is live', lead: '“{title}” is published. Students can find it in the courses now.', button: 'See the book', note: 'Your sales and codes are in the Studio, under Selling.' },
+    ar: { subject: 'نُشر كتابك', lead: 'نُشر كتاب «{title}»، ويستطيع الطلاب الآن إيجاده بين الدورات.', button: 'شاهد الكتاب', note: 'تجد مبيعاتك ورموزك في الاستوديو، في صفحة البيع.' },
+  },
+  bookChanges: {
+    en: { subject: 'Your book needs some changes', lead: 'We read “{title}” and it needs some changes before it is published:', button: 'Open the Studio', note: 'When you have made the changes, send the book for review again.' },
+    ar: { subject: 'كتابك يحتاج بعض التعديلات', lead: 'قرأنا كتاب «{title}»، ويحتاج بعض التعديلات قبل نشره:', button: 'افتح الاستوديو', note: 'بعد إجراء التعديلات، أرسل الكتاب للمراجعة مرة أخرى.' },
+  },
   paid: {
     en: {
       subject: 'Your payment is confirmed',
@@ -64,15 +76,17 @@ const COPY = {
   },
 };
 
-/** Builds the subject, text and HTML of one email. Pure, so it can be tested. */
-export function composeEmail(kind, { link, name = '', language = 'en', brand = 'Chess Arena' }) {
+/** Builds the subject, text and HTML of one email. Pure, so it can be tested. `title`: a book in the text; `message`: words someone wrote, under it. */
+export function composeEmail(kind, { link, name = '', language = 'en', brand = 'Chess Arena', title = '', message = '' }) {
   const lang = language === 'ar' ? 'ar' : 'en';
-  const copy = COPY[kind][lang];
+  const copy = { ...COPY[kind][lang] };
+  copy.lead = copy.lead.replace('{title}', () => title);
   const hello = lang === 'ar' ? `مرحبًا ${name}،` : `Hello ${name},`;
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
-  const text = `${hello}\n\n${copy.lead}\n\n${copy.button}: ${link}\n\n${copy.note}\n\n${brand}`;
+  const text = `${hello}\n\n${copy.lead}\n\n${message ? `${message}\n\n` : ''}${copy.button}: ${link}\n\n${copy.note}\n\n${brand}`;
   const html = `<div dir="${dir}" style="font-family:system-ui,sans-serif;max-width:520px;margin:auto;color:#26231e;line-height:1.5">
-<p>${escapeHtml(hello)}</p><p>${escapeHtml(copy.lead)}</p>
+<p>${escapeHtml(hello)}</p><p>${escapeHtml(copy.lead)}</p>${message ? `
+<p style="white-space:pre-line">${escapeHtml(message)}</p>` : ''}
 <p><a href="${escapeHtml(link)}" style="display:inline-block;background:#1e4636;color:#fff;padding:10px 18px;border-radius:4px;text-decoration:none">${escapeHtml(copy.button)}</a></p>
 <p style="color:#736c60;font-size:14px">${escapeHtml(copy.note)}</p><p style="color:#736c60;font-size:14px">${escapeHtml(brand)}</p></div>`;
   return { subject: `${copy.subject} · ${brand}`, text, html };

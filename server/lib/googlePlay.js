@@ -68,6 +68,13 @@ export function createPlayClient({ env = process.env, fetcher = globalThis.fetch
     packageName: pkg,
     /** { purchaseState: 0 bought | 1 cancelled | 2 pending, acknowledgementState, consumptionState, orderId, ... } */
     getProduct: (productId, purchaseToken) => call(productPath(productId, purchaseToken)),
+    /** What the app charges in one country: { price, currency }, or null when it is not sold there. */
+    async priceOf(productId, region = 'JO') {
+      const product = await call(`/oneTimeProducts/${encodeURIComponent(productId)}`);
+      const option = (product.purchaseOptions || []).find(item => item.state === 'ACTIVE');
+      const price = option?.regionalPricingAndAvailabilityConfigs?.find(item => item.regionCode === region && item.availability === 'AVAILABLE')?.price;
+      return price ? { price: Number(price.units || 0) + Number(price.nanos || 0) / 1e9, currency: price.currencyCode } : null;
+    },
     acknowledge: (productId, purchaseToken) => call(`${productPath(productId, purchaseToken)}:acknowledge`, { method: 'POST' }),
     consume: (productId, purchaseToken) => call(`${productPath(productId, purchaseToken)}:consume`, { method: 'POST' }),
     /** Refunded or charged-back purchases since a time: [{ purchaseToken, orderId, voidedTimeMillis }]. */

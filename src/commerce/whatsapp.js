@@ -77,6 +77,14 @@ export function bookMessage({ title, price, code = '', url }, currency, language
   return [...lines, url].join('\n');
 }
 
+/** A wa.me link that lets the sender choose who gets the message. */
+export const shareLink = message => `https://wa.me/?text=${encodeURIComponent(message)}`;
+
+/** What an instructor sends a student who paid: one link that opens the book. */
+export const giftMessage = ({ title, url }, language = 'en') => (language === 'ar'
+  ? `مرحبا، هاد رابط كتابك «${title}».\nافتحه وسجّل دخولك، وبينضاف الكتاب لمكتبتك:\n${url}`
+  : `Hello, here is your book “${title}”.\nOpen this link and sign in, and it goes into your library:\n${url}`);
+
 /** What an instructor writes to the store to pay the one-time fee for a book. */
 export const feeMessage = (title, fee, language = 'en') => (language === 'ar'
   ? `مرحبا، بدي أدفع رسوم نشر كتابي (${fee}).\nالكتاب: ${title}`

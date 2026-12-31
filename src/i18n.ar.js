@@ -3,8 +3,21 @@
  * Keys are the exact English text passed to t(); {name} placeholders are filled at runtime.
  */
 export const AR_EXTRA = {
+  'Opens WhatsApp. The instructor sees your name and this request, and opens the book for you after you pay.': 'يفتح واتساب. يرى المدرّب اسمك وطلبك، ويفتح لك الكتاب بعد الدفع.',
+  'Opens WhatsApp. You agree on the payment with the instructor, who then sends you a link that opens the book.': 'يفتح واتساب. تتفق مع المدرّب على الدفع، ثم يرسل لك رابطًا يفتح الكتاب.',
+  'The instructor has your request. The book opens in your library after you pay.': 'وصل طلبك إلى المدرّب. يظهر الكتاب في مكتبتك بعد الدفع.',
+  'Your link has a code for this book:': 'في رابطك رمز لهذا الكتاب:',
+  'Sign in to use it': 'سجّل الدخول لاستخدامه',
+  'Sign in to use your code': 'سجّل الدخول لاستخدام رمزك',
+  'Continue without the code': 'تابع بدون الرمز',
+  'Add to my library': 'أضف إلى مكتبتي',
+  'Your code covers the whole price. There is nothing to pay.': 'رمزك يغطي السعر كاملًا. لا يوجد ما تدفعه.',
+  'Your link has a code for this book. Codes work in the browser, not in the app: paste the link in your browser to open the book.': 'في رابطك رمز لهذا الكتاب. تعمل الرموز في المتصفح وليس في التطبيق: الصق الرابط في المتصفح لفتح الكتاب.',
+  'Codes cannot be used in the app.': 'لا يمكن استخدام الرموز في التطبيق.',
+  'Sold by its instructor, on WhatsApp': 'يبيعه مدرّبه عبر واتساب',
+  'Sold by its instructor': 'يبيعه مدرّبه',
+  'More by {author}': 'المزيد من {author}',
   'This book cannot be bought yet. The instructor has not added a WhatsApp number.': 'لا يمكن شراء هذا الكتاب بعد. لم يُضف المدرّب رقم واتساب.',
-  'Opens WhatsApp. You agree on the payment with the instructor, who then sends you a code for the book.': 'يفتح واتساب. تتفق مع المدرّب على الدفع، ثم يرسل لك رمزًا للكتاب.',
   'Have a code? Sign in to use it': 'معك رمز؟ سجّل الدخول لاستخدامه',
   'Have a code?': 'معك رمز؟',
   'Use code': 'استخدم الرمز',

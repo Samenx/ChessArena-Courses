@@ -155,7 +155,7 @@ export async function playMaintenance(play = playClient()) {
 
 export async function handlePlayBillingRoute(req, res, url) {
   const { pathname } = url;
-  if (!pathname.startsWith('/api/play/') && pathname !== '/api/admin/play-purchases') return NOT_HANDLED;
+  if (!pathname.startsWith('/api/play/') && pathname !== '/api/admin/play-purchases' && pathname !== '/api/admin/play-price') return NOT_HANDLED;
   const play = playClient();
 
   if (req.method === 'GET' && pathname === '/api/play/config') {
@@ -166,6 +166,15 @@ export async function handlePlayBillingRoute(req, res, url) {
       botSettings(pool),
     ]);
     return send(res, 200, { enabled: true, courses, passes: passProducts(settings) });
+  }
+
+  // what the app asks for a course in Jordan, to compare with the website's price
+  if (req.method === 'GET' && pathname === '/api/admin/play-price') {
+    const admin = await requireAdmin(req, res); if (!admin) return;
+    const productId = url.searchParams.get('productId') || '';
+    if (!play.enabled || !/^[a-z0-9][a-z0-9_.]{0,98}$/.test(productId)) return send(res, 200, { known: false });
+    try { const found = await play.priceOf(productId); return send(res, 200, found ? { known: true, ...found } : { known: false, missing: true }); }
+    catch (error) { return send(res, 200, { known: false, missing: error.status === 404 }); }
   }
 
   if (req.method === 'POST' && pathname === '/api/play/verify') {

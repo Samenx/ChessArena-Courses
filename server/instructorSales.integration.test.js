@@ -157,7 +157,7 @@ test('instructors sell their own books', { skip: !DB && 'set TEST_DATABASE_URL t
     assert.equal((await call('DELETE', `/api/instructor/promos/${half.data.id}`, { cookie: rana.cookie })).status, 404);
     assert.equal((await call('GET', '/api/instructor/promos', { cookie: rana.cookie })).data.length, 0);
 
-    // below 100%: the new price, in the message too; one use for each student
+    // below 100%: the new price, in the message too; asking to buy uses nothing up
     const use = (cookie, typed, action = 'code', bookId = mine) => call('POST', `${at(bookId)}/${action}`, { cookie, body: { code: typed } });
     assert.equal((await use('', half.data.code)).status, 401);
     assert.equal((await use(buyer.cookie, half.data.code)).data.total, 10);
@@ -168,8 +168,42 @@ test('instructors sell their own books', { skip: !DB && 'set TEST_DATABASE_URL t
       assert.equal(withCode.status, 200, 'the same student may open the chat again');
       assert.match(decodeURIComponent(withCode.data.url), new RegExp(`Code: ${half.data.code}[\\s\\S]*10`));
     }
+    const uses = async promo => (await call('GET', '/api/instructor/promos', { cookie: sami.cookie })).data.find(p => p.id === promo.id).usedCount;
+    const sales = async (who = sami) => (await call('GET', '/api/instructor/sales', { cookie: who.cookie })).data;
+    assert.equal(await uses(half.data), 0, 'pressing Buy counts nothing');
+    assert.equal((await use(buyer2.cookie, half.data.code, 'whatsapp')).status, 200, 'and leaves the code to others');
+
+    // both are on the instructor's list, once each, by name only
+    let list = await sales();
+    assert.deepEqual(list.waiting.map(r => [r.student, r.price, r.code]).sort(), [['buyer', 10, half.data.code], ['buyer2', 10, half.data.code]]);
+    assert.equal(JSON.stringify(list).includes('@example.test'), false, 'no email address');
+    assert.deepEqual([list.sold.length, list.storeSales], [0, false]);
+    assert.deepEqual((await sales(rana)).waiting, [], 'nobody else sees them');
+    const [askBuyer, askBuyer2] = ['buyer', 'buyer2'].map(name => list.waiting.find(r => r.student === name));
+
+    // only the instructor gives the book, and only once
+    const giveTo = (who, row) => call('POST', `/api/instructor/sales/${row.id}/give`, { cookie: who.cookie, body: {} });
+    assert.equal((await giveTo(rana, askBuyer)).status, 404);
+    assert.equal((await giveTo(buyer, askBuyer)).status, 403);
+    assert.equal((await giveTo(sami, { id: 'x' })).status, 404);
+    assert.equal((await seen(mine, buyer.cookie)).owned, false);
+    const twice = await Promise.all([giveTo(sami, askBuyer), giveTo(sami, askBuyer)]);
+    assert.deepEqual(twice.map(r => r.status).sort(), [200, 404]);
+    assert.equal((await seen(mine, buyer.cookie)).owned, true);
+    assert.equal(await uses(half.data), 1, 'the discount is counted with the sale');
+    list = await sales();
+    assert.deepEqual(list.sold.map(r => [r.student, r.price, r.code]), [['buyer', 10, half.data.code]]);
+    assert.deepEqual(list.totals, [{ currency: list.sold[0].currency, copies: 1, total: 10 }]);
+    assert.equal(list.waiting[0].codeProblem?.length > 0, true, 'the other student’s code has ended meanwhile');
+    assert.equal((await use(buyer.cookie, undefined, 'whatsapp')).status, 409, 'an owner has nothing to buy');
     assert.equal((await use(buyer2.cookie, half.data.code)).status, 409, 'used up');
-    assert.equal((await call('GET', '/api/instructor/promos', { cookie: sami.cookie })).data[0].usedCount, 1);
+
+    // off the list, without the book; asking again puts them back at the full price
+    assert.equal((await call('DELETE', `/api/instructor/sales/${askBuyer2.id}`, { cookie: rana.cookie })).status, 404);
+    assert.equal((await call('DELETE', `/api/instructor/sales/${askBuyer2.id}`, { cookie: sami.cookie })).data.waiting.length, 0);
+    assert.equal((await seen(mine, buyer2.cookie)).owned, false);
+    assert.equal((await use(buyer2.cookie, undefined, 'whatsapp')).data.listed, true);
+    assert.deepEqual((await sales()).waiting.map(r => [r.student, r.price]), [['buyer2', 20]]);
 
     // a store code for every course takes nothing off an instructor's price
     const store = await call('POST', '/api/admin/promos', { cookie: admin, body: { code: `SHOP${stamp}`, type: 'percent', value: 100 } });
@@ -194,6 +228,15 @@ test('instructors sell their own books', { skip: !DB && 'set TEST_DATABASE_URL t
     assert.equal(got.owned, true);
     assert.ok(got.lessons.at(-1).content.length, 'the paid lessons are open');
     assert.equal((await use(winner.cookie, gift.data.code, 'redeem')).status, 409);
+    // the code of a paid student is a sale at the book's price, a general 100% code a free copy
+    const newest = (await sales()).sold[0];
+    assert.deepEqual([newest.student, newest.price, newest.code], [winner === buyer2 ? 'buyer2' : 'buyer3', 20, gift.data.code]);
+    const guest = await join('guest');
+    assert.equal((await use(guest.cookie, undefined, 'whatsapp')).status, 200);
+    assert.equal((await use(guest.cookie, fresh.data.code, 'redeem')).status, 201);
+    list = await sales();
+    assert.deepEqual([list.sold[0].student, list.sold[0].price], ['guest', 0]);
+    assert.equal(list.waiting.some(r => r.student === 'guest'), false, 'no longer waiting');
 
     // Premium opens the store's books, never an instructor's: paid or free, in any part of the site
     const vip = await join('vip');
@@ -235,6 +278,29 @@ test('instructors sell their own books', { skip: !DB && 'set TEST_DATABASE_URL t
     assert.equal((await call('GET', '/api/instructor/promos', { cookie: sami.cookie })).data.filter(p => pair.includes(p.code)).reduce((n, p) => n + p.usedCount, 0), 1);
     const vipOwns = await seen(mine, vip.cookie);
     assert.deepEqual([vipOwns.owned, vipOwns.includedWithPremium], [true, false]);
+
+    // an admin sends a book back with a note; the instructor reads it, others do not, and a new review clears it
+    const note = async (cookie, body, bookId = hers) => call('PATCH', at(bookId), { cookie, body });
+    assert.equal((await note(rana.cookie, { review: false, reviewNote: 'mine' })).status, 403);
+    assert.equal((await note(admin, { review: false, reviewNote: ' ' })).status, 400);
+    assert.equal((await note(admin, { review: false, reviewNote: 'no' }, mine)).status, 409, 'a live book is not sent back');
+    assert.equal((await note(admin, { review: false, reviewNote: 'Fix lesson 2 <b>' })).status, 200);
+    assert.equal((await seen(hers, rana.cookie, '?includeDrafts=1')).reviewNote, 'Fix lesson 2 <b>');
+    assert.equal('reviewNote' in (await seen(mine)), false);
+    await call('PUT', '/api/instructor/sales', { cookie: rana.cookie, body: { whatsapp: '+962791234568' } });
+    assert.equal((await note(rana.cookie, { review: true })).status, 200);
+    assert.equal((await seen(hers, rana.cookie, '?includeDrafts=1')).reviewNote, '');
+
+    // admins see how many books each instructor sold
+    assert.equal((await call('GET', '/api/admin/instructors', { cookie: admin })).data.find(p => p.id === sami.id).sold, (await sales()).sold.length);
+
+    // the fees, for admins only
+    assert.equal((await call('GET', '/api/admin/instructors/fees', { cookie: sami.cookie })).status, 403);
+    const { data: fees } = await call('GET', '/api/admin/instructors/fees', { cookie: admin });
+    const feeOf = title => fees.find(fee => fee.title === title);
+    assert.ok(feeOf('Sami on the Vienna Game').paidAt);
+    assert.equal(feeOf('Rana on endgames').paidAt, null);
+    assert.equal(feeOf('Rana on endgames').instructor, 'rana');
 
     // no share for the store sale that never was; older earnings are still there
     const { data: earnings } = await call('GET', '/api/instructor/earnings', { cookie: sami.cookie });

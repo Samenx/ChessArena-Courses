@@ -128,7 +128,7 @@ export async function booksList(includeDrafts = false, clientKey = '', userId = 
       ...(isAdmin && b.instructor_name ? { instructor: b.instructor_name } : {}),
       // an instructor's book: when paid, it is bought from them on WhatsApp (the number stays on the server)
       ...(b.seller_id ? { byInstructor: true, sellerReady: Boolean(b.seller_whatsapp) } : {}),
-      ...(b.seller_id && (isAdmin || (userId && b.created_by === userId)) ? { feePaid: b.fee_paid } : {}),
+      ...(b.seller_id && (isAdmin || (userId && b.created_by === userId)) ? { feePaid: b.fee_paid, reviewNote: (b.status === 'draft' && b.review_note) || '' } : {}),
       lessons: chapters.flatMap(c => c.lessons),
       chapterList: chapters.map(c => ({ id: c.id, title: c.title, lessons: c.lessons })),
     };

@@ -15,3 +15,13 @@ test('Arabic emails are right-to-left', () => {
   assert.match(mail.html, /dir="rtl"/);
   assert.match(mail.subject, /أكّد/);
 });
+
+test('an email about a book holds its title and the admin’s words, safely', () => {
+  for (const language of ['en', 'ar']) {
+    const mail = composeEmail('bookChanges', { link: 'https://chess.test/studio', name: 'Sami', language, title: 'The $& <Vienna>', message: 'Fix lesson 2\n<script>x</script>' });
+    assert.ok(mail.text.includes('The $& <Vienna>') && mail.text.includes('Fix lesson 2\n<script>'));
+    assert.ok(mail.html.includes('The $&amp; &lt;Vienna&gt;') && mail.html.includes('&lt;script&gt;'));
+    assert.equal(mail.html.includes('<script>'), false);
+    for (const kind of ['bookGiven', 'bookPublished']) assert.ok(composeEmail(kind, { link: 'https://chess.test/', language, title: 'Vienna' }).text.includes('Vienna'));
+  }
+});

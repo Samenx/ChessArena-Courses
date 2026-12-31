@@ -19,6 +19,23 @@ import { t, tn } from '../i18n.js';
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 const RATINGS = Array.from({ length: (2600 - 400) / 100 + 1 }, (_, i) => 400 + i * 100);
 
+/** Google Play keeps its own price for each course: says when it is not the website's. Changes nothing. */
+function PlayPriceCheck({ productId, price }) {
+  const [found, setFound] = useState(null);
+  useEffect(() => {
+    let live = true;
+    setFound(null);
+    if (productId && price > 0) api(`/api/admin/play-price?productId=${enc(productId)}`).then(next => live && setFound(next), () => {});
+    return () => { live = false; };
+  }, [productId]);
+  if (!found || !(price > 0)) return null;
+  if (found.missing) return <span className="field-error">{t('Google Play has no active product with this ID, so the app cannot sell this course.')}</span>;
+  if (!found.known || found.currency !== currentCurrency().code) return null;
+  return Math.abs(found.price - price) < 0.005
+    ? <span className="field-hint">{t('Google Play has the same price in Jordan: {price}.', { price: formatMoney(found.price) })}</span>
+    : <span className="field-error">{t('The prices are different: {play} on Google Play in Jordan and {site} here. Change one of them.', { play: formatMoney(found.price), site: formatMoney(price) })}</span>;
+}
+
 /** The book's practice computer: on or off, and the strength range readers choose from. */
 function PracticeSettings({ book, value, onChange, onTry }) {
   const [summary, setSummary] = useState(null);
@@ -389,6 +406,7 @@ export default function BookSettings({ brandLogo, isAdmin = false, book, allBook
               <input className="input" dir="ltr" maxLength={99} value={form.playProductId} placeholder={`course_${book.id.replace(/[^a-z0-9]+/gi, '_').toLowerCase().slice(0, 40)}`}
                 onChange={e => set('playProductId', e.target.value.toLowerCase().replace(/[^a-z0-9_.]/g, ''))} />
               <span className="field-hint">{t('Create a one-time product with this ID in the Google Play Console and set its price there. In the app people pay through Google Play; on the website nothing changes. Both language editions use the same product.')}</span>
+              <PlayPriceCheck productId={book.playProductId} price={Number(book.price)} />
             </label>
           )}
           <EditionPanel book={book} allBooks={allBooks} refreshBooks={refreshBooks} notify={notify} onOpenBook={onOpenBook} canImport={isAdmin} />

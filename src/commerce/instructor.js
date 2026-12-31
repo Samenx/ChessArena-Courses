@@ -5,7 +5,10 @@
  */
 
 /** The one-time fee for publishing a paid book, in US dollars. */
-export const BOOK_FEE = '$10';
+const FEE = 10;
+export const BOOK_FEE = `$${FEE}`;
+/** The fees of several books together. */
+export const feesOf = books => `$${FEE * books}`;
 
 /** A paid book bought from its instructor on WhatsApp, not from the store. */
 export const soldByInstructor = book => Boolean(book?.byInstructor) && Number(book.price) > 0;

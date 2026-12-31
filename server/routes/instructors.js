@@ -6,7 +6,7 @@ import { pool } from '../../db/pool.js';
 import { normalizePayout } from '../../src/commerce/instructor.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { requireAdmin, requireUser } from '../lib/auth.js';
-import { instructorEarnings, instructorList } from '../lib/instructors.js';
+import { instructorEarnings, instructorFees, instructorList } from '../lib/instructors.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -22,6 +22,7 @@ export async function handleInstructorRoute(req, res, url) {
   const admin = await requireAdmin(req, res);
   if (!admin) return;
 
+  if (req.method === 'GET' && url.pathname === '/api/admin/instructors/fees') return send(res, 200, await instructorFees(pool));
   if (req.method === 'GET' && url.pathname === '/api/admin/instructors') return send(res, 200, await instructorList(pool));
 
   const one = url.pathname.match(/^\/api\/admin\/instructors\/([^/]+)$/);

@@ -44,3 +44,15 @@ test('only a paid book by an instructor is sold by the instructor', () => {
   assert.equal(soldByInstructor({ byInstructor: true, price: 0 }), false);
   assert.equal(soldByInstructor({ price: 5 }), false);
 });
+
+test('the link an instructor sends to a student who paid', async () => {
+  const { giftMessage, shareLink } = await import('./whatsapp.js');
+  const url = 'https://chess.test/courses/b1?code=BOOK-ABC';
+  for (const language of ['en', 'ar']) {
+    const message = giftMessage({ title: 'The Vienna & more', url }, language);
+    assert.ok(message.includes('The Vienna & more') && message.endsWith(url));
+    const link = new URL(shareLink(message));
+    assert.equal(link.host, 'wa.me');
+    assert.equal(link.searchParams.get('text'), message, 'nothing is lost in the address');
+  }
+});

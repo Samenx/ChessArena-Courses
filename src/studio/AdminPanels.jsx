@@ -177,9 +177,9 @@ const sentence = text => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
  * Promo codes. `mine`: an instructor's own codes, each for one of their books (`books` holds only those).
- * `added`: a code made elsewhere on the page, to show in the list.
+ * `added`: a code made elsewhere on the page, to show in the list. `changes`: goes up when uses may have changed.
  */
-export function PromoPanel({ notify, books = [], mine = false, added = null }) {
+export function PromoPanel({ notify, books = [], mine = false, added = null, changes = 0, onCopyLink = null }) {
   const url = mine ? '/api/instructor/promos' : '/api/admin/promos';
   const empty = mine ? { ...EMPTY_PROMO, bookId: books[0]?.id || '' } : EMPTY_PROMO;
   // One entry per course: language editions share a code, so list only the main (first) edition.
@@ -188,7 +188,7 @@ export function PromoPanel({ notify, books = [], mine = false, added = null }) {
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { api(url).then(setList).catch(e => notify(e.message)); }, []);
+  useEffect(() => { api(url).then(setList).catch(e => notify(e.message)); }, [changes]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (added) setList(old => [added, ...(old || []).filter(p => p.id !== added.id)]); }, [added]);
   const submit = async event => {
     event.preventDefault();
@@ -234,7 +234,7 @@ export function PromoPanel({ notify, books = [], mine = false, added = null }) {
         {mine ? (
           <label className="field"><span className="field-label">{t('Works on this book')}</span>
             <select className="select" required value={form.bookId} onChange={e => setForm({ ...form, bookId: e.target.value })}>{courses.map(book => <option key={book.id} value={book.id}>{book.title}</option>)}</select>
-            <span className="field-hint">{t('Each student who presses Buy with the code counts as one use.')}</span>
+            <span className="field-hint">{t('A use is counted when the student gets the book, not when they press Buy.')}</span>
           </label>
         ) : <label className="field"><span className="field-label">{t('Works on')}</span>
           <select className="select" value={scopeValue(form)} onChange={e => setForm({ ...form, ...fromScope(e.target.value) })}>
@@ -264,19 +264,20 @@ export function PromoPanel({ notify, books = [], mine = false, added = null }) {
       <section className="panel">
         <header className="panel-head"><div><h3>{t('Promo codes')}</h3></div><span className="muted small">{t('{n} codes', { n: list?.length || 0 })}</span></header>
         {!list ? <span className="spinner" /> : list.length ? (
-          <div className="table-wrap"><table className="table">
+          <div className="table-wrap"><table className="table table-cards">
             <thead><tr><th>{t('Code')}</th><th>{t('Discount')}</th><th>{t('Works on')}</th><th>{t('Expires')}</th><th className="num">{t('Used')}</th><th>{t('Status')}</th><th /></tr></thead>
             <tbody>{list.map(promo => {
               const problem = promoProblem(promo);
               return (
                 <tr key={promo.id}>
                   <td><code>{promo.code}</code></td>
-                  <td>{rewardOff(promo)}</td>
-                  <td>{scopeLabel(promo) || (promo.bookId ? <span dir="auto">{promo.bookTitle}</span> : promo.oneBook ? t('Any one course') : <span className="muted">{t('All courses')}</span>)}</td>
-                  <td>{promo.expiresAt ? new Date(promo.expiresAt).toLocaleDateString(dateLocale()) : t('Never')}</td>
-                  <td className="num">{promo.usedCount}{promo.maxUses ? ` / ${promo.maxUses}` : ''}</td>
-                  <td>{problem ? <span className="badge badge-draft badge-off">{sentence(t(problem.replace('That promo code ', '').replace(/\.$/, '')))}</span> : <span className="badge badge-published"><Check size={11} /> {t('Usable')}</span>}</td>
+                  <td data-label={t('Discount')}>{rewardOff(promo)}</td>
+                  <td data-label={t('Works on')}>{scopeLabel(promo) || (promo.bookId ? <span dir="auto">{promo.bookTitle}</span> : promo.oneBook ? t('Any one course') : <span className="muted">{t('All courses')}</span>)}</td>
+                  <td data-label={t('Expires')}>{promo.expiresAt ? new Date(promo.expiresAt).toLocaleDateString(dateLocale()) : t('Never')}</td>
+                  <td className="num" data-label={t('Used')}>{promo.usedCount}{promo.maxUses ? ` / ${promo.maxUses}` : ''}</td>
+                  <td data-label={t('Status')}>{problem ? <span className="badge badge-draft badge-off">{sentence(t(problem.replace('That promo code ', '').replace(/\.$/, '')))}</span> : <span className="badge badge-published"><Check size={11} /> {t('Usable')}</span>}</td>
                   <td><div className="row-actions">
+                    {onCopyLink && !problem && <button className="btn btn-sm btn-quiet" onClick={() => onCopyLink(promo)}>{t('Copy link')}</button>}
                     <button className="btn btn-sm btn-quiet" onClick={() => toggle(promo)}>{promo.active ? t('Deactivate') : t('Activate')}</button>
                     <button className="btn btn-sm btn-quiet" onClick={() => { setEditing(promo.id); setForm({ code: promo.code, type: promo.type, value: promo.value, expiresAt: dateInput(promo.expiresAt), maxUses: promo.maxUses ?? '', active: promo.active, appliesTo: promo.appliesTo || 'courses', bookId: promo.bookId || '', subTier: promo.subTier || '', oneBook: promo.oneBook === true }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t('Edit')}</button>
                     <button className="icon-btn icon-btn-sm danger-text" onClick={() => remove(promo)} aria-label={t('Delete {code}', { code: promo.code })}><Trash2 size={14} /></button>

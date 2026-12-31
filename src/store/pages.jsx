@@ -18,8 +18,10 @@ import { currencyOf, currentCurrency, formatMoney } from '../commerce/money.js';
 import { cardCurrencySupported, cardPriceText, cardQuote, MIN_CARD_CENTS } from '../commerce/cardPrice.js';
 import { useCards } from '../commerce/cardPayments.js';
 import { whatsappLink } from '../commerce/whatsapp.js';
+import { usePlay } from '../commerce/playBilling.js';
 import { soldByInstructor } from '../commerce/instructor.js';
-import { InstructorSale, useInstructorSale } from './InstructorSale.jsx';
+import { otherBooksBy } from '../courses/editions.js';
+import { InstructorSale, InstructorSaleBar, useInstructorSale } from './InstructorSale.jsx';
 import Reviews, { Stars } from './Reviews.jsx';
 import LearningStats from './LearningStats.jsx';
 export { default as Account } from './AccountSettings.jsx';
@@ -28,6 +30,8 @@ export function lessonCount(book) { return book.lessons?.length || 0; }
 
 export function BookCard({ book, progress, onOpen }) {
   const owned = book.owned;
+  // the Android app must not point to buying outside Google Play
+  const byInstructor = !usePlay().inApp && !owned && soldByInstructor(book);
   const pct = progress?.progress || 0;
   const hours = formatHours(book.expectedHours);
   // a free course is free from start to end, so it has no trial to announce
@@ -40,8 +44,9 @@ export function BookCard({ book, progress, onOpen }) {
         <span className="book-card-author">{book.author}</span>
         {book.reviews > 0 && <span className="book-card-rating"><Stars value={book.rating} size={12} /> <b>{Number(book.rating).toFixed(1)}</b> <span>({book.reviews})</span></span>}
         <span className="book-card-meta">{t(book.level)} · {lessonCount(book) ? tn(lessonCount(book), '{n} lesson', '{n} lessons') : t('No lessons yet')}{hours ? ` · ${hours}` : ''}</span>
-        {(trial > 0 || book.badge || hasPracticeBot(book)) && (
+        {(trial > 0 || byInstructor || book.badge || hasPracticeBot(book)) && (
           <span className="card-tags">
+            {byInstructor && <span className="tag tag-seller"><MessageCircle size={11} /> {t('Sold by its instructor')}</span>}
             {trial > 0 && <span className="tag tag-free"><PlayCircle size={11} /> {tn(trial, '{n} free lesson', '{n} free lessons')}</span>}
             {book.badge && <span className="tag tag-badge" title={book.badge.name}><Medal size={11} /> {t('Badge')}</span>}
             {hasPracticeBot(book) && <span className="tag tag-bot"><Bot size={11} /> {t('Practice bot')}</span>}
@@ -228,6 +233,7 @@ function RewardBox({ book, books, voucher, lessonsLeft, notify }) {
 export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange, cliqOn = false, practice = null, road = null, playBuy = null, voucher = null, user = null, language = 'en', onSignIn, onBought }) {
   const cards = useCards();
   const sale = useInstructorSale({ book, user, language, notify, onBought });
+  const moreByAuthor = book.byInstructor ? otherBooksBy(book, books, language) : [];
   const lessons = book.lessons || [];
   const done = completedLessonIds(progress);
   const canRead = book.owned || book.canManage;
@@ -269,7 +275,7 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
         <p className="muted small"><Shield size={13} /> {t('Paid once through Google Play. The course stays in your library.')}</p>
       </>
     ) : playBuy.checked
-      ? <p className="muted">{t('This course is not sold in the app.')}</p>
+      ? <><p className="muted">{t('This course is not sold in the app.')}</p>{sale.linkCode && <p className="muted small">{sale.quote?.total === 0 ? t('Your link has a code for this book. Codes work in the browser, not in the app: paste the link in your browser to open the book.') : t('Codes cannot be used in the app.')}</p>}</>
       : <button className="btn btn-primary btn-lg btn-block" disabled aria-busy="true">{t('Loading…')}</button>;
   } else if (soldByInstructor(book)) {
     action = <InstructorSale book={book} sale={sale} user={user} onSignIn={onSignIn} />;
@@ -287,7 +293,7 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
   if (book.owned) mobileAction = <button className="btn btn-primary btn-block" onClick={() => startBook(book)}>{resumeLesson ? t('Continue') : t('Start learning')} <ArrowRight size={16} className="flip-rtl" /></button>;
   else if (!book.canManage && lessons.length && !price) mobileAction = <button className="btn btn-primary btn-block" onClick={() => addToLibrary(book)}>{t('Add to my library — free')}</button>;
   else if (!book.canManage && lessons.length && playBuy) mobileAction = playBuy.offer ? <><Price book={book} /><button className="btn btn-primary" onClick={playBuy.buy}><ShoppingBag size={16} /> {t('Buy')}</button></> : null;
-  else if (!book.canManage && lessons.length && soldByInstructor(book)) mobileAction = book.sellerReady ? <><Price book={sale.shown} /><button className="btn btn-primary" disabled={sale.busy} onClick={sale.buy}><MessageCircle size={16} aria-hidden="true" /> {t('Buy')}</button></> : null;
+  else if (!book.canManage && lessons.length && soldByInstructor(book)) mobileAction = <InstructorSaleBar book={book} sale={sale} user={user} onSignIn={onSignIn} />;
   else if (!book.canManage && lessons.length) mobileAction = <><Price book={book} /><button className="btn btn-primary" onClick={() => (inCart ? go('cart') : addToLibrary(book))}><ShoppingBag size={16} /> {inCart ? t('In your cart') : t('Add to cart')}</button></>;
   const sampleAction = !book.owned && !book.canManage && samples.length > 0 && (
     <button className="btn btn-block" onClick={() => startBook(book, lessons.indexOf(samples[0]), true)}><PlayCircle size={16} /> {t('Try a free lesson')}</button>
@@ -307,6 +313,7 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
           <span className="eyebrow">{categoriesOf(book).map(c => t(c)).join(' · ')} · {t(book.level)} · {t(book.language === 'ar' ? 'Arabic' : 'English')}</span>
           <h1><bdi>{book.title}</bdi></h1>
           {book.author && <p className="byline">{t('by {author}', { author: book.author })}</p>}
+          {!playBuy && soldByInstructor(book) && <p className="muted small sold-by"><MessageCircle size={14} aria-hidden="true" /> {t('Sold by its instructor, on WhatsApp')}</p>}
           {book.reviews > 0 && <a className="rating-line" href="#reviews"><Stars value={book.rating} /> <b>{Number(book.rating).toFixed(1)}</b> <span className="muted">({tn(book.reviews, '{n} rating', '{n} ratings')})</span></a>}
           <ul className="product-facts">
             <li><BookOpen size={15} /> {tn(lessons.length, '{n} lesson', '{n} lessons')} · {tn(book.chapterList?.length || 0, '{n} chapter', '{n} chapters')}</li>
@@ -392,6 +399,13 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
         <section className="contents instructor">
           <header className="section-head"><h2>{t('About the instructor')}</h2></header>
           <div className="instructor-body"><b>{book.author}</b><Prose text={book.authorBio} /></div>
+        </section>
+      )}
+
+      {moreByAuthor.length > 0 && (
+        <section className="contents">
+          <header className="section-head"><h2>{t('More by {author}', { author: book.author })}</h2></header>
+          <div className="book-grid">{moreByAuthor.map(item => <BookCard key={item.id} book={item} onOpen={openBook} />)}</div>
         </section>
       )}
 

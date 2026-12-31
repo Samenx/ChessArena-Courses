@@ -337,3 +337,5 @@ html[lang='ar'] .hero[style*='--hero-font-ar:'] .hero-copy h1 { font-family: var
 .sale-form .input { flex: 1; min-width: 0; }
 .sale-code { display: flex; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
 .sale-signin { justify-self: start; text-align: start; }
+.sold-by { display: flex; align-items: center; gap: 6px; }
+.tag-seller { background: var(--surface-2); color: var(--ink-2); }

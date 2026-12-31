@@ -1,6 +1,6 @@
 /**
- * How instructors sell their books: their WhatsApp number, their own promo codes, and the two ways a
- * student gets a book from its page (the WhatsApp chat, or a code that covers the whole price).
+ * How instructors sell their books: their WhatsApp number, their own promo codes, their list of sales, and
+ * how a student gets a book: the WhatsApp chat (the instructor then gives it), or a code for the whole price.
  */
 import { randomInt } from 'node:crypto';
 import { pool } from '../../db/pool.js';
@@ -8,7 +8,8 @@ import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { currentUser, requireUser } from '../lib/auth.js';
 import { userCartKey } from '../lib/cart.js';
 import { CODE_ALPHABET, courseInstructor, createOrder, fulfilOrder, paymentSettings } from '../lib/orders.js';
-import { findPromo, redeemPromo } from '../lib/promos.js';
+import { findPromo } from '../lib/promos.js';
+import { emailAboutBook, recordSale, requestSale, saleList } from '../lib/instructorSaleList.js';
 import { PROMO_COLUMNS, siteCurrency, track } from '../features.js';
 import { applyPromo, describePromo, normalizePromoCode, normalizePromoInput, ownerProblem, promoProblem } from '../../src/commerce/promo.js';
 import { bookMessage, chatLink, normalizeSellerWhatsapp } from '../../src/commerce/whatsapp.js';
@@ -54,7 +55,17 @@ async function studio(req, res, url) {
       await pool.query('UPDATE users SET whatsapp=$2 WHERE id=$1', [user.id, whatsapp]);
     }
     const { rows: [row] } = await pool.query('SELECT whatsapp FROM users WHERE id=$1', [user.id]);
-    return send(res, 200, { whatsapp: row?.whatsapp || '', storeWhatsapp: (await paymentSettings(pool)).whatsapp });
+    const { rows: [store] } = await pool.query('SELECT EXISTS(SELECT 1 FROM order_items WHERE instructor_id=$1) OR EXISTS(SELECT 1 FROM instructor_payouts WHERE instructor_id=$1) AS sales', [user.id]);
+    return send(res, 200, { whatsapp: row?.whatsapp || '', storeWhatsapp: (await paymentSettings(pool)).whatsapp, storeSales: store.sales, ...await saleList(pool, user.id) });
+  }
+  const sale = pathname.match(/^\/api\/instructor\/sales\/([^/]+?)(\/give)?$/);
+  if (sale) {
+    if (!UUID.test(sale[1])) throw new Refused(404, 'This request is no longer on the list.');
+    if (method === 'DELETE' && !sale[2]) {
+      if (!(await pool.query("UPDATE instructor_sales SET status='dismissed' WHERE id=$1 AND instructor_id=$2 AND status='waiting'", [sale[1], user.id])).rowCount) throw new Refused(404, 'This request is no longer on the list.');
+      return send(res, 200, await saleList(pool, user.id));
+    }
+    if (method === 'POST' && sale[2]) { await give(user, sale[1]); return send(res, 200, await saleList(pool, user.id)); }
   }
 
   if (pathname === '/api/instructor/promos' && method === 'GET') {
@@ -68,8 +79,8 @@ async function studio(req, res, url) {
     await ownBook(user, promo.bookId);
     if ((await pool.query('SELECT 1 FROM promo_codes WHERE UPPER(code)=UPPER($1)', [promo.code])).rowCount) throw new Refused(409, `The code ${promo.code} already exists.`);
     const { rows } = await pool.query(
-      `INSERT INTO promo_codes(code,discount_type,discount_value,expires_at,max_uses,active,book_id,applies_to,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,'courses',$8) RETURNING ${PROMO_COLUMNS}`,
-      [promo.code, promo.type, promo.value, promo.expiresAt, promo.maxUses, promo.active, promo.bookId, user.id]);
+      `INSERT INTO promo_codes(code,discount_type,discount_value,expires_at,max_uses,active,book_id,applies_to,created_by,paid_student) VALUES($1,$2,$3,$4,$5,$6,$7,'courses',$8,$9) RETURNING ${PROMO_COLUMNS}`,
+      [promo.code, promo.type, promo.value, promo.expiresAt, promo.maxUses, promo.active, promo.bookId, user.id, data.paidStudent === true]);
     return send(res, 201, rows[0]);
   }
   const one = pathname.match(/^\/api\/instructor\/promos\/([^/]+)$/);
@@ -90,6 +101,30 @@ async function studio(req, res, url) {
     return send(res, 200, rows[0]);
   }
   throw new Refused(404, 'Not found.');
+}
+
+/** The student on this request has paid: their book opens now, without a code. */
+async function give(seller, saleId) {
+  const gone = () => new Refused(404, 'This request is no longer on the list.');
+  const { student, book } = await transaction(async client => {
+    const { rows: [asked] } = await client.query("SELECT user_id,book_id FROM instructor_sales WHERE id=$1 AND instructor_id=$2 AND status='waiting'", [saleId, seller.id]);
+    if (!asked?.user_id || !asked.book_id) throw gone();
+    // the student first, then the request: the same order as a student using a code
+    const { rows: [person] } = await client.query('SELECT id,email,display_name AS name FROM users WHERE id=$1 FOR NO KEY UPDATE', [asked.user_id]);
+    if (!person || !(await client.query("SELECT 1 FROM instructor_sales WHERE id=$1 AND status='waiting' FOR UPDATE", [saleId])).rowCount) throw gone();
+    const { rows: [wanted] } = await client.query("SELECT id,title,price::float AS price,edition_group,language FROM books WHERE id=$1 AND status='published'", [asked.book_id]);
+    if (!wanted) throw new Refused(409, 'This book is not published now, so it cannot be given.');
+    if ((await courseInstructor(client, wanted.id))?.id !== seller.id) throw new Refused(403, 'You can only give your own books.');
+    const currency = await siteCurrency(client);
+    if (!(await client.query(OWNED, [wanted.id, wanted.edition_group, person.id])).rowCount) {
+      const order = await createOrder(client, { user: person, clientKey: userCartKey(person, ''), items: [wanted], price: { subtotal: wanted.price, discount: wanted.price, total: 0 }, currency });
+      await fulfilOrder(client, order.id, null);
+    }
+    await recordSale(client, { book: { ...wanted, seller: seller.id }, userId: person.id, currency, saleId });
+    return { student: person, book: wanted };
+  });
+  await track(pool, 'purchase', { userId: student.id, bookId: book.id });
+  emailAboutBook('bookGiven', { to: student.email, name: student.name, title: book.title, language: book.language, path: `/courses/${encodeURIComponent(book.id)}` });
 }
 
 function readPromo(input) {
@@ -118,15 +153,14 @@ async function quote(db, book, user, typed, lock = false) {
   try { code = normalizePromoCode(typed); } catch (error) { throw new Refused(400, error.message); }
   const promo = await findPromo(db, code, lock);
   const used = Boolean(promo) && (await db.query('SELECT 1 FROM promo_redemptions WHERE promo_id=$1 AND user_id=$2', [promo.id, user.id])).rowCount > 0;
-  // a student already counted keeps the discount while they arrange the payment
-  const problem = promoProblem(used ? { ...promo, maxUses: null } : promo) || ownerProblem(promo, user.id);
+  const problem = promoProblem(promo) || ownerProblem(promo, user.id);
   if (problem) throw new Refused(409, problem);
   const tied = promo.bookId && (await db.query(
     'SELECT 1 FROM books WHERE id=$1 AND (id=$2 OR (edition_group IS NOT NULL AND edition_group=$3))', [promo.bookId, book.id, book.edition_group])).rowCount;
   if (!tied || (promo.createdBy && promo.createdBy !== book.seller)) throw new Refused(409, 'This promo code does not work on this book.');
   const price = applyPromo(book.price, promo);
-  if (used && price.total === 0) throw new Refused(409, 'You have already used this promo code.');
-  return { promo, used, price };
+  if (used) throw new Refused(409, 'You have already used this promo code.');
+  return { promo, price };
 }
 
 const OWNED = `SELECT 1 FROM books f WHERE (f.id=$1 OR (f.edition_group IS NOT NULL AND f.edition_group=$2))
@@ -142,8 +176,11 @@ async function redeem(req, res, user, id) {
     if ((await client.query(OWNED, [book.id, book.edition_group, user.id])).rowCount) throw new Refused(409, 'You already own this course. It is in your library.');
     const { promo, price } = await quote(client, book, user, code, true);
     if (price.total > 0) throw new Refused(409, 'This code does not cover the whole price. Buy the book on WhatsApp.');
-    const order = await createOrder(client, { user, clientKey: userCartKey(user, ''), items: [book], price, promoId: promo.id, currency: await siteCurrency(client) });
-    return (await fulfilOrder(client, order.id, null)).bookIds;
+    const currency = await siteCurrency(client);
+    const order = await createOrder(client, { user, clientKey: userCartKey(user, ''), items: [book], price, promoId: promo.id, currency });
+    const { bookIds: got } = await fulfilOrder(client, order.id, null);
+    await recordSale(client, { book, userId: user.id, currency, gift: promo });
+    return got;
   });
   for (const bookId of bookIds) await track(pool, 'purchase', { userId: user.id, bookId });
   return send(res, 201, { bookIds });
@@ -152,30 +189,35 @@ async function redeem(req, res, user, id) {
 /** The site's address as the student sees it. */
 const siteAddress = req => String(process.env.APP_URL || req.headers.origin || `http://${req.headers.host || 'localhost'}`).replace(/\/+$/, '');
 
-/** The chat with the instructor. A discount code counts one use for each student who buys with it. */
+/** The chat with the instructor. A signed-in student also goes on the instructor's list, with the price they saw. */
 async function whatsapp(req, res, id) {
   const data = await body(req);
   const user = await currentUser(req);
   if (data.code && !user) throw new Refused(401, 'Sign in to use a code.');
-  const link = await transaction(async client => {
+  const chat = await transaction(async client => {
+    // so a book given at this moment is not asked for again
+    if (user) await client.query('SELECT 1 FROM users WHERE id=$1 FOR NO KEY UPDATE', [user.id]);
     const book = await soldBook(client, id);
     if (!book.whatsapp) throw new Refused(409, 'The instructor has not added a WhatsApp number yet.');
-    let code = '', total = book.price;
+    if (user && (await client.query(OWNED, [book.id, book.edition_group, user.id])).rowCount) throw new Refused(409, 'You already own this course. It is in your library.');
+    let used = null, total = book.price;
     if (data.code) {
-      const { promo, price } = await quote(client, book, user, data.code, true);
+      const { promo, price } = await quote(client, book, user, data.code);
       if (price.total === 0) throw new Refused(409, 'This code covers the whole price. Use it on the book’s page.');
-      await redeemPromo(client, promo.id, user.id);
-      code = promo.code; total = price.total;
+      used = promo; total = price.total;
     }
-    const message = bookMessage({ title: book.title, price: total, code, url: `${siteAddress(req)}/courses/${encodeURIComponent(book.id)}` }, await siteCurrency(client), data.language === 'ar' ? 'ar' : 'en');
-    return chatLink(book.whatsapp, message);
+    const currency = await siteCurrency(client);
+    const listed = user?.role === 'student';
+    if (listed) await requestSale(client, { book, user, price: total, promo: used, currency });
+    const message = bookMessage({ title: book.title, price: total, code: used?.code || '', url: `${siteAddress(req)}/courses/${encodeURIComponent(book.id)}` }, currency, data.language === 'ar' ? 'ar' : 'en');
+    return { url: chatLink(book.whatsapp, message), listed };
   });
-  return send(res, 200, { url: link });
+  return send(res, 200, chat);
 }
 
 export async function handleInstructorSalesRoute(req, res, url) {
   const page = url.pathname.match(/^\/api\/books\/([^/]+)\/(code|redeem|whatsapp)$/);
-  const inStudio = url.pathname === '/api/instructor/sales' || url.pathname.startsWith('/api/instructor/promos');
+  const inStudio = /^\/api\/instructor\/sales(\/|$)/.test(url.pathname) || url.pathname.startsWith('/api/instructor/promos');
   if (!inStudio && !(page && req.method === 'POST')) return NOT_HANDLED;
   try {
     if (inStudio) return await studio(req, res, url);

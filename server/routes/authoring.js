@@ -16,6 +16,7 @@ import { normalizeBadgeSettings } from '../../src/courses/badge.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { requireAdmin, requireCourseManager, requireBookManager } from '../lib/auth.js';
 import { emailAdminsBookReview } from '../lib/instructors.js';
+import { emailAboutBook } from '../lib/instructorSaleList.js';
 import { FEE_ERROR, feeMissing, feePaidSql, instructorSoldSql } from '../lib/instructorSales.js';
 import { courseInstructor } from '../lib/orders.js';
 import {
@@ -533,6 +534,7 @@ export async function handleAuthoringRoute(req, res, url) {
       sets.push(`status=$${values.length}`);
       // published (or taken down): the review is over
       sets.push('review_requested_at=NULL');
+      if (data.status === 'published') sets.push('review_note=NULL');
     }
     // an instructor's draft, sent to the admins to publish (or taken back)
     if (data.review !== undefined && data.status === undefined) {
@@ -542,11 +544,22 @@ export async function handleAuthoringRoute(req, res, url) {
       if (data.review && (await pool.query(`SELECT 1 FROM books b JOIN users u ON u.id=$2 AND u.role='instructor' WHERE b.id=$1 AND b.price>0 AND u.whatsapp IS NULL`, [bookMatch[1], manager.id])).rowCount)
         return send(res, 409, { error: 'Add your WhatsApp number first, so students can buy the book from you.' });
       sets.push(data.review ? 'review_requested_at=NOW()' : 'review_requested_at=NULL');
+      if (data.review) sets.push('review_note=NULL');
+      // an admin sends it back with what to change
+      else if (data.reviewNote !== undefined) {
+        const note = typeof data.reviewNote === 'string' ? data.reviewNote.trim() : '';
+        if (manager.role !== 'admin') return send(res, 403, { error: 'Only an admin can send a book back.' });
+        if (current?.status !== 'draft') return send(res, 409, { error: 'Only a draft can be sent back.' });
+        if (!note || note.length > 2000) return send(res, 400, { error: 'Write what to change, in up to 2,000 characters.' });
+        values.push(note);
+        sets.push(`review_note=$${values.length}`);
+      }
     }
     if (data.feePaid !== undefined) sets.push(data.feePaid ? 'fee_paid_at=COALESCE(fee_paid_at,NOW())' : 'fee_paid_at=NULL');
     if (!sets.length) return send(res, 400, { error: 'No supported changes provided.' });
     if ((data.status !== undefined || data.price !== undefined) && data.feePaid !== true && await feeMissing(pool, bookMatch[1], data))
       return send(res, 409, { error: FEE_ERROR });
+    const { rows: [before] } = await pool.query('SELECT status FROM books WHERE id=$1', [bookMatch[1]]);
     values.push(bookMatch[1]);
     const result = await pool.query(
       `UPDATE books SET ${sets.join(',')},updated_at=NOW() WHERE id=$${values.length} RETURNING id`,
@@ -554,6 +567,12 @@ export async function handleAuthoringRoute(req, res, url) {
     );
     if (!result.rowCount) return send(res, 404, { error: 'Book not found.' });
     if (data.freePuzzles !== undefined) await syncFreePuzzles(pool, bookMatch[1]);
+    // tell the instructor what the admin decided
+    const decided = data.status === 'published' && before?.status === 'draft' ? 'bookPublished' : data.review === false && data.reviewNote !== undefined && data.status === undefined ? 'bookChanges' : '';
+    if (decided && manager.role === 'admin') {
+      const { rows: [author] } = await pool.query("SELECT u.email,u.display_name AS name,b.title,b.language,b.review_note FROM books b JOIN users u ON u.id=b.created_by AND u.role='instructor' WHERE b.id=$1", [bookMatch[1]]);
+      if (author) emailAboutBook(decided, { to: author.email, name: author.name, title: author.title, language: author.language, note: decided === 'bookChanges' ? author.review_note : '', path: decided === 'bookChanges' ? '/studio' : `/courses/${encodeURIComponent(bookMatch[1])}` });
+    }
     // one fee for the book in every language
     if (data.feePaid !== undefined)
       await pool.query('UPDATE books o SET fee_paid_at=b.fee_paid_at FROM books b WHERE b.id=$1 AND b.edition_group IS NOT NULL AND o.edition_group=b.edition_group AND o.id<>b.id', [bookMatch[1]]);

@@ -43,7 +43,7 @@ export default function QuizStep({ step, solvedBefore = false, onSolved, onMista
   const text = (
     <>
       <div className="step-kicker">{t('Quiz')}{multiple ? ` · ${t('choose all that apply')}` : ''}</div>
-      {step.title && <h2 className="step-title" dir="auto">{step.title}</h2>}
+      {step.title && <h2 className="step-title" dir="auto">{t(step.title)}</h2>}
       <Prose text={step.explanation} />
       <div className="quiz-options" role={multiple ? 'group' : 'radiogroup'} aria-label={t('Answers')}>
         {options.map((option, index) => {

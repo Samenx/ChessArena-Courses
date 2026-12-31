@@ -3,6 +3,7 @@
  * Keys are the exact English text passed to t(); {name} placeholders are filled at runtime.
  */
 export const AR_EXTRA = {
+  'Training': 'تدريب', 'YouTube video': 'فيديو يوتيوب', 'Play More In-depth bots': 'العب ضد مزيد من البوتات المتعمّقة',
   "Rate Chess Arena on Google Play": "قيّم Chess Arena على Google Play",
   "A short review helps other players find the app.": "مراجعة قصيرة تساعد لاعبين آخرين على إيجاد التطبيق.",
   "Rate the app": "قيّم التطبيق",
@@ -850,4 +851,6 @@ export const AR_PATTERNS = [
   [/^This promo code only works for “(.+)”\. It cannot be used on the courses in your cart\.$/, 'رمز الخصم هذا يعمل فقط على «$1». لا يمكن استخدامه على الدورات الموجودة في سلتك.'],
   [/^With (\S+) the total is (.+)\. Paid checkout is unavailable until a payment provider is configured; the code will apply when it is\.$/, 'مع الرمز $1 يصبح الإجمالي $2. الدفع غير متاح حاليًا حتى إعداد مزوّد دفع، وسيُطبّق الرمز حينها.'],
   [/^(\d+(?:\.\d+)?) min$/, '$1 دقيقة'],
+  // titles the importer gives to side lines; the marks around $1 and $2 keep the moves left to right
+  [/^Variation: (.+) instead of (.+)$/, 'تفريعة: \u2066$1\u2069 بدلًا من \u2066$2\u2069'],
 ];

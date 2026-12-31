@@ -210,7 +210,7 @@ OPPONENT PLAYS: Rd5
 QUESTION: White just played Rd5. How do you punish it? || لعب الأبيض للتو Rd5. كيف تعاقبه عليها؟
 LINE: Rh1+ {[%cal Rh4h1]} Nxh1 Rxh1+ Ke2 Rxb1
 EXPLANATION: You give up the rook on h1 on purpose. What comes back is worth more. In the end Black has won 3 points of material. || تضحي بـرخ في h1 عن قصد. وما يعود إليك أثمن. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: Giving up the queen is easy when mate comes next. || التخلي عن الوزير سهل حين يأتي كش مات بعده.
+NOTE: An open king is worth more than a piece. || الملك المكشوف أثمن من قطعة.
 SOURCE: Lichess puzzle 9CIkq
 
 ## PUZZLE:
@@ -309,7 +309,7 @@ OPPONENT PLAYS: Rad1
 QUESTION: White just played Rad1. What did it allow? || لعب الأبيض للتو Rad1. ماذا سمحت به هذه النقلة؟
 LINE: Ng3+ {[%cal Rf5g3]} hxg3 hxg3#
 EXPLANATION: You give up the knight on g3 on purpose. What comes back is worth more. It ends in checkmate. || تضحي بـحصان في g3 عن قصد. وما يعود إليك أثمن. وتنتهي بكش مات.
-NOTE: Giving up the queen is easy when mate comes next. || التخلي عن الوزير سهل حين يأتي كش مات بعده.
+NOTE: Before you reject a move because it loses a piece, look one move further. || قبل أن ترفض نقلة لأنها تخسر قطعة، انظر نقلة أبعد.
 SOURCE: Lichess puzzle JT8CO
 
 ## PUZZLE:
@@ -430,7 +430,7 @@ OPPONENT PLAYS: Qc2
 QUESTION: White just played Qc2. How do you punish it? || لعب الأبيض للتو Qc2. كيف تعاقبه عليها؟
 LINE: Rh2+ {[%cal Rh3h2]} Nxh2 Rxh2+ Kg1 Rxc2
 EXPLANATION: You give up the rook on h2 on purpose. What comes back is worth more. In the end Black has won 7 points of material. || تضحي بـرخ في h2 عن قصد. وما يعود إليك أثمن. في النهاية كسب الأسود مادة قيمتها 7 نقاط.
-NOTE: Giving up the queen is easy when mate comes next. || التخلي عن الوزير سهل حين يأتي كش مات بعده.
+NOTE: If they can decline, check that line as well. || إن كان بإمكانهم الرفض فاحسب ذلك الخط أيضًا.
 SOURCE: Lichess puzzle YCbuV
 
 ## PUZZLE:
@@ -496,7 +496,7 @@ OPPONENT PLAYS: Bf1
 QUESTION: White just played Bf1. Find the best move. || لعب الأبيض للتو Bf1. جد أفضل نقلة.
 LINE: Rxf1+ {[%cal Rb1f1]} Kxf1 Qd1#
 EXPLANATION: You give up the rook on f1 on purpose. What comes back is worth more. It ends in checkmate. || تضحي بـرخ في f1 عن قصد. وما يعود إليك أثمن. وتنتهي بكش مات.
-NOTE: Giving up the queen is easy when mate comes next. || التخلي عن الوزير سهل حين يأتي كش مات بعده.
+NOTE: A sacrifice is a calculation, not a gift. Know what you get back. || التضحية حساب وليست هدية. اعرف ما الذي سيعود إليك.
 SOURCE: Lichess puzzle t2UqV
 
 ## PUZZLE:
@@ -661,7 +661,7 @@ OPPONENT PLAYS: Bxf3
 QUESTION: Black just took the pawn on f3. Was that wise? || أخذ الأسود للتو البيدق في f3. هل كان ذلك حكيمًا؟
 LINE: Rd8+ Bf8 Rxf8+ {[%cal Rd8f8]} Kxf8 Qd8#
 EXPLANATION: You give up the rook on f8 on purpose. What comes back is worth more. It ends in checkmate. || تضحي بـرخ في f8 عن قصد. وما يعود إليك أثمن. وتنتهي بكش مات.
-NOTE: Giving up the queen is easy when mate comes next. || التخلي عن الوزير سهل حين يأتي كش مات بعده.
+NOTE: Before you reject a move because it loses a piece, look one move further. || قبل أن ترفض نقلة لأنها تخسر قطعة، انظر نقلة أبعد.
 SOURCE: Lichess puzzle c2FqR
 
 ## PUZZLE:
@@ -826,7 +826,7 @@ OPPONENT PLAYS: Qf2
 QUESTION: White just played Qf2. What did it miss? || لعب الأبيض للتو Qf2. ما الذي فاته؟
 LINE: Rxh2+ {[%cal Rh4h2]} Kxh2 Qh3#
 EXPLANATION: You give up the rook on h2 on purpose. What comes back is worth more. It ends in checkmate. || تضحي بـرخ في h2 عن قصد. وما يعود إليك أثمن. وتنتهي بكش مات.
-NOTE: Giving up the queen is easy when mate comes next. || التخلي عن الوزير سهل حين يأتي كش مات بعده.
+NOTE: If they can decline, check that line as well. || إن كان بإمكانهم الرفض فاحسب ذلك الخط أيضًا.
 SOURCE: Lichess puzzle hoZWE
 
 ## PUZZLE:
@@ -903,7 +903,7 @@ OPPONENT PLAYS: Nxe6
 QUESTION: White just took the pawn on e6. What now? || أخذ الأبيض للتو البيدق في e6. ماذا الآن؟
 LINE: Rxe6 {[%cal Re8e6]} Rxe6 Nf4 Qf3 Nxe6
 EXPLANATION: You give up the rook on e6 on purpose. What comes back is worth more. In the end Black has won 3 points of material. || تضحي بـرخ في e6 عن قصد. وما يعود إليك أثمن. في النهاية كسب الأسود مادة قيمتها 3 نقاط.
-NOTE: Giving up the queen is easy when mate comes next. || التخلي عن الوزير سهل حين يأتي كش مات بعده.
+NOTE: A sacrifice is a calculation, not a gift. Know what you get back. || التضحية حساب وليست هدية. اعرف ما الذي سيعود إليك.
 SOURCE: Lichess puzzle GBWmQ
 
 ## PUZZLE:
@@ -958,7 +958,7 @@ OPPONENT PLAYS: Ne5
 QUESTION: Black just played Ne5. What did it allow? || لعب الأسود للتو Ne5. ماذا سمحت به هذه النقلة؟
 LINE: Rxh7+ {[%cal Rh5h7]} Kxh7 Qh5+ Bh6 Qxh6#
 EXPLANATION: You give up the rook on h7 on purpose. What comes back is worth more. It ends in checkmate. || تضحي بـرخ في h7 عن قصد. وما يعود إليك أثمن. وتنتهي بكش مات.
-NOTE: Giving up the queen is easy when mate comes next. || التخلي عن الوزير سهل حين يأتي كش مات بعده.
+NOTE: An open king is worth more than a piece. || الملك المكشوف أثمن من قطعة.
 SOURCE: Lichess puzzle wyerh
 
 ## PUZZLE:
@@ -1079,7 +1079,7 @@ OPPONENT PLAYS: Ngxh4
 QUESTION: Black just took the pawn on h4. Your answer? || أخذ الأسود للتو البيدق في h4. ما ردك؟
 LINE: Rxf6+ {[%cal Re6f6]} Bxf6 Qe6+ Kg7 Qxf6+
 EXPLANATION: You give up the rook on f6 on purpose. What comes back is worth more. White is winning. || تضحي بـرخ في f6 عن قصد. وما يعود إليك أثمن. الأبيض في وضع فائز.
-NOTE: Giving up the queen is easy when mate comes next. || التخلي عن الوزير سهل حين يأتي كش مات بعده.
+NOTE: A sacrifice is a calculation, not a gift. Know what you get back. || التضحية حساب وليست هدية. اعرف ما الذي سيعود إليك.
 SOURCE: Lichess puzzle MfBGc
 
 ## PUZZLE:
@@ -1200,7 +1200,7 @@ OPPONENT PLAYS: Bh7
 QUESTION: Black just played Bh7. Find the best move. || لعب الأسود للتو Bh7. جد أفضل نقلة.
 LINE: Rxh7+ {[%cal Rh1h7]} Kxh7 Qh3+ Kg6 Qh5#
 EXPLANATION: You give up the rook on h7 on purpose. What comes back is worth more. It ends in checkmate. || تضحي بـرخ في h7 عن قصد. وما يعود إليك أثمن. وتنتهي بكش مات.
-NOTE: Giving up the queen is easy when mate comes next. || التخلي عن الوزير سهل حين يأتي كش مات بعده.
+NOTE: If they can decline, check that line as well. || إن كان بإمكانهم الرفض فاحسب ذلك الخط أيضًا.
 SOURCE: Lichess puzzle UvFeH
 
 ## PUZZLE:
@@ -1255,7 +1255,7 @@ OPPONENT PLAYS: Kf7
 QUESTION: Black just played Kf7. What did it miss? || لعب الأسود للتو Kf7. ما الذي فاته؟
 LINE: b6 axb6 cxb6 Ke6 Ba6 {[%cal Rd3a6]} bxa6 b7
 EXPLANATION: You give up the bishop on a6 on purpose. What comes back is worth more. White is winning. || تضحي بـفيل في a6 عن قصد. وما يعود إليك أثمن. الأبيض في وضع فائز.
-NOTE: Giving up the queen is easy when mate comes next. || التخلي عن الوزير سهل حين يأتي كش مات بعده.
+NOTE: Before you reject a move because it loses a piece, look one move further. || قبل أن ترفض نقلة لأنها تخسر قطعة، انظر نقلة أبعد.
 SOURCE: Lichess puzzle rGZkW
 
 ## PUZZLE:
@@ -1310,7 +1310,7 @@ OPPONENT PLAYS: Kc3
 QUESTION: Black just played Kc3. Find the best move. || لعب الأسود للتو Kc3. جد أفضل نقلة.
 LINE: Qd3+ Kb4 Rb1+ Ka5 Rb5+ {[%cal Rb1b5]} axb5 Qxb5#
 EXPLANATION: You give up the rook on b5 on purpose. What comes back is worth more. It ends in checkmate. || تضحي بـرخ في b5 عن قصد. وما يعود إليك أثمن. وتنتهي بكش مات.
-NOTE: Giving up the queen is easy when mate comes next. || التخلي عن الوزير سهل حين يأتي كش مات بعده.
+NOTE: An open king is worth more than a piece. || الملك المكشوف أثمن من قطعة.
 SOURCE: Lichess puzzle YRLV9
 
 ## PUZZLE:
@@ -2223,7 +2223,7 @@ OPPONENT PLAYS: Qxd5
 QUESTION: Black just took the pawn on d5. What now? || أخذ الأسود للتو البيدق في d5. ماذا الآن؟
 LINE: Rxe8 {[%cal Ge1e8]} Qxf3 Rxd8+ Kxd8 gxf3
 EXPLANATION: You could take back on d5 at once. Playing Rxe8 first is stronger, because it cannot be ignored. In the end White has won 5 points of material. || كان بإمكانك أن تأخذ في d5 فورًا. لكن Rxe8 أولًا أقوى، لأنها نقلة لا يمكن تجاهلها. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: Is there a check before you take back? Then the order matters. || هل هناك كش قبل أن تأخذ بالمقابل؟ إذن الترتيب مهم.
+NOTE: When moves feel automatic, stop. That is where the surprise hides. || حين تبدو النقلات تلقائية توقف. هناك تختبئ المفاجأة.
 SOURCE: Lichess puzzle FcyfT
 
 ## PUZZLE:
@@ -2311,7 +2311,7 @@ OPPONENT PLAYS: Bxe2
 QUESTION: Black just took the pawn on e2. What now? || أخذ الأسود للتو البيدق في e2. ماذا الآن؟
 LINE: Nxf5 {[%cal Gh4f5]} Qf7 Kxe2
 EXPLANATION: You could take back on e2 at once. Playing Nxf5 first is stronger, because it cannot be ignored. In the end White has won 4 points of material. || كان بإمكانك أن تأخذ في e2 فورًا. لكن Nxf5 أولًا أقوى، لأنها نقلة لا يمكن تجاهلها. في النهاية كسب الأبيض مادة قيمتها 4 نقاط.
-NOTE: Is there a check before you take back? Then the order matters. || هل هناك كش قبل أن تأخذ بالمقابل؟ إذن الترتيب مهم.
+NOTE: What you can take back now, you can often still take back next move. || ما تستطيع أخذه الآن تستطيع غالبًا أخذه في النقلة التالية.
 SOURCE: Lichess puzzle dOwai
 
 ## PUZZLE:
@@ -2388,7 +2388,7 @@ OPPONENT PLAYS: Bxh6
 QUESTION: White just took the pawn on h6. What now? || أخذ الأبيض للتو البيدق في h6. ماذا الآن؟
 LINE: Rxf5 {[%cal Ge5f5]} Rxf5 gxh6 Rxf6 Bg7
 EXPLANATION: You could take back on h6 at once. Playing Rxf5 first is stronger, because it cannot be ignored. Black comes out better. || كان بإمكانك أن تأخذ في h6 فورًا. لكن Rxf5 أولًا أقوى، لأنها نقلة لا يمكن تجاهلها. الأسود يخرج بوضع أفضل.
-NOTE: Is there a check before you take back? Then the order matters. || هل هناك كش قبل أن تأخذ بالمقابل؟ إذن الترتيب مهم.
+NOTE: Taking back can wait. Check first whether something is more urgent. || الأخذ بالمقابل يمكنه الانتظار. ابحث أولًا عمّا هو أهم.
 SOURCE: Lichess puzzle pEvX2
 
 ## PUZZLE:
@@ -2773,7 +2773,7 @@ OPPONENT PLAYS: Qa3+
 QUESTION: Black gives check with Qa3+. How do you get out? || أعطى الأسود كشًا بـ Qa3+. كيف تخرج منه؟
 LINE: Qxa3+ Kxa3 g5 {[%cal Gg4g5]} b5 g6 b4 g7 b3 g8=Q
 EXPLANATION: g5 gives no check and takes nothing. That is why it is hard to see, and why it is hard to stop. In the end White has won 8 points of material. || g5 لا تعطي كشًا ولا تأخذ شيئًا. لذلك يصعب رؤيتها، ويصعب إيقافها. في النهاية كسب الأبيض مادة قيمتها 8 نقاط.
-NOTE: No good checks? Look for the move that takes away the last escape. || لا كش جيد؟ ابحث عن النقلة التي تسلب المهرب الأخير.
+NOTE: The strongest threat is often the one that makes no noise. || أقوى تهديد هو غالبًا الذي لا يُحدث ضجيجًا.
 SOURCE: Lichess puzzle jD3yo
 
 ## PUZZLE:
@@ -3422,7 +3422,7 @@ OPPONENT PLAYS: g5
 QUESTION: White just played g5. What did it miss? || لعب الأبيض للتو g5. ما الذي فاته؟
 LINE: hxg5+ Kxg5 d4 {[%cal Gd5d4]} Kg6 d3
 EXPLANATION: d4 gives no check and takes nothing. That is why it is hard to see, and why it is hard to stop. Black is winning. || d4 لا تعطي كشًا ولا تأخذ شيئًا. لذلك يصعب رؤيتها، ويصعب إيقافها. الأسود في وضع فائز.
-NOTE: No good checks? Look for the move that takes away the last escape. || لا كش جيد؟ ابحث عن النقلة التي تسلب المهرب الأخير.
+NOTE: When they have no useful move, you have time. Use it. || حين لا يملك الخصم نقلة مفيدة فلديك وقت. استخدمه.
 SOURCE: Lichess puzzle oIdOs
 
 ## PUZZLE:
@@ -3444,7 +3444,7 @@ OPPONENT PLAYS: Rxa5
 QUESTION: White just took the pawn on a5. Your answer? || أخذ الأبيض للتو البيدق في a5. ما ردك؟
 LINE: Ng3+ Kh2 Rd1 {[%cal Gd8d1]} Ra8+ Kh7
 EXPLANATION: Rd1 gives no check and takes nothing. That is why it is hard to see, and why it is hard to stop. Black is winning. || Rd1 لا تعطي كشًا ولا تأخذ شيئًا. لذلك يصعب رؤيتها، ويصعب إيقافها. الأسود في وضع فائز.
-NOTE: No good checks? Look for the move that takes away the last escape. || لا كش جيد؟ ابحث عن النقلة التي تسلب المهرب الأخير.
+NOTE: Bring one more piece first. The attack will still be there. || أحضر قطعة أخرى أولًا. سيبقى الهجوم موجودًا.
 SOURCE: Lichess puzzle OshgC
 
 ## PUZZLE:

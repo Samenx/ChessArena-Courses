@@ -16,6 +16,7 @@
 .outline-book { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: var(--r); text-align: start; }
 .outline-book > span { display: grid; min-width: 0; }
 .outline-book b { font: 600 15px/1.25 var(--font-read); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.outline-book > .cover-wrap { flex: none; }
 .outline-book small { color: var(--muted); font-size: 12px; }
 .outline-book:hover { background: var(--sunken); }
 .outline-book.is-selected { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border-strong); }
@@ -474,3 +475,7 @@ button.answer-move:hover { text-decoration: underline; text-underline-offset: 3p
 .earnings .table tr.is-clickable, .panel .table tr.is-clickable { cursor: pointer; }
 .panel .table tr.is-clickable:hover td { background: var(--surface-2); }
 @media (max-width: 560px) { .earnings .earn-opt { display: none; } }
+
+/* English titles and moves inside the Arabic Studio read in their own direction. */
+[dir="rtl"] :is(input:not([dir]), textarea:not([dir]), .problem-source, .price-rows-name) { unicode-bidi: plaintext; }
+[dir="rtl"] :is(.outline-text, .outline-book b) { text-align: right; }

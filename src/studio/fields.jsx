@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef } from 'react';
+import { t } from '../i18n.js';
 
 export function AutoTextarea({ value, onChange, placeholder, rows = 3, serif = false, dir, id, autoFocus, onBlur, maxLength }) {
   const ref = useRef(null);
@@ -31,7 +32,7 @@ export function BoardTabs({ value, onChange, tabs, aside }) {
       <div role="tablist">
         {tabs.map(([key, label], index) => (
           <button key={key} role="tab" aria-selected={value === key} className={value === key ? 'is-on' : ''} onClick={() => onChange(key)}>
-            <span className="tab-num">{index + 1}</span>{label}
+            <span className="tab-num">{index + 1}</span>{t(label)}
           </button>
         ))}
       </div>

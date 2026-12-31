@@ -23,7 +23,7 @@ OPPONENT PLAYS: Kxd1
 QUESTION: White just took the bishop on d1. What now? || أخذ الأبيض للتو الفيل في d1. ماذا الآن؟
 LINE: Qf1# {[%cal Rf1d1]}
 EXPLANATION: The king on d1 is short of air: 2 of its own pieces block the way out. || الملك في d1 بلا متنفس: قطعه نفسها تسد طريق الهروب.
-NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ ثلاث مرات لا تعني كش مات.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle I3VBW
 
 ## PUZZLE:
@@ -111,7 +111,7 @@ OPPONENT PLAYS: Rxd3
 QUESTION: White just took the rook on d3. Was that wise? || أخذ الأبيض للتو الرخ في d3. هل كان ذلك حكيمًا؟
 LINE: Rxf1# {[%cal Rf1h1]}
 EXPLANATION: The king on h1 is short of air: one of its own pieces blocks the way out. || الملك في h1 بلا متنفس: قطعه نفسها تسد طريق الهروب.
-NOTE: A protected queen next to the king is nearly always mate. || وزير محمي بجانب الملك يكون كش مات في أغلب الأحيان.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle KPAlR
 
 ## PUZZLE:
@@ -122,7 +122,7 @@ OPPONENT PLAYS: Ne4
 QUESTION: Black just played Ne4. Find the best move. || لعب الأسود للتو Ne4. جد أفضل نقلة.
 LINE: Qxg7# {[%cal Rg7g8,Bc3g7]}
 EXPLANATION: The king cannot take on g7, because the bishop on c3 protects that square. || لا يستطيع الملك الأخذ في g7 لأن الفيل في c3 يحمي المربع.
-NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ ثلاث مرات لا تعني كش مات.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle pmgbN
 
 ## PUZZLE:
@@ -166,7 +166,7 @@ OPPONENT PLAYS: Nxe4
 QUESTION: White just took the queen on e4. Was that wise? || أخذ الأبيض للتو الوزير في e4. هل كان ذلك حكيمًا؟
 LINE: Bf3# {[%cal Rf3h1]}
 EXPLANATION: Every square around the king on h1 is covered. || كل المربعات حول الملك في h1 مغطاة.
-NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ ثلاث مرات لا تعني كش مات.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle XMx8w
 
 ## PUZZLE:
@@ -199,7 +199,7 @@ OPPONENT PLAYS: Nxf8
 QUESTION: White just took the rook on f8. Was that wise? || أخذ الأبيض للتو الرخ في f8. هل كان ذلك حكيمًا؟
 LINE: Qxg2# {[%cal Rg2g1,Bh4g2]}
 EXPLANATION: The king cannot take on g2, because the knight on h4 protects that square. || لا يستطيع الملك الأخذ في g2 لأن الحصان في h4 يحمي المربع.
-NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ ثلاث مرات لا تعني كش مات.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle UIpCU
 
 ## PUZZLE:
@@ -254,7 +254,7 @@ OPPONENT PLAYS: Kh8
 QUESTION: Black just played Kh8. Find the best move. || لعب الأسود للتو Kh8. جد أفضل نقلة.
 LINE: Qg7# {[%cal Rg7h8,Bh6g7]}
 EXPLANATION: The king cannot take on g7, because the pawn on h6 protects that square. || لا يستطيع الملك الأخذ في g7 لأن البيدق في h6 يحمي المربع.
-NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ ثلاث مرات لا تعني كش مات.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle bRpND
 
 ## PUZZLE:
@@ -331,7 +331,7 @@ OPPONENT PLAYS: Qxf4
 QUESTION: White just took the rook on f4. Your answer? || أخذ الأبيض للتو الرخ في f4. ما ردك؟
 LINE: Qxg2# {[%cal Rg2g1,Bg7g2]}
 EXPLANATION: The king cannot take on g2, because the rook on g7 protects that square. || لا يستطيع الملك الأخذ في g2 لأن الرخ في g7 يحمي المربع.
-NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ ثلاث مرات لا تعني كش مات.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle pRdjT
 
 ## PUZZLE:
@@ -353,7 +353,7 @@ OPPONENT PLAYS: Ne5
 QUESTION: White just played Ne5. Find the best move. || لعب الأبيض للتو Ne5. جد أفضل نقلة.
 LINE: Qg2# {[%cal Rg2g1,Bh4g2]}
 EXPLANATION: The king cannot take on g2, because the knight on h4 protects that square. || لا يستطيع الملك الأخذ في g2 لأن الحصان في h4 يحمي المربع.
-NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ ثلاث مرات لا تعني كش مات.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle SR5Et
 
 ## PUZZLE:
@@ -386,7 +386,7 @@ OPPONENT PLAYS: Kf8
 QUESTION: Black just played Kf8. Find the best move. || لعب الأسود للتو Kf8. جد أفضل نقلة.
 LINE: O-O# {[%cal Rf1f8]}
 EXPLANATION: The king on f8 is short of air: one of its own pieces blocks the way out. || الملك في f8 بلا متنفس: قطعه نفسها تسد طريق الهروب.
-NOTE: A protected queen next to the king is nearly always mate. || وزير محمي بجانب الملك يكون كش مات في أغلب الأحيان.
+NOTE: Look at every check before anything else. There are never many. || انظر إلى كل كش قبل أي شيء آخر. عددها قليل دائمًا.
 SOURCE: Lichess puzzle YYFFU
 
 ## PUZZLE:
@@ -397,7 +397,7 @@ OPPONENT PLAYS: Kb8
 QUESTION: White just played Kb8. What did it miss? || لعب الأبيض للتو Kb8. ما الذي فاته؟
 LINE: Rg8# {[%cal Rg8b8]}
 EXPLANATION: The king on b8 is short of air: one of its own pieces blocks the way out. || الملك في b8 بلا متنفس: قطعه نفسها تسد طريق الهروب.
-NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ ثلاث مرات لا تعني كش مات.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle XwzBi
 
 ## PUZZLE:
@@ -430,7 +430,7 @@ OPPONENT PLAYS: Rxe4
 QUESTION: White just took the knight on e4. Your answer? || أخذ الأبيض للتو الحصان في e4. ما ردك؟
 LINE: Qxg3# {[%cal Rg3e1]}
 EXPLANATION: The king on e1 is short of air: 3 of its own pieces block the way out. || الملك في e1 بلا متنفس: قطعه نفسها تسد طريق الهروب.
-NOTE: A protected queen next to the king is nearly always mate. || وزير محمي بجانب الملك يكون كش مات في أغلب الأحيان.
+NOTE: Ask of every check: where can the king go? || اسأل عند كل كش: أين يستطيع الملك أن يذهب؟
 SOURCE: Lichess puzzle WSjXa
 
 ## PUZZLE:
@@ -441,7 +441,7 @@ OPPONENT PLAYS: Nxa7
 QUESTION: Black just took the bishop on a7. Was that wise? || أخذ الأسود للتو الفيل في a7. هل كان ذلك حكيمًا؟
 LINE: Nb6# {[%cal Rb6c8]}
 EXPLANATION: The king on c8 is short of air: 4 of its own pieces block the way out. || الملك في c8 بلا متنفس: قطعه نفسها تسد طريق الهروب.
-NOTE: A protected queen next to the king is nearly always mate. || وزير محمي بجانب الملك يكون كش مات في أغلب الأحيان.
+NOTE: Ask of every check: where can the king go? || اسأل عند كل كش: أين يستطيع الملك أن يذهب؟
 SOURCE: Lichess puzzle tGId2
 
 ## PUZZLE:
@@ -452,7 +452,7 @@ OPPONENT PLAYS: Be8
 QUESTION: Black just played Be8. How do you punish it? || لعب الأسود للتو Be8. كيف تعاقبه عليها؟
 LINE: Qh7# {[%cal Rh7g8,Bh1h7]}
 EXPLANATION: The king cannot take on h7, because the rook on h1 protects that square. || لا يستطيع الملك الأخذ في h7 لأن الرخ في h1 يحمي المربع.
-NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ ثلاث مرات لا تعني كش مات.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle 6A0WF
 
 ## PUZZLE:
@@ -507,7 +507,7 @@ OPPONENT PLAYS: Ka1
 QUESTION: White just played Ka1. Find the best move. || لعب الأبيض للتو Ka1. جد أفضل نقلة.
 LINE: Qxc3# {[%cal Rc3a1]}
 EXPLANATION: The king on a1 is short of air: one of its own pieces blocks the way out. || الملك في a1 بلا متنفس: قطعه نفسها تسد طريق الهروب.
-NOTE: A protected queen next to the king is nearly always mate. || وزير محمي بجانب الملك يكون كش مات في أغلب الأحيان.
+NOTE: Look at every check before anything else. There are never many. || انظر إلى كل كش قبل أي شيء آخر. عددها قليل دائمًا.
 SOURCE: Lichess puzzle IbgqS
 
 ## PUZZLE:
@@ -518,7 +518,7 @@ OPPONENT PLAYS: Ke4
 QUESTION: White just played Ke4. Find the best move. || لعب الأبيض للتو Ke4. جد أفضل نقلة.
 LINE: Rd4# {[%cal Rd4e4,Bf5d4]}
 EXPLANATION: The king cannot take on d4, because the knight on f5 protects that square. || لا يستطيع الملك الأخذ في d4 لأن الحصان في f5 يحمي المربع.
-NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ ثلاث مرات لا تعني كش مات.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle Y03Ck
 
 ## PUZZLE:
@@ -562,7 +562,7 @@ OPPONENT PLAYS: Rxd3
 QUESTION: Black just took the queen on d3. What now? || أخذ الأسود للتو الوزير في d3. ماذا الآن؟
 LINE: e8=R# {[%cal Re8g8]}
 EXPLANATION: The king on g8 is short of air: 3 of its own pieces block the way out. || الملك في g8 بلا متنفس: قطعه نفسها تسد طريق الهروب.
-NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ ثلاث مرات لا تعني كش مات.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle rssZM
 
 ## PUZZLE:
@@ -595,7 +595,7 @@ OPPONENT PLAYS: Rf2
 QUESTION: White just played Rf2. Find the best move. || لعب الأبيض للتو Rf2. جد أفضل نقلة.
 LINE: Qh1# {[%cal Rh1f1]}
 EXPLANATION: The king on f1 is short of air: 2 of its own pieces block the way out. || الملك في f1 بلا متنفس: قطعه نفسها تسد طريق الهروب.
-NOTE: A protected queen next to the king is nearly always mate. || وزير محمي بجانب الملك يكون كش مات في أغلب الأحيان.
+NOTE: Check the squares around the king, one by one. The mate is the move that leaves none. || افحص المربعات حول الملك واحدًا واحدًا. الكش مات هي النقلة التي لا تترك أي مربع.
 SOURCE: Lichess puzzle PpPf9
 
 ## PUZZLE:
@@ -650,7 +650,7 @@ OPPONENT PLAYS: Nxc5
 QUESTION: White just took the bishop on c5. Your answer? || أخذ الأبيض للتو الفيل في c5. ما ردك؟
 LINE: Qxf2# {[%cal Rf2e1,Bg4f2]}
 EXPLANATION: The king cannot take on f2, because the knight on g4 protects that square. || لا يستطيع الملك الأخذ في f2 لأن الحصان في g4 يحمي المربع.
-NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ ثلاث مرات لا تعني كش مات.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle V799w
 
 ## PUZZLE:
@@ -705,7 +705,7 @@ OPPONENT PLAYS: Ka4
 QUESTION: Black just played Ka4. Find the best move. || لعب الأسود للتو Ka4. جد أفضل نقلة.
 LINE: Ra5# {[%cal Ra5a4,Bb4a5]}
 EXPLANATION: The king cannot take on a5, because the pawn on b4 protects that square. || لا يستطيع الملك الأخذ في a5 لأن البيدق في b4 يحمي المربع.
-NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ ثلاث مرات لا تعني كش مات.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle TTa0m
 
 ## PUZZLE:
@@ -738,7 +738,7 @@ OPPONENT PLAYS: Qe1
 QUESTION: White just played Qe1. What did it allow? || لعب الأبيض للتو Qe1. ماذا سمحت به هذه النقلة؟
 LINE: Ne3# {[%cal Re3f1]}
 EXPLANATION: The king on f1 is short of air: 2 of its own pieces block the way out. || الملك في f1 بلا متنفس: قطعه نفسها تسد طريق الهروب.
-NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ ثلاث مرات لا تعني كش مات.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle hmEKL
 
 ## PUZZLE:
@@ -749,7 +749,7 @@ OPPONENT PLAYS: Raf8
 QUESTION: Black just played Raf8. How do you punish it? || لعب الأسود للتو Raf8. كيف تعاقبه عليها؟
 LINE: Ng6# {[%cal Rg6h8]}
 EXPLANATION: The king on h8 is short of air: 3 of its own pieces block the way out. || الملك في h8 بلا متنفس: قطعه نفسها تسد طريق الهروب.
-NOTE: A protected queen next to the king is nearly always mate. || وزير محمي بجانب الملك يكون كش مات في أغلب الأحيان.
+NOTE: Look at every check before anything else. There are never many. || انظر إلى كل كش قبل أي شيء آخر. عددها قليل دائمًا.
 SOURCE: Lichess puzzle 9dBTX
 
 ## PUZZLE:
@@ -760,7 +760,7 @@ OPPONENT PLAYS: c4
 QUESTION: White just played c4. What did it allow? || لعب الأبيض للتو c4. ماذا سمحت به هذه النقلة؟
 LINE: Rh1# {[%cal Rh1f1]}
 EXPLANATION: The king on f1 is short of air: one of its own pieces blocks the way out. || الملك في f1 بلا متنفس: قطعه نفسها تسد طريق الهروب.
-NOTE: A protected queen next to the king is nearly always mate. || وزير محمي بجانب الملك يكون كش مات في أغلب الأحيان.
+NOTE: Ask of every check: where can the king go? || اسأل عند كل كش: أين يستطيع الملك أن يذهب؟
 SOURCE: Lichess puzzle LE1Qv
 
 ## PUZZLE:
@@ -826,7 +826,7 @@ OPPONENT PLAYS: Nxe4
 QUESTION: White just took the pawn on e4. Your answer? || أخذ الأبيض للتو البيدق في e4. ما ردك؟
 LINE: Rg2# {[%cal Rg2g1,Bh3g2]}
 EXPLANATION: The king cannot take on g2, because the king on h3 protects that square. || لا يستطيع الملك الأخذ في g2 لأن الملك في h3 يحمي المربع.
-NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ ثلاث مرات لا تعني كش مات.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle GD92A
 
 ## PUZZLE:
@@ -837,7 +837,7 @@ OPPONENT PLAYS: h5
 QUESTION: Black just played h5. Find the best move. || لعب الأسود للتو h5. جد أفضل نقلة.
 LINE: Qe6# {[%cal Re6g6]}
 EXPLANATION: The king on g6 is short of air: 2 of its own pieces block the way out. || الملك في g6 بلا متنفس: قطعه نفسها تسد طريق الهروب.
-NOTE: A protected queen next to the king is nearly always mate. || وزير محمي بجانب الملك يكون كش مات في أغلب الأحيان.
+NOTE: Check the squares around the king, one by one. The mate is the move that leaves none. || افحص المربعات حول الملك واحدًا واحدًا. الكش مات هي النقلة التي لا تترك أي مربع.
 SOURCE: Lichess puzzle f9nJY
 
 ## PUZZLE:
@@ -848,7 +848,7 @@ OPPONENT PLAYS: axb5
 QUESTION: Black just took the knight on b5. Was that wise? || أخذ الأسود للتو الحصان في b5. هل كان ذلك حكيمًا؟
 LINE: Bg6# {[%cal Rg6e8]}
 EXPLANATION: The king on e8 is short of air: 4 of its own pieces block the way out. || الملك في e8 بلا متنفس: قطعه نفسها تسد طريق الهروب.
-NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ ثلاث مرات لا تعني كش مات.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle OMPDw
 
 ## PUZZLE:
@@ -914,7 +914,7 @@ OPPONENT PLAYS: Ke7
 QUESTION: Black just played Ke7. Find the best move. || لعب الأسود للتو Ke7. جد أفضل نقلة.
 LINE: Ba3# {[%cal Ra3e7]}
 EXPLANATION: The king on e7 is short of air: 4 of its own pieces block the way out. || الملك في e7 بلا متنفس: قطعه نفسها تسد طريق الهروب.
-NOTE: A protected queen next to the king is nearly always mate. || وزير محمي بجانب الملك يكون كش مات في أغلب الأحيان.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle zBF6t
 
 ## PUZZLE:
@@ -925,7 +925,7 @@ OPPONENT PLAYS: Nxd4
 QUESTION: Black just took the knight on d4. What now? || أخذ الأسود للتو الحصان في d4. ماذا الآن؟
 LINE: Qh5# {[%cal Rh5e8]}
 EXPLANATION: The king on e8 is short of air: 4 of its own pieces block the way out. || الملك في e8 بلا متنفس: قطعه نفسها تسد طريق الهروب.
-NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ ثلاث مرات لا تعني كش مات.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle CGRFz
 
 ## PUZZLE:
@@ -958,7 +958,7 @@ OPPONENT PLAYS: Ke3
 QUESTION: White just played Ke3. Find the best move. || لعب الأبيض للتو Ke3. جد أفضل نقلة.
 LINE: f4# {[%cal Rf4e3,Bb4f4]}
 EXPLANATION: The king cannot take on f4, because the rook on b4 protects that square. || لا يستطيع الملك الأخذ في f4 لأن الرخ في b4 يحمي المربع.
-NOTE: A protected queen next to the king is nearly always mate. || وزير محمي بجانب الملك يكون كش مات في أغلب الأحيان.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle j9OKg
 
 ## PUZZLE:
@@ -969,7 +969,7 @@ OPPONENT PLAYS: Rxh8
 QUESTION: White just took the rook on h8. Your answer? || أخذ الأبيض للتو الرخ في h8. ما ردك؟
 LINE: Qe3# {[%cal Re3f2,Bd5e3]}
 EXPLANATION: The king cannot take on e3, because the knight on d5 protects that square. || لا يستطيع الملك الأخذ في e3 لأن الحصان في d5 يحمي المربع.
-NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ ثلاث مرات لا تعني كش مات.
+NOTE: Can it be blocked? Can it be taken? Can the king run? Three times no means mate. || هل يمكن صده؟ هل يمكن أخذه؟ هل يستطيع الملك الهرب؟ إن كان الجواب «لا» ثلاث مرات فهو كش مات.
 SOURCE: Lichess puzzle tY1Hw
 
 ## PUZZLE:
@@ -3268,7 +3268,7 @@ OPPONENT PLAYS: Ng5
 QUESTION: White just played Ng5. What did it allow? || لعب الأبيض للتو Ng5. ماذا سمحت به هذه النقلة؟
 LINE: Ne2+ Kh1 Rxf1# {[%cal Rf1h1]}
 EXPLANATION: The king on h1 is locked in by its own pieces, so a check along the last rank is mate. It ends in checkmate. || الملك في h1 محبوس خلف قطعه، لذلك فالكش على الصف الأخير كش مات. وتنتهي بكش مات.
-NOTE: A rook that leaves its first rank leaves the king alone. || الرخ الذي يترك صفه الأول يترك الملك وحيدًا.
+NOTE: Look along every open file to the last rank. || انظر على طول كل عمود مفتوح حتى الصف الأخير.
 SOURCE: Lichess puzzle kZSBr
 
 ## PUZZLE:
@@ -3312,7 +3312,7 @@ OPPONENT PLAYS: Nxd4
 QUESTION: Black just took the pawn on d4. Was that wise? || أخذ الأسود للتو البيدق في d4. هل كان ذلك حكيمًا؟
 LINE: Qxf7+ Kh8 Qxe8# {[%cal Re8h8]}
 EXPLANATION: The king on h8 is locked in by its own pieces, so a check along the last rank is mate. It ends in checkmate. || الملك في h8 محبوس خلف قطعه، لذلك فالكش على الصف الأخير كش مات. وتنتهي بكش مات.
-NOTE: A rook that leaves its first rank leaves the king alone. || الرخ الذي يترك صفه الأول يترك الملك وحيدًا.
+NOTE: Count who guards the last rank. If it is one piece, distract it. || احسب من يحرس الصف الأخير. إن كانت قطعة واحدة فاشغلها.
 SOURCE: Lichess puzzle RAbk0
 
 ## PUZZLE:
@@ -3455,7 +3455,7 @@ OPPONENT PLAYS: Qxc2
 QUESTION: Black just took the pawn on c2. Your answer? || أخذ الأسود للتو البيدق في c2. ما ردك؟
 LINE: Qe6+ Kh8 Qe8+ Rxe8 Rxe8# {[%cal Re8h8]}
 EXPLANATION: The king on h8 is locked in by its own pieces, so a check along the last rank is mate. It ends in checkmate. || الملك في h8 محبوس خلف قطعه، لذلك فالكش على الصف الأخير كش مات. وتنتهي بكش مات.
-NOTE: Three pawns in front of a castled king are a wall on both sides. || ثلاثة بيادق أمام الملك المبيّت جدار من الجهتين.
+NOTE: One small pawn move gives your own king a window. || نقلة بيدق صغيرة تفتح لملكك نافذة.
 SOURCE: Lichess puzzle XJqIv
 
 ## PUZZLE:
@@ -3466,7 +3466,7 @@ OPPONENT PLAYS: Bxb7
 QUESTION: White just took the knight on b7. Was that wise? || أخذ الأبيض للتو الحصان في b7. هل كان ذلك حكيمًا؟
 LINE: Qxc1+ Bxc1 Rf1# {[%cal Rf1h1]}
 EXPLANATION: The king on h1 is locked in by its own pieces, so a check along the last rank is mate. It ends in checkmate. || الملك في h1 محبوس خلف قطعه، لذلك فالكش على الصف الأخير كش مات. وتنتهي بكش مات.
-NOTE: A rook that leaves its first rank leaves the king alone. || الرخ الذي يترك صفه الأول يترك الملك وحيدًا.
+NOTE: Three pawns in front of a castled king are a wall on both sides. || ثلاثة بيادق أمام الملك المبيّت جدار من الجهتين.
 SOURCE: Lichess puzzle f7Xbe
 
 ## PUZZLE:
@@ -3477,7 +3477,7 @@ OPPONENT PLAYS: Ne7
 QUESTION: Black just played Ne7. How do you punish it? || لعب الأسود للتو Ne7. كيف تعاقبه عليها؟
 LINE: Qd7+ Kf8 Qd8+ Rxd8 Rxd8# {[%cal Rd8f8]}
 EXPLANATION: The king on f8 is locked in by its own pieces, so a check along the last rank is mate. It ends in checkmate. || الملك في f8 محبوس خلف قطعه، لذلك فالكش على الصف الأخير كش مات. وتنتهي بكش مات.
-NOTE: Three pawns in front of a castled king are a wall on both sides. || ثلاثة بيادق أمام الملك المبيّت جدار من الجهتين.
+NOTE: One small pawn move gives your own king a window. || نقلة بيدق صغيرة تفتح لملكك نافذة.
 SOURCE: Lichess puzzle lLjwi
 
 ## PUZZLE:
@@ -3488,7 +3488,7 @@ OPPONENT PLAYS: Nb3
 QUESTION: White just played Nb3. Find the best move. || لعب الأبيض للتو Nb3. جد أفضل نقلة.
 LINE: Qxa1+ Nxa1 Re1# {[%cal Re1g1]}
 EXPLANATION: The king on g1 is locked in by its own pieces, so a check along the last rank is mate. It ends in checkmate. || الملك في g1 محبوس خلف قطعه، لذلك فالكش على الصف الأخير كش مات. وتنتهي بكش مات.
-NOTE: A rook that leaves its first rank leaves the king alone. || الرخ الذي يترك صفه الأول يترك الملك وحيدًا.
+NOTE: Three pawns in front of a castled king are a wall on both sides. || ثلاثة بيادق أمام الملك المبيّت جدار من الجهتين.
 SOURCE: Lichess puzzle jVy4o
 
 ## PUZZLE:
@@ -3554,7 +3554,7 @@ OPPONENT PLAYS: Rxf7
 QUESTION: Black just took the rook on f7. What now? || أخذ الأسود للتو الرخ في f7. ماذا الآن؟
 LINE: Rb8+ Rc8 Rxc8+ Rf8 Qxe6+ Kh8 Rxf8# {[%cal Rf8h8]}
 EXPLANATION: The king on h8 is locked in by its own pieces, so a check along the last rank is mate. It ends in checkmate. || الملك في h8 محبوس خلف قطعه، لذلك فالكش على الصف الأخير كش مات. وتنتهي بكش مات.
-NOTE: Three pawns in front of a castled king are a wall on both sides. || ثلاثة بيادق أمام الملك المبيّت جدار من الجهتين.
+NOTE: A rook that leaves its first rank leaves the king alone. || الرخ الذي يترك صفه الأول يترك الملك وحيدًا.
 SOURCE: Lichess puzzle Vf5xR
 
 ## PUZZLE:
@@ -3576,7 +3576,7 @@ OPPONENT PLAYS: Qxg2
 QUESTION: Black just took the pawn on g2. Your answer? || أخذ الأسود للتو البيدق في g2. ما ردك؟
 LINE: Qxc8+ Rxc8 Rd8+ Rxd8 Rxd8# {[%cal Rd8h8]}
 EXPLANATION: The king on h8 is locked in by its own pieces, so a check along the last rank is mate. It ends in checkmate. || الملك في h8 محبوس خلف قطعه، لذلك فالكش على الصف الأخير كش مات. وتنتهي بكش مات.
-NOTE: A rook that leaves its first rank leaves the king alone. || الرخ الذي يترك صفه الأول يترك الملك وحيدًا.
+NOTE: Three pawns in front of a castled king are a wall on both sides. || ثلاثة بيادق أمام الملك المبيّت جدار من الجهتين.
 SOURCE: Lichess puzzle GlEnz
 
 ## PUZZLE:
@@ -3587,7 +3587,7 @@ OPPONENT PLAYS: Rxf7
 QUESTION: Black just took the rook on f7. Your answer? || أخذ الأسود للتو الرخ في f7. ما ردك؟
 LINE: Rb8+ Rf8 Qe6+ Kh8 Rxf8# {[%cal Rf8h8]}
 EXPLANATION: The king on h8 is locked in by its own pieces, so a check along the last rank is mate. It ends in checkmate. || الملك في h8 محبوس خلف قطعه، لذلك فالكش على الصف الأخير كش مات. وتنتهي بكش مات.
-NOTE: Three pawns in front of a castled king are a wall on both sides. || ثلاثة بيادق أمام الملك المبيّت جدار من الجهتين.
+NOTE: A rook that leaves its first rank leaves the king alone. || الرخ الذي يترك صفه الأول يترك الملك وحيدًا.
 SOURCE: Lichess puzzle rg0UF
 
 ## PUZZLE:
@@ -3631,7 +3631,7 @@ OPPONENT PLAYS: Be3
 QUESTION: White just played Be3. How do you punish it? || لعب الأبيض للتو Be3. كيف تعاقبه عليها؟
 LINE: Qxc1+ Bxc1 Re1# {[%cal Re1g1]}
 EXPLANATION: The king on g1 is locked in by its own pieces, so a check along the last rank is mate. It ends in checkmate. || الملك في g1 محبوس خلف قطعه، لذلك فالكش على الصف الأخير كش مات. وتنتهي بكش مات.
-NOTE: A rook that leaves its first rank leaves the king alone. || الرخ الذي يترك صفه الأول يترك الملك وحيدًا.
+NOTE: Three pawns in front of a castled king are a wall on both sides. || ثلاثة بيادق أمام الملك المبيّت جدار من الجهتين.
 SOURCE: Lichess puzzle twowM
 
 ## PUZZLE:
@@ -3664,7 +3664,7 @@ OPPONENT PLAYS: Nxc4
 QUESTION: Black just took the bishop on c4. Was that wise? || أخذ الأسود للتو الفيل في c4. هل كان ذلك حكيمًا؟
 LINE: Nc7+ Kf8 Rd8# {[%cal Rd8f8]}
 EXPLANATION: The king on f8 is locked in by its own pieces, so a check along the last rank is mate. It ends in checkmate. || الملك في f8 محبوس خلف قطعه، لذلك فالكش على الصف الأخير كش مات. وتنتهي بكش مات.
-NOTE: Three pawns in front of a castled king are a wall on both sides. || ثلاثة بيادق أمام الملك المبيّت جدار من الجهتين.
+NOTE: Look along every open file to the last rank. || انظر على طول كل عمود مفتوح حتى الصف الأخير.
 SOURCE: Lichess puzzle HGb6v
 
 ## PUZZLE:
@@ -3675,7 +3675,7 @@ OPPONENT PLAYS: Qc6
 QUESTION: Black just played Qc6. What did it allow? || لعب الأسود للتو Qc6. ماذا سمحت به هذه النقلة؟
 LINE: Nh6+ Kh8 Rxf8# {[%cal Rf8h8]}
 EXPLANATION: The king on h8 is locked in by its own pieces, so a check along the last rank is mate. It ends in checkmate. || الملك في h8 محبوس خلف قطعه، لذلك فالكش على الصف الأخير كش مات. وتنتهي بكش مات.
-NOTE: A rook that leaves its first rank leaves the king alone. || الرخ الذي يترك صفه الأول يترك الملك وحيدًا.
+NOTE: Count who guards the last rank. If it is one piece, distract it. || احسب من يحرس الصف الأخير. إن كانت قطعة واحدة فاشغلها.
 SOURCE: Lichess puzzle W9mv6
 
 ## PUZZLE:
@@ -3708,7 +3708,7 @@ OPPONENT PLAYS: b3
 QUESTION: Black just played b3. How do you punish it? || لعب الأسود للتو b3. كيف تعاقبه عليها؟
 LINE: e7+ Kh8 Qd8+ Qxd8 exd8=Q# {[%cal Rd8h8]}
 EXPLANATION: The king on h8 is locked in by its own pieces, so a check along the last rank is mate. It ends in checkmate. || الملك في h8 محبوس خلف قطعه، لذلك فالكش على الصف الأخير كش مات. وتنتهي بكش مات.
-NOTE: Three pawns in front of a castled king are a wall on both sides. || ثلاثة بيادق أمام الملك المبيّت جدار من الجهتين.
+NOTE: A rook that leaves its first rank leaves the king alone. || الرخ الذي يترك صفه الأول يترك الملك وحيدًا.
 SOURCE: Lichess puzzle bmW7z
 
 ## PUZZLE:
@@ -3763,7 +3763,7 @@ OPPONENT PLAYS: Ng6
 QUESTION: Black just played Ng6. Find the best move. || لعب الأسود للتو Ng6. جد أفضل نقلة.
 LINE: Qh7+ Kf8 Qh8+ Nxh8 Rxh8# {[%cal Rh8f8]}
 EXPLANATION: The king on f8 is locked in by its own pieces, so a check along the last rank is mate. It ends in checkmate. || الملك في f8 محبوس خلف قطعه، لذلك فالكش على الصف الأخير كش مات. وتنتهي بكش مات.
-NOTE: A rook that leaves its first rank leaves the king alone. || الرخ الذي يترك صفه الأول يترك الملك وحيدًا.
+NOTE: Look along every open file to the last rank. || انظر على طول كل عمود مفتوح حتى الصف الأخير.
 SOURCE: Lichess puzzle vfpow
 
 ## PUZZLE:
@@ -3851,7 +3851,7 @@ OPPONENT PLAYS: Nxe7
 QUESTION: Black just took the queen on e7. What now? || أخذ الأسود للتو الوزير في e7. ماذا الآن؟
 LINE: Rxf8+ Ng8 Rxg8+ Kxg8 Rc8# {[%cal Rc8g8]}
 EXPLANATION: The king on g8 is locked in by its own pieces, so a check along the last rank is mate. It ends in checkmate. || الملك في g8 محبوس خلف قطعه، لذلك فالكش على الصف الأخير كش مات. وتنتهي بكش مات.
-NOTE: A rook that leaves its first rank leaves the king alone. || الرخ الذي يترك صفه الأول يترك الملك وحيدًا.
+NOTE: Three pawns in front of a castled king are a wall on both sides. || ثلاثة بيادق أمام الملك المبيّت جدار من الجهتين.
 SOURCE: Lichess puzzle ZXVFZ
 
 ## PUZZLE:
@@ -3884,7 +3884,7 @@ OPPONENT PLAYS: Bf2
 QUESTION: Black just played Bf2. What did it miss? || لعب الأسود للتو Bf2. ما الذي فاته؟
 LINE: Qe5+ Ka8 Qe8+ Rxe8 Rxe8# {[%cal Re8a8]}
 EXPLANATION: The king on a8 is locked in by its own pieces, so a check along the last rank is mate. It ends in checkmate. || الملك في a8 محبوس خلف قطعه، لذلك فالكش على الصف الأخير كش مات. وتنتهي بكش مات.
-NOTE: Three pawns in front of a castled king are a wall on both sides. || ثلاثة بيادق أمام الملك المبيّت جدار من الجهتين.
+NOTE: One small pawn move gives your own king a window. || نقلة بيدق صغيرة تفتح لملكك نافذة.
 SOURCE: Lichess puzzle MtkyS
 
 ## PUZZLE:
@@ -3939,7 +3939,7 @@ OPPONENT PLAYS: Qg4
 QUESTION: White just played Qg4. How do you punish it? || لعب الأبيض للتو Qg4. كيف تعاقبه عليها؟
 LINE: Qc1+ Rd1 Qxe3+ Kh1 Qe1+ Rxe1 Rxe1# {[%cal Re1h1]}
 EXPLANATION: The king on h1 is locked in by its own pieces, so a check along the last rank is mate. It ends in checkmate. || الملك في h1 محبوس خلف قطعه، لذلك فالكش على الصف الأخير كش مات. وتنتهي بكش مات.
-NOTE: Three pawns in front of a castled king are a wall on both sides. || ثلاثة بيادق أمام الملك المبيّت جدار من الجهتين.
+NOTE: A rook that leaves its first rank leaves the king alone. || الرخ الذي يترك صفه الأول يترك الملك وحيدًا.
 SOURCE: Lichess puzzle rT0JM
 
 ## PUZZLE:

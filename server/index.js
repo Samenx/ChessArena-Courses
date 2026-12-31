@@ -98,7 +98,7 @@ import { handlePgnImportRoute } from './routes/pgnImport.js';
 import { handlePuzzleRoute, publicBooks } from './routes/puzzle.js';
 import { handlePuzzleRoadRoute } from './routes/puzzleRoad.js';
 import { handlePuzzlesRoute } from './routes/puzzles.js';
-import { readCatalog, seedPacks } from './lib/puzzles.js';
+import { readCatalog, refreshNotes, seedPacks } from './lib/puzzles.js';
 import { handlePushRoute } from './routes/push.js';
 import { handleGuessEloRoute } from './routes/guessElo.js';
 import { eloUpkeep } from './lib/guessElo.js';
@@ -431,7 +431,7 @@ server.keepAliveTimeout = 250_000;
 server.headersTimeout = 255_000;
 server.listen(port, host, () => console.log(`Chess Arena API listening on http://${host}:${port}`));
 // The Puzzles page opens with the starter pack and the sets, each added once.
-seedPacks().catch(error => console.error('Puzzle packs not added:', error.message));
+seedPacks().then(refreshNotes).catch(error => console.error('Puzzle packs not added:', error.message));
 setTimeout(upkeep.run, 60_000).unref();
 setInterval(upkeep.tick, 5 * 60_000).unref();
 for (const sig of ['SIGINT', 'SIGTERM'])

@@ -128,7 +128,7 @@ function LineStep({ step, renderLayout }) {
   const text = (
     <>
       <div className="step-kicker"><SideDot color={turnOf(start)} /> {moves.length ? t('Play through the moves') : t('Study the position')}</div>
-      {step.title && <h2 className="step-title" dir="auto">{step.title}</h2>}
+      {step.title && <h2 className="step-title" dir="auto">{t(step.title)}</h2>}
       <ExplanationText text={step.explanation} media={step.media || []} />
       {moves.length > 0 && (
         <>
@@ -163,18 +163,18 @@ function MediaStep({ step, renderLayout }) {
   const frame = { width: look.width ? `${look.width}%` : undefined, borderRadius: look.radius != null ? `${look.radius}px` : undefined, marginInline: look.align === 'start' ? '0 auto' : look.align === 'end' ? 'auto 0' : 'auto' };
   const frameClass = `media ${look.border ? 'has-border' : ''} ${look.shadow ? 'has-shadow' : ''}`;
   if (step.type === 'video') media = <video className={frameClass} style={frame} src={step.url} controls={look.controls !== false} autoPlay={look.autoplay === true} loop={look.loop === true} muted={look.muted === true || look.autoplay === true} playsInline />;
-  else if (step.type === 'image') media = <img className={frameClass} style={frame} src={step.url} alt={step.title || ''} />;
+  else if (step.type === 'image') media = <img className={frameClass} style={frame} src={step.url} alt={t(step.title || '')} />;
   else if (step.type === 'lichess' && step.url) {
     const src = `${step.url.split(/[?#]/)[0]}${step.url.includes('/study/') ? '?embed=1' : ''}`;
     media = <iframe className="media media-embed" title={step.title || 'Lichess'} src={src} allow="fullscreen" />;
   } else if (ytId) {
-    media = <iframe className={`${frameClass} media-embed media-youtube`} style={frame} title={step.title || 'YouTube video'} src={youtubeEmbedUrl(ytId)} allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" loading="lazy" />;
+    media = <iframe className={`${frameClass} media-embed media-youtube`} style={frame} title={t(step.title || 'YouTube video')} src={youtubeEmbedUrl(ytId)} allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" loading="lazy" />;
   }
   return renderLayout({
     board: null,
     text: (
       <>
-        {step.title && <h2 className="step-title" dir="auto">{step.title}</h2>}
+        {step.title && <h2 className="step-title" dir="auto">{t(step.title)}</h2>}
         {media ? <figure className="media-figure">{media}</figure> : <p className="muted">{t('This media is not available.')}</p>}
         <Prose text={step.explanation} />
       </>
@@ -191,7 +191,7 @@ export default function StepView({ step, footer, lead, solvedBefore, onSolved, o
   if (kind === 'quiz') return <QuizStep key={step.id} step={step} solvedBefore={solvedBefore} onSolved={onSolved} onMistake={onMistake} onHint={onHint} renderLayout={renderLayout} />;
   if (kind === 'media') return <MediaStep step={step} renderLayout={renderLayout} />;
   if (step.type === 'text' || !step.fen) {
-    return renderLayout({ board: null, text: <>{step.title && <h2 className="step-title" dir="auto">{step.title}</h2>}<ExplanationText text={step.explanation} media={step.media || []} /></> });
+    return renderLayout({ board: null, text: <>{step.title && <h2 className="step-title" dir="auto">{t(step.title)}</h2>}<ExplanationText text={step.explanation} media={step.media || []} /></> });
   }
   return <LineStep key={step.id} step={step} renderLayout={renderLayout} />;
 }

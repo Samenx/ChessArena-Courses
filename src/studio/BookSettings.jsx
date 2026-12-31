@@ -14,6 +14,7 @@ import { editionsOf, mainEdition } from '../courses/editions.js';
 import { currentCurrency, formatMoney } from '../commerce/money.js';
 import { loadOpenings } from '../bots/openingBook.js';
 import { openingFamily } from '../openingbot/identity.jsx';
+import { t, tn } from '../i18n.js';
 
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 const RATINGS = Array.from({ length: (2600 - 400) / 100 + 1 }, (_, i) => 400 + i * 100);
@@ -28,7 +29,7 @@ function PracticeSettings({ book, value, onChange, onTry }) {
       .catch(() => { if (live) setSummary(null); });
     return () => { live = false; };
   }, [book.id]);
-  const autoName = summary?.opening ? `${summary.opening} Bot` : "The book's bot";
+  const autoName = summary?.opening ? `${summary.opening} Bot` : t('The book\'s bot');
   const setRange = (key, rating) => {
     const next = { ...value, [key]: rating };
     if (next.minRating > next.maxRating) { if (key === 'minRating') next.maxRating = rating; else next.minRating = rating; }
@@ -36,27 +37,27 @@ function PracticeSettings({ book, value, onChange, onTry }) {
   };
   return (
     <div className="field practice-settings">
-      <span className="field-label">Practice computer</span>
-      <label className="check"><input type="checkbox" checked={value.enabled} onChange={e => onChange({ ...value, enabled: e.target.checked })} /> Give this book its own bot, trained on your lessons</label>
-      <span className="field-hint">The bot plays the moves from your lessons for either side, then plays on at a level the reader picks from your range. Readers can play the whole book against it, and each lesson's line right after finishing the lesson. Only people who own the book can play; others see it locked.</span>
+      <span className="field-label">{t('Practice computer')}</span>
+      <label className="check"><input type="checkbox" checked={value.enabled} onChange={e => onChange({ ...value, enabled: e.target.checked })} /> {t('Give this book its own bot, trained on your lessons')}</label>
+      <span className="field-hint">{t('The bot plays the moves from your lessons for either side, then plays on at a level the reader picks from your range. Readers can play the whole book against it, and each lesson\'s line right after finishing the lesson. Only people who own the book can play; others see it locked.')}</span>
       {value.enabled && (
         <>
-          <label className="field practice-name"><span className="field-label">Bot's name</span>
+          <label className="field practice-name"><span className="field-label">{t('Bot\'s name')}</span>
             <input className="input" maxLength={40} value={value.name || ''} placeholder={autoName} onChange={e => onChange({ ...value, name: e.target.value })} />
-            <span className="field-hint">Leave empty to call it “{autoName}”.</span>
+            <span className="field-hint">{t('Leave empty to call it “{autoName}”.', { autoName })}</span>
           </label>
           <div className="practice-range">
-            <label className="field"><span className="field-label">Strength from</span>
+            <label className="field"><span className="field-label">{t('Strength from')}</span>
               <select className="select" value={value.minRating} onChange={e => setRange('minRating', Number(e.target.value))}>{RATINGS.map(r => <option key={r} value={r}>{r}</option>)}</select>
             </label>
-            <label className="field"><span className="field-label">to</span>
+            <label className="field"><span className="field-label">{t('to')}</span>
               <select className="select" value={value.maxRating} onChange={e => setRange('maxRating', Number(e.target.value))}>{RATINGS.map(r => <option key={r} value={r}>{r}</option>)}</select>
             </label>
-            {onTry && <button type="button" className="btn btn-sm" onClick={onTry}>Try it</button>}
+            {onTry && <button type="button" className="btn btn-sm" onClick={onTry}>{t('Try it')}</button>}
           </div>
           {summary && (summary.positions
-            ? <p className="practice-summary">The bot knows {summary.positions} positions from your lessons{summary.lines ? <>, and {summary.lines === 1 ? 'one lesson has a line' : `${summary.lines} lessons have a line`} readers can play after finishing it</> : null}.{summary.firstMoves.length ? <> First moves from the start: <b dir="ltr">{summary.firstMoves.join(', ')}</b>.</> : ' None start from the initial position, so the computer uses them only when a game reaches them.'}</p>
-            : <p className="practice-summary is-empty">Your lessons have no moves yet. Add steps with moves, and the computer learns them automatically.</p>)}
+            ? <p className="practice-summary">{t('The bot knows {positions} positions from your lessons', { positions: summary.positions })}{summary.lines ? <>{summary.lines === 1 ? t(', and one lesson has a line readers can play after finishing it') : t(', and {lines} lessons have a line readers can play after finishing it', { lines: summary.lines })}</> : null}.{summary.firstMoves.length ? <> {t('First moves from the start:')} <b dir="ltr">{summary.firstMoves.join(', ')}</b>.</> : ` ${t('None start from the initial position, so the computer uses them only when a game reaches them.')}`}</p>
+            : <p className="practice-summary is-empty">{t('Your lessons have no moves yet. Add steps with moves, and the computer learns them automatically.')}</p>)}
         </>
       )}
     </div>
@@ -72,7 +73,7 @@ export function ReadinessList({ book, onOpenLesson, compact = false }) {
         {readiness.items.map(item => (
           <li key={item.key} className={item.done ? 'is-done' : ''}>
             {item.done ? <Check size={15} strokeWidth={3} /> : <CircleDot size={15} />}
-            <span>{item.label}</span>
+            <span>{t(item.label)}</span>
           </li>
         ))}
       </ul>
@@ -81,7 +82,7 @@ export function ReadinessList({ book, onOpenLesson, compact = false }) {
           {readiness.needsWork.slice(0, 8).map(item => (
             <li key={item.id}>
               <button className="link" onClick={() => onOpenLesson(item.id)}>{item.title}</button>
-              <span className="muted"> · {item.chapterTitle} · {item.state === 'empty' ? 'empty' : 'needs attention'}</span>
+              <span className="muted"> · {item.chapterTitle} · {item.state === 'empty' ? t('empty') : t('needs attention')}</span>
             </li>
           ))}
         </ul>
@@ -108,9 +109,9 @@ function EditionPanel({ book, allBooks, refreshBooks, notify, onOpenBook, canImp
   if (main.id !== book.id) {
     return (
       <div className="field edition-panel">
-        <span className="field-label"><Globe size={13} /> {book.language === 'ar' ? 'Arabic' : 'English'} edition</span>
-        <p className="callout"><Globe size={16} /> This is the {book.language === 'ar' ? 'Arabic' : 'English'} version of “{main.title}”. Price, discount, level, categories, cover picture and publishing follow that book. Here you edit the translated title, description and lessons.</p>
-        <span className="inline-form"><button className="btn btn-sm" onClick={() => onOpenBook?.(main.id)}><ArrowLeft size={14} className="flip-rtl" /> Back to “{main.title}”</button></span>
+        <span className="field-label"><Globe size={13} /> {book.language === 'ar' ? t('Arabic edition') : t('English edition')}</span>
+        <p className="callout"><Globe size={16} /> {book.language === 'ar' ? t('This is the Arabic version of “{title}”. Price, discount, level, categories, cover picture and publishing follow that book. Here you edit the translated title, description and lessons.', { title: main.title }) : t('This is the English version of “{title}”. Price, discount, level, categories, cover picture and publishing follow that book. Here you edit the translated title, description and lessons.', { title: main.title })}</p>
+        <span className="inline-form"><button className="btn btn-sm" onClick={() => onOpenBook?.(main.id)}><ArrowLeft size={14} className="flip-rtl" /> {t('Back to “{title}”', { title: main.title })}</button></span>
       </div>
     );
   }
@@ -120,26 +121,26 @@ function EditionPanel({ book, allBooks, refreshBooks, notify, onOpenBook, canImp
     try {
       await api(`/api/books/${enc(book.id)}/edition`, { method: 'PUT', body: { otherId } });
       await refreshBooks?.();
-      notify?.(otherId ? `The ${otherLanguage} version is now part of this book.` : `The ${otherLanguage} version was detached. It is a separate book again.`);
+      notify?.(otherId ? t('The {otherLanguage} version is now part of this book.', { otherLanguage: t(otherLanguage) }) : t('The {otherLanguage} version was detached. It is a separate book again.', { otherLanguage: t(otherLanguage) }));
     } catch (e) { notify?.(e.message); } finally { setBusy(false); }
   };
 
   const upload = file => {
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) { notify?.('The file is larger than 5 MB.'); return; }
+    if (file.size > 5 * 1024 * 1024) { notify?.(t('The file is larger than 5 MB.')); return; }
     const reader = new FileReader();
-    reader.onerror = () => notify?.('The file could not be read.');
+    reader.onerror = () => notify?.(t('The file could not be read.'));
     reader.onload = async () => {
       const text = String(reader.result || '');
       const parsed = parseBookText(text);
-      if (parsed.errors.length) { setProblems({ title: `${parsed.errors.length} problem${parsed.errors.length === 1 ? '' : 's'} in ${file.name}`, list: parsed.errors.slice(0, 50) }); return; }
-      if (edition && !window.confirm(`Replace all lessons of the ${otherLanguage} version with the content of ${file.name}?`)) return;
+      if (parsed.errors.length) { setProblems({ title: parsed.errors.length === 1 ? t('{n} problem in {name}', { n: parsed.errors.length, name: file.name }) : t('{n} problems in {name}', { n: parsed.errors.length, name: file.name }), list: parsed.errors.slice(0, 50) }); return; }
+      if (edition && !window.confirm(t('Replace all lessons of the {otherLanguage} version with the content of {name}?', { otherLanguage: t(otherLanguage), name: file.name }))) return;
       setProblems(null);
       setBusy(true);
       try {
         const result = await api(`/api/books/${enc(book.id)}/edition/import`, { method: 'POST', body: { text, language: otherCode } });
         await refreshBooks?.();
-        notify?.(result.replaced ? `The ${otherLanguage} version was replaced.` : `The ${otherLanguage} version was added to this book.`);
+        notify?.(result.replaced ? t('The {otherLanguage} version was replaced.', { otherLanguage: t(otherLanguage) }) : t('The {otherLanguage} version was added to this book.', { otherLanguage: t(otherLanguage) }));
       } catch (e) {
         setProblems({ title: e.message, list: [] });
       } finally { setBusy(false); }
@@ -150,24 +151,24 @@ function EditionPanel({ book, allBooks, refreshBooks, notify, onOpenBook, canImp
   const lessons = edition?.lessons?.length || 0;
   return (
     <div className="field edition-panel">
-      <span className="field-label"><Globe size={13} /> {otherLanguage} version <i>optional</i></span>
+      <span className="field-label"><Globe size={13} /> {t('{otherLanguage} version', { otherLanguage: t(otherLanguage) })} <i>{t('optional')}</i></span>
       {edition ? (
         <div className="edition-card">
-          <span className="badge">{otherLanguage}</span>
-          <span className="edition-card-main"><b dir="auto">{edition.title}</b><small className="muted">{edition.chapterList?.length || 0} chapters · {lessons} lessons</small></span>
+          <span className="badge">{t(otherLanguage)}</span>
+          <span className="edition-card-main"><b dir="auto">{edition.title}</b><small className="muted">{t('{n} chapters · {lessons} lessons', { n: edition.chapterList?.length || 0, lessons })}</small></span>
           <span className="inline-form">
-            <button className="btn btn-sm" disabled={busy} onClick={() => onOpenBook?.(edition.id)}>Edit its lessons</button>
-            {canImport && <button className="btn btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}><FileUp size={14} /> Replace from a file</button>}
-            <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => window.confirm(`Detach the ${otherLanguage} version? It becomes a separate book.`) && link(null)}><X size={13} /> Detach</button>
+            <button className="btn btn-sm" disabled={busy} onClick={() => onOpenBook?.(edition.id)}>{t('Edit its lessons')}</button>
+            {canImport && <button className="btn btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}><FileUp size={14} /> {t('Replace from a file')}</button>}
+            <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => window.confirm(t('Detach the {otherLanguage} version? It becomes a separate book.', { otherLanguage: t(otherLanguage) })) && link(null)}><X size={13} /> {t('Detach')}</button>
           </span>
         </div>
       ) : (
         <div className="stack">
           <span className="inline-form">
-            {canImport && <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => fileRef.current?.click()}><FileUp size={14} /> {busy ? 'Uploading…' : `Upload the ${otherLanguage} version (.txt)`}</button>}
+            {canImport && <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => fileRef.current?.click()}><FileUp size={14} /> {busy ? t('Uploading…') : t('Upload the {otherLanguage} version (.txt)', { otherLanguage: t(otherLanguage) })}</button>}
             {candidates.length > 0 && (
               <select className="select select-sm" value="" disabled={busy} onChange={e => e.target.value && link(e.target.value)}>
-                <option value="">{canImport ? '…or use a book you already have' : `Choose your ${otherLanguage} book`}</option>
+                <option value="">{canImport ? t('…or use a book you already have') : t('Choose your {otherLanguage} book', { otherLanguage: t(otherLanguage) })}</option>
                 {candidates.map(other => <option key={other.id} value={other.id}>{other.title}</option>)}
               </select>
             )}
@@ -177,12 +178,12 @@ function EditionPanel({ book, allBooks, refreshBooks, notify, onOpenBook, canImp
       <input ref={fileRef} type="file" hidden accept=".txt,.md,.text,text/plain" onChange={e => { upload(e.target.files?.[0]); e.target.value = ''; }} />
       {problems && (
         <div className="callout callout-bad edition-problems">
-          <b><AlertCircle size={15} /> {problems.title}</b>
-          {problems.list.length > 0 && <ul>{problems.list.map((p, i) => <li key={i}>Line {p.line}: {p.message}</li>)}</ul>}
+          <b><AlertCircle size={15} /> {t(problems.title)}</b>
+          {problems.list.length > 0 && <ul>{problems.list.map((p, i) => <li key={i}>{t('Line {line}: {message}', { line: p.line, message: t(p.message) })}</li>)}</ul>}
         </div>
       )}
-      {!canImport && !edition && !candidates.length && <span className="field-hint">To add a {otherLanguage} version, start a new book in {otherLanguage} with “New book”, then choose it here.</span>}
-      <span className="field-hint">{canImport ? 'Write the translation with the same template. ' : ''} When a learner uses the app in {otherLanguage}, this course opens in {otherLanguage}; buying it once opens both languages. Price, cover and publishing are shared.</span>
+      {!canImport && !edition && !candidates.length && <span className="field-hint">{t('To add a {otherLanguage} version, start a new book in {otherLanguage} with “New book”, then choose it here.', { otherLanguage: t(otherLanguage) })}</span>}
+      <span className="field-hint">{canImport ? t('Write the translation with the same template. When a learner uses the app in {otherLanguage}, this course opens in {otherLanguage}; buying it once opens both languages. Price, cover and publishing are shared.', { otherLanguage: t(otherLanguage) }) : ` ${t('When a learner uses the app in {otherLanguage}, this course opens in {otherLanguage}; buying it once opens both languages. Price, cover and publishing are shared.', { otherLanguage: t(otherLanguage) })}`}</span>
     </div>
   );
 }
@@ -207,27 +208,27 @@ function PriceField({ form, set }) {
   };
   return (
     <div className="field price-field">
-      <span className="field-label">Price ({currentCurrency().code}) <i>0 = free</i></span>
+      <span className="field-label">{t('Price ({code})', { code: currentCurrency().code })} <i>{t('0 = free')}</i></span>
       <div className="price-inputs">
-        <input className="input" type="number" min="0" step="0.01" value={form.regular} onChange={e => set('regular', e.target.value)} aria-label="Regular price" />
-        <select className="select" value={form.discountMode} onChange={e => changeMode(e.target.value)} aria-label="Discount" disabled={!regular && form.discountMode === 'none'}>
-          <option value="none">No discount</option>
-          <option value="percent">Discount by percentage</option>
-          <option value="price">Discount to a new price</option>
+        <input className="input" type="number" min="0" step="0.01" value={form.regular} onChange={e => set('regular', e.target.value)} aria-label={t('Regular price')} />
+        <select className="select" value={form.discountMode} onChange={e => changeMode(e.target.value)} aria-label={t('Discount')} disabled={!regular && form.discountMode === 'none'}>
+          <option value="none">{t('No discount')}</option>
+          <option value="percent">{t('Discount by percentage')}</option>
+          <option value="price">{t('Discount to a new price')}</option>
         </select>
         {form.discountMode !== 'none' && (
           <span className="price-discount-input">
             <input className={`input ${invalid ? 'is-invalid' : ''}`} type="number" min="0" step={percent ? 1 : 0.01} max={percent ? 100 : undefined}
-              value={form.discountValue} onChange={e => set('discountValue', e.target.value)} aria-label={percent ? 'Percentage off' : 'New price'} placeholder={percent ? '20' : '19.99'} />
-            <span className="price-unit">{percent ? '% off' : currentCurrency().symbol}</span>
+              value={form.discountValue} onChange={e => set('discountValue', e.target.value)} aria-label={percent ? t('Percentage off') : t('New price')} placeholder={percent ? '20' : '19.99'} />
+            <span className="price-unit">{percent ? t('% off') : currentCurrency().symbol}</span>
           </span>
         )}
       </div>
       {form.discountMode !== 'none' && (invalid
-        ? <span className="field-error">{percent ? 'Enter a percentage between 1 and 100.' : 'The new price must be lower than the regular price.'}</span>
+        ? <span className="field-error">{percent ? t('Enter a percentage between 1 and 100.') : t('The new price must be lower than the regular price.')}</span>
         : was
-          ? <span className="field-hint">Students pay <b>{price ? money(price) : 'nothing (free)'}</b> instead of <del>{money(was)}</del>. Choose “No discount” to go back to the regular price.</span>
-          : <span className="field-hint">Enter the discount; the course page then shows the old price crossed out next to the new one.</span>)}
+          ? <span className="field-hint">{t('Students pay')} <b>{price ? money(price) : t('nothing (free)')}</b> {t('instead of')} <del>{money(was)}</del>{t('. Choose “No discount” to go back to the regular price.')}</span>
+          : <span className="field-hint">{t('Enter the discount; the course page then shows the old price crossed out next to the new one.')}</span>)}
     </div>
   );
 }
@@ -259,8 +260,8 @@ export default function BookSettings({ brandLogo, isAdmin = false, book, allBook
     expectedHours: form.expectedHours === '' || form.expectedHours === null ? null : Math.max(0, Number(form.expectedHours) || 0),
   }), [form]);
   const autosave = useAutosave(payload, async value => {
-    if (!value.title) throw new Error('A book needs a title.');
-    if (!value.categories.length) throw new Error('Choose at least one category.');
+    if (!value.title) throw new Error(t('A book needs a title.'));
+    if (!value.categories.length) throw new Error(t('Choose at least one category.'));
     const { category, regular, discountMode, discountValue, playProductId, ...changes } = value;
     if (isAdmin) changes.playProductId = playProductId;
     await api(`/api/books/${enc(book.id)}`, { method: 'PATCH', body: changes });
@@ -301,128 +302,126 @@ export default function BookSettings({ brandLogo, isAdmin = false, book, allBook
       <section className={`publish-box ${book.status === 'published' ? 'is-live' : ''}`}>
         <div className="publish-box-head">
           <div>
-            {book.reviewRequested ? <span className="badge badge-review">Waiting for review</span> : <StatusBadge status={book.status} />}
-            <h3>{book.status === 'published' ? 'This book is live' : book.reviewRequested ? (isAdmin ? 'An instructor asks you to publish this book' : 'Waiting for an admin to publish it') : readiness.ready ? (isAdmin ? 'Ready to publish' : 'Ready to send for review') : 'Before you publish'}</h3>
+            {book.reviewRequested ? <span className="badge badge-review">{t('Waiting for review')}</span> : <StatusBadge status={book.status} />}
+            <h3>{book.status === 'published' ? t('This book is live') : book.reviewRequested ? isAdmin ? t('An instructor asks you to publish this book') : t('Waiting for an admin to publish it') : readiness.ready ? isAdmin ? t('Ready to publish') : t('Ready to send for review') : t('Before you publish')}</h3>
             <p className="muted">
-              {book.status === 'published'
-                ? `Students can find it in the catalogue. Edits are visible to them as soon as they are saved.${isAdmin ? '' : ' To take it down, ask an admin.'}`
-                : `${readiness.lessonCount} lesson${readiness.lessonCount === 1 ? '' : 's'} · ${readiness.stepCount} steps · ${readiness.exerciseCount} exercise${readiness.exerciseCount === 1 ? '' : 's'}. ${isAdmin ? (book.instructor ? `Written by the instructor ${book.instructor}. Only you and they can see this draft.` : 'Only you can see this draft.') : 'Only you and the admins can see this draft.'}`}
+              {book.status === 'published' ? isAdmin ? t('Students can find it in the catalogue. Edits are visible to them as soon as they are saved.') : t('Students can find it in the catalogue. Edits are visible to them as soon as they are saved. To take it down, ask an admin.') : `${tn(readiness.lessonCount, '{n} lesson', '{n} lessons')} · ${t('{steps} steps', { steps: readiness.stepCount })} · ${tn(readiness.exerciseCount, '{n} exercise', '{n} exercises')}. ${isAdmin ? book.instructor ? t('Written by the instructor {instructor}. Only you and they can see this draft.', { instructor: book.instructor }) : t('Only you can see this draft.') : t('Only you and the admins can see this draft.')}`}
             </p>
           </div>
           {book.status === 'published'
-            ? isAdmin && <button className="btn" onClick={onUnpublish}>Unpublish</button>
+            ? isAdmin && <button className="btn" onClick={onUnpublish}>{t('Unpublish')}</button>
             : !isAdmin && book.reviewRequested
-              ? <button className="btn" onClick={onCancelReview}>Take back</button>
-              : <button className="btn btn-primary" onClick={onPublish} disabled={!readiness.ready}>{isAdmin ? 'Publish book' : 'Send for review'}</button>}
+              ? <button className="btn" onClick={onCancelReview}>{t('Take back')}</button>
+              : <button className="btn btn-primary" onClick={onPublish} disabled={!readiness.ready}>{isAdmin ? t('Publish book') : t('Send for review')}</button>}
         </div>
         {book.status !== 'published' && <ReadinessList book={live} onOpenLesson={onOpenLesson} />}
       </section>
 
       <div className="settings-grid">
         <div className="settings-form">
-          <h3 className="section-title">About this book</h3>
+          <h3 className="section-title">{t('About this book')}</h3>
           <label className="field">
-            <span className="field-label">Title</span>
+            <span className="field-label">{t('Title')}</span>
             <input className="input input-lg" value={form.title} onChange={e => set('title', e.target.value)} maxLength={180} />
-            {!form.title.trim() && <span className="field-error">A book needs a title.</span>}
+            {!form.title.trim() && <span className="field-error">{t('A book needs a title.')}</span>}
           </label>
           <label className="field">
-            <span className="field-label">Author</span>
-            <input className="input" value={form.author} onChange={e => set('author', e.target.value)} placeholder="As it should appear on the cover" />
+            <span className="field-label">{t('Author')}</span>
+            <input className="input" value={form.author} onChange={e => set('author', e.target.value)} placeholder={t('As it should appear on the cover')} />
           </label>
           <label className="field">
-            <span className="field-label">About the instructor <i>optional</i></span>
-            <AutoTextarea value={form.authorBio} onChange={value => set('authorBio', value.slice(0, 3000))} rows={2} placeholder="Titles, experience, and why learners should trust this course. Shown on the course page." />
+            <span className="field-label">{t('About the instructor')} <i>{t('optional')}</i></span>
+            <AutoTextarea value={form.authorBio} onChange={value => set('authorBio', value.slice(0, 3000))} rows={2} placeholder={t('Titles, experience, and why learners should trust this course. Shown on the course page.')} />
           </label>
           <label className="field">
-            <span className="field-label">Description</span>
-            <AutoTextarea value={form.description} onChange={value => set('description', value)} rows={4} placeholder="Who is this book for, and what will they be able to do after reading it?" />
+            <span className="field-label">{t('Description')}</span>
+            <AutoTextarea value={form.description} onChange={value => set('description', value)} rows={4} placeholder={t('Who is this book for, and what will they be able to do after reading it?')} />
           </label>
           <label className="field">
-            <span className="field-label">What students will learn <i>one per line</i></span>
-            <AutoTextarea value={form.objectives} onChange={value => set('objectives', value)} rows={3} placeholder={'Recognise when f4 is strongest\nMeet Black’s most common set-ups'} />
+            <span className="field-label">{t('What students will learn')} <i>{t('one per line')}</i></span>
+            <AutoTextarea value={form.objectives} onChange={value => set('objectives', value)} rows={3} placeholder={t('Recognise when f4 is strongest\nMeet Black’s most common set-ups')} />
           </label>
           <div className="field">
-            <span className="field-label">Categories <i>choose one or more · the starred one is the main category</i></span>
+            <span className="field-label">{t('Categories')} <i>{t('choose one or more · the starred one is the main category')}</i></span>
             <div className="chips category-chips">
               {[...new Set([...categories, ...form.categories])].map(name => {
                 const on = form.categories.includes(name);
                 const main = form.categories[0] === name;
                 return (
                   <span key={name} className={`chip chip-split ${on ? 'is-on' : ''}`}>
-                    <button type="button" aria-pressed={on} onClick={() => toggleCategory(name)}>{on && <Check size={12} strokeWidth={3} />} {name}</button>
-                    {on && <button type="button" className={`chip-star ${main ? 'is-main' : ''}`} onClick={() => makeMain(name)} title={main ? 'Main category' : 'Make this the main category'} aria-label={main ? `${name} is the main category` : `Make ${name} the main category`}><Star size={12} /></button>}
+                    <button type="button" aria-pressed={on} onClick={() => toggleCategory(name)}>{on && <Check size={12} strokeWidth={3} />} {t(name)}</button>
+                    {on && <button type="button" className={`chip-star ${main ? 'is-main' : ''}`} onClick={() => makeMain(name)} title={main ? t('Main category') : t('Make this the main category')} aria-label={main ? t('{name} is the main category', { name: t(name) }) : t('Make {name} the main category', { name: t(name) })}><Star size={12} /></button>}
                   </span>
                 );
               })}
               {newCategory === null
-                ? <button type="button" className="chip" onClick={() => setNewCategory('')}><Plus size={12} /> New category</button>
+                ? <button type="button" className="chip" onClick={() => setNewCategory('')}><Plus size={12} /> {t('New category')}</button>
                 : (
                   <span className="inline-form">
-                    <input className="input input-sm" autoFocus value={newCategory} onChange={e => setNewCategory(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCategory(); } if (e.key === 'Escape') setNewCategory(null); }} placeholder="Category name" maxLength={80} />
-                    <button type="button" className="btn btn-sm" onClick={addCategory}>Add</button>
-                    <button type="button" className="btn btn-sm btn-quiet" onClick={() => setNewCategory(null)}>Cancel</button>
+                    <input className="input input-sm" autoFocus value={newCategory} onChange={e => setNewCategory(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCategory(); } if (e.key === 'Escape') setNewCategory(null); }} placeholder={t('Category name')} maxLength={80} />
+                    <button type="button" className="btn btn-sm" onClick={addCategory}>{t('Add')}</button>
+                    <button type="button" className="btn btn-sm btn-quiet" onClick={() => setNewCategory(null)}>{t('Cancel')}</button>
                   </span>
                 )}
             </div>
           </div>
           <div className="field-row">
             <label className="field">
-              <span className="field-label">Level</span>
-              <select className="select" value={form.level} onChange={e => set('level', e.target.value)}>{LEVELS.map(l => <option key={l}>{l}</option>)}</select>
+              <span className="field-label">{t('Level')}</span>
+              <select className="select" value={form.level} onChange={e => set('level', e.target.value)}>{LEVELS.map(l => <option value={l} key={l}>{t(l)}</option>)}</select>
             </label>
             <label className="field">
-              <span className="field-label">Expected hours to finish <i>{hoursLabel || 'optional'}</i></span>
+              <span className="field-label">{t('Expected hours to finish')} <i>{hoursLabel || t('optional')}</i></span>
               <input className="input" type="number" min="0" max="1000" step="0.5" value={form.expectedHours} onChange={e => set('expectedHours', e.target.value)} placeholder="e.g. 6" />
             </label>
           </div>
           <div className="field-row">
             <label className="field">
-              <span className="field-label">Language</span>
-              <select className="select" value={form.language} onChange={e => set('language', e.target.value)}><option value="en">English</option><option value="ar">Arabic</option></select>
+              <span className="field-label">{t('Language')}</span>
+              <select className="select" value={form.language} onChange={e => set('language', e.target.value)}><option value="en">{t('English')}</option><option value="ar">{t('Arabic')}</option></select>
             </label>
           </div>
           <PriceField form={form} set={set} />
           {isAdmin && Number(form.regular) > 0 && (
             <label className="field">
-              <span className="field-label">Google Play product ID <i>Android app · empty = not sold in the app</i></span>
+              <span className="field-label">{t('Google Play product ID')} <i>{t('Android app · empty = not sold in the app')}</i></span>
               <input className="input" dir="ltr" maxLength={99} value={form.playProductId} placeholder={`course_${book.id.replace(/[^a-z0-9]+/gi, '_').toLowerCase().slice(0, 40)}`}
                 onChange={e => set('playProductId', e.target.value.toLowerCase().replace(/[^a-z0-9_.]/g, ''))} />
-              <span className="field-hint">Create a one-time product with this ID in the Google Play Console and set its price there. In the app people pay through Google Play; on the website nothing changes. Both language editions use the same product.</span>
+              <span className="field-hint">{t('Create a one-time product with this ID in the Google Play Console and set its price there. In the app people pay through Google Play; on the website nothing changes. Both language editions use the same product.')}</span>
             </label>
           )}
           <EditionPanel book={book} allBooks={allBooks} refreshBooks={refreshBooks} notify={notify} onOpenBook={onOpenBook} canImport={isAdmin} />
           <FreePuzzles book={book} paid={Number(form.regular) > 0} value={form.freePuzzles} onChange={value => set('freePuzzles', value)} />
           <PracticeSettings book={book} value={form.practice} onChange={value => set('practice', value)} onTry={onTryPractice} />
           <div className="field">
-            <span className="field-label">Cover</span>
+            <span className="field-label">{t('Cover')}</span>
             <div className="cover-field">
-              <button className="cover-field-preview" onClick={() => setDesigning(true)} title="Design the cover"><BookCover book={{ ...book, ...payload, coverImage: '' }} size="sm" /></button>
+              <button className="cover-field-preview" onClick={() => setDesigning(true)} title={t('Design the cover')}><BookCover book={{ ...book, ...payload, coverImage: '' }} size="sm" /></button>
               <div className="stack-sm">
-                <button className="btn btn-sm btn-primary" onClick={() => setDesigning(true)}>Design the cover</button>
-                <span className="field-hint">Drag text, images and your logo on the cover.{form.coverImage ? ' An uploaded image below is shown instead while it is set.' : ''}</span>
+                <button className="btn btn-sm btn-primary" onClick={() => setDesigning(true)}>{t('Design the cover')}</button>
+                <span className="field-hint">{form.coverImage ? t('Drag text, images and your logo on the cover. An uploaded image below is shown instead while it is set.') : t('Drag text, images and your logo on the cover.')}</span>
               </div>
             </div>
             <div className="inline-form">
-              <label className="btn btn-sm">{form.coverImage ? 'Replace image' : 'Or upload a finished cover image'}<input type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={e => uploadCover(e.target.files?.[0])} /></label>
-              {form.coverImage && <button className="btn btn-quiet btn-sm" onClick={() => { setForm(old => ({ ...old, coverImage: '', coverType: 'image' })); autosave.markDirty(); }}>Use the designed cover</button>}
+              <label className="btn btn-sm">{form.coverImage ? t('Replace image') : t('Or upload a finished cover image')}<input type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={e => uploadCover(e.target.files?.[0])} /></label>
+              {form.coverImage && <button className="btn btn-quiet btn-sm" onClick={() => { setForm(old => ({ ...old, coverImage: '', coverType: 'image' })); autosave.markDirty(); }}>{t('Use the designed cover')}</button>}
             </div>
 
-            {uploadError && <span className="field-error">{uploadError}</span>}
+            {uploadError && <span className="field-error">{t(uploadError)}</span>}
           </div>
         </div>
         <aside className="settings-preview">
-          <span className="field-label">How it appears in the catalogue</span>
+          <span className="field-label">{t('How it appears in the catalogue')}</span>
           <div className="book-card is-static">
             <BookCover book={live} />
             <div className="book-card-body">
-              <b className="book-card-title">{live.title || 'Untitled book'}</b>
+              <b className="book-card-title">{live.title || t('Untitled book')}</b>
               <span className="book-card-author">{live.author}</span>
-              <span className="book-card-meta">{live.level} · {readiness.lessonCount} lessons{hoursLabel ? ` · ${hoursLabel}` : ''}</span>
+              <span className="book-card-meta">{hoursLabel ? t('{level} · {lessonCount} lessons · {hoursLabel}', { level: t(live.level), lessonCount: readiness.lessonCount, hoursLabel }) : t('{level} · {lessonCount} lessons', { level: t(live.level), lessonCount: readiness.lessonCount })}</span>
               <Price book={live} />
             </div>
           </div>
-          <button className="btn btn-quiet btn-sm" onClick={onViewPage}><ExternalLink size={14} /> Open the book page</button>
+          <button className="btn btn-quiet btn-sm" onClick={onViewPage}><ExternalLink size={14} /> {t('Open the book page')}</button>
         </aside>
       </div>
 
@@ -439,19 +438,19 @@ export default function BookSettings({ brandLogo, isAdmin = false, book, allBook
           const others = editionsOf(book, allBooks).filter(item => item.id !== book.id);
           const isMain = mainEdition(book, allBooks).id === book.id;
           const lang = book.language === 'ar' ? 'Arabic' : 'English';
-          if (!isAdmin && book.status === 'published') return <div><b>Delete this book</b><p className="muted small">This book is published and has learners, so only an admin can delete it.</p></div>;
+          if (!isAdmin && book.status === 'published') return <div><b>{t('Delete this book')}</b><p className="muted small">{t('This book is published and has learners, so only an admin can delete it.')}</p></div>;
           if (others.length && !isMain) return (<>
-            <div><b>Delete the {lang} version</b><p className="muted small">Removes only this translation. The main book stays.</p></div>
-            <button className="btn danger-text" onClick={onDelete}><Trash2 size={15} /> Delete the {lang} version</button>
+            <div><b>{t('Delete the {lang} version', { lang: t(lang) })}</b><p className="muted small">{t('Removes only this translation. The main book stays.')}</p></div>
+            <button className="btn danger-text" onClick={onDelete}><Trash2 size={15} /> {t('Delete the {lang} version', { lang: t(lang) })}</button>
           </>);
           return (<>
-            <div><b>Delete this book</b><p className="muted small">Removes every chapter and lesson{others.length ? ', in every language' : ''}. Books that have been sold cannot be deleted.</p></div>
-            <button className="btn danger-text" onClick={onDelete}><Trash2 size={15} /> Delete book</button>
+            <div><b>{t('Delete this book')}</b><p className="muted small">{others.length ? t('Removes every chapter and lesson, in every language. Books that have been sold cannot be deleted.') : t('Removes every chapter and lesson. Books that have been sold cannot be deleted.')}</p></div>
+            <button className="btn danger-text" onClick={onDelete}><Trash2 size={15} /> {t('Delete book')}</button>
           </>);
         })()}
       </section>
       {readiness.needsWork.length > 0 && book.status === 'published' && (
-        <p className="warn-line"><AlertCircle size={14} /> {readiness.needsWork.length} lesson(s) in this live book are empty or incomplete.</p>
+        <p className="warn-line"><AlertCircle size={14} /> {t('{n} lesson(s) in this live book are empty or incomplete.', { n: readiness.needsWork.length })}</p>
       )}
     </div>
   );

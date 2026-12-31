@@ -128,7 +128,7 @@ export function bookReadiness(book) {
   const lessons = (book?.chapterList || []).flatMap(chapter => (chapter.lessons || []).map(lesson => ({ ...lesson, chapterTitle: chapter.title })));
   const statuses = lessons.map(lesson => ({ lesson, status: lessonStatus(lesson) }));
   const needsWork = statuses.filter(item => item.status.state !== 'ready');
-  const untitled = lessons.filter(lesson => !String(lesson.title || '').trim() || /^untitled lesson$/i.test(lesson.title.trim()));
+  const untitled = lessons.filter(lesson => !String(lesson.title || '').trim() || /^(untitled lesson|درس بلا عنوان)$/i.test(lesson.title.trim()));
   const items = [
     { key: 'title', label: 'Give the book a title', done: Boolean(book?.title?.trim()) },
     { key: 'description', label: 'Describe what students will learn', done: String(book?.description || '').trim().length >= 20 },

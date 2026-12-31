@@ -18,7 +18,7 @@ import { parsePuzzleText } from '../src/import/puzzleText.js';
 import { PUZZLE_TEMPLATE_HEADER } from '../src/import/puzzleTemplate.js';
 import { RANKS } from '../src/puzzles/ranks.js';
 import { DEFAULT_CATALOG } from '../src/puzzles/themes.js';
-import { MORE_NOTES } from './puzzle-notes.mjs';
+import { MORE_NOTES, NOTES, noteFor } from './puzzle-notes.mjs';
 
 const THEMES = DEFAULT_CATALOG.themes;
 
@@ -145,32 +145,6 @@ function evidence(theme, moves, me) {
   return null;
 }
 
-const NOTES = {
-  mate1: [['Look at every check before anything else. There are never many.', 'انظر إلى كل كش قبل أي شيء آخر. عددها قليل دائمًا.'], ['Ask of every check: where can the king go?', 'اسأل عند كل كش: أين يستطيع الملك أن يذهب؟']],
-  mate2: [['Find the final picture first, then the move that forces it.', 'تخيّل الصورة الأخيرة أولًا، ثم ابحث عن النقلة التي تفرضها.'], ['A first move that leaves only one answer is easy to calculate.', 'النقلة الأولى التي تترك جوابًا واحدًا سهلة الحساب.']],
-  mate3: [['Checks first, then captures, then threats.', 'الكش أولًا، ثم الأخذ، ثم التهديد.'], ['Chase a king toward your pieces, not away from them.', 'ادفع الملك نحو قطعك، لا بعيدًا عنها.']],
-  backrank: [['One small pawn move gives your own king a window.', 'نقلة بيدق صغيرة تفتح لملكك نافذة.'], ['Count who guards the last rank. If it is one piece, distract it.', 'احسب من يحرس الصف الأخير. إن كانت قطعة واحدة فاشغلها.']],
-  fork: [['Two loose pieces on the board? Look for one move that hits both.', 'قطعتان بلا حماية؟ ابحث عن نقلة تهاجمهما معًا.'], ['A fork with check is the strongest kind: the king must answer first.', 'الشوكة مع كش هي الأقوى: على الملك أن يرد أولًا.']],
-  pin: [['A pinned piece does not really protect anything.', 'القطعة المثبتة لا تحمي شيئًا في الحقيقة.'], ['Pinned? Attack it again, with a pawn if you can.', 'قطعة مثبتة؟ هاجمها مرة أخرى، ببيدق إن استطعت.']],
-  skewer: [['King and queen on one line is an invitation.', 'الملك والوزير على خط واحد دعوة لك.'], ['After every king move, look at what now stands behind it.', 'بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.']],
-  discovered: [['The piece that moves away does its own damage for free.', 'القطعة التي تبتعد تُحدث ضررها مجانًا.'], ['Line up your rook or bishop with a target, even through your own piece.', 'صفّ رخك أو فيلك مع الهدف، حتى من خلف قطعتك.']],
-  doublecheck: [['In double check, forget about blocking and taking. Only the king moves.', 'في الكش المزدوج انسَ الصد والأخذ. الملك وحده يتحرك.'], ['Even a piece that can be taken may give double check safely.', 'حتى القطعة المعرضة للأخذ تستطيع إعطاء كش مزدوج بأمان.']],
-  hanging: [['Before every move, ask: what did their last move leave behind?', 'قبل كل نقلة اسأل: ماذا تركت نقلتهم الأخيرة خلفها؟'], ['Count attackers and defenders. More attackers wins.', 'احسب المهاجمين والمدافعين. الأكثر هجومًا يكسب.']],
-  trapped: [['A piece deep in enemy land needs a way back.', 'القطعة في عمق أرض الخصم تحتاج إلى طريق عودة.'], ['Do not rush to take it. First close the door.', 'لا تتعجل الأخذ. أغلق الباب أولًا.']],
-  defender: [['Do not ask “can I take it?” Ask “who protects it?”', 'لا تسأل: هل أستطيع أخذها؟ اسأل: من يحميها؟'], ['One guard with two jobs is one guard too few.', 'حارس واحد بمهمتين لا يكفي.']],
-  decoy: [['If a piece stands in your way, give it a reason to leave.', 'إن وقفت قطعة في طريقك فأعطها سببًا للرحيل.'], ['Overworked pieces cannot say no twice.', 'القطعة المثقلة بالمهام لا تستطيع الرفض مرتين.']],
-  sacrifice: [['Before you reject a move because it loses a piece, look one move further.', 'قبل أن ترفض نقلة لأنها تخسر قطعة، انظر نقلة أبعد.'], ['An open king is worth more than a piece.', 'الملك المكشوف أثمن من قطعة.']],
-  inbetween: [['Taking back can wait. Check first whether something is more urgent.', 'الأخذ بالمقابل يمكنه الانتظار. ابحث أولًا عمّا هو أهم.'], ['When moves feel automatic, stop. That is where the surprise hides.', 'حين تبدو النقلات تلقائية توقف. هناك تختبئ المفاجأة.']],
-  quiet: [['No good checks? Look for the move that takes away the last escape.', 'لا كش جيد؟ ابحث عن النقلة التي تسلب المهرب الأخير.'], ['Ask: if it were my turn twice, what would I play? Then prepare it.', 'اسأل: لو لعبت مرتين متتاليتين فماذا ألعب؟ ثم مهّد لذلك.']],
-  defence: [['Find their threat before you look for yours.', 'اعثر على تهديدهم قبل أن تبحث عن تهديدك.'], ['The best defence often attacks something too.', 'أفضل دفاع كثيرًا ما يهاجم شيئًا أيضًا.']],
-  stopmate: [['Before your own plan, ask: what would they play if it were their turn?', 'قبل خطتك اسأل: ماذا سيلعبون لو كان الدور لهم؟'], ['A threat of mate beats every other plan on the board.', 'التهديد بكش مات أهم من أي خطة أخرى على الرقعة.']],
-  defcheck: [['In check there are three answers: move, block, take. Look at all three.', 'عند الكش ثلاثة أجوبة: التحرك أو الصد أو الأخذ. انظر إليها كلها.'], ['The first safe square is not always the safest one.', 'أول مربع آمن ليس دائمًا الأكثر أمانًا.']],
-  counter: [['A check of your own buys you a move.', 'كش من عندك يكسبك نقلة.'], ['Can you take the attacker? Look there first.', 'هل تستطيع أخذ القطعة المهاجمة؟ انظر هناك أولًا.']],
-  opening: [['Early on, f2 and f7 are guarded only by the king.', 'في البداية لا يحرس f2 وf7 إلا الملك.'], ['Every pawn move leaves squares behind that it no longer guards.', 'كل نقلة بيدق تترك خلفها مربعات لم تعد محمية.']],
-  promotion: [['A pawn two steps from the end is worth a piece.', 'البيدق على بعد خطوتين من النهاية يساوي قطعة.'], ['Pieces win games by making way for a pawn.', 'القطع تفوز بالمباريات حين تفسح الطريق لبيدق.']],
-  endgame: [['In the endgame the king is a fighting piece. Use it.', 'في النهايات الملك قطعة مقاتلة. استخدمه.'], ['Count moves before you run. One tempo is the whole game.', 'احسب النقلات قبل أن تركض. نقلة واحدة هي المباراة كلها.']],
-};
-
 function ending(line, me, tags) {
   const end = new Chess(line.at(-1).after);
   const [side, sideAr] = SIDE[me];
@@ -219,7 +193,7 @@ function write(c, theme, { i, rating, range, notes, vary = false }) {
   const moves = line.map((m, n) => `${m.san}${n === proof.ply ? ` {${draw}}` : ''}`).join(' ');
   used.add(c[0]); boards.add(start[0]);
   return ['', '## PUZZLE:', `CATEGORY: ${[theme.key, ...extra].map(k => THEMES.find(t => t.key === k).name).join(', ')}`, `ELO: ${range[0]}-${range[1]}`, `POSITION: ${c[1]}`, `OPPONENT PLAYS: ${lead.san}`, `QUESTION: ${question(lead, vary ? i : 0)}`, `LINE: ${moves}`,
-    `EXPLANATION: ${both([proof.en, done?.[0]].filter(Boolean).join(' '), [proof.ar, done?.[1]].filter(Boolean).join(' '))}`, `NOTE: ${both(...notes[i % notes.length])}`, `SOURCE: Lichess puzzle ${c[0]}`].join('\n');
+    `EXPLANATION: ${both([proof.en, done?.[0]].filter(Boolean).join(' '), [proof.ar, done?.[1]].filter(Boolean).join(' '))}`, `NOTE: ${both(...noteFor(notes, i, line))}`, `SOURCE: Lichess puzzle ${c[0]}`].join('\n');
 }
 const used = new Set(), boards = new Set();
 const loved = (a, b) => Number(b[5]) - Number(a[5]) || Number(b[6]) - Number(a[6]);

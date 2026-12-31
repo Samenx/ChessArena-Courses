@@ -265,7 +265,7 @@ OPPONENT PLAYS: Bxh8
 QUESTION: Black just took the rook on h8. Was that wise? || أخذ الأسود للتو الرخ في h8. هل كان ذلك حكيمًا؟
 LINE: Qxh8+ {[%cal Rh8f8,Rh8f6]} Ke7 Qg7+
 EXPLANATION: The queen on h8 attacks the king on f8 and the knight on f6 at the same time. In the end White has won 3 points of material. || الوزير في h8 يهاجم الملك في f8 والحصان في f6 في الوقت نفسه. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: A knight always attacks squares of the other colour. Two targets on one colour are in danger. || الحصان يهاجم دائمًا مربعات من اللون الآخر. هدفان على لون واحد في خطر.
+NOTE: Before you fork, check that the forking piece cannot simply be taken. || قبل الشوكة تأكد أن القطعة التي تصنعها لا يمكن أخذها ببساطة.
 SOURCE: Lichess puzzle jpJG9
 
 ## PUZZLE:
@@ -375,7 +375,7 @@ OPPONENT PLAYS: c5
 QUESTION: Black just played c5. Find the best move. || لعب الأسود للتو c5. جد أفضل نقلة.
 LINE: Qh7+ Kf7 Rf1+ Ke8 Qxg6+ {[%cal Rg6e8,Rg6g7]} Kd7 Qxg7+ Kc6 Rxf8
 EXPLANATION: The queen on g6 attacks the king on e8 and the bishop on g7 at the same time. In the end White has won 9 points of material. || الوزير في g6 يهاجم الملك في e8 والفيل في g7 في الوقت نفسه. في النهاية كسب الأبيض مادة قيمتها 9 نقاط.
-NOTE: A knight always attacks squares of the other colour. Two targets on one colour are in danger. || الحصان يهاجم دائمًا مربعات من اللون الآخر. هدفان على لون واحد في خطر.
+NOTE: Two loose pieces on the board? Look for one move that hits both. || قطعتان بلا حماية؟ ابحث عن نقلة تهاجمهما معًا.
 SOURCE: Lichess puzzle WGGLs
 
 ## PUZZLE:
@@ -969,7 +969,7 @@ OPPONENT PLAYS: Kxc3
 QUESTION: White just took the knight on c3. Was that wise? || أخذ الأبيض للتو الحصان في c3. هل كان ذلك حكيمًا؟
 LINE: Rc1+ {[%cal Gc1c3,Rc3c7]} Kb4 Rxc7
 EXPLANATION: The king on c3 is hit first. When it moves, the rook on c7 behind it is left alone. In the end Black has won 5 points of material. || يُهاجَم الملك في c3 أولًا، وحين يتحرك يبقى الرخ في c7 خلفه وحيدًا. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: Rooks skewer along ranks and files, bishops along diagonals. Scan both. || الرخ يصنع السيخ على الصفوف والأعمدة، والفيل على الأقطار. افحصها كلها.
 SOURCE: Lichess puzzle YyVmn
 
 ## PUZZLE:
@@ -1046,7 +1046,7 @@ OPPONENT PLAYS: Rb1
 QUESTION: Black just played Rb1. How do you punish it? || لعب الأسود للتو Rb1. كيف تعاقبه عليها؟
 LINE: Rf8+ {[%cal Gf8f6,Rf6f5]} Kg7 Rxf5
 EXPLANATION: The king on f6 is hit first. When it moves, the rook on f5 behind it is left alone. In the end White has won 5 points of material. || يُهاجَم الملك في f6 أولًا، وحين يتحرك يبقى الرخ في f5 خلفه وحيدًا. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
+NOTE: In the endgame, checks from far away often win the piece behind the king. || في النهايات كثيرًا ما يكسب الكش من بعيد القطعة التي خلف الملك.
 SOURCE: Lichess puzzle Ppvk0
 
 ## PUZZLE:
@@ -1167,7 +1167,7 @@ OPPONENT PLAYS: Bb7
 QUESTION: Black just played Bb7. What did it allow? || لعب الأسود للتو Bb7. ماذا سمحت به هذه النقلة؟
 LINE: Bf3 {[%cal Gf3e4,Re4b7]} Qe5 Bxb7
 EXPLANATION: The queen on e4 is hit first. When it moves, the bishop on b7 behind it is left alone. In the end White has won 3 points of material. || يُهاجَم الوزير في e4 أولًا، وحين يتحرك يبقى الفيل في b7 خلفه وحيدًا. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: In the endgame, checks from far away often win the piece behind the king. || في النهايات كثيرًا ما يكسب الكش من بعيد القطعة التي خلف الملك.
+NOTE: King and queen on one line is an invitation. || الملك والوزير على خط واحد دعوة لك.
 SOURCE: Lichess puzzle FDROe
 
 ## PUZZLE:
@@ -1321,7 +1321,7 @@ OPPONENT PLAYS: Ke6
 QUESTION: White just played Ke6. Find the best move. || لعب الأبيض للتو Ke6. جد أفضل نقلة.
 LINE: Rf6+ {[%cal Gf6e6,Re6b6]} Ke7 Rxb6 d6 Rb4
 EXPLANATION: The king on e6 is hit first. When it moves, the rook on b6 behind it is left alone. In the end Black has won 5 points of material. || يُهاجَم الملك في e6 أولًا، وحين يتحرك يبقى الرخ في b6 خلفه وحيدًا. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: In the endgame, checks from far away often win the piece behind the king. || في النهايات كثيرًا ما يكسب الكش من بعيد القطعة التي خلف الملك.
+NOTE: After every king move, look at what now stands behind it. || بعد كل نقلة ملك، انظر ما الذي يقف خلفه الآن.
 SOURCE: Lichess puzzle iwflX
 
 ## PUZZLE:
@@ -2674,7 +2674,7 @@ OPPONENT PLAYS: f4
 QUESTION: Black just played f4. What did it miss? || لعب الأسود للتو f4. ما الذي فاته؟
 LINE: c7 Bxc7 bxc7 {[%cal Gb6c7]}
 EXPLANATION: The bishop on c7 ran out of safe squares. In the end White has won 2 points of material. || لم يبقَ أمام الفيل في c7 أي مربع آمن. في النهاية كسب الأبيض مادة قيمتها نقطتان.
-NOTE: A queen far from home can be caught by the smallest pieces. || الوزير البعيد عن بيته قد تصطاده أصغر القطع.
+NOTE: Do not rush to take it. First close the door. || لا تتعجل الأخذ. أغلق الباب أولًا.
 SOURCE: Lichess puzzle bep7b
 
 ## PUZZLE:
@@ -2707,7 +2707,7 @@ OPPONENT PLAYS: Kxd6
 QUESTION: Black just took the bishop on d6. Your answer? || أخذ الأسود للتو الفيل في d6. ما ردك؟
 LINE: b7 Bxb7 axb7 {[%cal Ga6b7]}
 EXPLANATION: The bishop on b7 ran out of safe squares. In the end White has won 2 points of material. || لم يبقَ أمام الفيل في b7 أي مربع آمن. في النهاية كسب الأبيض مادة قيمتها نقطتان.
-NOTE: A queen far from home can be caught by the smallest pieces. || الوزير البعيد عن بيته قد تصطاده أصغر القطع.
+NOTE: Pawns build the best cages. || البيادق تبني أفضل الأقفاص.
 SOURCE: Lichess puzzle WgDbX
 
 ## PUZZLE:
@@ -2718,7 +2718,7 @@ OPPONENT PLAYS: Bxc3+
 QUESTION: Black just took the pawn on c3. Your answer? || أخذ الأسود للتو البيدق في c3. ما ردك؟
 LINE: Bxc3 Qxa1+ Kxa1 {[%cal Gb2a1]}
 EXPLANATION: The queen on a1 ran out of safe squares. In the end White has won 7 points of material. || لم يبقَ أمام الوزير في a1 أي مربع آمن. في النهاية كسب الأبيض مادة قيمتها 7 نقاط.
-NOTE: Pawns build the best cages. || البيادق تبني أفضل الأقفاص.
+NOTE: A queen far from home can be caught by the smallest pieces. || الوزير البعيد عن بيته قد تصطاده أصغر القطع.
 SOURCE: Lichess puzzle t5ECj
 
 ## PUZZLE:
@@ -2773,7 +2773,7 @@ OPPONENT PLAYS: Bd1
 QUESTION: White just played Bd1. What did it allow? || لعب الأبيض للتو Bd1. ماذا سمحت به هذه النقلة؟
 LINE: d2 Bxd2 Rxd2 {[%cal Gd8d2]}
 EXPLANATION: The bishop on d2 ran out of safe squares. In the end Black has won 2 points of material. || لم يبقَ أمام الفيل في d2 أي مربع آمن. في النهاية كسب الأسود مادة قيمتها نقطتان.
-NOTE: A queen far from home can be caught by the smallest pieces. || الوزير البعيد عن بيته قد تصطاده أصغر القطع.
+NOTE: A piece deep in enemy land needs a way back. || القطعة في عمق أرض الخصم تحتاج إلى طريق عودة.
 SOURCE: Lichess puzzle STZUs
 
 ## PUZZLE:
@@ -2817,7 +2817,7 @@ OPPONENT PLAYS: gxh5
 QUESTION: Black just took the rook on h5. What now? || أخذ الأسود للتو الرخ في h5. ماذا الآن؟
 LINE: Qxg7 O-O-O Qxh6 {[%cal Gg7h6]}
 EXPLANATION: The rook on h6 ran out of safe squares. In the end White has won 6 points of material. || لم يبقَ أمام الرخ في h6 أي مربع آمن. في النهاية كسب الأبيض مادة قيمتها 6 نقاط.
-NOTE: A queen far from home can be caught by the smallest pieces. || الوزير البعيد عن بيته قد تصطاده أصغر القطع.
+NOTE: Count the squares a piece can go to. When the answer is zero, attack it. || عُدّ المربعات التي تستطيع القطعة الذهاب إليها. حين يكون الجواب صفرًا هاجمها.
 SOURCE: Lichess puzzle j5S1n
 
 ## PUZZLE:
@@ -2839,7 +2839,7 @@ OPPONENT PLAYS: Rh6
 QUESTION: White just played Rh6. What did it miss? || لعب الأبيض للتو Rh6. ما الذي فاته؟
 LINE: Kg7 Rxh5 Bxh5 {[%cal Gg4h5]}
 EXPLANATION: The rook on h5 ran out of safe squares. In the end Black has won 4 points of material. || لم يبقَ أمام الرخ في h5 أي مربع آمن. في النهاية كسب الأسود مادة قيمتها 4 نقاط.
-NOTE: Pawns build the best cages. || البيادق تبني أفضل الأقفاص.
+NOTE: Do not rush to take it. First close the door. || لا تتعجل الأخذ. أغلق الباب أولًا.
 SOURCE: Lichess puzzle FtxeU
 
 ## PUZZLE:
@@ -2872,7 +2872,7 @@ OPPONENT PLAYS: Qe6
 QUESTION: Black just played Qe6. How do you punish it? || لعب الأسود للتو Qe6. كيف تعاقبه عليها؟
 LINE: Bxg7 Ne7 Bxh8 {[%cal Gg7h8]}
 EXPLANATION: The rook on h8 ran out of safe squares. In the end White has won 6 points of material. || لم يبقَ أمام الرخ في h8 أي مربع آمن. في النهاية كسب الأبيض مادة قيمتها 6 نقاط.
-NOTE: Pawns build the best cages. || البيادق تبني أفضل الأقفاص.
+NOTE: A piece deep in enemy land needs a way back. || القطعة في عمق أرض الخصم تحتاج إلى طريق عودة.
 SOURCE: Lichess puzzle FlyJ1
 
 ## PUZZLE:
@@ -2883,7 +2883,7 @@ OPPONENT PLAYS: Qxd6
 QUESTION: Black just took the knight on d6. Your answer? || أخذ الأسود للتو الحصان في d6. ما ردك؟
 LINE: Qxg7 Nf6 Qxh8+ {[%cal Gg7h8]}
 EXPLANATION: The rook on h8 ran out of safe squares. In the end White has won 6 points of material. || لم يبقَ أمام الرخ في h8 أي مربع آمن. في النهاية كسب الأبيض مادة قيمتها 6 نقاط.
-NOTE: A queen far from home can be caught by the smallest pieces. || الوزير البعيد عن بيته قد تصطاده أصغر القطع.
+NOTE: Count the squares a piece can go to. When the answer is zero, attack it. || عُدّ المربعات التي تستطيع القطعة الذهاب إليها. حين يكون الجواب صفرًا هاجمها.
 SOURCE: Lichess puzzle vjJV2
 
 ## PUZZLE:
@@ -2938,7 +2938,7 @@ OPPONENT PLAYS: Qxe5
 QUESTION: Black just took the pawn on e5. Your answer? || أخذ الأسود للتو البيدق في e5. ما ردك؟
 LINE: Bd4 Qf5 Qxf5 gxf5 Bxh8 {[%cal Gd4h8]}
 EXPLANATION: The rook on h8 ran out of safe squares. In the end White has won 5 points of material. || لم يبقَ أمام الرخ في h8 أي مربع آمن. في النهاية كسب الأبيض مادة قيمتها 5 نقاط.
-NOTE: Pawns build the best cages. || البيادق تبني أفضل الأقفاص.
+NOTE: A queen far from home can be caught by the smallest pieces. || الوزير البعيد عن بيته قد تصطاده أصغر القطع.
 SOURCE: Lichess puzzle jOx16
 
 ## PUZZLE:
@@ -2993,7 +2993,7 @@ OPPONENT PLAYS: Qe6
 QUESTION: Black just played Qe6. Find the best move. || لعب الأسود للتو Qe6. جد أفضل نقلة.
 LINE: Qxe6+ Bxe6 Bxb7 Nd7 Bxa8 {[%cal Gb7a8]}
 EXPLANATION: The rook on a8 ran out of safe squares. In the end White has won 6 points of material. || لم يبقَ أمام الرخ في a8 أي مربع آمن. في النهاية كسب الأبيض مادة قيمتها 6 نقاط.
-NOTE: Pawns build the best cages. || البيادق تبني أفضل الأقفاص.
+NOTE: A queen far from home can be caught by the smallest pieces. || الوزير البعيد عن بيته قد تصطاده أصغر القطع.
 SOURCE: Lichess puzzle wwnLB
 
 ## PUZZLE:
@@ -3048,7 +3048,7 @@ OPPONENT PLAYS: Bxe4
 QUESTION: White just took the pawn on e4. What now? || أخذ الأبيض للتو البيدق في e4. ماذا الآن؟
 LINE: Nh4 Bxf6 Nxf5 {[%cal Gh4f5]}
 EXPLANATION: The queen on f5 ran out of safe squares. In the end Black has won 6 points of material. || لم يبقَ أمام الوزير في f5 أي مربع آمن. في النهاية كسب الأسود مادة قيمتها 6 نقاط.
-NOTE: Pawns build the best cages. || البيادق تبني أفضل الأقفاص.
+NOTE: A queen far from home can be caught by the smallest pieces. || الوزير البعيد عن بيته قد تصطاده أصغر القطع.
 SOURCE: Lichess puzzle nwC3h
 
 ## PUZZLE:
@@ -3488,7 +3488,7 @@ OPPONENT PLAYS: Kf8
 QUESTION: Black just played Kf8. Find the best move. || لعب الأسود للتو Kf8. جد أفضل نقلة.
 LINE: d7 Ke7 Nd5+ Kd8 Nxc3 {[%cal Gd5c3,Bc3d3]} Bxc3 Rxd3
 EXPLANATION: The rook on c3 was protecting the pawn on d3. Without its guard, it falls. In the end White has won 3 points of material. || كان الرخ في c3 يحمي البيدق في d3. وبدون حارسه يسقط. في النهاية كسب الأبيض مادة قيمتها 3 نقاط.
-NOTE: An exchange is strong when the piece you take was holding something else. || التبادل قوي حين تكون القطعة التي تأخذها حامية لشيء آخر.
+NOTE: Do not ask “can I take it?” Ask “who protects it?” || لا تسأل: هل أستطيع أخذها؟ اسأل: من يحميها؟
 SOURCE: Lichess puzzle dFxxb
 
 ## PUZZLE:
@@ -3576,7 +3576,7 @@ OPPONENT PLAYS: Qe2
 QUESTION: White just played Qe2. How do you punish it? || لعب الأبيض للتو Qe2. كيف تعاقبه عليها؟
 LINE: Qxd1+ {[%cal Be2d1,Gc8c1]} Qxd1 Rc1 Kf1 Rxd1+
 EXPLANATION: The queen on d1 is bait. Taking it pulls the queen on e2 to d1, exactly where you want it. In the end Black has won 5 points of material. || الوزير في d1 طُعم. أخذه يسحب الوزير في e2 إلى d1، وهو المكان الذي تريده. في النهاية كسب الأسود مادة قيمتها 5 نقاط.
-NOTE: The king can be lured too. A check it must capture is a leash. || الملك أيضًا يمكن استدراجه. كش يُجبر على أخذه كالحبل في عنقه.
+NOTE: If a piece stands in your way, give it a reason to leave. || إن وقفت قطعة في طريقك فأعطها سببًا للرحيل.
 SOURCE: Lichess puzzle pSgxo
 
 ## PUZZLE:
@@ -3730,7 +3730,7 @@ OPPONENT PLAYS: Ke2
 QUESTION: White just played Ke2. What did it miss? || لعب الأبيض للتو Ke2. ما الذي فاته؟
 LINE: Bxc4+ {[%cal Bb3c4,Gb2c2]} Bxc4 Rxc2+
 EXPLANATION: The bishop on c4 is bait. Taking it pulls the bishop on b3 to c4, exactly where you want it. Black comes out better. || الفيل في c4 طُعم. أخذه يسحب الفيل في b3 إلى c4، وهو المكان الذي تريده. الأسود يخرج بوضع أفضل.
-NOTE: The king can be lured too. A check it must capture is a leash. || الملك أيضًا يمكن استدراجه. كش يُجبر على أخذه كالحبل في عنقه.
+NOTE: A good bait comes with a threat, so it cannot be ignored. || الطعم الجيد يأتي مع تهديد فلا يمكن تجاهله.
 SOURCE: Lichess puzzle p2eAy
 
 ## PUZZLE:
@@ -3906,7 +3906,7 @@ OPPONENT PLAYS: f5
 QUESTION: Black just played f5. Find the best move. || لعب الأسود للتو f5. جد أفضل نقلة.
 LINE: gxf5+ {[%cal Be6f5,Ga3a6]} exf5 Ra6+ Kh5 Kxf5
 EXPLANATION: The pawn on f5 is bait. Taking it pulls the pawn on e6 to f5, exactly where you want it. White is winning. || البيدق في f5 طُعم. أخذه يسحب البيدق في e6 إلى f5، وهو المكان الذي تريده. الأبيض في وضع فائز.
-NOTE: The king can be lured too. A check it must capture is a leash. || الملك أيضًا يمكن استدراجه. كش يُجبر على أخذه كالحبل في عنقه.
+NOTE: Overworked pieces cannot say no twice. || القطعة المثقلة بالمهام لا تستطيع الرفض مرتين.
 SOURCE: Lichess puzzle QhDHU
 
 ## PUZZLE:

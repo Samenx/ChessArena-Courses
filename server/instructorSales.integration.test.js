@@ -14,6 +14,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DB = process.env.TEST_DATABASE_URL;
 const port = 3400 + Math.floor(Math.random() * 400);
 const base = `http://127.0.0.1:${port}`;
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const adminEmail = 'integration-admin@example.test';
 const adminPassword = 'integration-password-123';
 const env = { ...process.env, DATABASE_URL: DB, API_PORT: String(port), API_HOST: '127.0.0.1', ADMIN_EMAIL: adminEmail, ADMIN_PASSWORD: adminPassword, SMTP_URL: '', PAYMENTS_MODE: 'disabled', GUESS_ELO_FETCH: 'off', PUZZLE_STARTER: 'off' };
@@ -193,6 +194,47 @@ test('instructors sell their own books', { skip: !DB && 'set TEST_DATABASE_URL t
     assert.equal(got.owned, true);
     assert.ok(got.lessons.at(-1).content.length, 'the paid lessons are open');
     assert.equal((await use(winner.cookie, gift.data.code, 'redeem')).status, 409);
+
+    // Premium opens the store's books, never an instructor's: paid or free, in any part of the site
+    const vip = await join('vip');
+    await inDatabase(async db => {
+      await db.query("INSERT INTO bot_subscriptions(user_id,reference,days,amount,currency,status,tier,starts_at,ends_at) VALUES($1,$2,30,10,'JOD','active','premium',NOW(),NOW()+INTERVAL '30 days')", [vip.id, `VIP-${stamp}`]);
+      const puzzle = { id: 'p1', type: 'exercise', title: '', explanation: 'Solve it', exercise: { version: 1, startingFen: START, userColor: 'w', root: { id: 'root', children: [{ id: 'm1', san: 'e4', accepted: true, children: [] }] } } };
+      for (const bookId of [mine, id]) {
+        const { rows: [last] } = await db.query('SELECT l.id FROM lessons l JOIN chapters c ON c.id=l.chapter_id WHERE c.book_id=$1 ORDER BY c.position DESC,l.position DESC LIMIT 1', [bookId]);
+        await db.query("UPDATE lesson_pages SET blocks=blocks||$2::jsonb WHERE lesson_id=$1 AND position=0", [last.id, JSON.stringify([puzzle])]);
+        await db.query("UPDATE lessons SET content=content||$2::jsonb WHERE id=$1", [last.id, JSON.stringify([puzzle])]);
+      }
+      await db.query("UPDATE books SET practice='{\"enabled\":true}' WHERE id=ANY($1)", [[mine, id]]);
+    });
+    const lastLesson = book => book.lessons.at(-1);
+    const [vipStore, vipMine, vipFree] = [await seen(id, vip.cookie), await seen(mine, vip.cookie), await seen(free, vip.cookie)];
+    assert.deepEqual([vipStore.owned, vipStore.includedWithPremium], [true, true]);
+    assert.deepEqual([vipMine.owned, vipMine.includedWithPremium, vipFree.owned], [false, false, false]);
+    assert.equal(lastLesson(vipMine).content?.length || 0, 0, 'the paid lesson stays closed');
+    const tries = async bookId => {
+      const lesson = lastLesson(await seen(bookId, admin)), index = (await seen(bookId, admin)).lessons.length - 1;
+      return [
+        (await call('POST', '/api/notes', { cookie: vip.cookie, body: { bookId, lessonId: lesson.id, stepIndex: 0, body: 'mine' } })).status,
+        (await call('PUT', `/api/progress/${encodeURIComponent(bookId)}`, { cookie: vip.cookie, body: { lessonIndex: index, lessonId: lesson.id, pageIndex: 0, completed: true } })).status,
+        (await call('PUT', `${at(bookId)}/reviews`, { cookie: vip.cookie, body: { rating: 5, body: 'A very good book for me.' } })).status,
+        (await call('GET', `${at(bookId)}/practice/moves?fen=${encodeURIComponent(START)}`, { cookie: vip.cookie })).status,
+        Object.keys((await call('POST', `${at(bookId)}/road`, { cookie: vip.cookie, body: { results: { p1: { s: 3, a: false } } } })).data.results).length,
+      ];
+    };
+    // a note, progress, a review, the practice computer, a puzzle
+    assert.deepEqual(await tries(mine), [403, 403, 403, 403, 0]);
+    assert.deepEqual(await tries(id), [201, 200, 200, 200, 1]);
+    const vipCart = await call('POST', '/api/cart', { cookie: vip.cookie, body: { clientId: 'client-vip-1', bookId: mine } });
+    assert.equal(vipCart.data.reason, 'instructor', 'not "included in your Premium plan"');
+    assert.equal((await call('POST', '/api/cart', { cookie: vip.cookie, body: { clientId: 'client-vip-1', bookId: id } })).data.reason, 'premium');
+    // they buy it like everyone else; two codes sent together use up only one
+    const pair = [(await code(sami.cookie, { paidStudent: true, bookId: mine })).data.code, (await code(sami.cookie, { paidStudent: true, bookId: mine })).data.code];
+    const both = await Promise.all(pair.map(typed => use(vip.cookie, typed, 'redeem')));
+    assert.deepEqual(both.map(r => r.status).sort(), [201, 409]);
+    assert.equal((await call('GET', '/api/instructor/promos', { cookie: sami.cookie })).data.filter(p => pair.includes(p.code)).reduce((n, p) => n + p.usedCount, 0), 1);
+    const vipOwns = await seen(mine, vip.cookie);
+    assert.deepEqual([vipOwns.owned, vipOwns.includedWithPremium], [true, false]);
 
     // no share for the store sale that never was; older earnings are still there
     const { data: earnings } = await call('GET', '/api/instructor/earnings', { cookie: sami.cookie });

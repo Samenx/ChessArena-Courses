@@ -1,7 +1,7 @@
 import { pool } from '../../db/pool.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { requireUser } from '../lib/auth.js';
-import { premiumSql } from '../lib/catalog.js';
+import { premiumOpensSql } from '../lib/catalog.js';
 import { recordActivity } from '../lib/activity.js';
 import { MODES, cleanTimeline, openPuzzles } from '../../src/puzzleRoad/core.js';
 
@@ -12,7 +12,7 @@ async function playableKeys(bookId, user) {
        b.created_by=$2::uuid OR $3::boolean
        OR EXISTS(SELECT 1 FROM purchases p WHERE p.user_id=$2::uuid AND p.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group))
        OR EXISTS(SELECT 1 FROM course_enrollments e WHERE e.user_id=$2::uuid AND e.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group))
-       OR (b.status='published' AND ${premiumSql('$2::uuid')})
+       OR (b.status='published' AND ${premiumOpensSql('$2::uuid', 'b')})
      ) AS full_access, b.status
      FROM books b JOIN chapters c ON c.book_id=b.id JOIN lessons l ON l.chapter_id=c.id WHERE b.id=$1 AND b.status<>'archived' ORDER BY c.position,l.position`,
     [bookId, user.id, user.role === 'admin'],

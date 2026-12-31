@@ -42,7 +42,7 @@ export function PlanOption({ plan, plans, currency, checked, onChange, name = 'b
 /** What Pro and Premium include, with the numbers from Site settings → Pricing. Each item: [text, params]. */
 export const tierPerks = (L = { deepGames: 200, masterGames: 2000, proBots: 3, maxBots: 10 }) => ({
   pro: [['Up to {n} bots', { n: L.proBots ?? 3 }], ['In-depth bots: built from {n} games', { n: L.deepGames }], ['Unlimited games with every bot you can open']],
-  premium: [['Everything in Pro'], ['Up to {n} bots', { n: L.maxBots }], ['Master bots: up to {n} games analysed', { n: Number(L.masterGames).toLocaleString('en-US') }], ['Every chess course included']],
+  premium: [['Everything in Pro'], ['Up to {n} bots', { n: L.maxBots }], ['Master bots: up to {n} games analysed', { n: Number(L.masterGames).toLocaleString('en-US') }], ['Every Chess Arena course included']],
 });
 
 const plansFor = (settings, tier, play = null) => {
@@ -55,7 +55,7 @@ const plansFor = (settings, tier, play = null) => {
 };
 
 export default function SubscribeDialog({ settings, initialPlan, initialTier = 'pro', onClose, onSent: sent, notify }) {
-  // a plan that starts now changes what the whole site unlocks (Premium includes every course)
+  // a plan that starts now changes what the whole site unlocks (Premium includes every course the store sells)
   const onSent = data => { if (data?.activated) window.dispatchEvent(new Event(PLAN_CHANGED)); sent(data); };
   const play = usePlay();
   const inApp = play.inApp;

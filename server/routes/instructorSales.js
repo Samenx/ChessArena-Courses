@@ -136,6 +136,8 @@ const OWNED = `SELECT 1 FROM books f WHERE (f.id=$1 OR (f.edition_group IS NOT N
 async function redeem(req, res, user, id) {
   const { code } = await body(req);
   const bookIds = await transaction(async client => {
+    // one at a time for each student, or two codes sent together would both be used up
+    await client.query('SELECT 1 FROM users WHERE id=$1 FOR NO KEY UPDATE', [user.id]);
     const book = await soldBook(client, id);
     if ((await client.query(OWNED, [book.id, book.edition_group, user.id])).rowCount) throw new Refused(409, 'You already own this course. It is in your library.');
     const { promo, price } = await quote(client, book, user, code, true);

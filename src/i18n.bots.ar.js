@@ -256,7 +256,7 @@ export const AR_BOTS = {
   'Plans': 'الخطط', 'Everything you need to practise against one player.': 'كل ما تحتاجه للتدرّب ضد لاعب واحد.',
   'Included with Premium': 'مشمولة في بريميوم', 'about {n} min': 'نحو {n} دقيقة', 'about {n} h': 'نحو {n} ساعة',
   'Up to 10 bots': 'حتى 10 بوتات', 'In-depth bots: built from 200 games': 'بوتات معمّقة: تُبنى من 200 مباراة', 'Everything in Pro': 'كل ما في برو',
-  'Master bots: up to 2,000 games analysed': 'بوتات الأستاذ: تحليل حتى 2,000 مباراة', 'Every chess course included': 'كل دورات الشطرنج مشمولة',
+  'Master bots: up to 2,000 games analysed': 'بوتات الأستاذ: تحليل حتى 2,000 مباراة', 'Every Chess Arena course included': 'كل دورات Chess Arena مشمولة',
   '1 bot': 'بوت واحد', 'Fast bots: built from the latest 50 games': 'بوتات سريعة: تُبنى من آخر 50 مباراة', 'Unlimited games': 'مباريات بلا حدود',
   'Share with friends: they play your Fast bot free too': 'شاركه مع أصدقائك: يلعبون ضد بوتك السريع مجانًا أيضًا', 'Game review with Stockfish 19': 'مراجعة المباريات باستخدام ستوكفيش 19',
   'The closest imitation: traps, typical mistakes, time-trouble habits': 'أقرب محاكاة: الفخاخ والأخطاء المعتادة وعادات ضيق الوقت', 'Play In-depth bots shared with you': 'العب ضد البوتات المعمّقة المشاركة معك',

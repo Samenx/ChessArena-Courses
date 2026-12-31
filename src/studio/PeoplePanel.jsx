@@ -155,6 +155,7 @@ function RoleControl({ user, onChanged, notify }) {
         <select className="select select-sm" value={user.role} disabled={busy} onChange={e => {
           const role = e.target.value;
           if (role === 'admin' && !window.confirm(t('Make {name} an admin? Admins can change everything on the site.', { name: user.name || user.email }))) return;
+          if (user.role === 'instructor' && role === 'student' && !window.confirm(t('Take the instructor role from {name}? Their published books then belong to the store: it sells them itself, and Premium opens them.', { name: user.name || user.email }))) return;
           save({ role });
         }}>
           <option value="student">{t('Student')}</option>

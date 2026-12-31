@@ -12,7 +12,7 @@ import { createOrder, fulfilOrder, paymentSettings } from './lib/orders.js';
 import { findPromo } from './lib/promos.js';
 import { instructorSoldSql } from './lib/instructorSales.js';
 import { whatsappLink } from '../src/commerce/whatsapp.js';
-import { premiumSql } from './lib/catalog.js';
+import { premiumOpensSql } from './lib/catalog.js';
 
 export const EVENT_NAMES = new Set([
   'visit', 'signup_view', 'signup_complete', 'signin_complete', 'onboarding_pick', 'search',
@@ -363,8 +363,10 @@ export async function handleFeatureRoute(req, res, url, ctx) {
     if (kind === 'note' && !text) { send(res, 400, { error: 'Write the note first.' }); return true; }
     if (text.length > 5000) { send(res, 400, { error: 'A note can be at most 5000 characters.' }); return true; }
     const lesson = await pool.query(
-      `SELECT l.id FROM lessons l JOIN chapters c ON c.id=l.chapter_id WHERE l.id=$1 AND c.book_id=$2
-       AND (l.is_preview OR EXISTS(SELECT 1 FROM purchases p WHERE p.book_id=c.book_id AND p.user_id=$3) OR EXISTS(SELECT 1 FROM course_enrollments e WHERE e.book_id=c.book_id AND e.user_id=$3) OR ${premiumSql('$3::uuid')} OR $4::boolean)`,
+      `SELECT l.id FROM lessons l JOIN chapters c ON c.id=l.chapter_id JOIN books b ON b.id=c.book_id WHERE l.id=$1 AND b.id=$2
+       AND (l.is_preview OR EXISTS(SELECT 1 FROM books f WHERE (f.id=b.id OR f.edition_group=b.edition_group)
+         AND (EXISTS(SELECT 1 FROM purchases p WHERE p.book_id=f.id AND p.user_id=$3) OR EXISTS(SELECT 1 FROM course_enrollments e WHERE e.book_id=f.id AND e.user_id=$3)))
+         OR (b.status='published' AND ${premiumOpensSql('$3::uuid', 'b')}) OR $4::boolean)`,
       [data.lessonId, String(data.bookId || ''), user.id, user.role === 'admin']);
     if (!lesson.rowCount) { send(res, 403, { error: 'Notes can be saved in your own courses.' }); return true; }
     const values = [user.id, data.bookId, data.lessonId, stepIndex, clip(data.stepTitle, 180), kind, text];

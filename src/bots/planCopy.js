@@ -13,7 +13,7 @@ const MAX_TEXT = 200;
 export const DEFAULT_COPY = Object.freeze({
   free: { intro: 'Everything you need to practise against one player.', items: ['1 bot', 'Unlimited games', 'Share with friends: they play your Fast bot free too', 'Game review with Stockfish 19'] },
   pro: { intro: 'Everything in Free, plus:', items: ['The closest imitation: traps, typical mistakes, time-trouble habits', 'Play In-depth bots shared with you', 'Update your bots with new games'] },
-  premium: { intro: 'Everything in Pro, plus:', items: ['Every chess course included', 'Everything in Pro'] },
+  premium: { intro: 'Everything in Pro, plus:', items: ['Every Chess Arena course included', 'Everything in Pro'] },
 });
 
 /** The lines with numbers, from the limits. Each: [text, params]. */

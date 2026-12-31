@@ -853,6 +853,7 @@ export const AR_STUDIO = {
   'They': 'هذا الشخص',
   'Share saved.': 'حُفظت الحصة.',
   'Role': 'الدور',
+  'Take the instructor role from {name}? Their published books then belong to the store: it sells them itself, and Premium opens them.': 'إزالة دور المدرب من {name}؟ تصبح كتبه المنشورة تابعة للمتجر: يبيعها المتجر بنفسه، ويفتحها بريميوم.',
   'Make {name} an admin? Admins can change everything on the site.': 'جعل {name} مشرفًا؟ يستطيع المشرفون تغيير كل شيء في الموقع.',
   'All accounts': 'كل الحسابات',
   '{v} until {date}': '{v} حتى {date}',

@@ -25,7 +25,7 @@ export default function Pricing({ user, go, notify }) {
   const [length, setLength] = useState(null); // plan days shown in both paid columns
   const load = () => {
     api('/api/bot-settings').then(setSettings).catch(e => notify(e.message)).finally(() => setAsked(true));
-    api('/api/books').then(list => setCourses(list.filter(b => b.status === 'published' && Number(b.price) > 0).length)).catch(() => {});
+    api('/api/books').then(list => setCourses(list.filter(b => b.status === 'published' && Number(b.price) > 0 && !b.byInstructor).length)).catch(() => {});
     if (user) api('/api/bots/me').then(setMe).catch(() => {});
   };
   useEffect(load, [user?.id]);
@@ -48,7 +48,7 @@ export default function Pricing({ user, go, notify }) {
     const { intro, items, custom } = cardText(settings?.copy, card, language, t);
     return { intro, items: [...numberLines(limits)[card].map(([text, params]) => t(text, params)), ...items], custom };
   };
-  const courseLine = t('Every chess course included');
+  const courseLine = t('Every Chess Arena course included');
   const choose = (which, plan) => (user ? setChosen({ tier: which, plan: plan.id }) : go('signin'));
   const column = (which, plan, list, icon, title, featured) => {
     const { intro, items, custom } = words(which);
@@ -107,7 +107,7 @@ export default function Pricing({ user, go, notify }) {
 
       <section className="panel pricing-courses">
         <BookOpen size={22} />
-        <div><h2>{t('Courses: buy once, keep forever')}</h2><p className="muted">{t('Each interactive course has its own price. Buy it once and it stays in your library, with every update. Premium opens every course for as long as it lasts.')}</p></div>
+        <div><h2>{t('Courses: buy once, keep forever')}</h2><p className="muted">{t('Each interactive course has its own price. Buy it once and it stays in your library, with every update. Premium opens every Chess Arena course for as long as it lasts. Books sold by instructors are not part of it.')}</p></div>
         <button className="btn" onClick={() => go('store')}>{t('Browse courses')}</button>
       </section>
 

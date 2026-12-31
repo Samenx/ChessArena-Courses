@@ -480,7 +480,7 @@ export const AR_EXTRA = {
   "Purchases through Google Play are not available on this phone right now. Update Google Play and Chrome, then open the app again.": "الشراء عبر Google Play غير متاح على هذا الهاتف حاليًا. حدّث Google Play وChrome، ثم افتح التطبيق من جديد.",
   "This plan is not sold in the app.": "هذه الخطة غير متاحة في التطبيق.",
   "Paid once through Google Play. Nothing renews automatically.": "دفعة واحدة عبر Google Play، ولا يتجدد شيء تلقائيًا.",
-  "Each interactive course has its own price. Buy it once and it stays in your library, with every update. Premium opens every course for as long as it lasts.": "لكل دورة تفاعلية سعرها. اشترِها مرة واحدة وتبقى في مكتبتك مع كل تحديث. بريميوم يفتح كل الدورات طوال مدته.",
+  "Each interactive course has its own price. Buy it once and it stays in your library, with every update. Premium opens every Chess Arena course for as long as it lasts. Books sold by instructors are not part of it.": "لكل دورة تفاعلية سعرها. اشترِها مرة واحدة وتبقى في مكتبتك مع كل تحديث. بريميوم يفتح كل دورات Chess Arena طوال مدته، ولا يشمل الكتب التي يبيعها المدربون.",
   "Questions": "أسئلة",
   "Purchases in the app are not set up yet.": "الشراء داخل التطبيق غير مُعدّ بعد.",
   "This payment is still pending. It unlocks as soon as Google Play confirms it.": "الدفعة ما زالت قيد المعالجة. سيُفتح المحتوى فور تأكيد Google Play لها.",

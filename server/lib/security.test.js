@@ -108,3 +108,9 @@ test('other names of the site redirect to APP_URL; probes and form posts do not'
 test('the site may ask for payment itself (Google Play in the Android app), frames may not', () => {
   assert.match(SECURITY_HEADERS['Permissions-Policy'], /payment=\(self\)/);
 });
+
+test('trying codes on an instructor\'s book is limited, across every book', () => {
+  assert.equal(ruleFor('POST', '/api/books/a/code').limit, 30);
+  assert.equal(ruleFor('POST', '/api/books/a/code'), ruleFor('POST', '/api/books/b/redeem'));
+  assert.equal(ruleFor('POST', '/api/books/a/whatsapp').limit, 60);
+});

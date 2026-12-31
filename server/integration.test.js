@@ -616,7 +616,7 @@ test('access control on the real API', { skip: !DB && 'set TEST_DATABASE_URL to 
       assert.ok(premiumDays > 59 && premiumDays < 61, `30 Premium days + about 30 Pro days left, got ${premiumDays}`);
       assert.equal((await make(free, 'master', 'Big')).status, 201, 'Premium builds Master bots');
 
-      // Premium opens every course; when it ends, the course locks again
+      // Premium opens every course the store sells; when it ends, the course locks again
       const course = () => call('GET', '/api/books', { cookie: free }).then(r => r.data.find(item => item.id === id));
       let book = await course();
       assert.equal(book.owned, true);

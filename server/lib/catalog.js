@@ -16,9 +16,12 @@ import { body } from './http.js';
 
 /**
  * SQL condition: the user (`param`, a uuid expression) has an active Premium subscription, which opens
- * every course for as long as it lasts. Courses bought separately stay theirs either way.
+ * the store's own courses for as long as it lasts. Courses bought separately stay theirs either way.
  */
 export const premiumSql = param => `(${param} IS NOT NULL AND EXISTS(SELECT 1 FROM bot_subscriptions ps WHERE ps.user_id=${param} AND ps.status='active' AND ps.tier='premium' AND ps.starts_at<=NOW() AND ps.ends_at>NOW()))`;
+
+/** SQL condition: the user's Premium opens this book (`alias`). A book by an instructor, paid or free, is never part of it. */
+export const premiumOpensSql = (param, alias) => `(${premiumSql(param)} AND ${sellerSql(alias)} IS NULL)`;
 
 // Every lesson of every course, read from the database once and kept (several megabytes: reading it for
 // each visitor used up a hosted database's transfer allowance). Saving a course clears it; the hour is
@@ -77,7 +80,7 @@ async function readLessons() {
 /** `isInstructor`: the viewer may manage the books they created. */
 export async function booksList(includeDrafts = false, clientKey = '', userId = null, isAdmin = false, isInstructor = false) {
   const { rows: bookRows } = await pool.query(
-    `SELECT b.*,COUNT(DISTINCT c.id)::int AS chapter_count,(EXISTS(SELECT 1 FROM purchases p WHERE p.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group) AND (($3::uuid IS NOT NULL AND p.user_id=$3::uuid) OR ($3::uuid IS NULL AND p.user_id IS NULL AND p.client_key=$2))) OR EXISTS(SELECT 1 FROM course_enrollments e WHERE $3::uuid IS NOT NULL AND e.user_id=$3::uuid AND e.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group))) AS is_owned,${premiumSql('$3::uuid')} AS via_premium,(SELECT u.display_name FROM users u WHERE u.id=b.created_by AND u.role='instructor') AS instructor_name,${sellerSql('b')} AS seller_id,(SELECT u.whatsapp FROM users u WHERE u.id=${sellerSql('b')}) AS seller_whatsapp,${feePaidSql('b')} AS fee_paid FROM books b LEFT JOIN chapters c ON c.book_id=b.id WHERE b.status <> 'archived' AND ($1::boolean OR b.status='published') AND (NOT $1::boolean OR b.status='published' OR $4::boolean OR b.created_by=$3::uuid) GROUP BY b.id ORDER BY b.created_at,b.id`,
+    `SELECT b.*,COUNT(DISTINCT c.id)::int AS chapter_count,(EXISTS(SELECT 1 FROM purchases p WHERE p.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group) AND (($3::uuid IS NOT NULL AND p.user_id=$3::uuid) OR ($3::uuid IS NULL AND p.user_id IS NULL AND p.client_key=$2))) OR EXISTS(SELECT 1 FROM course_enrollments e WHERE $3::uuid IS NOT NULL AND e.user_id=$3::uuid AND e.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group))) AS is_owned,${premiumOpensSql('$3::uuid', 'b')} AS via_premium,(SELECT u.display_name FROM users u WHERE u.id=b.created_by AND u.role='instructor') AS instructor_name,${sellerSql('b')} AS seller_id,(SELECT u.whatsapp FROM users u WHERE u.id=${sellerSql('b')}) AS seller_whatsapp,${feePaidSql('b')} AS fee_paid FROM books b LEFT JOIN chapters c ON c.book_id=b.id WHERE b.status <> 'archived' AND ($1::boolean OR b.status='published') AND (NOT $1::boolean OR b.status='published' OR $4::boolean OR b.created_by=$3::uuid) GROUP BY b.id ORDER BY b.created_at,b.id`,
     [includeDrafts, clientKey, userId, isAdmin],
   );
   const chaptersOf = await allLessons();

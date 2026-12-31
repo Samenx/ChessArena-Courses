@@ -2,7 +2,7 @@ import { pool } from '../../db/pool.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { currentUser } from '../lib/auth.js';
 import { userCartKey, mergeGuestCart, readCart } from '../lib/cart.js';
-import { premiumSql } from '../lib/catalog.js';
+import { premiumOpensSql, premiumSql } from '../lib/catalog.js';
 import { instructorSoldSql } from '../lib/instructorSales.js';
 
 /** Cart and orders. Returns NOT_HANDLED when the request is for another route. */
@@ -24,7 +24,7 @@ export async function handleCommerceRoute(req, res, url) {
         [key, user.id],
       );
     if (user)
-      // Premium already includes every paid course: nothing left to pay for
+      // Premium already includes every course the store sells: nothing left to pay for
       await pool.query(`DELETE FROM cart_items WHERE client_key=$1 AND ${premiumSql('$2::uuid')}`, [key, user.id]);
     // an instructor's paid book is bought from the instructor, never through the cart
     await pool.query(`DELETE FROM cart_items ci USING books b WHERE ci.client_key=$1 AND b.id=ci.book_id AND ${instructorSoldSql('b')}`, [key]);
@@ -52,7 +52,7 @@ export async function handleCommerceRoute(req, res, url) {
     if (!book.rowCount) {
       // say which rule refused it, so the page can fix itself instead of showing a riddle
       const { rows: [why] } = await pool.query(
-        `SELECT b.price,b.status,${instructorSoldSql('b')} AS instructor,${premiumSql('$2::uuid')} AS premium,
+        `SELECT b.price,b.status,${instructorSoldSql('b')} AS instructor,${premiumOpensSql('$2::uuid', 'b')} AS premium,
            (EXISTS(SELECT 1 FROM purchases p WHERE p.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group) AND (($2::uuid IS NOT NULL AND p.user_id=$2) OR ($2::uuid IS NULL AND p.client_key=$3)))
             OR EXISTS(SELECT 1 FROM course_enrollments e WHERE $2::uuid IS NOT NULL AND e.user_id=$2::uuid AND e.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group))) AS owned
          FROM books b WHERE b.id=$1`,

@@ -12,7 +12,7 @@ import { Chess } from 'chess.js';
 import { currentUser } from '../lib/auth.js';
 import { ending, gameState } from '../bots/routes.js';
 import { body as readBody } from '../lib/http.js';
-import { premiumSql } from '../lib/catalog.js';
+import { premiumOpensSql } from '../lib/catalog.js';
 import { send, NOT_HANDLED } from '../lib/http.js';
 
 const cache = new Map(); // bookId → { signature, practice: { book, lines, main } }
@@ -24,7 +24,7 @@ async function practiceAccess(bookId, user, clientKey) {
     `SELECT b.id,b.title,b.status,b.practice,b.created_by,
       (EXISTS(SELECT 1 FROM purchases p WHERE p.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group) AND (($2::uuid IS NOT NULL AND p.user_id=$2::uuid) OR ($2::uuid IS NULL AND p.user_id IS NULL AND p.client_key=$3)))
        OR EXISTS(SELECT 1 FROM course_enrollments e WHERE $2::uuid IS NOT NULL AND e.user_id=$2::uuid AND e.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group))) AS is_owned,
-      ${premiumSql('$2::uuid')} AS via_premium
+      ${premiumOpensSql('$2::uuid', 'b')} AS via_premium
      FROM books b WHERE b.id::text=$1 AND b.status<>'archived'`,
     [bookId, user?.id || null, clientKey || ''],
   );

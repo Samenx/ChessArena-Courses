@@ -46,7 +46,7 @@ function StartDialog({ user, language, onClose, onStarted, onUser, notify }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
-  const [needsEmail, setNeedsEmail] = useState(user.emailVerified === false);
+  const [needsEmail, setNeedsEmail] = useState(false); // the server says so, and only when the site can send email
   // they open the link in another tab and come back
   useEffect(() => {
     if (!needsEmail) return undefined;

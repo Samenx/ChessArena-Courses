@@ -50,6 +50,8 @@ const NOTICES = {
   request: { title: 'A student wants “{book}”', body: '{student} pressed Buy. Answer them on WhatsApp.' },
   review: { title: 'New review of “{book}”', body: '{student} gave it {stars} out of 5. You can answer on the page of the book.' },
   member: { title: 'New student in “{room}”', body: '{student} joined your class.' },
+  bookPublished: { title: 'Your book is live', body: '“{book}” is published. Send its link to your students.' },
+  bookChanges: { title: 'Your book needs some changes', body: 'We read “{book}”. Our notes are in your Studio.' },
 };
 export function noticeText(kind, params, language) {
   const text = NOTICES[kind];

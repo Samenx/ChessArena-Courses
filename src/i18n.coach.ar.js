@@ -89,6 +89,8 @@ export const AR_COACH = {
   'Give the class a name, up to 80 characters.': 'اكتب اسمًا للصف، حتى 80 حرفًا.', 'Choose the day the homework is due.': 'اختر موعد الواجب.', 'This day has passed. Choose a later one.': 'مضى هذا اليوم. اختر يومًا لاحقًا.', 'Choose a day within a year.': 'اختر يومًا خلال سنة.',
 
   // an instructor's page, sharing, numbers and answers
+  'Your book is live': 'نُشر كتابك', '“{book}” is published. Send its link to your students.': 'كتاب «{book}» منشور الآن. أرسل رابطه لطلابك.',
+  'Your book needs some changes': 'كتابك يحتاج بعض التعديلات', 'We read “{book}”. Our notes are in your Studio.': 'قرأنا كتاب «{book}». ملاحظاتنا في الاستوديو.',
   'A student wants “{book}”': 'طالب يريد «{book}»', '{student} pressed Buy. Answer them on WhatsApp.': 'ضغط {student} على «شراء». ردّ عليه على واتساب.',
   'New review of “{book}”': 'تقييم جديد لكتاب «{book}»', '{student} gave it {stars} out of 5. You can answer on the page of the book.': 'أعطاه {student} {stars} من 5. يمكنك الرد في صفحة الكتاب.',
   'New student in “{room}”': 'طالب جديد في «{room}»', '{student} joined your class.': 'انضم {student} إلى صفك.', 'A student': 'طالب',

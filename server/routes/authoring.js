@@ -20,6 +20,7 @@ import { DRAFTS_FULL, draftsFull, emailAdminsBookReview } from '../lib/instructo
 import { emailAboutBook } from '../lib/instructorSaleList.js';
 import { FEE_ERROR, feeMissing, feePaidSql, instructorSoldSql } from '../lib/instructorSales.js';
 import { courseInstructor } from '../lib/orders.js';
+import { notifyInstructor } from '../lib/instructorPage.js';
 import {
   validBookInput,
   validateLessonContent,
@@ -613,8 +614,12 @@ export async function handleAuthoringRoute(req, res, url) {
     // tell the instructor what the admin decided
     const decided = data.status === 'published' && before?.status === 'draft' ? 'bookPublished' : data.review === false && data.reviewNote !== undefined && data.status === undefined ? 'bookChanges' : '';
     if (decided && manager.role === 'admin') {
-      const { rows: [author] } = await pool.query("SELECT u.email,u.display_name AS name,b.title,b.language,CONCAT_WS(E'\\n\\n',NULLIF(b.review_note,''),(SELECT string_agg(l.title||': '||(n->>'note'),E'\\n') FROM jsonb_array_elements(b.review_lesson_notes) n JOIN lessons l ON l.id=(n->>'lessonId')::uuid)) AS review_note FROM books b JOIN users u ON u.id=b.created_by AND u.role='instructor' WHERE b.id=$1", [bookMatch[1]]);
-      if (author) emailAboutBook(decided, { to: author.email, name: author.name, title: author.title, language: author.language, note: decided === 'bookChanges' ? author.review_note : '', path: decided === 'bookChanges' ? '/studio' : `/courses/${encodeURIComponent(bookMatch[1])}` });
+      const { rows: [author] } = await pool.query("SELECT u.id,u.email,u.display_name AS name,b.title,b.language,CONCAT_WS(E'\\n\\n',NULLIF(b.review_note,''),(SELECT string_agg(l.title||': '||(n->>'note'),E'\\n') FROM jsonb_array_elements(b.review_lesson_notes) n JOIN lessons l ON l.id=(n->>'lessonId')::uuid)) AS review_note FROM books b JOIN users u ON u.id=b.created_by AND u.role='instructor' WHERE b.id=$1", [bookMatch[1]]);
+      if (author) {
+        const path = decided === 'bookChanges' ? '/studio' : `/courses/${encodeURIComponent(bookMatch[1])}`;
+        emailAboutBook(decided, { to: author.email, name: author.name, title: author.title, language: author.language, note: decided === 'bookChanges' ? author.review_note : '', path });
+        notifyInstructor(pool, author.id, decided, { book: author.title }, path);
+      }
     }
     // one fee for the book in every language
     if (data.feePaid !== undefined)

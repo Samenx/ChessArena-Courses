@@ -127,10 +127,11 @@ export default function TeachPage({ user, canAuthor, language, go, signUp, track
       </section>
 
       {selling && (
-        <section className="tc-cost" aria-label={t('What it costs')}>
-          <div><b><bdi>$0</bdi></b><h2>{t('A free book')}</h2><p>{t('Write and publish it without paying.')}</p></div>
-          <div><b><bdi>{BOOK_FEE}</bdi></b><h2>{t('A book you sell')}</h2><p>{t('Once, when the book is published.')}</p></div>
-          <div><b><bdi>0%</bdi></b><h2>{t('Our share')}</h2><p>{t('You choose the price, and students pay you directly.')}</p></div>
+        <section className="tc-cost">
+          <h2>{t('What you pay')}</h2>
+          <div><b><bdi>$0</bdi></b><h3>{t('If your book is free')}</h3><p>{t('Students read it for free, and you pay us nothing.')}</p></div>
+          <div><b><bdi>{BOOK_FEE}</bdi></b><h3>{t('If you sell your book')}</h3><p>{t('You pay us once for each book, when we publish it.')}</p></div>
+          <div><b><bdi>0%</bdi></b><h3>{t('From your sales')}</h3><p>{t('You choose the price. Students pay you directly, and we take nothing.')}</p></div>
         </section>
       )}
 

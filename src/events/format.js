@@ -104,4 +104,4 @@ export function roundsLine(event) {
 }
 
 /** The chess piece that stands for each kind of event on posters without a picture. */
-export const KIND_GLYPH = { tournament: '♚', simul: '♛', workshop: '♝', camp: '♞', meetup: '♟', 'online-arena': '♜' };
+export const KIND_GLYPH = { tournament: 'king', simul: 'queen', workshop: 'bishop', camp: 'knight', meetup: 'pawn', 'online-arena': 'rook' };

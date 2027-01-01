@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { PieceSign } from '../puzzles/Art.jsx';
 import { goodMoment } from '../app/moments.js';
 import { cardText, resultCard } from './shareCard.js';
 import { Chess } from 'chess.js';
@@ -29,7 +30,7 @@ export const TIME_ICON = { bullet: Rocket, blitz: Zap, rapid: Timer, classical: 
 const ENDING = { timeout: 'on time', checkmate: 'by checkmate', resigned: 'by resignation', stalemate: 'by stalemate', repetition: 'by repetition', insufficient: 'insufficient material', fifty: 'by the 50-move rule' };
 const START = new Chess().fen();
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
-const GLYPH = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛' };
+const GLYPH = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
 
 /** The most specific named opening reached by a list of UCI moves. */
 export function openingOf(moves, openings) {
@@ -99,7 +100,7 @@ export function PlayerBar({ avatar, seed, name, rating, captured, plus, active, 
       <Avatar avatar={avatar} seed={seed} size={32} />
       <div className="play-player-text">
         <span className="play-player-name"><b dir="auto">{name}</b>{rating ? <span className="play-rating">{rating}</span> : null}</span>
-        <span className="play-captured" dir="ltr" aria-label={captured.length ? t('Captured pieces') : undefined}>{captured.map((p, i) => <i key={i}>{GLYPH[p]}</i>)}{plus > 0 && <em>+{plus}</em>}</span>
+        <span className="play-captured" dir="ltr" aria-label={captured.length ? t('Captured pieces') : undefined}>{captured.map((p, i) => <i key={i}><PieceSign name={GLYPH[p]} /></i>)}{plus > 0 && <em>+{plus}</em>}</span>
       </div>
       {status && <span className="play-status" aria-live="polite">{status}</span>}
       {clock !== null && <span className={`play-clock ${active ? 'is-running' : ''} ${clock < 20_000 ? 'is-low' : ''}`} dir="ltr" role="timer" aria-label={t('Time left')}>{formatClock(clock)}</span>}

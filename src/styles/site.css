@@ -68,7 +68,7 @@
 .foot-legal .link-quiet:hover { text-decoration: underline; }
 @media (max-width: 640px) {
   .site-foot-inner { grid-template-columns: 1fr 1fr; padding-top: 28px; }
-  .foot-brand { grid-column: 1 / -1; }
+  .foot-brand, .foot-contact { grid-column: 1 / -1; }
 }
 
 /* ---------- Site settings: backgrounds and footer editors ---------- */

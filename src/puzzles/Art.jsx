@@ -26,7 +26,7 @@ const SHAPES = {
 };
 
 /** One piece, placed inside another drawing. */
-const P = ({ is, x = 200, y = 300, s = 2, turn = 0, flip = false, fill = INK, ...rest }) => (
+export const P = ({ is, x = 200, y = 300, s = 2, turn = 0, flip = false, fill = INK, ...rest }) => (
   <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${flip ? -s : s} ${s})`} fill={fill} {...rest}>{SHAPES[is].map(d => <path key={d} d={d} fillRule="evenodd" />)}</g>
 );
 
@@ -34,6 +34,9 @@ const P = ({ is, x = 200, y = 300, s = 2, turn = 0, flip = false, fill = INK, ..
 export const Piece = ({ name, className = '' }) => (
   <svg className={`pz-piece ${className}`} viewBox="-34 -108 68 108" aria-hidden="true"><P is={name} x={0} y={0} s={1} fill="currentColor" /></svg>
 );
+
+/** A small piece in a line of text, in place of the chess letters of the device's font: those can have a cross. */
+export const PieceSign = ({ name }) => <svg viewBox="-36 -110 72 112" aria-hidden="true" style={{ display: 'inline-block', height: '1em', width: 'auto', verticalAlign: '-0.12em' }}><P is={name} x={0} y={0} s={1} fill="currentColor" /></svg>;
 
 const line = (d, width = 10, stroke = BRASS, rest) => <path d={d} fill="none" stroke={stroke} strokeWidth={width} {...rest} />;
 /** Wedges opening from one point, in the field's deeper tone. */

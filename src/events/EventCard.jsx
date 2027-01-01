@@ -2,6 +2,7 @@ import React from 'react';
 import { BadgeCheck, MapPin, Monitor, Users } from 'lucide-react';
 import { t, tn } from '../i18n.js';
 import { PHASE_LABEL, spotsLeft } from './status.js';
+import { PieceSign } from '../puzzles/Art.jsx';
 import { dateBlock, flag, money, placeLine, KIND_GLYPH } from './format.js';
 import { KIND_LABEL, RATED_LABEL, TIME_CONTROL_LABEL } from './validate.js';
 import Sticker from './Illustrations.jsx';
@@ -11,7 +12,7 @@ export function Poster({ event, className = '' }) {
   if (event.coverImage) return <span className={`ev-poster ${className}`}><img src={event.coverImage} alt="" loading="lazy" /></span>;
   return (
     <span className={`ev-poster is-typeset is-${event.kind} ${className}`} aria-hidden="true">
-      <span className="ev-poster-glyph">{KIND_GLYPH[event.kind] || '♞'}</span>
+      <span className="ev-poster-glyph"><PieceSign name={KIND_GLYPH[event.kind] || 'knight'} /></span>
       <span className="ev-poster-title" dir="auto">{event.title}</span>
     </span>
   );

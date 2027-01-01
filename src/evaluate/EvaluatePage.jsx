@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { PieceSign } from '../puzzles/Art.jsx';
 import { Chess } from 'chess.js';
 import { BookOpen, ChevronLeft, ChevronRight, Crown, Download, NotebookPen, RefreshCw, RotateCcw, Share2, Swords, Upload, X } from 'lucide-react';
 import { api, enc } from '../app/api.js';
@@ -37,10 +38,10 @@ const evalText = cp => ltr(`${cp > 0 ? '+' : cp < 0 ? '−' : ''}${(Math.abs(cp)
 const clockText = ms => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const sanOf = (fen, uci) => { try { return new Chess(fen).move(uciMove(uci)).san; } catch { return uci; } };
 
-/** Newsreader for the moves and scores, a math face for the evaluation signs, chess figurines for the pieces. */
+/** Newsreader for the moves and scores, a math face for the evaluation signs. */
 const BOOK_FONTS = [
   'https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500..600&display=swap',
-  `https://fonts.googleapis.com/css2?family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&display=swap&text=${encodeURIComponent('♚♛♜♝♞⩲⩱∓±+−=')}`,
+  `https://fonts.googleapis.com/css2?family=Noto+Sans+Math&display=swap&text=${encodeURIComponent('⩲⩱∓±+−=')}`,
 ];
 function useBookFonts() {
   useEffect(() => {
@@ -55,13 +56,13 @@ function useBookFonts() {
 }
 
 /** A move in figurine notation, as chess books print it: ♞f5 instead of Nf5. Screen readers still hear the letter. */
-const FIGURINE = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞' };
+const FIGURINE = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight' };
 function Move({ san, className = '' }) {
   if (!san) return null;
   return (
     <span className={`evp-move ${className}`} dir="ltr">
       {san.split(/([KQRBN])/).map((part, i) => (FIGURINE[part]
-        ? <React.Fragment key={i}><span className="evp-fig" aria-hidden="true">{FIGURINE[part]}</span><span className="sr-only">{part}</span></React.Fragment>
+        ? <React.Fragment key={i}><span className="evp-fig" aria-hidden="true"><PieceSign name={FIGURINE[part]} /></span><span className="sr-only">{part}</span></React.Fragment>
         : part))}
     </span>
   );

@@ -341,7 +341,7 @@ main:has(.bot-home.is-play) { background: #1a1916; }
 .play-player-name b { font-size: 15px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .play-rating { font-size: 13px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 .play-captured { display: flex; align-items: center; min-height: 15px; font-size: 15px; line-height: 1; color: var(--ink-2); }
-.play-captured i { font-style: normal; margin-inline-end: -4px; }
+.play-captured i { font-style: normal; margin-inline-end: 1px; }
 .play-captured em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); margin-inline-start: 9px; font-variant-numeric: tabular-nums; }
 .play-status { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px; border-radius: 4px; font-size: 13px; font-weight: 600; color: var(--ink-2); background: var(--surface-2); white-space: nowrap; animation: play-fade 0.2s var(--ease) both; }
 .play-player.is-turn .play-status { color: #1c160a; background: var(--brass); }

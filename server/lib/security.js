@@ -24,6 +24,10 @@ export const RULES = [
   { method: 'POST', path: '/api/card/checkout', limit: 30, windowMs: 10 * MINUTE, max: 10_000 },
   { method: 'POST', path: '/api/card/webhook', limit: 600, windowMs: MINUTE, max: 1_000_000 },
   { method: 'POST', path: /^\/api\/instructor\/sales\/[^/]+\/give$/, limit: 120, windowMs: 10 * MINUTE, max: 2_000 },
+  { method: 'POST', path: '/api/instructor/start', limit: 20, windowMs: HOUR, max: 2_000 },
+  // Imports read long files (and fetch studies from Lichess), and instructors may use them.
+  { method: 'POST', path: '/api/books/import-pgn', limit: 40, windowMs: 10 * MINUTE, max: 6_000_000 },
+  { method: 'POST', path: '/api/books/import', limit: 20, windowMs: 10 * MINUTE, max: 12_000_000 },
   // An instructor's book: trying a code on it, and opening the seller's chat (which takes a code too).
   { method: 'POST', path: /^\/api\/books\/[^/]+\/(code|redeem)$/, limit: 30, windowMs: 10 * MINUTE, max: 10_000 },
   { method: 'POST', path: /^\/api\/books\/[^/]+\/whatsapp$/, limit: 60, windowMs: 10 * MINUTE, max: 10_000 },

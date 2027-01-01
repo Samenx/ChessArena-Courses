@@ -6,7 +6,10 @@ import { pool } from '../../db/pool.js';
 import { normalizePayout } from '../../src/commerce/instructor.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { requireAdmin, requireUser } from '../lib/auth.js';
-import { instructorEarnings, instructorFees, instructorList } from '../lib/instructors.js';
+import { emailAdminsNewInstructor, instructorEarnings, instructorFees, instructorList } from '../lib/instructors.js';
+import { mailEnabled } from '../lib/mail.js';
+import { track } from '../features.js';
+import { normalizeProfile } from '../../src/commerce/teaching.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -16,6 +19,40 @@ export async function handleInstructorRoute(req, res, url) {
     if (!user) return;
     if (user.role !== 'instructor') return send(res, 403, { error: 'Only instructors have earnings.' });
     return send(res, 200, await instructorEarnings(pool, user.id));
+  }
+
+  // a student starts teaching, at once: everything they write stays a draft until an admin publishes it
+  if (req.method === 'POST' && url.pathname === '/api/instructor/start') {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    if (user.role !== 'student') return send(res, 200, { user });
+    if ((await body(req)).agree !== true) return send(res, 400, { error: 'Accept the instructor terms first.' });
+    const { rows: [row] } = await pool.query('SELECT email_verified_at,instructor_blocked_at FROM users WHERE id=$1', [user.id]);
+    if (row?.instructor_blocked_at) return send(res, 403, { error: 'Your account cannot teach at the moment. Write to us from the Help page.' });
+    // without email nobody can confirm an address (a local copy of the site)
+    if (!row?.email_verified_at && mailEnabled()) return send(res, 403, { error: 'Confirm your email address first.', needsEmail: true });
+    const { rowCount } = await pool.query(
+      "UPDATE users SET role='instructor',instructor_terms_at=NOW() WHERE id=$1 AND role='student' AND instructor_blocked_at IS NULL", [user.id]);
+    if (rowCount) {
+      await track(pool, 'instructor_start', { userId: user.id });
+      emailAdminsNewInstructor(pool, { name: user.name });
+    }
+    return send(res, 200, { user: { ...user, role: 'instructor' } });
+  }
+
+  if (['GET', 'PUT'].includes(req.method) && url.pathname === '/api/instructor/profile') {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    if (user.role !== 'instructor') return send(res, 403, { error: 'Only instructors can do this.' });
+    if (req.method === 'PUT') {
+      let profile;
+      try { profile = normalizeProfile(await body(req)); } catch (error) { return send(res, 400, { error: error.message }); }
+      await pool.query('UPDATE users SET instructor_profile=$2::jsonb WHERE id=$1', [user.id, JSON.stringify(profile)]);
+      // drafts that say nothing about their author yet
+      if (profile.bio) await pool.query("UPDATE books SET author_bio=$2 WHERE created_by=$1 AND status='draft' AND COALESCE(author_bio,'')=''", [user.id, profile.bio]);
+    }
+    const { rows: [row] } = await pool.query('SELECT instructor_profile AS profile FROM users WHERE id=$1', [user.id]);
+    return send(res, 200, normalizeProfile(row.profile));
   }
 
   if (!url.pathname.startsWith('/api/admin/instructors')) return NOT_HANDLED;

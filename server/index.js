@@ -93,6 +93,7 @@ import { handleReviewRoute } from './routes/reviews.js';
 import { handleStatsRoute } from './routes/stats.js';
 import { handleAdminUserRoute } from './routes/adminUsers.js';
 import { handleRewardRoute } from './routes/rewards.js';
+import { MAX_MEDIA_BYTES } from '../src/commerce/teaching.js';
 import { handleInstructorRoute } from './routes/instructors.js';
 import { handleInstructorSalesRoute } from './routes/instructorSales.js';
 import { handlePgnImportRoute } from './routes/pgnImport.js';
@@ -131,7 +132,7 @@ const mediaUpload = multer({
   },
 });
 
-/** Uploads by people who aren't admins (event posters and photos): 30 an hour each. */
+/** Uploads by people who aren't admins (an instructor's course media, event posters and photos): 30 an hour each. */
 const userUploads = new Map();
 function userUploadAllowed(userId, now = Date.now()) {
   const recent = (userUploads.get(userId) || []).filter(time => now - time < 3_600_000);
@@ -236,7 +237,7 @@ async function handleRequest(req, res) {
     const user = await requireUser(req, res);
     if (!user) return;
     const staff = ['admin', 'instructor'].includes(user.role);
-    if (!staff && !userUploadAllowed(user.id)) return send(res, 429, { error: 'Too many uploads. Try again in an hour.' });
+    if (user.role !== 'admin' && !userUploadAllowed(user.id)) return send(res, 429, { error: 'Too many uploads. Try again in an hour.' });
     return mediaUpload.single('media')(req, res, async error => {
       if (error) return send(res, 400, { error: error.message });
       if (!req.file) return send(res, 400, { error: 'Choose an image or video first.' });
@@ -245,6 +246,10 @@ async function handleRequest(req, res) {
       if (!uploadTypeMatches(req.file.buffer, req.file.mimetype))
         return send(res, 400, { error: 'The file content does not match its media type.' });
       try {
+        if (user.role !== 'admin') {
+          const { rows: [used] } = await pool.query('SELECT COALESCE(SUM(bytes),0)::float8 AS bytes FROM media_files WHERE user_id=$1', [user.id]);
+          if (used.bytes + req.file.size > MAX_MEDIA_BYTES) return send(res, 413, { error: 'Your files use all of your 500 MB. For long videos, add a YouTube link instead.' });
+        }
         await fs.mkdir(mediaDir, { recursive: true });
         const extensions = {
           'image/jpeg': 'jpg',
@@ -256,6 +261,7 @@ async function handleRequest(req, res) {
         };
         const name = `${randomUUID()}.${extensions[req.file.mimetype]}`;
         await fs.writeFile(path.join(mediaDir, name), req.file.buffer, { flag: 'wx' });
+        await pool.query('INSERT INTO media_files(name,user_id,bytes) VALUES($1,$2,$3)', [name, user.id, req.file.size]);
         return send(res, 201, { url: `/media/${name}`, mediaType: req.file.mimetype });
       } catch (e) {
         console.error('Media upload failed:', e);

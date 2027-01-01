@@ -223,14 +223,15 @@ export function planImportedBook(source, label = '') {
     return { error: `${label}${error.message}` };
   }
 }
-export async function insertImportedChapters(client, bookId, chapters) {
+/** Adds whole chapters to a book, from position `start`. */
+export async function insertImportedChapters(client, bookId, chapters, start = 0) {
   for (const [c, chapter] of chapters.entries()) {
     const {
       rows: [chapterRow],
     } = await client.query('INSERT INTO chapters(book_id,title,position) VALUES($1,$2,$3) RETURNING id', [
       bookId,
       chapter.title,
-      c,
+      start + c,
     ]);
     for (const [l, lesson] of chapter.lessons.entries()) {
       const {

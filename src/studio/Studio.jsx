@@ -11,6 +11,9 @@ import LessonEditor from './LessonEditor.jsx';
 import SiteSettings from './SiteSettings.jsx';
 import { ImportGuide, Importer } from './BookImport.jsx';
 import PgnImport from './PgnImport.jsx';
+import NewBook from './NewBook.jsx';
+import { FirstSteps, markPreviewed, ProfilePanel, useProfile } from './Teacher.jsx';
+import { forgetTeach, pendingTeach } from '../teach/pending.js';
 import { AnalyticsPanel, PaymentsPanel, PromoPanel, ReviewReports, SupportInbox } from './AdminPanels.jsx';
 import BotAdmin from './BotAdmin.jsx';
 import EventsPanel from './EventsPanel.jsx';
@@ -34,34 +37,6 @@ function SaveIndicator({ state }) {
   return <span className="save-state is-saved"><Check size={14} /> {t('Saved')}</span>;
 }
 
-function NewBookDialog({ user, onClose, onCreate }) {
-  const [title, setTitle] = useState('');
-  const [author, setAuthor] = useState(user?.name || '');
-  const [category, setCategory] = useState('Openings');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const submit = async event => {
-    event.preventDefault();
-    if (!title.trim()) { setError(t('Give your book a title.')); return; }
-    setBusy(true);
-    try { await onCreate({ title: title.trim(), author: author.trim(), category }); } catch (e) { setError(e.message); setBusy(false); }
-  };
-  return (
-    <Dialog title={t('Start a new book')} onClose={onClose}>
-      <form onSubmit={submit} className="stack">
-        <p className="muted">{t('Just the essentials — you can change everything later. We will set up a first chapter and lesson so you can start writing right away.')}</p>
-        <label className="field"><span className="field-label">{t('Title')}</span><input className="input input-lg" value={title} onChange={e => setTitle(e.target.value)} placeholder={t('e.g. The Vienna Game for Club Players')} maxLength={180} /></label>
-        <div className="field-row">
-          <label className="field"><span className="field-label">{t('Author')}</span><input className="input" value={author} onChange={e => setAuthor(e.target.value)} /></label>
-          <label className="field"><span className="field-label">{t('Category')}</span><select className="select" value={category} onChange={e => setCategory(e.target.value)}>{['Openings', 'Middlegame', 'Tactics', 'Strategy', 'Endgames'].map(c => <option value={c} key={c}>{t(c)}</option>)}</select></label>
-        </div>
-        {error && <p className="field-error">{t(error)}</p>}
-        <div className="dialog-actions"><button type="button" className="btn btn-quiet" onClick={onClose}>{t('Cancel')}</button><button className="btn btn-primary" disabled={busy}>{busy ? t('Creating…') : t('Create and start writing')}</button></div>
-      </form>
-    </Dialog>
-  );
-}
-
 /** The Studio's pages in groups. Instructors see only their books and their earnings. */
 const STUDIO_GROUPS = [
   { key: 'content', label: 'Content', icon: BookOpen, items: [['books', 'Books'], ['import', 'Book import'], ['puzzles', 'Puzzles'], ['evaluate', 'Evaluate'], ['bots', 'Chess bots'], ['events', 'Events']] },
@@ -69,7 +44,7 @@ const STUDIO_GROUPS = [
   { key: 'inbox', label: 'Inbox', icon: Inbox, items: [['support', 'Help requests'], ['reviews', 'Reported reviews']] },
   { key: 'site', label: 'Site settings', icon: Settings, items: [['site', 'Site settings']] },
 ];
-const INSTRUCTOR_GROUPS = [{ key: 'mine', label: 'My books', icon: BookOpen, items: [['books', 'My books'], ['selling', 'Selling'], ['earnings', 'Earnings']] }];
+const INSTRUCTOR_GROUPS = [{ key: 'mine', label: 'My books', icon: BookOpen, items: [['books', 'My books'], ['selling', 'Selling'], ['profile', 'About you'], ['earnings', 'Earnings']] }];
 /** Earnings are only from sales made through the store before; without any there is no such page. */
 const instructorGroups = sales => (sales?.storeSales ? INSTRUCTOR_GROUPS : INSTRUCTOR_GROUPS.map(g => ({ ...g, items: g.items.filter(([key]) => key !== 'earnings') })));
 
@@ -91,7 +66,7 @@ const ReviewBadge = () => <span className="badge badge-review">{t('Waiting for r
 function Shelf({ books, allBooks = books, onOpen, onNew, onImport, isAdmin = true }) {
   if (!books.length) {
     return (
-      <EmptyState glyph="♘" title={t('Write your first chess book')} action={<span className="inline-form"><button className="btn btn-primary btn-lg" onClick={onNew}><Plus size={17} /> {t('Start a new book')}</button>{isAdmin && <button className="btn btn-lg" onClick={onImport}><FileUp size={17} /> {t('Import from a text file')}</button>}</span>}>
+      <EmptyState glyph="♘" title={t('Write your first chess book')} action={<span className="inline-form"><button className="btn btn-primary btn-lg" onClick={onNew}><Plus size={17} /> {t('Start a new book')}</button></span>}>
         {t('Books are made of chapters and lessons. Each lesson is a short sequence of explanations, positions and exercises.')}
       </EmptyState>
     );
@@ -180,7 +155,7 @@ function OutlineLessons({ chapter, sel, onSelect, onMoveLesson, onDeleteLesson, 
   );
 }
 
-function Outline({ book, sel, onSelect, onAddChapter, onAddLesson, onMoveChapter, onMoveLesson, onDeleteLesson, busy }) {
+function Outline({ book, sel, onSelect, onAddChapter, onImport, onAddLesson, onMoveChapter, onMoveLesson, onDeleteLesson, busy }) {
   const r = bookReadiness(book);
   const chapterDrag = useDragReorder('chapters', onMoveChapter, { disabled: busy });
   return (
@@ -206,6 +181,7 @@ function Outline({ book, sel, onSelect, onAddChapter, onAddLesson, onMoveChapter
         ))}
       </ol>
       <button className="outline-add outline-add-chapter" disabled={busy} onClick={onAddChapter}><Plus size={14} /> {t('Add chapter')}</button>
+      <button className="outline-add outline-add-chapter" disabled={busy} onClick={onImport}><FileUp size={14} /> {t('Add from a study or PGN')}</button>
       <button className={`outline-badge ${sel.type === 'badge' ? 'is-selected' : ''} ${book.badge ? 'has-badge' : ''}`} onClick={() => onSelect({ type: 'badge' })}>
         <Medal size={16} />
         <span><b>{book.badge ? book.badge.name : t('Add a completion badge')}</b><small>{book.badge ? t('Completion badge · end of the book') : t('Optional · awarded at the end of the book')}</small></span>
@@ -228,6 +204,10 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
   const [dialog, setDialog] = useState(null);
   const [busy, setBusy] = useState(false);
   const [sales, setSales] = useSales(!isAdmin, notify);
+  const [profile, setProfile] = useProfile(!isAdmin);
+  // the file they tried on the Teach page waits in the import
+  const [startPgn, setStartPgn] = useState('');
+  useEffect(() => { const waiting = pendingTeach(); if (!waiting) return; forgetTeach(); if (waiting.pgn) setStartPgn(waiting.pgn); if (waiting.pgn || !books.length) setDialog('new'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const book = books.find(item => item.id === bookId);
   const chapter = sel.type === 'chapter' ? book?.chapterList?.find(c => c.id === sel.id)
     : sel.type === 'lesson' ? book?.chapterList?.find(c => c.lessons?.some(l => l.id === sel.id)) : null;
@@ -244,14 +224,12 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
     try { const result = await fn(); if (ok) notify(ok); return result; } catch (e) { notify(e.message); return null; } finally { setBusy(false); }
   };
 
-  const createBook = async ({ title, author, category }) => {
-    const created = await api('/api/books', { method: 'POST', body: { title, author, category, status: 'draft', language: 'en', objectives: [] } });
-    const chapterRow = await api(`/api/books/${enc(created.id)}/chapters`, { method: 'POST', body: { title: t('Chapter {n}', { n: 1 }) } });
-    const lessonRow = await api(`/api/books/${enc(created.id)}/lessons`, { method: 'POST', body: { chapterId: chapterRow.id, title: t('Untitled lesson'), pages: [] } });
+  const openNew = async (id, lessonId) => {
     await refreshBooks();
-    setDialog(null);
-    setBookId(created.id);
-    setSel({ type: 'lesson', id: lessonRow.id });
+    setDialog(null); setStartPgn('');
+    setArea('books');
+    setBookId(id);
+    setSel(lessonId ? { type: 'lesson', id: lessonId } : { type: 'book' });
   };
   const addChapter = () => run(async () => {
     const row = await api(`/api/books/${enc(book.id)}/chapters`, { method: 'POST', body: { title: t('Chapter {n}', { n: (book.chapterList?.length || 0) + 1 }) } });
@@ -322,7 +300,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
     return { ...b, lessons: b.lessons.map(swap), chapterList: b.chapterList.map(c => ({ ...c, lessons: c.lessons.map(swap) })) };
   });
 
-  if (!book && area === 'importer' && isAdmin) {
+  if (!book && area === 'importer') {
     return (
       <div className="page studio-home">
         <Importer
@@ -375,6 +353,8 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
             </nav>
           );
         })()}
+        {area === 'books' && !isAdmin && <FirstSteps books={books} sales={sales} profile={profile} onNew={() => setDialog('new')} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onArea={setArea} />}
+        {area === 'profile' && !isAdmin && <ProfilePanel user={user} profile={profile} onProfile={setProfile} sales={sales} onSales={setSales} notify={notify} />}
         {area === 'books' && <Shelf isAdmin={isAdmin} books={studioBooks(books)} allBooks={books} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onNew={() => setDialog('new')} onImport={() => setArea('importer')} />}
         {area === 'selling' && !isAdmin && <SellingPanel books={books} sales={sales} onSales={setSales} notify={notify} />}
         {area === 'earnings' && !isAdmin && <InstructorEarnings />}
@@ -392,7 +372,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
         {area === 'events' && isAdmin && <EventsPanel notify={notify} />}
         {area === 'evaluate' && isAdmin && <EvaluatePanel notify={notify} />}
         {area === 'site' && isAdmin && <SiteSettings {...site} notify={notify} />}
-        {dialog === 'new' && <NewBookDialog user={user} onClose={() => setDialog(null)} onCreate={createBook} />}
+        {dialog === 'new' && <NewBook user={user} startPgn={startPgn} notify={notify} onClose={() => { setDialog(null); setStartPgn(''); }} onCreated={openNew} onText={() => { setDialog(null); setArea('importer'); }} />}
       </div>
     );
   }
@@ -403,7 +383,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
   const hasLessons = (book.chapterList || []).some(c => c.lessons?.length);
   return (
     <div className="workspace">
-      <Outline book={book} sel={sel} busy={busy} onSelect={select} onAddChapter={addChapter} onAddLesson={addLesson} onMoveChapter={moveChapter} onMoveLesson={moveLesson} onDeleteLesson={deleteLesson} />
+      <Outline book={book} sel={sel} busy={busy} onSelect={select} onAddChapter={addChapter} onImport={async () => { await flushPending(); setDialog('import'); }} onAddLesson={addLesson} onMoveChapter={moveChapter} onMoveLesson={moveLesson} onDeleteLesson={deleteLesson} />
       <div className="ws-main">
         <header className="ws-bar">
           <nav className="crumbs" aria-label={t('You are here')}>
@@ -419,7 +399,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
           {book.reviewRequested ? <ReviewBadge /> : <StatusBadge status={book.status} />}
           {readAsStudent && (
             <button className="btn btn-sm" disabled={!hasLessons} title={hasLessons ? t('Open the book in the reader, as a student sees it. Nothing is published.') : t('Add a lesson first.')}
-              onClick={async () => { await flushPending(); readAsStudent(book.id); }}><BookOpen size={14} /> {t('Read as a student')}</button>
+              onClick={async () => { await flushPending(); markPreviewed(); readAsStudent(book.id); }}><BookOpen size={14} /> {t('Read as a student')}</button>
           )}
           {book.status === 'published'
             ? <button className="btn btn-sm" onClick={() => openBookPage(book.id)}><Eye size={14} /> {t('View live')}</button>
@@ -472,6 +452,11 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
           )}
         </div>
       </div>
+      {dialog === 'import' && (
+        <Dialog wide title={t('Add from a Lichess study or PGN file')} onClose={() => setDialog(null)}>
+          <div className="nb-pgn"><PgnImport bare book={book} notify={notify} onCreated={async () => { const before = new Set((book.chapterList || []).map(c => c.id)); const rows = await refreshBooks(); setDialog(null); setSaveState(null); const added = rows.find(b => b.id === book.id)?.chapterList?.find(c => !before.has(c.id)); if (added) setSel({ type: 'chapter', id: added.id }); }} /></div>
+        </Dialog>
+      )}
       {dialog === 'publish' && (
         <Dialog
           title={readiness.ready ? isAdmin ? t('Publish this book?') : t('Send this book for review?') : t('Not quite ready to publish')}

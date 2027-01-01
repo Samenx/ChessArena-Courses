@@ -74,6 +74,7 @@ export default function SiteFooter({ footer, brand, user, go, onReport, support,
         <span>{footer.copyright || `© ${year} ${brand.name}. ${t('All rights reserved.')}`}</span>
         {/* Always shown: the legal pages must stay reachable whatever the footer settings say. */}
         <nav className="foot-legal" aria-label={t('Legal')}>
+          <button className="link-quiet" onClick={() => follow('teach')} tabIndex={preview ? -1 : undefined}>{t('Teach on Chess Arena')}</button>
           {showPartners && <button className="link-quiet" onClick={() => follow('partners')}>{t('Our partners')}</button>}
           {['terms', 'privacy', 'refunds'].map(link => (
             <button key={link} className="link-quiet" onClick={() => follow(link)} tabIndex={preview ? -1 : undefined}>{t(LEGAL_LABELS[link])}</button>

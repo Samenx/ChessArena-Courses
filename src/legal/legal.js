@@ -8,7 +8,7 @@
  * before relying on them, and update LEGAL_UPDATED whenever the wording changes.
  */
 
-export const LEGAL_UPDATED = '2026-12-25';
+export const LEGAL_UPDATED = '2027-01-01';
 export const LEGAL_VIEWS = ['terms', 'privacy', 'refunds'];
 
 const en = {
@@ -40,6 +40,10 @@ const en = {
       { heading: 'Content and copyright', paragraphs: [
         'Courses, text, diagrams and software on {brand} belong to us or to their authors. If you believe something on the site infringes your copyright, write to {contact} with the address of the page and proof of ownership, and we will review it and remove it where appropriate.',
         'The site uses open-source software, including Stockfish (GPL-3.0), which runs in your browser to analyse games and play the bots, and chess.js (BSD-2-Clause). Their licences apply to that software. Stockfish’s licence is at /engine/sf19/COPYING.txt and its source code at https://github.com/nmrugg/stockfish.js (version 19.0.1) and https://github.com/official-stockfish/Stockfish.',
+      ] },
+      { heading: 'If you teach on {brand}', paragraphs: [
+        'You keep the rights to the books you write. You allow us to show them on {brand} and to keep them open for the students who already have them. Publish only work that is yours or that you have permission to use; we remove copied work and may take away the right to teach.',
+        'We read each book before it is published and may refuse it or ask for changes. A free book costs nothing to publish. A paid book has one publishing fee, shown before you send it. Students pay you directly, so you are responsible for the price, for giving them the book, and for refunds.',
       ] },
       { heading: 'Availability and liability', paragraphs: [
         'We work to keep the site available and correct, but it is provided “as is”. We may change or stop features, and occasional interruptions happen.',
@@ -146,6 +150,10 @@ const ar = {
         'الدورات والنصوص والرسوم والبرمجيات على {brand} ملك لنا أو لمؤلفيها. إن رأيت أن شيئًا على الموقع يعتدي على حقوقك، فراسلنا على {contact} مع رابط الصفحة وإثبات الملكية، وسنراجعه ونحذفه عند الاقتضاء.',
         'يستخدم الموقع برمجيات مفتوحة المصدر منها Stockfish (رخصة GPL-3.0) الذي يعمل في متصفحك لتحليل المباريات وتشغيل الروبوتات، وchess.js (رخصة BSD-2-Clause)، وتسري تراخيصها على تلك البرمجيات. رخصة Stockfish متاحة على /engine/sf19/COPYING.txt وشيفرته المصدرية على https://github.com/nmrugg/stockfish.js (الإصدار 19.0.1) وhttps://github.com/official-stockfish/Stockfish.',
       ] },
+      { heading: 'إذا كنت تدرّس على {brand}', paragraphs: [
+        'تبقى حقوق الكتب التي تكتبها لك. وتسمح لنا بعرضها على {brand} وبإبقائها مفتوحة للطلاب الذين حصلوا عليها. انشر فقط ما هو من عملك أو ما لديك إذن باستخدامه، فنحن نحذف الأعمال المنسوخة وقد نوقف حق التدريس.',
+        'نقرأ كل كتاب قبل نشره، وقد نرفضه أو نطلب تعديلات. نشر الكتاب المجاني لا يكلّف شيئًا، وللكتاب المدفوع رسوم نشر لمرة واحدة تظهر لك قبل إرساله. يدفع الطلاب لك مباشرة، لذلك أنت المسؤول عن السعر وعن تسليم الكتاب وعن إعادة المال.',
+      ] },
       { heading: 'التوفر والمسؤولية', paragraphs: [
         'نعمل على إبقاء الموقع متاحًا وصحيحًا، لكنه يُقدَّم «كما هو». قد نغيّر الميزات أو نوقفها، وقد تحدث انقطاعات أحيانًا.',
         'في الحدود التي يسمح بها القانون، لا تتجاوز مسؤوليتنا الإجمالية تجاهك عن أي مطالبة المبلغ الذي دفعته لنا خلال الأشهر الاثني عشر السابقة لها. ولا يحدّ شيء في هذه الشروط من حقوقك بموجب قانون حماية المستهلك الأردني.',
@@ -232,6 +240,6 @@ export function legalDocument(view, { language = 'en', brand = 'Chess Arena', co
     title: source.title,
     updated: LEGAL_UPDATED,
     intro: fill(source.intro, values),
-    sections: source.sections.map(section => ({ heading: section.heading, paragraphs: section.paragraphs.map(p => fill(p, values)) })),
+    sections: source.sections.map(section => ({ heading: fill(section.heading, values), paragraphs: section.paragraphs.map(p => fill(p, values)) })),
   };
 }

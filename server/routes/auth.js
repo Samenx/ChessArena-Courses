@@ -41,7 +41,7 @@ export async function handleAuthRoute(req, res, url) {
       password = String(data.password || '');
     if (password.length > 200) return send(res, 401, { error: 'Email or password is incorrect.' });
     const { rows } = await pool.query(
-      'SELECT id,display_name AS name,email,role,avatar,password_salt,password_hash FROM users WHERE LOWER(email)=$1',
+      'SELECT id,display_name AS name,email,role,avatar,password_salt,password_hash,email_verified_at FROM users WHERE LOWER(email)=$1',
       [email],
     );
     if (!rows.length) return send(res, 401, { error: 'Email or password is incorrect.' });
@@ -55,6 +55,7 @@ export async function handleAuthRoute(req, res, url) {
       email: rows[0].email,
       role: rows[0].role,
       avatar: rows[0].avatar,
+      emailVerified: Boolean(rows[0].email_verified_at),
     };
     await issueSession(user.id, res);
     await track(pool, 'signin_complete', { userId: user.id, clientId: data.clientId });

@@ -4,6 +4,7 @@
  * Refunded orders drop out because only 'paid' orders count.
  */
 import { earningOf, earningTotals } from '../../src/commerce/instructor.js';
+import { MAX_DRAFTS } from '../../src/commerce/teaching.js';
 import { appUrl, mailEnabled, sendMail } from './mail.js';
 
 const SALES = `
@@ -86,18 +87,34 @@ export async function instructorFees(db) {
   return rows;
 }
 
-/** Tells the admins that an instructor sent a book for review. Fire-and-forget; nothing without SMTP. */
-export async function emailAdminsBookReview(db, { title, instructor }) {
+/** Writes the same email to every admin. Fire-and-forget; nothing without SMTP. */
+async function emailAdmins(db, { subject, words, path, button }) {
   if (!mailEnabled()) return;
   try {
     const { rows } = await db.query("SELECT email FROM users WHERE role='admin'");
-    const link = `${appUrl()}/studio`;
-    const subject = `Book waiting for review: ${title}`;
-    const text = `${instructor || 'An instructor'} sent "${title}" for review. Open the Studio to read it and publish it.\n\n${link}`;
+    const link = `${appUrl()}${path}`;
     const safe = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-    const html = `<p>${safe(instructor || 'An instructor')} sent “${safe(title)}” for review. Open the Studio to read it and publish it.</p><p><a href="${safe(link)}">Open the Studio</a></p>`;
-    for (const admin of rows) sendMail({ to: admin.email, subject, text, html }).catch(error => console.error('Review email failed:', error.message));
+    const html = `<p>${safe(words)}</p><p><a href="${safe(link)}">${safe(button)}</a></p>`;
+    for (const admin of rows) sendMail({ to: admin.email, subject: subject.replace(/[\r\n]+/g, ' '), text: `${words}\n\n${link}`, html }).catch(error => console.error('Admin email failed:', error.message));
   } catch (error) {
-    console.error('Review email failed:', error.message);
+    console.error('Admin email failed:', error.message);
   }
 }
+
+/** Tells the admins that an instructor sent a book for review. */
+export const emailAdminsBookReview = (db, { title, instructor }) => emailAdmins(db, {
+  subject: `Book waiting for review: ${title}`, words: `${instructor || 'An instructor'} sent “${title}” for review. Open the Studio to read it and publish it.`, path: '/studio', button: 'Open the Studio',
+});
+
+/** Tells the admins that someone started teaching. */
+export const emailAdminsNewInstructor = (db, { name }) => emailAdmins(db, {
+  subject: `New instructor: ${name}`, words: `${name} started teaching and can write drafts now. Nothing is published before your review.`, path: '/studio', button: 'Open the Studio',
+});
+
+/** An instructor may keep a limited number of unpublished books (a book and its translation count once). True: no room for another. */
+export async function draftsFull(db, user) {
+  if (user.role === 'admin') return false;
+  const { rows: [row] } = await db.query("SELECT COUNT(DISTINCT COALESCE(edition_group::text,id))::int AS n FROM books WHERE created_by=$1 AND status='draft'", [user.id]);
+  return row.n >= MAX_DRAFTS;
+}
+export const DRAFTS_FULL = `You can have up to ${MAX_DRAFTS} unpublished books. Finish or delete one first.`;

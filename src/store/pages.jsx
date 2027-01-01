@@ -666,6 +666,7 @@ export function Auth({ mode, form, setForm, error, busy, onSubmit, go, googleAut
           {signup ? t('Already have an account?') : t('New to Chess Arena?')}{' '}
           <button type="button" className="link" onClick={() => go(signup ? 'signin' : 'signup')}>{signup ? t('Sign in') : t('Create an account')}</button>
         </p>
+        {signup && <p className="auth-switch">{t('Are you a chess coach?')}{' '}<button type="button" className="link" onClick={() => go('teach')}>{t('See how to teach here')}</button></p>}
         <p className="auth-switch"><button type="button" className="link" onClick={() => go('help')}>{t('Need help?')}</button></p>
       </form>
     </div>

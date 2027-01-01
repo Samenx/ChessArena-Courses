@@ -5,6 +5,7 @@
  */
 import { parseMovetext, moveRef } from './bookText.js';
 import { START_FEN, uuid } from '../lib/chess.js';
+import { withShapes } from '../lib/shapes.js';
 
 const MAX_GAMES = 200;
 
@@ -35,16 +36,17 @@ export function lessonTitle(headers, index) {
   return `Lesson ${index + 1}`;
 }
 
-function lineSteps(nodes, lead, start, title, userColor) {
-  const steps = [{
+function lineSteps(nodes, lead, start, title, userColor, shapes = {}) {
+  const steps = [withShapes({
     id: uuid(), type: 'line', title, fen: start,
-    moves: nodes.map(n => ({ san: n.san, color: n.color, fen: n.fenBefore, explanation: n.comment })),
+    // the arrows and circles drawn in a study come along
+    moves: nodes.map(n => withShapes({ san: n.san, color: n.color, fen: n.fenBefore, explanation: n.comment }, n.arrows, n.circles)),
     userColor, explanation: lead || '',
-  }];
+  }, shapes.arrows, shapes.circles)];
   for (const node of nodes) {
     for (const variation of node.variations) {
       if (!variation.nodes.length) continue;
-      steps.push(...lineSteps(variation.nodes, variation.lead, node.fenBefore, `Variation: ${moveRef(variation.nodes[0])} instead of ${moveRef(node)}`, userColor));
+      steps.push(...lineSteps(variation.nodes, variation.lead, node.fenBefore, `Variation: ${moveRef(variation.nodes[0])} instead of ${moveRef(node)}`, userColor, variation.leadShapes));
     }
   }
   return steps;
@@ -71,7 +73,7 @@ export function pgnToCourse(text, { title = '' } = {}) {
     if (!parsed.nodes.length && !parsed.lead) { errors.push({ game: index + 1, title: name, message: 'This game has no moves.' }); return; }
     const userColor = headers.Orientation === 'black' ? 'b' : (start.split(' ')[1] === 'b' && !parsed.nodes.length ? 'b' : 'w');
     const lessonSteps = parsed.nodes.length
-      ? lineSteps(parsed.nodes, parsed.lead, start, name, userColor)
+      ? lineSteps(parsed.nodes, parsed.lead, start, name, userColor, parsed.leadShapes)
       : [{ id: uuid(), type: 'text', title: name, explanation: parsed.lead }];
     steps += lessonSteps.length;
     lessons.push({ title: name, intro: '', steps: lessonSteps });

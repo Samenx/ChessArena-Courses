@@ -200,7 +200,8 @@ export async function handleSettingsRoute(req, res, url) {
     }
     if (data.role === undefined && share === null) return send(res, 400, { error: 'No supported changes provided.' });
     const result = await pool.query(
-      `UPDATE users SET role=COALESCE($1,role),instructor_share=COALESCE($3::numeric,instructor_share) WHERE id=$2
+      `UPDATE users SET instructor_blocked_at=CASE WHEN $1='student' AND role='instructor' THEN NOW() WHEN $1 IN ('instructor','admin') THEN NULL ELSE instructor_blocked_at END,
+       role=COALESCE($1,role),instructor_share=COALESCE($3::numeric,instructor_share) WHERE id=$2
        RETURNING id,display_name AS name,email,role,instructor_share::float AS share,created_at AS "createdAt"`,
       [data.role ?? null, adminUserMatch[1], share],
     );

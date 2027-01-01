@@ -33,6 +33,7 @@ const MyEvents = lazy(() => import('../events/MyEvents.jsx'));
 const OrganizerPage = lazy(() => import('../events/OrganizerPage.jsx'));
 const GuessElo = lazy(() => import('../guessElo/GuessElo.jsx'));
 const EvaluatePage = lazy(() => import('../evaluate/EvaluatePage.jsx'));
+const TeachPage = lazy(() => import('../teach/TeachPage.jsx'));
 const PartnersPage = lazy(() => import('../partners/PartnersPage.jsx'));
 const Puzzles = lazy(() => import('../puzzles/Puzzles.jsx'));
 const PuzzleRoad = lazy(() => import('../puzzleRoad/PuzzleRoad.jsx'));
@@ -53,6 +54,7 @@ import HomeSections from '../store/HomeSections.jsx';
 import { parsePath, pathFor, titleFor } from './routes.js';
 import { forgetThisDevice, refreshNotifications } from './push.js';
 import { goodMoment } from './moments.js';
+import { forgetTeach, pendingTeach, rememberTeach } from '../teach/pending.js';
 import { KingGlyph } from '../ui/pieces.jsx';
 import PracticeButton from '../openingbot/PracticeButton.jsx';
 import LineCard from '../openingbot/LineCard.jsx';
@@ -218,13 +220,14 @@ export default function App() {
         setLoadState('ready');
         if (launch.verify) {
           api('/api/auth/verify', { method: 'POST', body: { token: launch.verify } })
-            .then(() => { setToast(t('Your email address is confirmed.')); setUser(u => (u ? { ...u, emailVerified: true } : u)); })
+            .then(() => { setToast(t('Your email address is confirmed.')); if (pendingTeach() && me?.user?.role === 'student') setView('teach'); setUser(u => (u ? { ...u, emailVerified: true } : u)); })
             .catch(e => setToast(e.message));
         }
         if (launch.google && me?.user) {
           setToast(launch.isNew ? 'Your account is ready.' : 'Welcome back.');
           const waiting = bookWithCode(rows);
           if (waiting) { setActiveId(waiting); setView('product'); }
+          else if (pendingTeach() && me.user.role === 'student') setView('teach');
           else if (launch.isNew) setView('start');
         }
       } catch {
@@ -343,7 +346,7 @@ export default function App() {
   const go = next => {
     if (next === 'editor' && !canAuthor) { notify('Admin access required.'); return; }
     if ((next === 'review' || next === 'library' || next === 'games' || SIGNED_IN_EVENT_VIEWS.includes(next)) && !user) { setReturnAfterAuth(next); navigate('signin'); return; }
-    if (next === 'signin' || next === 'signup') { setAuthError(''); if (!['signin', 'signup', 'recover'].includes(view)) setReturnAfterAuth(view === 'product' ? 'product' : view === 'start' ? 'start' : view === 'bots' ? 'bots' : view === 'guess' ? 'guess' : view === 'evaluate' ? 'evaluate' : view === 'puzzleHome' || view === 'puzzlePlay' ? 'puzzleHome' : view === 'pricing' ? 'pricing' : 'home'); }
+    if (next === 'signin' || next === 'signup') { setAuthError(''); if (!['signin', 'signup', 'recover'].includes(view)) setReturnAfterAuth(view === 'product' ? 'product' : view === 'start' ? 'start' : view === 'teach' ? 'teach' : view === 'bots' ? 'bots' : view === 'guess' ? 'guess' : view === 'evaluate' ? 'evaluate' : view === 'puzzleHome' || view === 'puzzlePlay' ? 'puzzleHome' : view === 'pricing' ? 'pricing' : 'home'); }
     if (next === 'signup') track('signup_view');
     if (next === 'cart') track('cart_view');
     if (next === 'help') track('help_open');
@@ -591,6 +594,7 @@ export default function App() {
     } catch (error) { setAuthError(error.message); } finally { setAuthBusy(false); }
   };
   const signOut = async () => {
+    forgetTeach();
     await forgetThisDevice();
     await api('/api/auth/signout', { method: 'POST' }).catch(() => {});
     setUser(null);
@@ -740,6 +744,11 @@ export default function App() {
   else if (view === 'help') page = <HelpPage support={support} user={user} clientId={clientId} go={go} />;
   else if (view === 'deleteAccount') page = <DeleteAccountPage user={user} go={go} />;
   else if (view === 'review' && user) page = <Practice notify={notify} onDueChange={setDueCount} onOpenBook={id => { const found = books.find(item => item.id === id); if (found) openBook(found); }} />;
+  else if (view === 'teach') {
+    page = <TeachPage key={user?.id || 'visitor'} user={user} canAuthor={canAuthor} language={language} go={go} track={track} notify={notify} onUser={setUser}
+      signUp={() => { setReturnAfterAuth('teach'); setAuthError(''); navigate('signup'); }}
+      onStarted={async next => { if (!pendingTeach()) rememberTeach(); setUser(old => ({ ...old, role: next.role })); await refreshBooks().catch(() => {}); navigate('editor'); }} />;
+  }
   else if (view === 'partners') page = <PartnersPage language={language} />;
   else if (view === 'pricing') page = <Pricing user={user} go={go} notify={notify} />;
   else if (view === 'terms' || view === 'privacy' || view === 'refunds') page = <LegalPage view={view} language={language} brand={brand} support={support} footer={footer} go={go} />;

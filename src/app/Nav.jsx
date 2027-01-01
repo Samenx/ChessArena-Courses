@@ -148,7 +148,7 @@ export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, da
   const closeAll = () => { setOpen(false); setGroup(null); };
   const account = [
     ['account', UserRound, 'Account settings'],
-    ...(canAuthor ? [['editor', PenLine, 'Studio']] : []),
+    canAuthor ? ['editor', PenLine, 'Studio'] : ['teach', PenLine, 'Teach on Chess Arena'],
   ];
   return (
     <header className="topbar" ref={headerRef}>

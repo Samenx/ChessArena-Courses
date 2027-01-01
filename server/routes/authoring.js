@@ -15,7 +15,7 @@ import { normalizeCoverDesign } from '../../src/courses/cover.js';
 import { normalizeBadgeSettings } from '../../src/courses/badge.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { requireAdmin, requireCourseManager, requireBookManager } from '../lib/auth.js';
-import { emailAdminsBookReview } from '../lib/instructors.js';
+import { DRAFTS_FULL, draftsFull, emailAdminsBookReview } from '../lib/instructors.js';
 import { emailAboutBook } from '../lib/instructorSaleList.js';
 import { FEE_ERROR, feeMissing, feePaidSql, instructorSoldSql } from '../lib/instructorSales.js';
 import { courseInstructor } from '../lib/orders.js';
@@ -27,6 +27,7 @@ import {
   insertImportedChapters,
 } from '../lib/catalog.js';
 import { applyTrial } from '../lib/trial.js';
+import { outlineChapters } from '../../src/courses/outlines.js';
 
 /** Copies the puzzles marked free in `bookId` to the same puzzles in its other language editions. */
 export async function syncFreePuzzles(db, bookId) {
@@ -58,8 +59,7 @@ export async function handleAuthoringRoute(req, res, url) {
     // Text book import: the server re-parses each source with the same parser the preview used,
     // and creates the whole book in one transaction — or nothing at all. An optional second file
     // in the other language becomes a linked edition of the same course.
-    // only admins import: instructors write their books in the Studio
-    const creator = await requireAdmin(req, res);
+    const creator = await requireCourseManager(req, res);
     if (!creator) return;
     const data = await body(req);
     if (typeof data.text !== 'string' || !data.text.trim())
@@ -86,6 +86,7 @@ export async function handleAuthoringRoute(req, res, url) {
       if (first && (await pool.query('SELECT 1 FROM books WHERE id=$1', [first.id])).rowCount)
         return send(res, 200, { ...first, repeated: true });
     }
+    if (await draftsFull(pool, creator)) return send(res, 409, { error: DRAFTS_FULL });
     const group = plans.length > 1 ? randomUUID() : null,
       ids = [],
       work = (async () => {
@@ -139,7 +140,6 @@ export async function handleAuthoringRoute(req, res, url) {
     // Upload the same course in the other language from a template file. The translation becomes
     // (or replaces the content of) this course's edition in that language; price, cover, level,
     // categories and publishing state are taken from this course.
-    if (!(await requireAdmin(req, res))) return;
     const manager = await requireBookManager(req, res, editionImportMatch[1]);
     if (!manager) return;
     const data = await body(req);
@@ -175,6 +175,14 @@ export async function handleAuthoringRoute(req, res, url) {
         language,
         self.id,
       ]);
+      // what an instructor imports is read by an admin before students see it
+      if (manager.role !== 'admin' && (self.status === 'published' || existing)) {
+        const { rowCount: live } = await client.query("SELECT 1 FROM books WHERE id = ANY($1::text[]) AND status='published'", [[self.id, existing?.id].filter(Boolean)]);
+        if (live) {
+          await client.query('ROLLBACK');
+          return send(res, 409, { error: 'This book is published, so only an admin can import its translation.' });
+        }
+      }
       let id;
       if (existing) {
         id = existing.id;
@@ -331,32 +339,51 @@ export async function handleAuthoringRoute(req, res, url) {
       return send(res, 400, { error: error.message });
     }
     if (!categories.length) categories = ['Openings'];
-    const id = data.id || `book-${randomUUID()}`;
-    const { rows } = await pool.query(
-      `INSERT INTO books (id,title,author,description,category,level,price,list_price,cover,cover_image,cover_media_type,duration,objectives,status,language,created_by,categories,expected_hours)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING id`,
-      [
-        id,
-        data.title.trim(),
-        data.author || '',
-        data.description || '',
-        categories[0],
-        data.level || 'Beginner',
-        Math.max(0, Number(data.price) || 0),
-        data.was || null,
-        data.cover || 'cover-new',
-        data.coverImage || null,
-        data.coverType || 'image',
-        data.duration || 'New book',
-        JSON.stringify(objectives),
-        status,
-        data.language || 'en',
-        creator.id,
-        categories,
-        hours,
-      ],
-    );
-    return send(res, 201, { id: rows[0].id });
+    // chapters and lessons to start from (src/courses/outlines.js)
+    const chapters = data.outline === undefined ? [] : outlineChapters(data.outline, data.language);
+    if (!chapters) return send(res, 400, { error: 'Unknown outline.' });
+    if (await draftsFull(pool, creator)) return send(res, 409, { error: DRAFTS_FULL });
+    const id = (creator.role === 'admin' && data.id) || `book-${randomUUID()}`;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      // an instructor's new book starts with what they wrote about themselves
+      const bio = creator.role === 'instructor' ? (await client.query("SELECT instructor_profile->>'bio' AS bio FROM users WHERE id=$1", [creator.id])).rows[0]?.bio : null;
+      const { rows } = await client.query(
+        `INSERT INTO books (id,title,author,description,category,level,price,list_price,cover,cover_image,cover_media_type,duration,objectives,status,language,created_by,categories,expected_hours)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING id`,
+        [
+          id,
+          data.title.trim(),
+          data.author || '',
+          data.description || '',
+          categories[0],
+          data.level || 'Beginner',
+          Math.max(0, Number(data.price) || 0),
+          data.was || null,
+          data.cover || 'cover-new',
+          data.coverImage || null,
+          data.coverType || 'image',
+          data.duration || 'New book',
+          JSON.stringify(objectives),
+          status,
+          data.language || 'en',
+          creator.id,
+          categories,
+          hours,
+        ],
+      );
+      if (bio) await client.query('UPDATE books SET author_bio=$2 WHERE id=$1', [id, bio]);
+      await insertImportedChapters(client, id, chapters);
+      const { rows: [first] } = await client.query('SELECT l.id FROM lessons l JOIN chapters c ON c.id=l.chapter_id WHERE c.book_id=$1 ORDER BY c.position,l.position LIMIT 1', [id]);
+      await client.query('COMMIT');
+      return send(res, 201, { id: rows[0].id, ...(first ? { lessonId: first.id } : {}) });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
   const bookMatch = url.pathname.match(/^\/api\/books\/([^/]+)$/);
   if (req.method === 'DELETE' && bookMatch) {

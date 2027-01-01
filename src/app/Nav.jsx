@@ -39,7 +39,7 @@ const GROUPS = [
 // Shown when an admin turns the page on. Wide screens have room for its own button in the bar; below that
 // it is the last item of Events, so the bar never gets wider (see partners.css).
 const PARTNERS = { view: 'partners', Icon: Handshake, fx: 'lift', own: 'is-partners', label: 'Our partners', hint: 'Who works with Chess Arena' };
-// Teaching: its own button where the bar has room, else the last item of Learn (see base.css).
+// Teaching: for everyone, always its own button in the bar; in the phone menu, the last item of Learn (see base.css).
 const TEACH = { view: 'teach', Icon: GraduationCap, fx: 'lift', own: 'is-teach', label: 'Teach', hint: 'Make a course for your students' };
 const itemOn = (item, view) => view === item.view || Boolean(item.also?.includes(view));
 const visibleItems = (group, user) => group.items.filter(item => !item.who || (item.who === 'in') === Boolean(user));
@@ -140,9 +140,9 @@ export default function Nav({ brand, view, go, user, cartCount, dueCount = 0, da
       <span className="pricing-pill"><Crown size={14} aria-hidden="true" />{t('Pricing')}</span>
     </a>
   );
-  const extra = { events: showPartners && PARTNERS, learn: !canAuthor && TEACH }; // who teaches already has the Studio in the account menu
+  const extra = { events: showPartners && PARTNERS, learn: TEACH };
   const itemsOf = g => [...visibleItems(g, user), ...(extra[g.key] ? [extra[g.key]] : [])];
-  const teach = !canAuthor && (
+  const teach = (
     <a href={pathFor({ view: 'teach' })} className={`topnav-link is-teach ${view === 'teach' ? 'is-on' : ''}`} aria-current={view === 'teach' ? 'page' : undefined} onClick={event => inAppClick(event, () => { go('teach'); })}>
       <GraduationCap className="nav-icon" size={18} strokeWidth={2.1} aria-hidden="true" />{t('Teach')}
     </a>

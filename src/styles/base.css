@@ -556,7 +556,7 @@ button.mv:hover { background: var(--sunken); }
   --focus: 0 0 0 3px rgba(217, 176, 74, 0.5); color: var(--ink); background: #1f1e1a; box-shadow: 0 1px 0 #2f2d28, 0 10px 24px -18px rgba(0, 0, 0, 0.6); }
 .topbar .topnav .topnav-link.is-on { color: var(--accent-strong); }
 
-/* Teach: its own button in a wide bar, an item of Learn in a narrow one and on phones */
-@media (max-width: 1239px) { .topnav .topnav-link.is-teach { display: none; } }
-@media (min-width: 1240px) { .nav-item.is-teach { display: none; } }
-@media (min-width: 1240px) and (max-width: 1480px) { .topbar:has(.topnav-link.is-teach) .search { flex: 0 1 190px; min-width: 110px; } }
+/* Teach: always its own button in the bar; an item of Learn only in the phone menu. The search gives up the room. */
+.topnav .nav-item.is-teach { display: none; }
+@media (max-width: 1480px) { .topbar .search { flex: 0 1 190px; min-width: 90px; } }
+@media (min-width: 901px) and (max-width: 960px) { .topbar .brand-name { display: none; } } /* the logo alone: the menu needs the room */

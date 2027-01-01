@@ -780,7 +780,7 @@ export default function App() {
       setActiveId(slug); setView('eventEdit');
     }} />;
   }
-  else if (view === 'eventManage' && user && activeId) page = <EventManage key={activeId} slug={activeId} {...eventProps} />;
+  else if (view === 'eventManage' && user && activeId) page = <EventManage key={activeId} slug={activeId} mailOn={mailOn} {...eventProps} />;
   else if (view === 'myEvents' && user) page = <MyEvents {...eventProps} />;
   else if (view === 'guess') page = <GuessElo user={user} go={go} notify={notify} clientId={clientId} />;
   else if (view === 'evaluate') page = <EvaluatePage user={user} go={go} notify={notify} clientId={clientId} />;

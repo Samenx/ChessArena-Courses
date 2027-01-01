@@ -139,7 +139,7 @@ function RegisterDialog({ event, user, onClose, onDone }) {
     <Dialog title={waitlist ? t('Join the waitlist') : t('Register for {title}', { title: event.title })} onClose={onClose}
       footer={<><button className="btn btn-quiet" type="button" onClick={onClose}>{t('Cancel')}</button><button className="btn btn-primary" form="ev-register" disabled={busy}>{busy ? t('Sending…') : waitlist ? t('Join the waitlist') : t('Confirm registration')}</button></>}>
       <form id="ev-register" className="ev-register" onSubmit={submit}>
-        {waitlist && <p className="ev-note">{t('The event is full. If someone cancels, the first person on the waitlist gets the place and an email.')}</p>}
+        {waitlist && <p className="ev-note">{t('The event is full. If someone cancels, the first person on the waitlist gets the place.')}</p>}
         <label className="field"><span className="field-label">{t('Full name')}</span><input className="input" required autoComplete="name" value={form.name} onChange={e => set('name', e.target.value)} />{fieldError('name')}</label>
         <div className="field-row">
           <label className="field"><span className="field-label">{t('Email')}</span><input className="input" type="email" dir="ltr" required autoComplete="email" value={form.email} onChange={e => set('email', e.target.value)} />{fieldError('email')}</label>
@@ -177,7 +177,7 @@ function JoinBox({ event, user, onRegister, onLeave, onSignIn, pageUrl }) {
         <div className="ev-joined is-waiting">
           <Sticker name="waitlisted" play="once" size={64} />
           <span className="ev-joined-mark"><Clock size={18} /> {t('You are number {n} on the waitlist', { n: mine.position })}</span>
-          <span className="field-hint">{t('We will email you if a place opens up.')}</span>
+          <span className="field-hint">{t('If a place opens up and you are first, it is yours. Check here or in My events.')}</span>
           <button className="link-quiet ev-leave" onClick={onLeave}>{t('Leave the waitlist')}</button>
         </div>
       );
@@ -333,7 +333,7 @@ export default function EventPage({ slug, user, go, notify, openEvent, openOrgan
     try {
       const next = await api(`/api/chess-events/${enc(event.id)}/submit`, { method: 'POST' });
       setEvent(e => ({ ...e, ...next }));
-      notify(next.reviewStatus === 'approved' ? t('Your event is live.') : t('Sent for review. We will email you when it is approved.'));
+      notify(next.reviewStatus === 'approved' ? t('Your event is live.') : t('Sent for review. Follow it in My events.'));
     } catch (e) {
       notify(e.message);
       if (e.data?.field) openEdit(event.slug);

@@ -247,7 +247,7 @@ export default function EventForm({ slug, go, notify, openEvent, onSlug }) {
       if (!eventId.current) autosave.markDirty();
       if (!(await autosave.flush())) throw new Error(autosave.error || t('Could not save the event.'));
       const next = await api(`/api/chess-events/${enc(eventId.current)}/submit`, { method: 'POST' });
-      notify(next.reviewStatus === 'approved' ? t('Your event is live.') : t('Sent for review. We will email you when it is approved.'));
+      notify(next.reviewStatus === 'approved' ? t('Your event is live.') : t('Sent for review. Follow it in My events.'));
       openEvent(next.slug);
     } catch (e) { notify(e.message); if (e.data?.field) goStep(FIELD_STEP[e.data.field] || step); } finally { setBusy(false); }
   };
@@ -533,7 +533,7 @@ export default function EventForm({ slug, go, notify, openEvent, onSlug }) {
                 </>)} />
               {err('schedule') && <span className="field-error">{err('schedule')}</span>}
               {event?.reviewStatus === 'approved' && (
-                <Field label={t('Event status')} hint={t('Cancelling or postponing emails everyone registered.')}>
+                <Field label={t('Event status')} hint={t('The event page shows this to everyone. If you cancel or postpone, also tell the registered players yourself: their phone numbers are in Registrations.')}>
                   <select className="select" value={form.status} onChange={e => set('status', e.target.value)}>
                     <option value="scheduled">{t('Going ahead')}</option><option value="postponed">{t('Postponed')}</option>
                     <option value="cancelled">{t('Cancelled')}</option><option value="finished">{t('Finished')}</option>
@@ -610,7 +610,7 @@ export default function EventForm({ slug, go, notify, openEvent, onSlug }) {
                       <button className="btn btn-sm" onClick={() => goStep(problemStep)}>{t('Go to “{step}”', { step: t(STEPS.find(([k]) => k === problemStep)[1]) })}</button>
                     </div>
                   ) : (
-                    <div className="ev-check-ok"><Check size={18} /> <span><b>{t('Everything needed is filled in.')}</b>{live ? t('Save to publish your changes.') : organizer?.verified ? t('You are a verified organizer: it goes live as soon as you send it.') : t('An admin checks new events, usually within a day. We will email you.')}</span></div>
+                    <div className="ev-check-ok"><Check size={18} /> <span><b>{t('Everything needed is filled in.')}</b>{live ? t('Save to publish your changes.') : organizer?.verified ? t('You are a verified organizer: it goes live as soon as you send it.') : t('An admin checks new events, usually within a day. You see the answer in My events.')}</span></div>
                   )}
                   <ul className="ev-tips">
                     {!form.coverImage && <li><ImagePlus size={14} /> {t('A poster gets more people to open the event.')}</li>}

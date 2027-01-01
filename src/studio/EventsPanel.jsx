@@ -29,7 +29,7 @@ function EventQueue({ notify, onCount }) {
   const act = async (event, action, note = '') => {
     try {
       await api(`/api/admin/chess-events/${enc(event.id)}/${action}`, { method: 'POST', body: { note } });
-      notify({ approve: t('"{title}" is public. The organizer was emailed.', { title: event.title }), reject: t('"{title}" was sent back with your note.', { title: event.title }), unpublish: t('"{title}" is hidden again.', { title: event.title }) }[action]);
+      notify({ approve: t('"{title}" is public.', { title: event.title }), reject: t('"{title}" was sent back with your note.', { title: event.title }), unpublish: t('"{title}" is hidden again.', { title: event.title }) }[action]);
       setAsking(null);
       load();
     } catch (e) { notify(e.message); }
@@ -70,7 +70,7 @@ function EventQueue({ notify, onCount }) {
       {asking && (
         <NoteDialog
           title={asking.action === 'reject' ? t('Send "{title}" back', { title: asking.event.title }) : t('Unpublish "{title}"', { title: asking.event.title })}
-          label={asking.action === 'reject' ? t('What should the organizer change? They see this note and get it by email.') : t('Why? The organizer sees this note.')}
+          label={asking.action === 'reject' ? t('What should the organizer change? They see this note in My events.') : t('Why? The organizer sees this note.')}
           action={asking.action === 'reject' ? t('Send back') : 'Unpublish'} required={asking.action === 'reject'} danger={asking.action === 'unpublish'}
           onClose={() => setAsking(null)} onSubmit={note => act(asking.event, asking.action, note)} />
       )}

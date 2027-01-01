@@ -16,7 +16,7 @@ const emptyPerson = () => ({ name: '', phone: '', email: '', answers: {} });
  * Add someone by hand: a player who signed up by WhatsApp, phone or at the club. Only the name is
  * needed. The dialog stays open after each person, so a list can be typed in one go.
  */
-function AddPersonDialog({ event, full, onAdded, onClose, notify }) {
+function AddPersonDialog({ event, mailOn, full, onAdded, onClose, notify }) {
   const [form, setForm] = useState(emptyPerson);
   const [place, setPlace] = useState(full && event.waitlist ? 'waitlisted' : 'confirmed');
   const [paid, setPaid] = useState(false);
@@ -26,7 +26,7 @@ function AddPersonDialog({ event, full, onAdded, onClose, notify }) {
   const [added, setAdded] = useState(0);
   const set = (key, value) => setForm(f => ({ ...f, [key]: value }));
   const paidEvent = Number(event.price) > 0;
-  const canEmail = event.reviewStatus === 'approved' && form.email.trim();
+  const canEmail = mailOn && event.reviewStatus === 'approved' && form.email.trim();
   const submit = async e => {
     e.preventDefault();
     setBusy(true); setError(null);
@@ -79,7 +79,7 @@ function AddPersonDialog({ event, full, onAdded, onClose, notify }) {
 }
 
 /** The organizer's desk: who is coming, who paid, who arrived, and the waitlist. */
-export default function EventManage({ slug, go, notify, openEvent, openEdit, setTitle }) {
+export default function EventManage({ slug, mailOn = false, go, notify, openEvent, openEdit, setTitle }) {
   const [event, setEvent] = useState(null);
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
@@ -121,7 +121,7 @@ export default function EventManage({ slug, go, notify, openEvent, openEdit, set
     } catch (e) { notify(e.message); }
   };
   const remove = async row => {
-    const ok = await confirm({ title: t('Remove {name}?', { name: row.name }), message: t('They lose their place. If someone is on the waitlist, the first person moves up and gets an email.'), action: t('Remove'), danger: true });
+    const ok = await confirm({ title: t('Remove {name}?', { name: row.name }), message: t('They lose their place. If someone is on the waitlist, the first person moves up. Let them both know.'), action: t('Remove'), danger: true });
     if (ok) change(row, { state: 'cancelled' }, t('Removed.'));
   };
   const copyEmails = async () => {
@@ -133,7 +133,7 @@ export default function EventManage({ slug, go, notify, openEvent, openEdit, set
     <div className="page ev-manage">
       {confirmDialog}
       {adding && (
-        <AddPersonDialog event={event} notify={notify} full={Boolean(event.maxParticipants) && confirmed.length >= event.maxParticipants}
+        <AddPersonDialog mailOn={mailOn} event={event} notify={notify} full={Boolean(event.maxParticipants) && confirmed.length >= event.maxParticipants}
           onClose={() => setAdding(false)} onAdded={row => setRows(list => [...list, row])} />
       )}
       <header className="ev-form-head">
@@ -190,7 +190,7 @@ export default function EventManage({ slug, go, notify, openEvent, openEdit, set
                   {paidEvent && <td className="ev-cell-check" data-label={t('Paid')}><input type="checkbox" aria-label={t('Paid')} disabled={row.state !== 'confirmed'} checked={row.paid} onChange={e => change(row, { paid: e.target.checked })} /></td>}
                   <td className="ev-cell-check" data-label={t('Arrived')}><input type="checkbox" aria-label={t('Arrived')} disabled={row.state !== 'confirmed'} checked={row.checkedIn} onChange={e => change(row, { checkedIn: e.target.checked })} /></td>
                   <td className="ev-row-actions">
-                    {row.state === 'waitlisted' && <button className="btn btn-sm" onClick={() => change(row, { state: 'confirmed' }, t('{name} moved up and was emailed.', { name: row.name }))}><ArrowUp size={13} /> {t('Give a place')}</button>}
+                    {row.state === 'waitlisted' && <button className="btn btn-sm" onClick={() => change(row, { state: 'confirmed' }, t('{name} has a place now. Let them know.', { name: row.name }))}><ArrowUp size={13} /> {t('Give a place')}</button>}
                     <button className="icon-btn" aria-label={t('Remove {name}', { name: row.name })} title={t('Remove')} onClick={() => remove(row)}><UserX size={15} /></button>
                   </td>
                 </tr>

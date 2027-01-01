@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Eraser, Hand, RefreshCw } from 'lucide-react';
 import { EMPTY_FEN, positionProblem, readPlacement, safeGame, sanitizeCastling, START_FEN, turnOf, withFenFields, writePlacement } from '../lib/chess.js';
 import Board from '../ui/Board.jsx';
-import { KingSvg } from '../ui/pieces.jsx';
+import { BishopSvg, KingSvg } from '../ui/pieces.jsx';
 import { t } from '../i18n.js';
 
 const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
@@ -67,7 +67,7 @@ export default function PositionSetup({ fen, onChange, orientation = 'white', on
         const code = `${color}${type}`;
         return (
           <button key={code} className={`tool piece-tool piece-${color} ${tool === code ? 'is-on' : ''}`} onClick={() => setTool(tool === code ? 'move' : code)} title={color === 'w' ? t('Place white {v}', { v: t(NAMES[type]) }) : t('Place black {v}', { v: t(NAMES[type]) })} aria-label={color === 'w' ? t('Place white {v}', { v: t(NAMES[type]) }) : t('Place black {v}', { v: t(NAMES[type]) })}>
-            {type === 'k' ? <KingSvg color={color} size="1em" /> : GLYPH[type]}
+            {type === 'k' ? <KingSvg color={color} size="1em" /> : type === 'b' ? <BishopSvg color={color} size="1em" /> : GLYPH[type]}
           </button>
         );
       })}

@@ -40,7 +40,7 @@ function EventQueue({ notify, onCount }) {
         {REVIEWS.map(([key, label]) => <button key={key} role="tab" aria-selected={review === key} className={review === key ? 'is-on' : ''} onClick={() => setReview(key)}>{t(label)}{key === 'pending' && data?.pending ? ` (${data.pending})` : ''}</button>)}
       </div>
       {!data ? <span className="spinner" /> : data.events.length === 0 ? (
-        <EmptyState glyph="♚" title={review === 'pending' ? t('Nothing waiting for review') : t('No events here')}>{review === 'pending' ? t('New events from organizers who are not verified show up here.') : ''}</EmptyState>
+        <EmptyState glyph="♞" title={review === 'pending' ? t('Nothing waiting for review') : t('No events here')}>{review === 'pending' ? t('New events from organizers who are not verified show up here.') : ''}</EmptyState>
       ) : (
         <ul className="ev-admin-list">
           {data.events.map(event => (

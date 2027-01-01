@@ -29,7 +29,7 @@ export default class ErrorBoundary extends React.Component {
     if (!this.state.failed) return this.props.children;
     return (
       <div className="page">
-        <EmptyState page glyph="♚" title={t('This page stopped working')} action={<button className="btn btn-primary" onClick={() => window.location.reload()}>{t('Reload the page')}</button>}>
+        <EmptyState page glyph="♞" title={t('This page stopped working')} action={<button className="btn btn-primary" onClick={() => window.location.reload()}>{t('Reload the page')}</button>}>
           {t('Your progress is saved. Reload the page to continue.')}
         </EmptyState>
       </div>

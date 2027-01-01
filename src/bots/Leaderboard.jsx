@@ -13,7 +13,7 @@ export default function Leaderboard({ bot, onPlay }) {
   if (error) return <p className="callout callout-bad">{error}</p>;
   if (!data) return <div className="loading"><span className="spinner" /></div>;
   if (!data.players.length) return (
-    <EmptyState glyph="♔" title={t('No finished games yet')} action={<button className="btn btn-primary" onClick={onPlay}>{t('Play now')}</button>}>
+    <EmptyState glyph="♛" title={t('No finished games yet')} action={<button className="btn btn-primary" onClick={onPlay}>{t('Play now')}</button>}>
       {t('Win a game to take the first place. Share the bot so friends can try to beat your score.')}
     </EmptyState>
   );

@@ -185,7 +185,7 @@ export function InstructorsPanel({ notify }) {
   );
   if (!list) return <div className="loading"><span className="spinner" /></div>;
   if (!list.length) return (
-    <EmptyState glyph="♗" title={t('No instructors yet')}>
+    <EmptyState glyph="♞" title={t('No instructors yet')}>
       {t('To make someone an instructor, open People, then Accounts, open their account and choose Instructor in the role menu. They can then write their own books in the Studio.')}
     </EmptyState>
   );

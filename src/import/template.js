@@ -71,7 +71,7 @@ export const SYNTAX = [
       { label: 'BOARD: position', use: 'Shows a position with text. Text under it (or EXPLANATION) is shown beside the board. Options: TITLE:, PLAYER: (White/Black: the side shown at the bottom; by default the side to move), ARROWS:, CIRCLES: (see "Arrows and circles").' },
       { label: 'EXERCISE:', use: 'The student finds a move. See "Exercises" below.' },
       { label: 'QUIZ:', use: 'A multiple-choice question. See "Quizzes" below.' },
-      { label: 'IMAGE: https://… / VIDEO: https://…', use: 'Optional media by link. Text under it is the caption.' },
+      { label: 'IMAGE: https://… / VIDEO: https://youtu.be/…', use: 'An image by link, or a video on YouTube. Text under it is the caption.' },
       { label: 'CONTINUE:', use: 'Text that follows an exercise or quiz, shown as the next step.' },
       { label: 'TITLE:', use: 'Heading for the step that follows (or the step it is inside).' },
     ],
@@ -346,7 +346,7 @@ The white pawn is about to promote.
 IMAGE: https://example.com/picture.jpg
 A caption for the picture.
 
-VIDEO: https://example.com/video.mp4
+VIDEO: https://www.youtube.com/watch?v=ABCDEFGHIJK
 A caption for the video.
 `;
 

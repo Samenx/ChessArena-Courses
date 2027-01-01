@@ -215,9 +215,9 @@ export default function EventForm({ slug, go, notify, openEvent, onSlug }) {
     if (!file) return;
     setUploading(kind);
     try {
-      const { url, mediaType } = await uploadFile(file);
+      const { url } = await uploadFile(file);
       if (kind === 'cover') set('coverImage', url);
-      else set('gallery', [...form.gallery, { type: mediaType.startsWith('video/') ? 'video' : 'image', url }]);
+      else set('gallery', [...form.gallery, { type: 'image', url }]);
     } catch (e) { notify(e.message); } finally { setUploading(''); }
   };
   const addYoutube = () => {
@@ -570,8 +570,8 @@ export default function EventForm({ slug, go, notify, openEvent, onSlug }) {
                 ))}
                 {form.gallery.length < LIMITS.gallery && (
                   <label className="ev-gallery-add">
-                    <Plus size={18} /><small>{uploading === 'gallery' ? t('Uploading…') : t('Photo or video')}</small>
-                    <input hidden type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={e => upload(e.target.files[0], 'gallery')} />
+                    <Plus size={18} /><small>{uploading === 'gallery' ? t('Uploading…') : t('Photo')}</small>
+                    <input hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={e => upload(e.target.files[0], 'gallery')} />
                   </label>
                 )}
               </div>

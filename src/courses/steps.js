@@ -13,7 +13,7 @@ export const STEP_KINDS = {
   explain: { label: 'Explanation', verb: 'Explain an idea' },
   exercise: { label: 'Your move', verb: 'Ask for a move' },
   quiz: { label: 'Quiz', verb: 'Ask a question' },
-  media: { label: 'Image or video', verb: 'Show an image or video' },
+  media: { label: 'Picture or YouTube', verb: 'Show a picture or a YouTube video' },
 };
 
 export function stepKind(block) {
@@ -92,7 +92,7 @@ export function stepIssues(step) {
     return [...(problem ? [problem] : []), ...quizIssues(step)];
   }
   if (kind === 'media') {
-    if (!step.url) issues.push(step.type === 'lichess' ? 'Paste a Lichess study link.' : step.type === 'youtube' ? 'Paste a YouTube video link.' : `Upload the ${step.type === 'video' ? 'video' : 'image'}.`);
+    if (!step.url) issues.push(step.type === 'lichess' ? 'Paste a Lichess study link.' : step.type === 'youtube' ? 'Paste a YouTube video link.' : 'Upload the picture.');
     else if (step.type === 'youtube' && !youtubeId(step.url)) issues.push('This is not a YouTube video link.');
     return issues;
   }

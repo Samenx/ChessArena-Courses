@@ -17,6 +17,8 @@ import courses from '../assets/hero/courses.webp';
 import coursesSmall from '../assets/hero/courses-s.webp';
 import events from '../assets/hero/events.webp';
 import eventsSmall from '../assets/hero/events-s.webp';
+import teach from '../assets/hero/teach.webp';
+import teachSmall from '../assets/hero/teach-s.webp';
 import king from '../assets/hero/piece-king.webp';
 import queen from '../assets/hero/piece-queen.webp';
 import bishop from '../assets/hero/piece-bishop.webp';
@@ -31,6 +33,7 @@ const AIR = {
   bots: 'linear-gradient(100deg, #223128 0%, #1a2620 50%, #101713 100%)',
   store: 'radial-gradient(ellipse 80% 90% at 40% 35%, #1b3b3d 0%, #11282b 52%, #0d1516 100%)',
   events: 'linear-gradient(100deg, #4a2c66 0%, #37285c 48%, #1f2450 100%)',
+  teach: 'radial-gradient(ellipse 80% 90% at 42% 25%, #8a4708 0%, #4d2506 48%, #1f0f05 100%)',
 };
 
 /**
@@ -50,6 +53,7 @@ const SLIDES = [
   { view: 'bots', name: 'Bots', line: 'Play the player, not the engine.', action: 'Make a bot', image: bots, small: botsSmall },
   { view: 'store', name: 'Courses', line: 'Books you play, not just read.', action: 'Open a book', image: courses, small: coursesSmall },
   { view: 'events', name: 'Events', line: 'Take your seat at the next tournament.', action: 'Find a tournament', image: events, small: eventsSmall },
+  { view: 'teach', name: 'Teach', line: 'Explain it once. Teach everyone.', action: 'Start teaching', image: teach, small: teachSmall },
 ];
 const SECONDS = 7;
 const COLS = 8;

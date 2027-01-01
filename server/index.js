@@ -131,8 +131,8 @@ const mediaUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 },
   fileFilter(_req, file, done) {
-    if (/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm))$/.test(file.mimetype)) return done(null, true);
-    done(new Error('Upload a JPG, PNG, WebP, GIF, MP4, or WebM file.'));
+    if (/^image\/(jpeg|png|webp|gif)$/.test(file.mimetype)) return done(null, true);
+    done(new Error(file.mimetype.startsWith('video/') ? 'Videos are not uploaded here. Put the video on YouTube and paste its link.' : 'Upload a JPG, PNG, WebP or GIF picture.'));
   },
 });
 
@@ -246,15 +246,15 @@ async function handleRequest(req, res) {
     if (user.role !== 'admin' && !userUploadAllowed(user.id)) return send(res, 429, { error: 'Too many uploads. Try again in an hour.' });
     return mediaUpload.single('media')(req, res, async error => {
       if (error) return send(res, 400, { error: error.message });
-      if (!req.file) return send(res, 400, { error: 'Choose an image or video first.' });
-      if (!staff && req.file.mimetype.startsWith('image/') && req.file.size > 8 * 1024 * 1024)
+      if (!req.file) return send(res, 400, { error: 'Choose a picture first.' });
+      if (!staff && req.file.size > 8 * 1024 * 1024)
         return send(res, 400, { error: 'Images can be up to 8 MB.' });
       if (!uploadTypeMatches(req.file.buffer, req.file.mimetype))
         return send(res, 400, { error: 'The file content does not match its media type.' });
       try {
         if (user.role !== 'admin') {
           const { rows: [used] } = await pool.query('SELECT COALESCE(SUM(bytes),0)::float8 AS bytes FROM media_files WHERE user_id=$1', [user.id]);
-          if (used.bytes + req.file.size > MAX_MEDIA_BYTES) return send(res, 413, { error: 'Your files use all of your 500 MB. For long videos, add a YouTube link instead.' });
+          if (used.bytes + req.file.size > MAX_MEDIA_BYTES) return send(res, 413, { error: 'Your pictures use all of your 500 MB. Write to us from the Help page if you need more.' });
         }
         await fs.mkdir(mediaDir, { recursive: true });
         const extensions = {
@@ -262,8 +262,6 @@ async function handleRequest(req, res) {
           'image/png': 'png',
           'image/webp': 'webp',
           'image/gif': 'gif',
-          'video/mp4': 'mp4',
-          'video/webm': 'webm',
         };
         const name = `${randomUUID()}.${extensions[req.file.mimetype]}`;
         await fs.writeFile(path.join(mediaDir, name), req.file.buffer, { flag: 'wx' });

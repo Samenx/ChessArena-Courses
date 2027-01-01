@@ -16,6 +16,7 @@ test('fills defaults and clamps sizes', () => {
 test('rejects unsafe links and autoplaying videos are muted', () => {
   assert.throws(() => normalizeStepMedia([{ url: 'javascript:alert(1)' }]), /uploaded file or an HTTPS link/);
   assert.equal(normalizeStepMedia([{ kind: 'video', url: '/media/v.mp4', autoplay: true }])[0].muted, true);
+  assert.throws(() => normalizeStepMedia([{ kind: 'video', url: 'https://example.com/v.mp4' }]), /YouTube/);
 });
 
 test('pictures are placed anywhere in the text with markers', () => {

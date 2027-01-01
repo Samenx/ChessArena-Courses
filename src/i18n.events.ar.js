@@ -97,7 +97,7 @@ export const AR_EVENTS = {
   'Event status': 'حالة الفعالية', 'Cancelling or postponing emails everyone registered.': 'عند الإلغاء أو التأجيل يصل بريد إلى جميع المسجّلين.',
   'Photos and links': 'الصور والروابط', 'Poster': 'الملصق', 'A wide picture works best (16:9)': 'الصورة العريضة أفضل (16:9)', 'Uploading…': 'جارٍ الرفع…',
   'Replace': 'استبدل', 'Upload a poster': 'ارفع ملصقًا', 'No poster? We set the title in the club colours for you.': 'لا يوجد ملصق؟ سنكتب العنوان بألوان النادي.',
-  'Gallery': 'المعرض', 'Photo or video': 'صورة أو فيديو', 'Paste a YouTube link': 'الصق رابط YouTube', 'Add video': 'أضف الفيديو',
+  'Gallery': 'المعرض', 'Photo': 'صورة', 'Paste a YouTube link': 'الصق رابط YouTube', 'Add video': 'أضف الفيديو',
   'Links and contact': 'الروابط والتواصل', 'Empty fields use your organizer profile.': 'الحقول الفارغة تأخذ قيمها من ملف المنظّم.',
   'Website': 'الموقع الإلكتروني', 'Contact email': 'بريد التواصل', 'Contact phone': 'هاتف التواصل',
   'Review and send': 'المراجعة والإرسال', 'How the card looks': 'شكل البطاقة', 'One thing to fix first': 'أمر واحد يجب إصلاحه أولًا', 'Go to “{step}”': 'اذهب إلى «{step}»',

@@ -254,3 +254,10 @@ test('quizzes whose answer is always the same letter, and an unrealistic HOURS, 
   assert.ok(result.warnings.some(w => /HOURS is 40/.test(w.message)));
   assert.ok(result.stats.estimatedHours >= 0.5);
 });
+
+test('a video is a YouTube link', () => {
+  const steps = parseBookText(TEMPLATE_TEXT).chapters.flatMap(c => c.lessons.flatMap(l => l.steps));
+  assert.ok(steps.some(step => step.type === 'youtube'));
+  const wrong = parseBookText(TEMPLATE_TEXT.replace('https://www.youtube.com/watch?v=ABCDEFGHIJK', 'https://example.com/a.mp4'));
+  assert.ok(wrong.errors.some(error => /YouTube/.test(error.message || error)));
+});

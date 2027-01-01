@@ -14,7 +14,7 @@ const WAYS = [
 const OUTLINES = [['opening', 'An opening', 'Openings'], ['tactics', 'Tactics', 'Tactics'], ['endgame', 'An endgame', 'Endgames']];
 const CATEGORIES = ['Openings', 'Middlegame', 'Tactics', 'Strategy', 'Endgames'];
 
-/** How a book begins: first the way, then only what that way needs. `onCreated(id, lessonId?)`, `onText()`: the template importer. */
+/** How a book begins: first the way, then only what that way needs. `onCreated(id, lessonId?)`, `onText()`: the template importer, for admins. */
 export default function NewBook({ user, startPgn = '', onClose, onCreated, onText, notify }) {
   const arabic = document.documentElement.lang === 'ar';
   const [way, setWay] = useState(startPgn ? 'pgn' : '');
@@ -44,7 +44,7 @@ export default function NewBook({ user, startPgn = '', onClose, onCreated, onTex
     <Dialog wide={way === 'pgn'} title={way ? t(WAYS.find(([key]) => key === way)[2]) : t('How do you want to start?')} onClose={onClose}>
       {!way && (
         <div className="nb-ways">
-          {WAYS.map(([key, Icon, label, hint], i) => (
+          {WAYS.filter(([key]) => key !== 'text' || user?.role === 'admin').map(([key, Icon, label, hint], i) => (
             <button key={key} type="button" className={`kind-option ${i ? '' : 'is-first'}`} onClick={() => (key === 'text' ? onText() : setWay(key))}>
               <Icon size={20} aria-hidden="true" /><span><b>{t(label)}</b><small>{t(hint)}</small></span>
             </button>

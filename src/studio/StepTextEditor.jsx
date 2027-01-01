@@ -186,12 +186,12 @@ export default function StepTextEditor({ text, media = [], onChange, placeholder
 
   const insertPicture = async file => {
     if (!file) return;
-    if (media.length >= MAX_STEP_MEDIA) { setError(t('A step can hold at most {MAX_STEP_MEDIA} images or videos.', { MAX_STEP_MEDIA })); return; }
+    if (media.length >= MAX_STEP_MEDIA) { setError(t('A step can hold at most {MAX_STEP_MEDIA} pictures.', { MAX_STEP_MEDIA })); return; }
     const range = caretRange().cloneRange();
     setBusy(true); setError('');
     try {
       const uploaded = await uploadFile(file);
-      const item = createStepMedia(nextMediaId(latest.current.media), uploaded.mediaType.startsWith('video/') ? 'video' : 'image', uploaded.url);
+      const item = createStepMedia(nextMediaId(latest.current.media), 'image', uploaded.url);
       const nextMedia = [...latest.current.media, item];
       placeNode(buildPicture(item, true), range);
       setSelectedId(item.id);
@@ -284,8 +284,8 @@ export default function StepTextEditor({ text, media = [], onChange, placeholder
         <button type="button" className="icon-btn" onClick={() => wrapSelection('*')} title={t('Italic (Ctrl+I)')} aria-label={t('Italic')}><Italic size={15} /></button>
         <span className="toolbar-sep" />
         <label className={`btn btn-sm ${busy ? 'is-busy' : ''}`} title={t('Inserts the picture where the cursor is in the text')}>
-          <ImagePlus size={15} /> {busy ? t('Uploading…') : t('Insert picture or video')}
-          <input type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={e => { insertPicture(e.target.files?.[0]); e.target.value = ''; }} />
+          <ImagePlus size={15} /> {busy ? t('Uploading…') : t('Insert picture')}
+          <input type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif" onChange={e => { insertPicture(e.target.files?.[0]); e.target.value = ''; }} />
         </label>
         <span className="setup-row-spacer" />
         <button type="button" className={`btn btn-sm btn-quiet ${preview ? 'is-on' : ''}`} onClick={() => setPreview(v => !v)}><Eye size={14} /> {preview ? t('Hide preview') : t('How students see it')}</button>
@@ -365,10 +365,10 @@ export default function StepTextEditor({ text, media = [], onChange, placeholder
             <label className="field"><span className="field-label">{t('Caption')} <i>{t('optional')}</i></span><input className="input" value={selected.caption} maxLength={500} onChange={e => patch({ caption: e.target.value })} dir="auto" /></label>
             {selected.kind === 'image' && <label className="field"><span className="field-label">{t('Description for screen readers')}</span><input className="input" value={selected.alt} maxLength={300} onChange={e => patch({ alt: e.target.value })} dir="auto" placeholder={t('e.g. Diagram of the back-rank mate')} /></label>}
           </div>
-          <label className="btn btn-sm btn-quiet">{t('Replace file')}<input type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={async e => {
+          <label className="btn btn-sm btn-quiet">{t('Replace file')}<input type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif" onChange={async e => {
             const file = e.target.files?.[0]; e.target.value = '';
             if (!file) return;
-            try { const uploaded = await uploadFile(file); patch({ url: uploaded.url, kind: uploaded.mediaType.startsWith('video/') ? 'video' : 'image' }); } catch (err) { setError(err.message); }
+            try { const uploaded = await uploadFile(file); patch({ url: uploaded.url, kind: 'image' }); } catch (err) { setError(err.message); }
           }} /></label>
         </div>
       )}

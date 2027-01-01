@@ -60,8 +60,8 @@ export async function handleAuthoringRoute(req, res, url) {
   if (req.method === 'POST' && url.pathname === '/api/books/import') {
     // Text book import: the server re-parses each source with the same parser the preview used,
     // and creates the whole book in one transaction — or nothing at all. An optional second file
-    // in the other language becomes a linked edition of the same course.
-    const creator = await requireCourseManager(req, res);
+    // in the other language becomes a linked edition of the same course. Admins only.
+    const creator = await requireAdmin(req, res);
     if (!creator) return;
     const data = await body(req);
     if (typeof data.text !== 'string' || !data.text.trim())
@@ -141,8 +141,8 @@ export async function handleAuthoringRoute(req, res, url) {
   if (req.method === 'POST' && editionImportMatch) {
     // Upload the same course in the other language from a template file. The translation becomes
     // (or replaces the content of) this course's edition in that language; price, cover, level,
-    // categories and publishing state are taken from this course.
-    const manager = await requireBookManager(req, res, editionImportMatch[1]);
+    // categories and publishing state are taken from this course. Admins only.
+    const manager = await requireAdmin(req, res);
     if (!manager) return;
     const data = await body(req);
     if (typeof data.text !== 'string' || !data.text.trim())

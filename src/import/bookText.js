@@ -6,6 +6,7 @@
  */
 import { validateExercise } from '../chess/exercise.js';
 import { quizIssues } from '../courses/quiz.js';
+import { youtubeId } from '../courses/youtube.js';
 import { estimateHours } from './bookHours.js';
 import { looksLikeSetup, parseSetup } from './setup.js';
 import { extractCommentShapes, parseArrowList, parseCircleList, withShapes } from '../lib/shapes.js';
@@ -519,8 +520,9 @@ export function parseBookText(text) {
     }
     if (s.key === 'IMAGE' || s.key === 'VIDEO') {
       const url = s.seg.inline.trim();
+      if (s.key === 'VIDEO' && !youtubeId(url)) { fail(s.seg.line, 'VIDEO needs a YouTube link on the same line.'); return; }
       if (!/^https:\/\//i.test(url) && !url.startsWith('/media/')) { fail(s.seg.line, `${s.key} needs an https:// link on the same line.`); return; }
-      push({ id: uuid(), type: s.key.toLowerCase(), title, url, explanation: [bodyText(s.seg.body), valueOf(f.EXPLANATION), f._extra].filter(Boolean).join('\n\n') });
+      push({ id: uuid(), type: s.key === 'VIDEO' ? 'youtube' : 'image', title, url, explanation: [bodyText(s.seg.body), valueOf(f.EXPLANATION), f._extra].filter(Boolean).join('\n\n') });
       return;
     }
     if (s.key === 'EXERCISE') {

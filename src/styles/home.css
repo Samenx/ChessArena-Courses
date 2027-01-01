@@ -40,8 +40,8 @@ html[lang="ar"] .hsl-words { min-height: 98px; }
 .hsl-words > * { animation: hsl-words 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @keyframes hsl-words { from { opacity: 0; transform: translateY(8px); } }
 
-.hsl-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
-.hsl-tabs button { position: relative; min-height: 44px; padding: 12px 0 0; border: 0; background: none; color: var(--ink-2); font: 500 14px/1.2 var(--font-ui, inherit); text-align: start; cursor: pointer; transition: color 0.2s; }
+.hsl-tabs { display: flex; gap: 8px; margin-top: 18px; }
+.hsl-tabs button { flex: 1 1 auto; position: relative; min-height: 44px; padding: 12px 0 0; border: 0; background: none; color: var(--ink-2); font: 500 14px/1.2 var(--font-ui, inherit); text-align: start; cursor: pointer; transition: color 0.2s; }
 .hsl-tabs button::before, .hsl-tabs button::after { content: ''; position: absolute; inset: 0 0 auto; height: 2px; background: color-mix(in srgb, var(--ink) 26%, transparent); }
 .hsl-tabs button::after { background: #e9b95c; transform: scaleX(0); transform-origin: left; }
 [dir='rtl'] .hsl-tabs button::after { transform-origin: right; }
@@ -170,6 +170,16 @@ html[lang="ar"] .hsl-words { min-height: 98px; }
 [dir='rtl'] .go-ticket { --at: 0%; border-radius: 0 6px 6px 0; } [dir='rtl'] .go-stub { --at: 100%; --way: -1; transform-origin: 100% 100%; border-radius: 6px 0 0 6px; background-position: 100% 0, 0 0, 0 0, 0 0; }
 @keyframes go-tear { from { transform: none; } to { transform: translateX(calc(var(--way, 1) * 4px)) rotate(calc(var(--way, 1) * 7deg)); } }
 .go-events:hover .go-stub { animation: none; transform: translateX(calc(var(--way, 1) * 9px)) rotate(calc(var(--way, 1) * 14deg)); transition: transform 0.3s cubic-bezier(0.3, 1.5, 0.5, 1); }
+
+/* the queen and her class: one after the other, the pawns jump up */
+.go-teach { --go-ink: #2b1603; --front: linear-gradient(180deg, #ffd58c, #eda63f); --dark: #6b3506; --above: 34px; min-height: 48px; min-width: 168px; padding-inline: 22px; }
+.go-teach .go-art { filter: drop-shadow(0 9px 13px rgba(0, 0, 0, 0.42)); }
+[dir='rtl'] .go-teach .go-art { transform: scaleX(-1); }
+.go-class { inset: auto 14px calc(100% - 1px); display: flex; align-items: flex-end; gap: 7px; }
+.go-class svg { width: 15px; height: 18px; fill: #fff3dd; animation: go-hop-y 0.5s 1s both; }
+.go-class .go-queen { width: 27px; height: 32px; margin-inline-end: auto; animation: none; }
+.go-class svg:nth-child(3) { animation-delay: 1.18s; } .go-class svg:nth-child(4) { animation-delay: 1.36s; }
+.go-teach:hover .go-pawn { animation: go-hop-y-2 0.5s both; } .go-teach:hover svg:nth-child(3) { animation-delay: 0.14s; } .go-teach:hover svg:nth-child(4) { animation-delay: 0.28s; }
 
 @media (max-width: 860px) {
   /* phones: the picture first, right under the menu, and the words below it */

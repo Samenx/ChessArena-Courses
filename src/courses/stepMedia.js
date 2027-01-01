@@ -64,11 +64,12 @@ function bounded(value, min, max, fallback) {
 export function normalizeStepMedia(list) {
   if (list === undefined || list === null) return [];
   if (!Array.isArray(list)) throw new Error('Step media must be a list.');
-  if (list.length > MAX_STEP_MEDIA) throw new Error(`A step can hold at most ${MAX_STEP_MEDIA} images or videos.`);
+  if (list.length > MAX_STEP_MEDIA) throw new Error(`A step can hold at most ${MAX_STEP_MEDIA} pictures.`);
   return list.map((item, index) => {
     if (!item || typeof item !== 'object') throw new Error(`Picture ${index + 1} is invalid.`);
     const url = typeof item.url === 'string' ? item.url.trim() : '';
     if (url.length > 2000 || (url && !url.startsWith('/media/') && !/^https:\/\//i.test(url))) throw new Error(`Picture ${index + 1} must be an uploaded file or an HTTPS link.`);
+    if (item.kind === 'video' && !url.startsWith('/media/')) throw new Error('Videos go on YouTube: add the video as a YouTube link.');
     const text = (value, max) => String(value ?? '').slice(0, max);
     const id = String(item.id || `pic${index + 1}`).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) || `pic${index + 1}`;
     return {

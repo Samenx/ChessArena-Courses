@@ -85,13 +85,13 @@ test('teaching on the site', { skip: !DB && 'set TEST_DATABASE_URL to a throwawa
     assert.equal(book.chapterList.at(-1).lessons[0].content[0].moves[1].arrows.length, 1, 'the arrow came along');
     const own = await call('POST', '/api/books/import-pgn', { cookie: huda.cookie, body: { pgn, title: 'A whole book' } });
     assert.equal(own.status, 201);
-    assert.equal((await call('POST', '/api/books/import', { cookie: omar.cookie, body: { text: 'nonsense' } })).status, 400, 'the template importer is open too');
+    assert.equal((await call('POST', '/api/books/import', { cookie: omar.cookie, body: { text: 'nonsense' } })).status, 403, 'the template importer is for admins');
 
     // a published book gets no translation past the review
     await inDatabase(db => db.query("UPDATE books SET status='published' WHERE id=$1", [own.data.id]));
     const template = (await import('../src/import/template.js')).EXAMPLE_TEXT;
     const sneaky = await call('POST', `${at(own.data.id)}/edition/import`, { cookie: huda.cookie, body: { text: template, language: 'ar' } });
-    assert.equal(sneaky.status, 409);
+    assert.equal(sneaky.status, 403);
 
     // ten drafts
     await inDatabase(db => db.query("INSERT INTO books(id,title,author,description,category,price,cover,status,created_by) SELECT 'fill-'||g||$2,'Draft','','','Openings',0,'cover-new','draft',$1 FROM generate_series(1,9) g", [huda.id, String(stamp)]));
@@ -102,6 +102,10 @@ test('teaching on the site', { skip: !DB && 'set TEST_DATABASE_URL to a throwawa
     // files: counted, and refused when the space is used
     const upload = async who => { const form = new FormData(); form.append('media', new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')], { type: 'image/png' }), 'a.png'); return (await fetch(`${base}/api/media`, { method: 'POST', headers: { cookie: who.cookie }, body: form })).status; };
     assert.equal(await upload(omar), 201);
+    const film = new FormData(); film.append('media', new Blob([Buffer.from('000000186674797069736f6d', 'hex')], { type: 'video/mp4' }), 'a.mp4');
+    const refused = await fetch(`${base}/api/media`, { method: 'POST', headers: { cookie: omar.cookie }, body: film });
+    assert.equal(refused.status, 400);
+    assert.match((await refused.json()).error, /YouTube/);
     await inDatabase(db => db.query("INSERT INTO media_files(name,user_id,bytes) VALUES($2,$1,524288000)", [omar.id, `big-${stamp}`]));
     assert.equal(await upload(omar), 413);
 

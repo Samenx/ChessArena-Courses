@@ -426,7 +426,7 @@ export default function BookSettings({ isCopy = false, brandLogo, isAdmin = fals
               </div>
             </div>
             <div className="inline-form">
-              <label className="btn btn-sm">{form.coverImage ? t('Replace image') : t('Or upload a finished cover image')}<input type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={e => uploadCover(e.target.files?.[0])} /></label>
+              <label className="btn btn-sm">{form.coverImage ? t('Replace image') : t('Or upload a finished cover image')}<input type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif" onChange={e => uploadCover(e.target.files?.[0])} /></label>
               {form.coverImage && <button className="btn btn-quiet btn-sm" onClick={() => { setForm(old => ({ ...old, coverImage: '', coverType: 'image' })); autosave.markDirty(); }}>{t('Use the designed cover')}</button>}
             </div>
 

@@ -19,7 +19,7 @@ export default function MediaEditor({ step, onChange }) {
     setError('');
     try {
       const media = await uploadFile(file);
-      onChange({ ...step, type: media.mediaType.startsWith('video/') ? 'video' : 'image', url: media.url });
+      onChange({ ...step, type: 'image', url: media.url });
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
 
@@ -27,7 +27,7 @@ export default function MediaEditor({ step, onChange }) {
     <div className="editor-stage editor-stage-single">
       <div className="editor-right">
         <div className="segmented" role="radiogroup" aria-label={t('Media source')}>
-          <button className={source === 'upload' ? 'is-on' : ''} onClick={() => { setSource('upload'); if (step.type === 'lichess' || step.type === 'youtube') onChange({ ...step, type: 'image', url: '' }); }}><ImageUp size={15} /> {t('Upload image or video')}</button>
+          <button className={source === 'upload' ? 'is-on' : ''} onClick={() => { setSource('upload'); if (step.type === 'lichess' || step.type === 'youtube') onChange({ ...step, type: 'image', url: '' }); }}><ImageUp size={15} /> {t('Picture')}</button>
           <button className={source === 'lichess' ? 'is-on' : ''} onClick={() => { setSource('lichess'); if (step.type !== 'lichess') onChange({ ...step, type: 'lichess', url: '' }); }}><Link2 size={15} /> {t('Lichess study')}</button>
           <button className={source === 'youtube' ? 'is-on' : ''} onClick={() => { setSource('youtube'); if (step.type !== 'youtube') onChange({ ...step, type: 'youtube', url: '' }); }}><Youtube size={15} /> {t('YouTube video')}</button>
         </div>
@@ -37,9 +37,9 @@ export default function MediaEditor({ step, onChange }) {
             {step.url && step.type === 'video' && <video src={step.url} controls playsInline />}
             <label className="btn">
               {busy ? t('Uploading…') : step.url ? t('Replace file') : t('Choose a file')}
-              <input type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={e => upload(e.target.files?.[0])} />
+              <input type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif" onChange={e => upload(e.target.files?.[0])} />
             </label>
-            <span className="field-hint">{t('JPG, PNG, WebP, GIF, MP4 or WebM, up to 25 MB.')}</span>
+            <span className="field-hint">{t('JPG, PNG, WebP or GIF. For a video, choose “YouTube video” above.')}</span>
             {error && <p className="field-error">{t(error)}</p>}
             {step.url && (
               <div className="media-settings" onClick={e => e.stopPropagation()}>

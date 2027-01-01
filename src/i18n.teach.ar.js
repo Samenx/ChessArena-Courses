@@ -33,7 +33,7 @@ export const AR_TEACH = {
   'Accept the instructor terms first.': 'وافق على شروط التدريس أولًا.',
   'Your account cannot teach at the moment. Write to us from the Help page.': 'لا يمكن لحسابك التدريس حاليًا. راسلنا من صفحة المساعدة.',
   'Confirm your email address first.': 'أكّد بريدك الإلكتروني أولًا.',
-  'Your files use all of your 500 MB. For long videos, add a YouTube link instead.': 'ملفاتك استهلكت كامل مساحتك (500 ميغابايت). للفيديوهات الطويلة أضف رابط يوتيوب.',
+  'Your pictures use all of your 500 MB. Write to us from the Help page if you need more.': 'استهلكت صورك كامل مساحتك (500 ميغابايت). راسلنا من صفحة المساعدة إن احتجت إلى المزيد.',
   'This book is published, so only an admin can import its translation.': 'هذا الكتاب منشور، لذلك لا يستورد ترجمته إلا المشرف.',
   'Upload the photo first.': 'ارفع الصورة أولًا.',
   // the Studio
@@ -99,6 +99,7 @@ export const AR_TEACH = {
   'Write': 'اكتب', 'Send it': 'أرسل', 'On the board, or from the game files you already have.': 'على الرقعة، أو من ملفات المباريات التي لديك.', 'Follow': 'تابع', 'See who did the homework, and where they went wrong.': 'اعرف من أنجز الواجب، وأين أخطأ الطلاب.', 'One link to your WhatsApp group.': 'رابط واحد إلى مجموعتك على واتساب.',
   'They go wrong. Your words answer.': 'يخطئ الطالب، فيردّ كلامك.', 'Try it as a student. Play a wrong move first.': 'جرّبها كطالب. العب نقلة خاطئة أولًا.',
   'What is your first lesson?': 'ما درسك الأول؟',
+  'Teach': 'درّس', 'Make a course for your students': 'أنشئ دورة لطلابك', 'Explain it once. Teach everyone.': 'اشرح مرة. علّم الجميع.',
   'What you pay': 'كم تدفع أنت؟',
   'If your book is free': 'إذا كان كتابك مجانيًا', 'Students read it for free, and you pay us nothing.': 'يقرؤه الطلاب مجانًا، ولا تدفع لنا شيئًا.',
   'If you sell your book': 'إذا كنت تبيع كتابك', 'You pay us once for each book, when we publish it.': 'تدفع لنا مرة واحدة عن كل كتاب، عند نشره.',

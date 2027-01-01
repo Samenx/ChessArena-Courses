@@ -155,6 +155,8 @@ export function validateLessonContent(content) {
   for (const block of content) {
     if (block?.type === 'exercise') validateExercise(block.exercise);
     if (block?.type === 'quiz') validateQuizShape(block);
+    // videos live on YouTube; only files uploaded before that rule still play from here
+    if (block?.type === 'video' && !String(block.url || '').startsWith('/media/')) throw new Error('Videos go on YouTube: add the video as a YouTube link.');
     if (block?.media !== undefined) block.media = normalizeStepMedia(block.media);
     const drawings = [block, ...(Array.isArray(block?.moves) ? block.moves : [])];
     for (const item of drawings) {

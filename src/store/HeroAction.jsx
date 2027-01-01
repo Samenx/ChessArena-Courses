@@ -4,7 +4,7 @@ import { DEFAULT_AVATAR } from '../ui/avatar.js';
 
 /*
  * The button of each home picture shows what the feature does: a pawn climbs to queen, two people play and you
- * guess how strong they are, a knight hops to its outpost, a real player gets a double, a book opens, a ticket is torn. Everything but the label
+ * guess how strong they are, a knight hops to its outpost, a real player gets a double, a book opens, a ticket is torn, a class of pawns jumps up in front of its queen. Everything but the label
  * is decoration (home.css, "go-") and hidden from screen readers. Each makes one move when its picture arrives,
  * and again under the mouse.
  */
@@ -28,6 +28,7 @@ const ART = {
   bots: () => <><Person who={PLAYER} name="go-double" /><Person who={PLAYER} name="go-real" /><span className="go-table" /></>,
   store: () => <><span className="go-page" /><span className="go-cover" /><span className="go-ribbon" /></>,
   events: () => <><span className="go-ticket" /><span className="go-stub"><b>e4</b></span></>,
+  teach: () => <><span className="go-class"><Queen /><Pawn /><Pawn /><Pawn /></span><span className="go-table" /></>,
 };
 
 export default function HeroAction({ view, label, href, onClick }) {

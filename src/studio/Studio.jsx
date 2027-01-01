@@ -339,7 +339,7 @@ export default function Studio({ books: allOfThem, user, isAdmin, initialBookId 
     return { ...b, lessons: b.lessons.map(swap), chapterList: b.chapterList.map(c => ({ ...c, lessons: c.lessons.map(swap) })) };
   });
 
-  if (!book && area === 'importer') {
+  if (!book && isAdmin && area === 'importer') {
     return (
       <div className="page studio-home">
         <Importer

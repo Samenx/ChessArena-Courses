@@ -7,6 +7,7 @@ import { pool } from '../../db/pool.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { currentUser, requireUser } from '../lib/auth.js';
 import { CODE_ALPHABET, courseInstructor } from '../lib/orders.js';
+import { notifyInstructor } from '../lib/instructorPage.js';
 import { giveBook } from '../lib/instructorGive.js';
 import { emailAboutBook } from '../lib/instructorSaleList.js';
 import { siteCurrency, track } from '../features.js';
@@ -209,12 +210,14 @@ async function joinRoute(req, res, url) {
   if (!user) return;
   if (!found) throw missing;
   if (found.owner_id === user.id) throw new Refused(409, 'This is your own class.');
-  await transaction(async client => {
+  const fresh = await transaction(async client => {
     await client.query('SELECT 1 FROM classes WHERE id=$1 FOR NO KEY UPDATE', [found.id]);
     if ((await client.query('SELECT 1 FROM class_members WHERE class_id=$1 AND user_id<>$2', [found.id, user.id])).rowCount >= MAX_MEMBERS) throw new Refused(409, 'This class is full. Tell your coach.');
-    await client.query('INSERT INTO class_members(class_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING', [found.id, user.id]);
+    const { rowCount } = await client.query('INSERT INTO class_members(class_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING', [found.id, user.id]);
     await openFreeBooks(client, found.id, { userId: user.id });
+    return rowCount > 0;
   });
+  if (fresh) notifyInstructor(pool, found.owner_id, 'member', { room: found.name, student: user.name }, '/studio');
   return send(res, 200, { name: found.name, teacher: found.teacher, member: true });
 }
 

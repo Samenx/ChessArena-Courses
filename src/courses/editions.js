@@ -55,15 +55,19 @@ export function studioBooks(books) {
   return books.filter(book => mainEdition(book, books).id === book.id);
 }
 
-/** Other published books by the same instructor, one for each book, in the reader's language when there is one. */
-export function otherBooksBy(book, books, language) {
-  const name = String(book.author || '').trim().toLowerCase();
-  if (!name) return [];
-  const group = item => item.editionGroup || item.id;
+/** An instructor's published books, one for each book, in the reader's language when there is one. */
+export function booksByInstructor(handle, books, language) {
   const seen = new Map();
   for (const item of books) {
-    if (!item.byInstructor || item.status !== 'published' || group(item) === group(book) || String(item.author || '').trim().toLowerCase() !== name) continue;
-    if (!seen.has(group(item)) || item.language === language) seen.set(group(item), item);
+    const key = item.editionGroup || item.id;
+    if (!handle || item.status !== 'published' || item.teacher?.handle !== handle) continue;
+    if (!seen.has(key) || item.language === language) seen.set(key, item);
   }
   return [...seen.values()];
+}
+
+/** The same instructor's other books. */
+export function otherBooksBy(book, books, language) {
+  const key = item => item.editionGroup || item.id;
+  return booksByInstructor(book.teacher?.handle, books, language).filter(item => key(item) !== key(book));
 }

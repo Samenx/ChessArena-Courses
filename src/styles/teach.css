@@ -145,3 +145,37 @@
 .class-progress { display: inline-flex; align-items: center; gap: 10px; }
 .class-progress .progress { width: 90px; }
 @media (max-width: 620px) { .class-homework-form { grid-template-columns: minmax(0, 1fr); align-items: stretch; } }
+
+/* ---- the instructor's public page, the share kit and a book's numbers ---- */
+.teacher-head { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: clamp(20px, 4vw, 44px); align-items: start; margin-bottom: 40px; }
+.teacher-portrait { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--r-lg); background: var(--sunken); color: var(--muted); }
+.teacher-facts { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.teacher-facts p { margin: 0; }
+.teacher-facts .teacher-bio p + p { margin-top: 12px; }
+.teacher-head h1 { margin: 4px 0 4px; overflow-wrap: anywhere; }
+.teacher-role { margin: 0 0 10px; color: var(--ink-2); font-size: 18px; }
+.teacher-bio { max-width: 65ch; margin-top: 16px; }
+.teacher-verified { display: inline-flex; align-items: center; gap: 6px; color: var(--good); font-weight: 600; font-size: 14px; }
+.instructor-body > div { display: grid; gap: 6px; justify-items: start; min-width: 0; }
+.instructor-body.has-photo { grid-template-columns: 88px minmax(0, 1fr); gap: 18px; }
+.instructor-body > img { width: 88px; aspect-ratio: 1; object-fit: cover; border-radius: var(--r-lg); }
+.instructor-body .btn { margin-top: 8px; }
+.teacher-address { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.teacher-address > span { color: var(--muted); }
+.teacher-address .input { width: 240px; flex: 0 1 240px; }
+.review-answer { display: grid; gap: 6px; margin-top: 10px; padding-inline-start: 14px; border-inline-start: 2px solid var(--border-strong); justify-items: start; }
+.review-answer .field { width: 100%; }
+.review-answer .review-text { margin: 0; }
+.share-book-body { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 22px; align-items: start; }
+.share-book-body > img { width: 100%; border: 1px solid var(--border); border-radius: var(--r-md, 8px); }
+.share-book-body > .stack:first-child { grid-column: 1 / -1; }
+.book-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px 24px; margin: 0; }
+.book-numbers div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; }
+.book-numbers dt { color: var(--ink-2); font-size: 14px; line-height: 1.35; }
+.book-numbers dd { margin: 0; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 620px) {
+  .teacher-head { grid-template-columns: minmax(0, 1fr); }
+  .teacher-portrait { width: 132px; }
+  .share-book-body { grid-template-columns: minmax(0, 1fr); }
+  .share-book-body > img { max-width: 240px; }
+}

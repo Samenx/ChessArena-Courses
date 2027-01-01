@@ -9,12 +9,13 @@ import { promoProblem } from '../../src/commerce/promo.js';
 const SAME_BOOK = 'SELECT f.id FROM books b JOIN books f ON f.id=b.id OR (b.edition_group IS NOT NULL AND f.edition_group=b.edition_group) WHERE b.id=';
 const ROW = `s.id,s.title,s.price::float AS price,s.currency,s.code,s.created_at AS "createdAt",s.sold_at AS "soldAt",(SELECT display_name FROM users u WHERE u.id=s.user_id) AS student,(s.user_id IS NULL) AS "studentGone"`;
 
-/** A signed-in student pressed Buy: one open request for each book, with the price they saw last. */
+/** A signed-in student pressed Buy: one open request for each book, with the price they saw last. True when it is a new one. */
 export async function requestSale(db, { book, user, price, promo = null, currency }) {
-  await db.query(
+  const { rows: [row] } = await db.query(
     `INSERT INTO instructor_sales(instructor_id,user_id,book_id,title,price,currency,promo_id,code) VALUES($1,$2,$3,$4,$5,$6,$7,$8)
-     ON CONFLICT(user_id,book_id) WHERE status='waiting' DO UPDATE SET instructor_id=EXCLUDED.instructor_id,title=EXCLUDED.title,price=EXCLUDED.price,currency=EXCLUDED.currency,promo_id=EXCLUDED.promo_id,code=EXCLUDED.code,created_at=NOW()`,
+     ON CONFLICT(user_id,book_id) WHERE status='waiting' DO UPDATE SET instructor_id=EXCLUDED.instructor_id,title=EXCLUDED.title,price=EXCLUDED.price,currency=EXCLUDED.currency,promo_id=EXCLUDED.promo_id,code=EXCLUDED.code,created_at=NOW() RETURNING (xmax=0) AS fresh`,
     [book.seller, user.id, book.id, book.title, price, currency.code, promo?.id || null, promo?.code || '']);
+  return row.fresh;
 }
 
 /**

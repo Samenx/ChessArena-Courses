@@ -55,7 +55,7 @@ export async function instructorEarnings(db, instructorId) {
 /** Every instructor (and anyone who was one and still has sales), for the admins' Instructors page. */
 export async function instructorList(db) {
   const { rows: people } = await db.query(
-    `SELECT u.id,u.display_name AS name,u.email,u.role,u.instructor_share::float AS share,
+    `SELECT u.id,u.display_name AS name,u.email,u.role,u.instructor_share::float AS share,(u.instructor_verified_at IS NOT NULL) AS verified,
             (SELECT COUNT(*) FROM books b WHERE b.created_by=u.id AND b.status<>'archived' AND b.draft_of IS NULL)::int AS books,
             (SELECT COUNT(*) FROM books b WHERE b.created_by=u.id AND b.review_requested_at IS NOT NULL AND b.status='draft')::int AS waiting,
             (SELECT COUNT(*) FROM instructor_sales s WHERE s.instructor_id=u.id AND s.status='sold')::int AS sold

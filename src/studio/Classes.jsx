@@ -175,7 +175,7 @@ function ClassPage({ room, books, onRoom, onBack, onDeleted, onFix, onSales, not
     <div className="stack class-page">
       <nav className="crumbs"><button className="link-quiet" onClick={onBack}><ArrowLeft size={14} className="flip-rtl" /> {t('Classes')}</button></nav>
       <section className="panel stack">
-        <h2 dir="auto">{room.name}</h2>
+        <h2><bdi>{room.name}</bdi></h2>
         <div className="made-code">
           <code dir="ltr">{link}</code>
           <span className="inline-form">

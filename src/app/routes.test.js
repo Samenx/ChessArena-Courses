@@ -73,3 +73,10 @@ test('Elodle lives at /elodle, and its first address still opens it', () => {
   assert.equal(pathFor({ view: 'puzzles', activeId: 'italian' }), '/puzzles/italian');
   assert.equal(parsePath('/puzzles/italian').activeId, 'italian');
 });
+
+test('class links and instructor pages have addresses', () => {
+  for (const [view, path, id] of [['join', '/join/ABCD2345', 'ABCD2345'], ['instructor', '/instructors/rana-haddad', 'rana-haddad']]) {
+    assert.equal(pathFor({ view, activeId: id }), path);
+    assert.deepEqual([parsePath(path).view, parsePath(path).activeId], [view, id]);
+  }
+});

@@ -91,6 +91,7 @@ export default function Reviews({ book, notify, onChange }) {
         {mine && !editing && (
           <li className="review is-mine">
             <ReviewBody review={mine} />
+            <Answer review={mine} />
             {mine.hidden && <p className="muted small">{t('Other learners reported this review, so it is hidden until we check it. Editing it does not show it again.')}</p>}
             <div className="inline-form"><button className="btn btn-sm" onClick={() => setEditing(true)}>{t('Edit')}</button><button className="btn btn-sm btn-quiet" onClick={remove}>{t('Delete')}</button></div>
           </li>
@@ -98,11 +99,37 @@ export default function Reviews({ book, notify, onChange }) {
         {others.map(review => (
           <li key={review.id} className="review">
             <ReviewBody review={review} />
+            <Answer book={book} review={review} canReply={data.canReply} notify={notify} onDone={load} />
             {(data.canReport || data.canModerate) && <ReviewActions book={book} review={review} canModerate={data.canModerate} notify={notify} onDone={load} />}
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+/** The instructor's answer under a review; they write it here. */
+function Answer({ book, review, canReply = false, notify, onDone }) {
+  const [text, setText] = useState(null); // null: not writing
+  const [busy, setBusy] = useState(false);
+  const save = async reply => {
+    setBusy(true);
+    try { await api(`/api/books/${enc(book.id)}/reviews/${enc(review.id)}/reply`, { method: 'PUT', body: { reply } }); setText(null); notify(reply ? t('Your answer is on the page.') : t('Your answer is deleted.')); await onDone(); } catch (e) { notify(e.message); } finally { setBusy(false); }
+  };
+  if (text !== null) {
+    return (
+      <form className="review-answer" onSubmit={e => { e.preventDefault(); save(text.trim()); }}>
+        <label className="field"><span className="field-label">{t('Your answer')}</span><textarea className="input textarea" rows={3} maxLength={1000} dir="auto" autoFocus value={text} onChange={e => setText(e.target.value)} /></label>
+        <span className="inline-form"><button className="btn btn-sm btn-primary" disabled={busy || !text.trim()}>{t('Publish the answer')}</button><button type="button" className="btn btn-sm btn-quiet" onClick={() => setText(null)}>{t('Cancel')}</button></span>
+      </form>
+    );
+  }
+  if (!review.reply) return canReply ? <button type="button" className="link small" onClick={() => setText('')}>{t('Answer')}</button> : null;
+  return (
+    <div className="review-answer">
+      <b>{t('The instructor’s answer')}</b><p className="review-text" dir="auto">{review.reply}</p>
+      {canReply && <span className="inline-form"><button type="button" className="link small" onClick={() => setText(review.reply)}>{t('Edit')}</button><button type="button" className="link small" disabled={busy} onClick={() => window.confirm(t('Delete your answer?')) && save('')}>{t('Delete')}</button></span>}
+    </div>
   );
 }
 

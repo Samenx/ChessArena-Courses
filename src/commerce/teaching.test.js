@@ -1,12 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gettingStarted, normalizeProfile } from './teaching.js';
+import { gettingStarted, handleFromName, normalizeHandle, normalizeProfile } from './teaching.js';
 import { bookReadiness as readiness } from '../courses/steps.js';
 
 test('a profile keeps its own uploads and short texts only', () => {
   const photo = '/media/0b0e1c5e-7f43-4b2c-9a51-0d7f0d6a1c22.jpg';
   assert.deepEqual(normalizeProfile({ photo, title: ' FM ', bio: 'Hi' }), { photo, title: 'FM', bio: 'Hi' });
   for (const bad of [{ photo: 'https://x.test/a.jpg' }, { photo: 'javascript:1' }, { title: 'x'.repeat(121) }, { bio: {} }]) assert.throws(() => normalizeProfile(bad));
+});
+
+test('the address of a page', () => {
+  assert.equal(handleFromName('Rana Haddád'), 'rana-haddad');
+  assert.equal(handleFromName('رنا حداد'), '');
+  assert.equal(normalizeHandle(' Coach Rana_1 '), 'coach-rana-1');
+  for (const bad of ['', 'ab', '-abc', 'a--b', 'رنا', 'x'.repeat(41), '../x1']) assert.throws(() => normalizeHandle(bad), undefined, bad);
 });
 
 test('the first steps tick themselves from the books', () => {

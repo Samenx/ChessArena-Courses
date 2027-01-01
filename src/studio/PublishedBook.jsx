@@ -4,6 +4,7 @@ import { api, enc } from '../app/api.js';
 import { formatMoney } from '../commerce/money.js';
 import { editionsOf } from '../courses/editions.js';
 import { BookCover, Dialog, StatusBadge } from '../ui/common.jsx';
+import ShareBook, { BookNumbers } from './ShareBook.jsx';
 import { dateLocale, t, tn } from '../i18n.js';
 
 const priceText = price => (Number(price) > 0 ? formatMoney(price) : t('Free'));
@@ -55,7 +56,7 @@ export default function PublishedBook({ book, copy, books, onEdit, onView, onOpe
         <BookCover book={book} size="sm" />
         <div>
           <StatusBadge status={book.status} />
-          <h1 dir="auto">{book.title}</h1>
+          <h1><bdi>{book.title}</bdi></h1>
           <p className="muted">{tn(lessons, '{n} lesson', '{n} lessons')}{t(', ')}<bdi>{priceText(book.price)}</bdi></p>
         </div>
       </section>
@@ -71,6 +72,8 @@ export default function PublishedBook({ book, copy, books, onEdit, onView, onOpe
           {others.map(item => <button key={item.id} type="button" className="btn btn-quiet" onClick={() => onOpenBook(item.id)}>{item.language === 'ar' ? t('Open the Arabic version') : t('Open the English version')}</button>)}
         </span>
       </section>
+      <BookNumbers book={book} />
+      <ShareBook key={book.title} book={book} notify={notify} />
       {children}
       {versions.length > 0 && (
         <section className="panel">

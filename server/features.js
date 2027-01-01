@@ -483,7 +483,8 @@ export async function handleFeatureRoute(req, res, url, ctx) {
     const user = await requireUser(req, res); if (!user) return true;
     const name = String((await body(req)).name || '').replace(/\s+/g, ' ').trim();
     if (name.length < 2 || name.length > 100) { send(res, 400, { error: 'Your name must be 2 to 100 characters.' }); return true; }
-    await pool.query('UPDATE users SET display_name=$2 WHERE id=$1', [user.id, name]);
+    // "Verified coach" was given to the person under the old name
+    await pool.query('UPDATE users SET display_name=$2,instructor_verified_at=CASE WHEN display_name=$2 THEN instructor_verified_at END WHERE id=$1', [user.id, name]);
     send(res, 200, { user: { ...user, name } }); return true;
   }
 

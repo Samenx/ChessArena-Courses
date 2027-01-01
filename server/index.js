@@ -15,6 +15,7 @@ import { InputError, rangeOf, mime, send, sendText, encodingFor, readPacked, bod
 import { assetLinks, serviceWorker, webManifest } from './lib/webApp.js';
 import { canonicalRedirect, guardRequest, productionProblems, securityHeaders } from './lib/security.js';
 import { injectMeta, metaFor, robotsTxt, sitemapXml } from './lib/seo.js';
+import { publicInstructor } from './lib/instructorPage.js';
 import { cachedBrandName } from './lib/brandCache.js';
 import { normalizeFooter } from '../src/branding/site.js';
 
@@ -40,6 +41,7 @@ const seoLookup = {
     const { rows } = await pool.query('SELECT handle,name,bio,logo FROM event_organizers WHERE handle=$1 AND NOT suspended', [handle]);
     return rows[0] || null;
   },
+  instructor: handle => publicInstructor(pool, handle),
   // The footer's social links, for search engines to connect the profiles with the site (kept 10 minutes).
   async socials() {
     if (Date.now() - socialCache.at < 600_000) return socialCache.links;
@@ -356,7 +358,7 @@ async function handleRequest(req, res) {
       `SELECT e.slug,e.updated_at FROM chess_events e JOIN event_organizers o ON o.id=e.organizer_id
        WHERE e.review_status='approved' AND NOT o.suspended AND e.ends_at >= NOW() ORDER BY e.starts_at LIMIT 500`);
     res.writeHead(200, { 'content-type': 'application/xml; charset=utf-8' });
-    return res.end(sitemapXml(rows, siteOrigin(req), events, await readCatalog(), (await partnersVisible()) ? ['/partners'] : []));
+    return res.end(sitemapXml(rows, siteOrigin(req), events, await readCatalog(), [...((await partnersVisible()) ? ['/partners'] : []), ...(await pool.query("SELECT instructor_handle AS handle FROM users u WHERE role='instructor' AND instructor_handle IS NOT NULL AND EXISTS(SELECT 1 FROM books b WHERE b.created_by=u.id AND b.status='published' AND b.draft_of IS NULL) ORDER BY 1 LIMIT 1000")).rows.map(row => `/instructors/${row.handle}`)]));
   }
   if (url.pathname === '/' || url.pathname === '/index.html') {
     try {

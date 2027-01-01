@@ -166,6 +166,7 @@ export function InstructorsPanel({ notify }) {
   const load = () => api('/api/admin/instructors').then(setList).catch(e => notify(e.message));
   useEffect(() => { load(); }, []);
   const openOne = id => api(`/api/admin/instructors/${enc(id)}`).then(setOpen).catch(e => notify(e.message));
+  const verify = (person, verified) => (!verified || window.confirm(t('Did you check who {name} is? Students see “Verified coach” next to this name.', { name: person.name || person.email }))) && api(`/api/admin/instructors/${enc(person.id)}`, { method: 'PATCH', body: { verified } }).then(next => { setList(next); notify(t('Saved.')); }, e => notify(e.message));
   const act = async (fn, ok) => {
     setBusy(true);
     try { setOpen(await fn()); notify(ok); load(); return true; } catch (e) { notify(e.message); return false; } finally { setBusy(false); }
@@ -194,7 +195,7 @@ export function InstructorsPanel({ notify }) {
       <header className="panel-head"><div><h3>{t('Instructors')}</h3><p className="muted small">{t('Instructors sell their paid books on WhatsApp and are paid directly. What you still owe is only from older sales made through the store. You can change someone’s role in People → Accounts.')}</p></div><span className="muted small" style={{ whiteSpace: 'nowrap' }}>{list.length} {list.length === 1 ? t('instructor') : t('instructors')}</span></header>
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th>{t('Instructor')}</th><th className="num">{t('Books')}</th><th className="num">{t('Sold')}</th><th className="num">{t('You still owe')}</th><th /></tr></thead>
+          <thead><tr><th>{t('Instructor')}</th><th className="num">{t('Books')}</th><th className="num">{t('Sold')}</th><th className="num">{t('You still owe')}</th><th>{t('Verified coach')}</th><th /></tr></thead>
           <tbody>
             {list.map(p => (
               <tr key={p.id} className="is-clickable" onClick={() => openOne(p.id)}>
@@ -202,6 +203,7 @@ export function InstructorsPanel({ notify }) {
                 <td className="num">{p.books}</td>
                 <td className="num">{p.totals.reduce((all, sum) => all + sum.sales, p.sold)}</td>
                 <td className="num"><b>{owed(p)}</b></td>
+                <td onClick={e => e.stopPropagation()}>{p.role === 'instructor' && <input type="checkbox" checked={p.verified} aria-label={t('{name} is a verified coach', { name: p.name || p.email })} onChange={e => verify(p, e.target.checked)} />}</td>
                 <td><button className="btn btn-sm" onClick={e => { e.stopPropagation(); openOne(p.id); }}>{t('Open it')}</button></td>
               </tr>
             ))}

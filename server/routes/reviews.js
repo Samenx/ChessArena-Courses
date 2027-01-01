@@ -2,6 +2,8 @@ import { pool } from '../../db/pool.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { currentUser, requireUser, requireAdmin } from '../lib/auth.js';
 import { validateReview } from '../../src/courses/reviews.js';
+import { notifyInstructor } from '../lib/instructorPage.js';
+import { courseInstructor } from '../lib/orders.js';
 import { premiumOpensSql } from '../lib/catalog.js';
 
 /** Books in the same edition group as `bookId` (the course in every language). */
@@ -62,6 +64,18 @@ export async function handleReviewRoute(req, res, url) {
     );
     return send(res, 200, { ok: true });
   }
+  // the instructor of the book answers a review ('' takes the answer back)
+  const answer = url.pathname.match(/^\/api\/books\/[^/]+\/reviews\/([0-9a-f-]{36})\/reply$/i);
+  if (answer && req.method === 'PUT') {
+    const user = await requireUser(req, res); if (!user) return;
+    const { rows: [review] } = await pool.query('SELECT id,book_id,user_id FROM course_reviews WHERE id=$1 AND hidden_at IS NULL', [answer[1]]);
+    if (!review) return send(res, 404, { error: 'Review not found.' });
+    if ((await courseInstructor(pool, review.book_id))?.id !== user.id || review.user_id === user.id) return send(res, 403, { error: 'Only the instructor of this book can answer its reviews.' });
+    const { reply } = await body(req, { max: 10_000 });
+    if (typeof reply !== 'string' || reply.trim().length > 1000) return send(res, 400, { error: 'An answer can have up to 1000 characters.' });
+    await pool.query("UPDATE course_reviews SET reply=$2,replied_at=CASE WHEN $2='' THEN NULL ELSE NOW() END WHERE id=$1", [review.id, reply.trim()]);
+    return send(res, 200, { ok: true });
+  }
   const match = url.pathname.match(/^\/api\/books\/([^/]+)\/reviews$/);
   if (!match) return NOT_HANDLED;
   const bookId = decodeURIComponent(match[1]);
@@ -71,7 +85,7 @@ export async function handleReviewRoute(req, res, url) {
   if (req.method === 'GET') {
     const user = await currentUser(req);
     const { rows } = await pool.query(
-      `SELECT r.id,r.rating,r.body,r.created_at AS "createdAt",r.updated_at AS "updatedAt",u.display_name AS name,u.avatar,u.id AS "userId",(r.user_id=$2::uuid) AS mine,
+      `SELECT r.id,r.rating,r.body,r.reply,r.created_at AS "createdAt",r.updated_at AS "updatedAt",u.display_name AS name,u.avatar,u.id AS "userId",(r.user_id=$2::uuid) AS mine,
          (r.hidden_at IS NOT NULL) AS hidden,EXISTS(SELECT 1 FROM review_reports x WHERE x.review_id=r.id AND x.user_id=$2::uuid) AS reported
        FROM course_reviews r JOIN users u ON u.id=r.user_id WHERE r.book_id IN (${EDITION_IDS}) AND (r.hidden_at IS NULL OR r.user_id=$2::uuid)
        ORDER BY (r.user_id=$2::uuid) DESC NULLS LAST, (r.body<>'') DESC, r.updated_at DESC LIMIT 100`,
@@ -84,7 +98,8 @@ export async function handleReviewRoute(req, res, url) {
       [bookId],
     );
     const canReview = Boolean(user) && (await ownsCourse(user.id, bookId));
-    return send(res, 200, { ...summary, canReview, canReport: Boolean(user), canModerate: user?.role === 'admin', reviews: rows.map(({ userId, ...row }) => ({ ...row, mine: Boolean(row.mine) })) });
+    const teacher = await courseInstructor(pool, bookId);
+    return send(res, 200, { ...summary, canReview, canReply: Boolean(user) && teacher?.id === user.id, canReport: Boolean(user), canModerate: user?.role === 'admin', reviews: rows.map(({ userId, ...row }) => ({ ...row, mine: Boolean(row.mine) })) });
   }
 
   if (req.method === 'PUT') {
@@ -98,9 +113,16 @@ export async function handleReviewRoute(req, res, url) {
     const { rows } = await pool.query(
       `INSERT INTO course_reviews(user_id,book_id,rating,body) VALUES($1,$2,$3,$4)
        ON CONFLICT(user_id,book_id) DO UPDATE SET rating=EXCLUDED.rating,body=EXCLUDED.body,updated_at=NOW()
-       RETURNING id,rating,body,created_at AS "createdAt",updated_at AS "updatedAt"`,
+       RETURNING id,rating,body,created_at AS "createdAt",updated_at AS "updatedAt",(xmax=0) AS fresh`,
       [user.id, bookId, result.rating, result.body],
     );
+    const { fresh } = rows[0];
+    delete rows[0].fresh;
+    if (fresh) {
+      const teacher = await courseInstructor(pool, bookId);
+      const { rows: [book] } = await pool.query('SELECT title FROM books WHERE id=$1', [bookId]);
+      if (teacher && teacher.id !== user.id) notifyInstructor(pool, teacher.id, 'review', { book: book.title, student: user.name, stars: result.rating }, `/courses/${encodeURIComponent(bookId)}`);
+    }
     return send(res, 200, rows[0]);
   }
 

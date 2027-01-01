@@ -29,7 +29,7 @@ export default function JoinPage({ code, user, go, signIn, onJoined }) {
       <section className="panel join-card">
         <header>
           <p>{t('{teacher} invites you to a class', { teacher: room.teacher })}</p>
-          <h1 dir="auto">{room.name}</h1>
+          <h1><bdi>{room.name}</bdi></h1>
         </header>
         <ul className="join-facts">
           <li><Check size={18} aria-hidden="true" /><span>{t('You get the lessons and the homework in your library.')}</span></li>

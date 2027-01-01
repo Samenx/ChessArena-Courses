@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Circle, CircleCheck, UserRound } from 'lucide-react';
+import { BadgeCheck, Circle, CircleCheck, UserRound } from 'lucide-react';
 import { api, uploadFile } from '../app/api.js';
 import { gettingStarted } from '../commerce/teaching.js';
 import { bookReadiness } from '../courses/steps.js';
@@ -51,6 +51,7 @@ export function ProfilePanel({ user, profile, onProfile, sales, onSales, notify 
   const [error, setError] = useState('');
   useEffect(() => { setForm(old => old || profile); }, [profile]);
   if (!form || !sales) return <div className="loading"><span className="spinner" /></div>;
+  const pageUrl = `${window.location.origin}/instructors/${profile.handle}`;
   const set = (key, value) => setForm(old => ({ ...old, [key]: value }));
   const run = async work => { setBusy(true); setError(''); try { await work(); } catch (e) { setError(e.message); } finally { setBusy(false); } };
   const pick = file => file && run(async () => { set('photo', (await uploadFile(file)).url); });
@@ -70,9 +71,17 @@ export function ProfilePanel({ user, profile, onProfile, sales, onSales, notify 
             <div className="field"><label className="field-label" htmlFor="teacher-bio">{t('A few words about you')}</label><AutoTextarea id="teacher-bio" dir="auto" maxLength={3000} rows={4} value={form.bio} onChange={value => set('bio', value)} placeholder={t('Who you teach, for how long, and what your students learn with you.')} /></div>
           </div>
         </div>
+        <div className="field"><label className="field-label" htmlFor="teacher-handle">{t('Address of your page')}</label>
+          <span className="teacher-address" dir="ltr"><span>{window.location.host}/instructors/</span><input id="teacher-handle" className="input" maxLength={40} spellCheck="false" autoCapitalize="none" value={form.handle || ''} onChange={e => set('handle', e.target.value)} /></span>
+          <span className="field-hint">{t('English letters, numbers and dashes. If you change it, the old link stops working.')}</span></div>
         {error && <p className="field-error" role="alert">{error}</p>}
         <div><button className="btn btn-primary" disabled={busy}>{t('Save')}</button></div>
       </form>
+      <section className="panel stack">
+        <header><h3>{t('Your page')}</h3><p className="muted small">{profile.live ? t('It shows who you are and your published books. Send it to anyone.') : t('It opens when your first book is published.')}</p></header>
+        {profile.live && <div className="made-code"><code dir="ltr">{pageUrl}</code><span className="inline-form"><a className="btn btn-sm btn-primary" href={pageUrl} target="_blank" rel="noopener">{t('Open your page')}</a><button type="button" className="btn btn-sm" onClick={() => navigator.clipboard.writeText(pageUrl).then(() => notify(t('Link copied.')), () => notify(t('The link could not be copied. Select it and copy it.')))}>{t('Copy link')}</button></span></div>}
+        <p className="small">{profile.verified ? <span className="teacher-verified"><BadgeCheck size={16} aria-hidden="true" /> {t('Verified coach')}</span> : t('We can put “Verified coach” next to your name once we know who you are. Write to us from the Help page. Changing your name removes it.')}</p>
+      </section>
       <section className="panel"><WhatsappForm sales={sales} onSaved={onSales} notify={notify} /></section>
     </div>
   );

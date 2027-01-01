@@ -60,7 +60,7 @@ const squareColor = (boardEl, which, fallback) => {
 };
 
 /** Breaks `text` into lines that fit `width` at the current font. */
-function wrap(ctx, text, width) {
+export function wrap(ctx, text, width) {
   const lines = [];
   let line = '';
   for (const word of String(text).split(/\s+/)) {

@@ -1,6 +1,6 @@
 import ClassWork from '../teach/ClassWork.jsx';
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, Bot, BookmarkCheck, Check, Clock, Copy, CreditCard, Crown, Gift, Globe, Lock, Medal, MessageCircle, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Tag, Search } from 'lucide-react';
+import { ArrowRight, BadgeCheck, BookOpen, Bot, BookmarkCheck, Check, Clock, Copy, CreditCard, Crown, Gift, Globe, Lock, Medal, MessageCircle, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Tag, Search } from 'lucide-react';
 import { api } from '../app/api.js';
 import Agreement from '../legal/Agreement.jsx';
 import { describePromo } from '../commerce/promo.js';
@@ -10,6 +10,8 @@ import { lessonStatus, stepKind, stepsFromLesson } from '../courses/steps.js';
 import { completedLessonIds, lessonIsComplete } from '../progress/completion.js';
 import { courseOutcome, skillSummary } from '../progress/outcomes.js';
 import { t, tn } from '../i18n.js';
+import { inAppClick } from '../app/Nav.jsx';
+import { pathFor } from '../app/routes.js';
 import Prose from '../ui/Prose.jsx';
 import { DEFAULT_HOME } from '../branding/home.js';
 import { BadgeCard } from '../ui/Badge.jsx';
@@ -231,7 +233,7 @@ function RewardBox({ book, books, voucher, lessonsLeft, notify }) {
   );
 }
 
-export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange, cliqOn = false, practice = null, road = null, playBuy = null, voucher = null, user = null, language = 'en', onSignIn, onBought }) {
+export function Product({ book, books = [], progress, inCart, go, startBook, addToLibrary, openStudio, openBook, notes = [], openLessonAt, badge, brand, notify = () => {}, onReviewsChange, cliqOn = false, practice = null, road = null, playBuy = null, voucher = null, user = null, language = 'en', onSignIn, onBought, openInstructor }) {
   const cards = useCards();
   const sale = useInstructorSale({ book, user, language, notify, onBought });
   const moreByAuthor = book.byInstructor ? otherBooksBy(book, books, language) : [];
@@ -396,16 +398,25 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
         {!book.chapterList?.length && <p className="muted">{t('The author is preparing the contents.')}</p>}
       </section>
 
-      {book.authorBio && (
+      {(book.authorBio || book.teacher) && (
         <section className="contents instructor">
           <header className="section-head"><h2>{t('About the instructor')}</h2></header>
-          <div className="instructor-body"><b>{book.author}</b><Prose text={book.authorBio} /></div>
+          <div className={book.teacher?.photo ? 'instructor-body has-photo' : 'instructor-body'}>
+            {book.teacher?.photo && <img src={book.teacher.photo} alt="" loading="lazy" />}
+            <div>
+              <b dir="auto">{book.teacher?.name || book.author}</b>
+              {book.teacher?.title && <span className="muted" dir="auto">{book.teacher.title}</span>}
+              {book.teacher?.verified && <span className="teacher-verified"><BadgeCheck size={16} aria-hidden="true" /> {t('Verified coach')}</span>}
+              {book.authorBio && <Prose text={book.authorBio} />}
+              {book.teacher?.handle && book.status === 'published' && <a className="btn btn-sm" href={pathFor({ view: 'instructor', activeId: book.teacher.handle })} onClick={e => inAppClick(e, () => openInstructor(book.teacher.handle))}>{t('See the instructor’s page')}</a>}
+            </div>
+          </div>
         </section>
       )}
 
       {moreByAuthor.length > 0 && (
         <section className="contents">
-          <header className="section-head"><h2>{t('More by {author}', { author: book.author })}</h2></header>
+          <header className="section-head"><h2>{t('More by {author}', { author: book.teacher.name })}</h2></header>
           <div className="book-grid">{moreByAuthor.map(item => <BookCard key={item.id} book={item} onOpen={openBook} />)}</div>
         </section>
       )}

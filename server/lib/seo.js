@@ -216,6 +216,18 @@ export async function metaFor(pathname, search, lookup, origin = appUrl()) {
       meta.type = 'profile';
     } else meta.noindex = true;
   }
+  if (route.view === 'instructor' && route.activeId) {
+    const person = await lookup.instructor?.(route.activeId);
+    if (person) {
+      meta.title = `${person.name} · ${brandName}`;
+      meta.heading = person.name;
+      meta.description = clip(person.bio, 200) || (lang === 'ar' ? `كتب الشطرنج التفاعلية من ${person.name}.` : `Interactive chess books by ${person.name}.`);
+      meta.image = absolute(person.photo, origin) || meta.image;
+      meta.path = `/instructors/${encodeURIComponent(person.handle)}`;
+      meta.url = `${origin}${meta.path}`;
+      meta.type = 'profile';
+    } else meta.noindex = true;
+  }
   const token = params.get('bot');
   if (route.view === 'bots' && token) {
     const bot = await lookup.bot(token);

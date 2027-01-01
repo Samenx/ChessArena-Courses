@@ -57,6 +57,7 @@ p { margin: 0; }
 .icon-btn:disabled { opacity: 0.35; }
 .icon-btn-sm { width: 26px; height: 26px; }
 .icon-btn-strong { background: var(--sunken); color: var(--ink); }
+:where(a.btn) { text-decoration: none; }
 :where(a:not([class])) { color: var(--link); }
 .link, .link-quiet { color: var(--link); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
 .link:hover { text-decoration: underline; text-underline-offset: 3px; }

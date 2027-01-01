@@ -302,4 +302,70 @@ test('teaching on the site', { skip: !DB && 'set TEST_DATABASE_URL to a throwawa
     assert.equal((await as(coach, 'DELETE', on())).status, 200);
     assert.deepEqual((await as(coach, 'GET', '/api/classes')).data, []);
   });
+
+  await t.test('an instructor’s page, numbers, answers to reviews, and the verified mark', async () => {
+    const as = (who, method, url, body) => call(method, url, { cookie: who?.cookie, body });
+    // eight sign-ups an hour is the limit, so these two copy an account's password and sign in
+    const member = async (name, role) => {
+      const email = `${name}-${Date.now()}@example.test`;
+      const id = await inDatabase(async db => (await db.query('INSERT INTO users(email,display_name,password_salt,password_hash,role,email_verified_at) SELECT $1,$2,password_salt,password_hash,$3,NOW() FROM users WHERE id=$4 RETURNING id', [email, name, role, coach.id])).rows[0].id);
+      return { id, name, cookie: (await call('POST', '/api/auth/signin', { body: { email, password: 'some-password-1' } })).cookie };
+    };
+    const maya = await member('maya', 'instructor'), reader = await member('dana', 'student');
+    const profile = async body => as(maya, body ? 'PUT' : 'GET', '/api/instructor/profile', body);
+    const first = (await profile()).data;
+    assert.match(first.handle, /^maya/);
+    assert.deepEqual([first.verified, first.live], [false, false]);
+    const page = handle => call('GET', `/api/instructors/${handle}`);
+    assert.equal((await page(first.handle)).status, 404, 'no page before an admin has published a book');
+    const id = (await as(maya, 'POST', '/api/books', { title: 'Pins' })).data.id;
+    const lesson = (await as(maya, 'POST', at(id, '/lessons'), { ...lessonBody('Pin', 'A pin'), chapterTitle: 'A' })).data.id;
+    await call('PATCH', at(id), { cookie: admin, body: { status: 'published' } });
+    const rana = (await call('GET', '/api/instructor/profile', { cookie: coach.cookie })).data.handle;
+    assert.equal((await profile({ title: 'WIM', bio: 'Pins all day', handle: rana })).status, 409, 'taken');
+    assert.equal((await profile({ title: 'WIM', bio: 'Pins all day', handle: 'no/way' })).status, 400);
+    assert.equal((await profile({ title: 'WIM', bio: 'Pins all day', handle: `pins-${maya.id.slice(0, 6)}` })).data.live, true);
+    const handle = `pins-${maya.id.slice(0, 6)}`;
+    assert.deepEqual((await page(handle)).data, { handle, name: 'maya', verified: false, photo: '', title: 'WIM', bio: 'Pins all day' });
+    assert.deepEqual((await find('', id)).teacher, { handle, name: 'maya', photo: '', title: 'WIM', verified: false });
+    assert.equal((await find('', id)).instructor, undefined);
+    assert.match(await (await fetch(`${base}/sitemap.xml`)).text(), new RegExp(`/instructors/${handle}<`));
+
+    // the mark: admins only, and a new name loses it
+    const mark = (cookie, verified) => call('PATCH', `/api/admin/instructors/${maya.id}`, { cookie, body: { verified } });
+    assert.equal((await mark(maya.cookie, true)).status, 403);
+    assert.equal((await mark(admin, 'yes')).status, 400);
+    assert.equal((await mark(admin, true)).data.find(p => p.id === maya.id).verified, true);
+    assert.equal((await page(handle)).data.verified, true);
+    await as(maya, 'PUT', '/api/account/name', { name: 'maya' });
+    assert.equal((await page(handle)).data.verified, true, 'the same name');
+    await as(maya, 'PUT', '/api/account/name', { name: 'Someone Famous' });
+    assert.equal((await page(handle)).data.verified, false);
+
+    // numbers: their own visits do not count
+    for (const who of [maya, reader, reader]) await as(who, 'POST', '/api/events', { name: 'course_view', bookId: id });
+    await as(reader, 'POST', at(id, '/enroll'), {});
+    await as(reader, 'PUT', `/api/progress/${encodeURIComponent(id)}`, { lessonId: lesson, lessonIndex: 0, pageIndex: 0, completed: true });
+    assert.deepEqual((await as(maya, 'GET', at(id, '/numbers'))).data, { visitors: 1, tried: 0, asked: 0, students: 1, finished: 1 });
+    assert.equal((await as(coach, 'GET', at(id, '/numbers'))).status, 403);
+    assert.equal((await as(reader, 'GET', at(id, '/numbers'))).status, 403);
+
+    // an answer under a review
+    const review = (await as(reader, 'PUT', at(id, '/reviews'), { rating: 4, body: 'Clear' })).data;
+    assert.equal('fresh' in review, false);
+    const answer = (who, reply) => as(who, 'PUT', at(id, `/reviews/${review.id}/reply`), { reply });
+    assert.equal((await answer(coach, 'Hi')).status, 403);
+    assert.equal((await answer(reader, 'Hi')).status, 403);
+    assert.equal((await answer(maya, 'x'.repeat(1001))).status, 400);
+    assert.equal((await answer(maya, 'Thank you')).status, 200);
+    const shown = (await call('GET', at(id, '/reviews'))).data;
+    assert.deepEqual([shown.reviews[0].reply, shown.canReply], ['Thank you', false]);
+    assert.equal((await as(maya, 'GET', at(id, '/reviews'))).data.canReply, true);
+    await answer(maya, '');
+    assert.equal((await call('GET', at(id, '/reviews'))).data.reviews[0].reply, '');
+
+    // no longer an instructor: no page
+    await call('PATCH', `/api/admin/users/${maya.id}`, { cookie: admin, body: { role: 'student' } });
+    assert.equal((await page(handle)).status, 404);
+  });
 });

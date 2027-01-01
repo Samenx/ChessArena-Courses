@@ -33,6 +33,7 @@ const MyEvents = lazy(() => import('../events/MyEvents.jsx'));
 const OrganizerPage = lazy(() => import('../events/OrganizerPage.jsx'));
 const GuessElo = lazy(() => import('../guessElo/GuessElo.jsx'));
 const EvaluatePage = lazy(() => import('../evaluate/EvaluatePage.jsx'));
+const InstructorPage = lazy(() => import('../teach/InstructorPage.jsx'));
 const JoinPage = lazy(() => import('../teach/JoinPage.jsx'));
 const TeachPage = lazy(() => import('../teach/TeachPage.jsx'));
 const PartnersPage = lazy(() => import('../partners/PartnersPage.jsx'));
@@ -238,6 +239,9 @@ export default function App() {
       }
     })();
     try { if (!sessionStorage.getItem('ca-visit')) { sessionStorage.setItem('ca-visit', '1'); track('visit'); } } catch { track('visit'); }
+    // a shared link opens the book's page directly
+    const first = parsePath(window.location.pathname);
+    if (first.view === 'product') track('course_view', { bookId: first.activeId });
     return () => { live = false; };
   }, [clientId]);
 
@@ -697,6 +701,7 @@ export default function App() {
         playBuy={play.inApp ? { offer: coursePlayOffer(book.id, play), checked: play.checked, buy: () => buyCourse(book) } : null}
         openStudio={() => { setStudioBook(book.id); go('editor'); }} openBook={openBook}
         notes={notes[book.id] || []} openLessonAt={(index, step) => openLessonAt(index, step)} badge={badgeFor(book.id)} voucher={voucherFor(book)} brand={brand} notify={notify} cliqOn={Boolean(payments.whatsapp)} onReviewsChange={() => refreshBooks().catch(() => {})}
+        openInstructor={handle => openEventView('instructor', handle)}
         user={user} language={language} onSignIn={(mode = 'signin') => { setReturnAfterAuth('product'); navigate(mode); }}
         onBought={async () => { await refreshBooks(); celebrate(); notify(t('Added to your library. Enjoy the course!')); }}
         practice={<PracticeButton book={book} clientId={clientId} onOpen={() => openPractice(book)} {...unlockFor(book)} />}
@@ -750,6 +755,7 @@ export default function App() {
   else if (view === 'help') page = <HelpPage support={support} user={user} clientId={clientId} go={go} />;
   else if (view === 'deleteAccount') page = <DeleteAccountPage user={user} go={go} />;
   else if (view === 'review' && user) page = <Practice notify={notify} onDueChange={setDueCount} onOpenBook={id => { const found = books.find(item => item.id === id); if (found) openBook(found); }} />;
+  else if (view === 'instructor' && activeId) page = <InstructorPage key={activeId} handle={activeId} books={books} language={language} openBook={openBook} go={go} setTitle={setPageTitle} />;
   else if (view === 'join' && activeId) {
     page = <JoinPage key={activeId} code={activeId} user={user} go={go} signIn={mode => { setReturnAfterAuth('join'); setAuthError(''); navigate(mode); }}
       onJoined={async room => { await refreshBooks().catch(() => {}); navigate('library'); notify(t('You joined “{name}”.', { name: room.name })); }} />;

@@ -1,3 +1,4 @@
+import { ensureHandle } from '../lib/instructorPage.js';
 import { pool } from '../../db/pool.js';
 import { normalizeSupport } from '../../src/branding/support.js';
 import { normalizeAppearance, normalizeFooter } from '../../src/branding/site.js';
@@ -205,6 +206,7 @@ export async function handleSettingsRoute(req, res, url) {
        RETURNING id,display_name AS name,email,role,instructor_share::float AS share,created_at AS "createdAt"`,
       [data.role ?? null, adminUserMatch[1], share],
     );
+    if (data.role === 'instructor' && result.rowCount) await ensureHandle(pool, adminUserMatch[1]);
     return result.rowCount ? send(res, 200, result.rows[0]) : send(res, 404, { error: 'User not found.' });
   }
   return NOT_HANDLED;

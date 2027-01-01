@@ -9,6 +9,7 @@ import { currentUser, requireUser } from '../lib/auth.js';
 import { userCartKey } from '../lib/cart.js';
 import { CODE_ALPHABET, courseInstructor, createOrder, fulfilOrder, paymentSettings } from '../lib/orders.js';
 import { findPromo } from '../lib/promos.js';
+import { notifyInstructor } from '../lib/instructorPage.js';
 import { giveBook, OWNED } from '../lib/instructorGive.js';
 import { emailAboutBook, recordSale, requestSale, saleList } from '../lib/instructorSaleList.js';
 import { PROMO_COLUMNS, siteCurrency, track } from '../features.js';
@@ -202,11 +203,13 @@ async function whatsapp(req, res, id) {
     }
     const currency = await siteCurrency(client);
     const listed = user?.role === 'student';
-    if (listed) await requestSale(client, { book, user, price: total, promo: used, currency });
+    const fresh = listed && await requestSale(client, { book, user, price: total, promo: used, currency });
     const message = bookMessage({ title: book.title, price: total, code: used?.code || '', url: `${siteAddress(req)}/courses/${encodeURIComponent(book.id)}` }, currency, data.language === 'ar' ? 'ar' : 'en');
-    return { url: chatLink(book.whatsapp, message), listed };
+    return { url: chatLink(book.whatsapp, message), listed, tell: fresh && { to: book.seller, book: book.title } };
   });
-  return send(res, 200, chat);
+  const { tell, ...answer } = chat;
+  if (tell) notifyInstructor(pool, tell.to, 'request', { book: tell.book, student: user.name }, '/studio');
+  return send(res, 200, answer);
 }
 
 export async function handleInstructorSalesRoute(req, res, url) {

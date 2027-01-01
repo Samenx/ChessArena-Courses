@@ -15,6 +15,19 @@ export function normalizeProfile(input = {}) {
   return { photo, title: text(input.title, 120, 'The title'), bio: text(input.bio, 3000, 'The bio') };
 }
 
+const HANDLE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+/** The last part of the address of an instructor's page: small Latin letters, numbers and dashes. */
+export function normalizeHandle(value) {
+  const handle = String(value ?? '').trim().toLowerCase().replace(/[\s_.]+/g, '-');
+  if (handle.length < 3 || handle.length > 40 || !HANDLE.test(handle)) throw new Error('Use 3 to 40 English letters, numbers and dashes.');
+  return handle;
+}
+/** An address from a name, or '' when the name has too few Latin letters (an Arabic name). */
+export function handleFromName(name) {
+  const handle = String(name || '').normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+  return handle.length >= 3 ? handle : '';
+}
+
 /** What a new instructor still has to do for their first book. [] when there is nothing left to show. */
 export function gettingStarted(books, { whatsapp = '', hasProfile = false, previewed = false, readiness }) {
   if (books.some(b => b.status === 'published')) return [];

@@ -5,11 +5,12 @@
 import { pool } from '../../db/pool.js';
 import { normalizePayout } from '../../src/commerce/instructor.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
-import { requireAdmin, requireUser } from '../lib/auth.js';
+import { requireAdmin, requireBookManager, requireUser } from '../lib/auth.js';
 import { emailAdminsNewInstructor, instructorEarnings, instructorFees, instructorList } from '../lib/instructors.js';
 import { mailEnabled } from '../lib/mail.js';
+import { bookNumbers, ensureHandle, publicInstructor } from '../lib/instructorPage.js';
 import { track } from '../features.js';
-import { normalizeProfile } from '../../src/commerce/teaching.js';
+import { normalizeHandle, normalizeProfile } from '../../src/commerce/teaching.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -34,6 +35,7 @@ export async function handleInstructorRoute(req, res, url) {
     const { rowCount } = await pool.query(
       "UPDATE users SET role='instructor',instructor_terms_at=NOW() WHERE id=$1 AND role='student' AND instructor_blocked_at IS NULL", [user.id]);
     if (rowCount) {
+      await ensureHandle(pool, user.id);
       await track(pool, 'instructor_start', { userId: user.id });
       emailAdminsNewInstructor(pool, { name: user.name });
     }
@@ -45,14 +47,32 @@ export async function handleInstructorRoute(req, res, url) {
     if (!user) return;
     if (user.role !== 'instructor') return send(res, 403, { error: 'Only instructors can do this.' });
     if (req.method === 'PUT') {
-      let profile;
-      try { profile = normalizeProfile(await body(req)); } catch (error) { return send(res, 400, { error: error.message }); }
-      await pool.query('UPDATE users SET instructor_profile=$2::jsonb WHERE id=$1', [user.id, JSON.stringify(profile)]);
+      let profile, handle;
+      const data = await body(req);
+      try { profile = normalizeProfile(data); handle = data.handle === undefined ? null : normalizeHandle(data.handle); } catch (error) { return send(res, 400, { error: error.message }); }
+      try {
+        await pool.query('UPDATE users SET instructor_profile=$2::jsonb,instructor_handle=COALESCE($3,instructor_handle) WHERE id=$1', [user.id, JSON.stringify(profile), handle]);
+      } catch (error) {
+        if (error.code === '23505') return send(res, 409, { error: 'Another instructor has this address. Choose a different one.' });
+        throw error;
+      }
       // drafts that say nothing about their author yet
       if (profile.bio) await pool.query("UPDATE books SET author_bio=$2 WHERE created_by=$1 AND status='draft' AND COALESCE(author_bio,'')=''", [user.id, profile.bio]);
     }
-    const { rows: [row] } = await pool.query('SELECT instructor_profile AS profile FROM users WHERE id=$1', [user.id]);
-    return send(res, 200, normalizeProfile(row.profile));
+    const handle = await ensureHandle(pool, user.id);
+    const { rows: [row] } = await pool.query('SELECT instructor_profile AS profile,(instructor_verified_at IS NOT NULL) AS verified FROM users WHERE id=$1', [user.id]);
+    return send(res, 200, { ...normalizeProfile(row.profile), handle, verified: row.verified, live: Boolean(await publicInstructor(pool, handle)) });
+  }
+
+  const page = url.pathname.match(/^\/api\/instructors\/([^/]+)$/);
+  if (req.method === 'GET' && page) {
+    const found = await publicInstructor(pool, page[1]);
+    return found ? send(res, 200, found) : send(res, 404, { error: 'Instructor not found.' });
+  }
+  const numbers = url.pathname.match(/^\/api\/books\/([^/]+)\/numbers$/);
+  if (req.method === 'GET' && numbers) {
+    const id = decodeURIComponent(numbers[1]);
+    return await requireBookManager(req, res, id) ? send(res, 200, await bookNumbers(pool, id)) : undefined;
   }
 
   if (!url.pathname.startsWith('/api/admin/instructors')) return NOT_HANDLED;
@@ -67,6 +87,14 @@ export async function handleInstructorRoute(req, res, url) {
     if (!UUID.test(one[1])) return send(res, 404, { error: 'Instructor not found.' });
     const view = await instructorEarnings(pool, one[1]);
     return view ? send(res, 200, view) : send(res, 404, { error: 'Instructor not found.' });
+  }
+
+  // the mark next to their name: an admin knows who they are
+  if (req.method === 'PATCH' && one) {
+    const { verified } = await body(req);
+    if (typeof verified !== 'boolean') return send(res, 400, { error: 'Verified must be true or false.' });
+    const { rowCount } = UUID.test(one[1]) ? await pool.query(`UPDATE users SET instructor_verified_at=${verified ? 'COALESCE(instructor_verified_at,NOW())' : 'NULL'} WHERE id=$1 AND role='instructor'`, [one[1]]) : { rowCount: 0 };
+    return rowCount ? send(res, 200, await instructorList(pool)) : send(res, 404, { error: 'Instructor not found.' });
   }
 
   const payouts = url.pathname.match(/^\/api\/admin\/instructors\/([^/]+)\/payouts$/);

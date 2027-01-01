@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Banknote, RefreshCw, Undo2 } from 'lucide-react';
 import { api, enc } from '../app/api.js';
-import { EmptyState } from '../ui/common.jsx';
+import { EmptyState, Progress } from '../ui/common.jsx';
+import { instructorSteps } from '../commerce/teaching.js';
 import { BOOK_FEE, feesOf } from '../commerce/instructor.js';
 import { currencyOf, currentCurrency, formatMoney } from '../commerce/money.js';
 import { dateLocale, t } from '../i18n.js';
@@ -210,6 +211,10 @@ export function InstructorsPanel({ notify }) {
           </tbody>
         </table>
       </div>
+    </section>
+    <section className="panel">
+      <header className="panel-head"><div><h3>{t('How far instructors get')}</h3><p className="muted small">{t('Where many stop is what to make easier.')}</p></div></header>
+      <ol className="steps-bars">{instructorSteps(list).map((step, i, all) => <li key={step.key}><span>{t(step.label)}</span><Progress value={all[0].done ? step.done / all[0].done * 100 : 0} label={t(step.label)} /><b>{step.done}</b></li>)}</ol>
     </section>
     <FeesList />
     </div>

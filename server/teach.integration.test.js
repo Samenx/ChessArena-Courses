@@ -368,4 +368,49 @@ test('teaching on the site', { skip: !DB && 'set TEST_DATABASE_URL to a throwawa
     await call('PATCH', `/api/admin/users/${maya.id}`, { cookie: admin, body: { role: 'student' } });
     assert.equal((await page(handle)).status, 404);
   });
+
+  await t.test('review: the admins’ list, automatic checks, notes on lessons, and how far instructors get', async () => {
+    const at = (id, rest = '') => `/api/books/${encodeURIComponent(id)}${rest}`;
+    const as = (who, method, url, body) => call(method, url, { cookie: who?.cookie, body });
+    const text = 'A fork attacks two pieces at once, and the other player can only save one of them in a single move.';
+    const body = (title, words) => ({ title, pages: [{ title: '', blocks: words ? [{ id: `r-${title}`, type: 'text', title: '', explanation: words }] : [] }] });
+    const draft = async (title, lessons) => {
+      const id = (await as(coach, 'POST', '/api/books', { title })).data.id, ids = [];
+      for (const [name, words] of lessons) ids.push((await as(coach, 'POST', at(id, '/lessons'), { ...body(name, words), chapterTitle: 'A' })).data.id);
+      return { id, ids };
+    };
+    const original = (await call('POST', '/api/books', { cookie: admin, body: { title: 'The original' } })).data.id;
+    await call('POST', at(original, '/lessons'), { cookie: admin, body: { ...body('Forks', text), chapterTitle: 'A' } });
+    const first = await draft('Sent first', [['Copied', text], ['Empty', '']]), second = await draft('Sent second', [['Mine', 'Short']]);
+    for (const item of [first, second]) assert.equal((await as(coach, 'PATCH', at(item.id), { review: true })).status, 200);
+
+    assert.equal((await call('GET', '/api/admin/book-reviews')).status, 401);
+    assert.equal((await as(coach, 'GET', '/api/admin/book-reviews')).status, 403);
+    const list = async () => (await call('GET', '/api/admin/book-reviews', { cookie: admin })).data;
+    const rows = (await list()).filter(row => [first.id, second.id].includes(row.id));
+    assert.deepEqual(rows.map(row => [row.id, row.kind]), [[first.id, 'book'], [second.id, 'book']], 'the oldest first');
+    assert.deepEqual([rows[0].checks.unfinished, rows[0].checks.noDescription], [1, true]);
+    assert.equal(rows[0].checks.copies.find(copy => copy.id === original)?.lessons, 1);
+    assert.deepEqual(rows[1].checks.copies, []);
+
+    // notes: admins only, on lessons of this book
+    const back = (cookie, lessonNotes, reviewNote = '') => call('PATCH', at(first.id), { cookie, body: { review: false, reviewNote, lessonNotes } });
+    assert.equal((await back(coach.cookie, [{ lessonId: first.ids[0], note: 'x' }])).status, 403);
+    assert.equal((await back(admin, [{ lessonId: second.ids[0], note: 'x' }])).status, 400, 'a lesson of another book');
+    assert.equal((await back(admin, [])).status, 400, 'nothing to change');
+    assert.equal((await back(admin, [{ lessonId: first.ids[1], note: 'Write this one' }])).status, 200);
+    const mine = async () => (await as(coach, 'GET', '/api/books?includeDrafts=1')).data.find(b => b.id === first.id);
+    assert.deepEqual((await mine()).lessonNotes, [{ lessonId: first.ids[1], note: 'Write this one' }]);
+    assert.equal((await list()).some(row => row.id === first.id), false);
+    await as(coach, 'PATCH', at(first.id), { review: true });
+    assert.deepEqual((await mine()).lessonNotes, [], 'sent again');
+    await back(admin, [{ lessonId: first.ids[1], note: 'Again' }]);
+    await call('PATCH', at(first.id), { cookie: admin, body: { status: 'published' } });
+    const open = (await call('GET', '/api/books')).data.find(b => b.id === first.id);
+    assert.ok(open);
+    assert.equal(JSON.stringify(open).includes('Again'), false);
+
+    const person = (await call('GET', '/api/admin/instructors', { cookie: admin })).data.find(p => p.id === coach.id);
+    assert.deepEqual([person.wrote, person.sent, person.published], [true, true, true]);
+  });
 });

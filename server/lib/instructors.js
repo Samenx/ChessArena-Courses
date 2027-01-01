@@ -4,6 +4,7 @@
  * Refunded orders drop out because only 'paid' orders count.
  */
 import { earningOf, earningTotals } from '../../src/commerce/instructor.js';
+import { bookChecks } from '../../src/courses/bookChecks.js';
 import { MAX_DRAFTS } from '../../src/commerce/teaching.js';
 import { appUrl, mailEnabled, sendMail } from './mail.js';
 
@@ -58,6 +59,10 @@ export async function instructorList(db) {
     `SELECT u.id,u.display_name AS name,u.email,u.role,u.instructor_share::float AS share,(u.instructor_verified_at IS NOT NULL) AS verified,
             (SELECT COUNT(*) FROM books b WHERE b.created_by=u.id AND b.status<>'archived' AND b.draft_of IS NULL)::int AS books,
             (SELECT COUNT(*) FROM books b WHERE b.created_by=u.id AND b.review_requested_at IS NOT NULL AND b.status='draft')::int AS waiting,
+            EXISTS(SELECT 1 FROM books b JOIN chapters c ON c.book_id=b.id JOIN lessons l ON l.chapter_id=c.id WHERE b.created_by=u.id AND (jsonb_array_length(CASE WHEN jsonb_typeof(l.content)='array' THEN l.content ELSE '[]'::jsonb END)>0 OR EXISTS(SELECT 1 FROM lesson_pages lp WHERE lp.lesson_id=l.id AND jsonb_array_length(lp.blocks)>0))) AS wrote,
+            EXISTS(SELECT 1 FROM books b WHERE b.created_by=u.id AND (b.status='published' OR b.review_requested_at IS NOT NULL OR b.review_note IS NOT NULL)) AS sent,
+            EXISTS(SELECT 1 FROM books b WHERE b.created_by=u.id AND b.status='published') AS published,
+            (SELECT COUNT(*) FROM class_members m JOIN classes c ON c.id=m.class_id WHERE c.owner_id=u.id)::int AS students,
             (SELECT COUNT(*) FROM instructor_sales s WHERE s.instructor_id=u.id AND s.status='sold')::int AS sold
      FROM users u
      WHERE u.role='instructor' OR EXISTS(SELECT 1 FROM order_items oi WHERE oi.instructor_id=u.id)
@@ -76,6 +81,19 @@ export async function instructorList(db) {
       payouts.filter(p => p.id === person.id),
     ),
   }));
+}
+
+/** What waits for an admin: new books with automatic checks, and new titles or prices. The oldest first. */
+export async function bookReviews(db, books) {
+  const { rows } = await db.query(
+    `SELECT b.id,b.status,b.review_requested_at AS sent,b.pending_change->>'at' AS asked,u.display_name AS instructor FROM books b LEFT JOIN users u ON u.id=b.created_by
+     WHERE b.draft_of IS NULL AND ((b.status='draft' AND b.review_requested_at IS NOT NULL) OR (b.status='published' AND b.pending_change IS NOT NULL))`);
+  return rows.flatMap(row => {
+    const book = books.find(item => item.id === row.id);
+    if (!book) return [];
+    const kind = row.status === 'draft' ? 'book' : 'change';
+    return [{ id: row.id, kind, title: book.title, instructor: row.instructor, price: book.price, feePaid: book.feePaid === true, at: new Date(kind === 'book' ? row.sent : row.asked).toISOString(), checks: kind === 'book' ? bookChecks(book, books) : null }];
+  }).sort((a, b) => a.at.localeCompare(b.at));
 }
 
 /** Paid books by instructors with their one-time fee, one row for each book (translations share the fee). */

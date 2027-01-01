@@ -12,6 +12,8 @@ import SiteSettings from './SiteSettings.jsx';
 import { ImportGuide, Importer } from './BookImport.jsx';
 import PgnImport from './PgnImport.jsx';
 import NewBook from './NewBook.jsx';
+import InstructorHelp from './InstructorHelp.jsx';
+import ReviewQueue from './ReviewQueue.jsx';
 import Classes from './Classes.jsx';
 import PublishedBook, { PendingChange, UpdateDialog } from './PublishedBook.jsx';
 import { FirstSteps, markPreviewed, ProfilePanel, useProfile } from './Teacher.jsx';
@@ -43,21 +45,34 @@ function SaveIndicator({ state }) {
 const STUDIO_GROUPS = [
   { key: 'content', label: 'Content', icon: BookOpen, items: [['books', 'Books'], ['import', 'Book import'], ['puzzles', 'Puzzles'], ['evaluate', 'Evaluate'], ['bots', 'Chess bots'], ['events', 'Events']] },
   { key: 'people', label: 'People and sales', icon: Users, items: [['people', 'People'], ['analytics', 'Analytics'], ['payments', 'Payments'], ['instructors', 'Instructors'], ['promos', 'Promo codes']] },
-  { key: 'inbox', label: 'Inbox', icon: Inbox, items: [['support', 'Help requests'], ['reviews', 'Reported reviews']] },
+  { key: 'inbox', label: 'Inbox', icon: Inbox, items: [['queue', 'Books to review'], ['support', 'Help requests'], ['reviews', 'Reported reviews']] },
   { key: 'site', label: 'Site settings', icon: Settings, items: [['site', 'Site settings']] },
 ];
-const INSTRUCTOR_GROUPS = [{ key: 'mine', label: 'My books', icon: BookOpen, items: [['books', 'My books'], ['classes', 'Classes'], ['selling', 'Selling'], ['profile', 'About you'], ['earnings', 'Earnings']] }];
+const INSTRUCTOR_GROUPS = [{ key: 'mine', label: 'My books', icon: BookOpen, items: [['books', 'My books'], ['classes', 'Classes'], ['selling', 'Selling'], ['profile', 'About you'], ['help', 'Help'], ['earnings', 'Earnings']] }];
 /** Earnings are only from sales made through the store before; without any there is no such page. */
 const instructorGroups = sales => (sales?.storeSales ? INSTRUCTOR_GROUPS : INSTRUCTOR_GROUPS.map(g => ({ ...g, items: g.items.filter(([key]) => key !== 'earnings') })));
 
-/** For admins: what to change before the book can be published. */
-function SendBack({ instructor, busy, onSend }) {
+/** For admins: what to change before the book can be published, in all of it or in single lessons. */
+function SendBack({ book, busy, onSend }) {
   const [note, setNote] = useState('');
+  const [rows, setRows] = useState([]); // [{ lessonId, note }]
+  const change = (index, next) => setRows(old => old.map((row, i) => (i === index ? { ...row, ...next } : row)));
+  const notes = rows.filter(row => row.lessonId && row.note.trim()).map(row => ({ lessonId: row.lessonId, note: row.note.trim() }));
   return (
-    <form className="send-back" onSubmit={e => { e.preventDefault(); if (note.trim()) onSend(note.trim()); }}>
-      <label className="field"><span className="field-label">{t('Or ask {instructor} for changes', { instructor })}</span>
+    <form className="send-back" onSubmit={e => { e.preventDefault(); if (note.trim() || notes.length) onSend(note.trim(), notes); }}>
+      <label className="field"><span className="field-label">{t('Ask {instructor} for changes', { instructor: book.instructor })}</span>
         <textarea className="input" rows={3} maxLength={2000} dir="auto" value={note} onChange={e => setNote(e.target.value)} placeholder={t('What should they change?')} /></label>
-      <button className="btn" disabled={busy || !note.trim()}>{t('Send back')}</button>
+      {rows.map((row, index) => (
+        <div key={index} className="send-back-lesson">
+          <select className="select" aria-label={t('Lesson')} value={row.lessonId} onChange={e => change(index, { lessonId: e.target.value })}><option value="">{t('Choose a lesson')}</option>{(book.chapterList || []).map(c => <optgroup key={c.id} label={c.title}>{c.lessons.map(l => <option key={l.id} value={l.id}>{l.title}</option>)}</optgroup>)}</select>
+          <textarea className="input" rows={2} maxLength={1000} dir="auto" aria-label={t('What to change in this lesson')} placeholder={t('What to change in this lesson')} value={row.note} onChange={e => change(index, { note: e.target.value })} />
+          <button type="button" className="btn btn-sm btn-quiet" onClick={() => setRows(old => old.filter((_, i) => i !== index))}>{t('Remove')}</button>
+        </div>
+      ))}
+      <span className="inline-form">
+        <button type="button" className="btn btn-sm" onClick={() => setRows(old => [...old, { lessonId: '', note: '' }])}><Plus size={14} aria-hidden="true" /> {t('Note on a lesson')}</button>
+        <button className="btn" disabled={busy || !(note.trim() || notes.length)}>{t('Send back')}</button>
+      </span>
     </form>
   );
 }
@@ -86,7 +101,7 @@ function Shelf({ books, allBooks = books, copyOf = () => null, onOpen, onNew, is
               <small>{book.instructor ? t('By instructor {instructor} · {author} · {n} chapters · {lessonCount} lessons · {exerciseCount} exercises', { instructor: book.instructor, author: book.author || t('No author yet'), n: book.chapterList?.length || 0, lessonCount: r.lessonCount, exerciseCount: r.exerciseCount }) : t('{author} · {n} chapters · {lessonCount} lessons · {exerciseCount} exercises', { author: book.author || t('No author yet'), n: book.chapterList?.length || 0, lessonCount: r.lessonCount, exerciseCount: r.exerciseCount })}</small>
             </span>
             <span className="shelf-state">
-              {book.reviewRequested ? <ReviewBadge /> : book.reviewNote ? <span className="badge badge-review">{t('Needs changes')}</span> : <StatusBadge status={book.status} />}
+              {book.reviewRequested ? <ReviewBadge /> : book.reviewNote || book.lessonNotes?.length ? <span className="badge badge-review">{t('Needs changes')}</span> : <StatusBadge status={book.status} />}
               {book.pendingChange ? <small className="is-warn">{t('New title or price waiting')}</small> : copyOf(book) && <small className="is-warn">{t('Changes not published yet')}</small>}
               <small className={r.needsWork.length ? 'is-warn' : 'is-ok'}>{r.needsWork.length ? r.needsWork.length === 1 ? t('{n} lesson to finish', { n: r.needsWork.length }) : t('{n} lessons to finish', { n: r.needsWork.length }) : r.lessonCount ? t('All lessons ready') : t('No lessons yet')}</small>
             </span>
@@ -299,19 +314,19 @@ export default function Studio({ books: allOfThem, user, isAdmin, initialBookId 
   const setReview = review => run(async () => {
     await flushPending();
     await api(`/api/books/${enc(book.id)}`, { method: 'PATCH', body: { review } });
-    patchBook(book.id, b => ({ ...b, reviewRequested: review, reviewNote: review ? '' : b.reviewNote }));
+    patchBook(book.id, b => ({ ...b, reviewRequested: review, reviewNote: review ? '' : b.reviewNote, lessonNotes: review ? [] : b.lessonNotes }));
     setDialog(null);
   }, review ? t('Sent for review. An admin will publish it.') : t('Review request taken back.'));
   const setStatus = status => run(async () => {
     await flushPending();
     await api(`/api/books/${enc(book.id)}`, { method: 'PATCH', body: { status } });
-    patchBook(book.id, b => ({ ...b, status, reviewRequested: false, reviewNote: status === 'published' ? '' : b.reviewNote }));
+    patchBook(book.id, b => ({ ...b, status, reviewRequested: false, reviewNote: status === 'published' ? '' : b.reviewNote, lessonNotes: status === 'published' ? [] : b.lessonNotes }));
     setDialog(null);
   }, status === 'published' ? t('Your book is published.') : t('Book moved back to drafts.'));
   // admins: not ready; the instructor reads why in their Studio (and by email)
-  const sendBack = reviewNote => run(async () => {
-    await api(`/api/books/${enc(book.id)}`, { method: 'PATCH', body: { review: false, reviewNote } });
-    patchBook(book.id, b => ({ ...b, reviewRequested: false, reviewNote }));
+  const sendBack = (reviewNote, lessonNotes) => run(async () => {
+    await api(`/api/books/${enc(book.id)}`, { method: 'PATCH', body: { review: false, reviewNote, lessonNotes } });
+    patchBook(book.id, b => ({ ...b, reviewRequested: false, reviewNote, lessonNotes }));
     setDialog(null);
   }, t('Sent back to the instructor.'));
   // admins: the instructor's one-time fee for this book arrived
@@ -365,7 +380,8 @@ export default function Studio({ books: allOfThem, user, isAdmin, initialBookId 
                 <div className="subnav studio-groups" role="tablist">
                   {groups.map(g => {
                     const Icon = g.icon;
-                    return <button key={g.key} role="tab" aria-selected={g === current} className={g === current ? 'is-on' : ''} onClick={() => setArea(g.items[0][0])}><Icon size={16} aria-hidden="true" /> {t(g.label)}</button>;
+                    const waiting = g.key === 'inbox' ? books.filter(b => b.reviewRequested || b.pendingChange).length : 0;
+                    return <button key={g.key} role="tab" aria-selected={g === current} className={g === current ? 'is-on' : ''} onClick={() => setArea(g.items[0][0])}><Icon size={16} aria-hidden="true" /> {t(g.label)}{waiting > 0 && <span className="nav-count" aria-label={t('{n} waiting', { n: waiting })}>{waiting}</span>}</button>;
                   })}
                 </div>
               )}
@@ -381,6 +397,8 @@ export default function Studio({ books: allOfThem, user, isAdmin, initialBookId 
         {area === 'profile' && !isAdmin && <ProfilePanel user={user} profile={profile} onProfile={setProfile} sales={sales} onSales={setSales} notify={notify} />}
         {area === 'books' && <Shelf isAdmin={isAdmin} copyOf={copyOf} books={studioBooks(books)} allBooks={books} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onNew={() => setDialog('new')} onImport={() => setArea('importer')} />}
         {area === 'classes' && !isAdmin && <Classes books={books} onFix={fixLesson} onSales={() => api('/api/instructor/sales').then(setSales).catch(() => {})} notify={notify} />}
+        {area === 'help' && !isAdmin && <InstructorHelp user={user} sales={sales} />}
+        {area === 'queue' && isAdmin && <ReviewQueue books={books} refreshBooks={refreshBooks} notify={notify} onOpen={id => { setBookId(id); setSel({ type: 'book' }); window.scrollTo({ top: 0 }); }} />}
         {area === 'selling' && !isAdmin && <SellingPanel books={books} sales={sales} onSales={setSales} notify={notify} />}
         {area === 'earnings' && !isAdmin && <InstructorEarnings />}
         {area === 'instructors' && isAdmin && <InstructorsPanel notify={notify} />}
@@ -412,6 +430,7 @@ export default function Studio({ books: allOfThem, user, isAdmin, initialBookId 
   }
 
   const readiness = bookReadiness(book);
+  const lessonNotes = (book.lessonNotes || []).flatMap(row => { const found = (book.chapterList || []).flatMap(c => c.lessons || []).find(l => l.id === row.lessonId); return found ? [{ ...row, lesson: found }] : []; });
   const sold = soldByInstructor(book); // a paid book by an instructor: needs the fee, and a number to write to
   const chapterIndex = chapter ? book.chapterList.indexOf(chapter) : -1;
   const hasLessons = (book.chapterList || []).some(c => c.lessons?.length);
@@ -444,8 +463,8 @@ export default function Studio({ books: allOfThem, user, isAdmin, initialBookId 
               : <button className="btn btn-sm btn-primary" onClick={() => setDialog('publish')}>{isAdmin ? t('Publish…') : t('Send for review…')}</button>}
         </header>
         <div className="ws-content">
-          {book.reviewNote && !book.reviewRequested && (
-            <div className="callout callout-hint review-note"><AlertCircle size={16} aria-hidden="true" /><div><b>{isAdmin ? t('You asked for changes') : t('An admin asks for some changes')}</b><p dir="auto">{book.reviewNote}</p></div></div>
+          {(book.reviewNote || lessonNotes.length > 0) && !book.reviewRequested && !(sel.type === 'lesson' && lessonNotes.some(row => row.lessonId === sel.id)) && (
+            <div className="callout callout-hint review-note"><AlertCircle size={16} aria-hidden="true" /><div><b>{isAdmin ? t('You asked for changes') : t('An admin asks for some changes')}</b>{book.reviewNote && <p dir="auto">{book.reviewNote}</p>}{lessonNotes.length > 0 && <ul className="lesson-notes">{lessonNotes.map((row, i) => <li key={i}><button type="button" className="link" onClick={() => select({ type: 'lesson', id: row.lesson.id })}><bdi>{row.lesson.title}</bdi></button><span dir="auto">{row.note}</span></li>)}</ul>}</div></div>
           )}
           {live && sel.type !== 'book' && <div className="callout callout-turn copy-note"><div><b>{t('This is your private copy')}</b><span>{t('Students still read the published book. Press “Update the book” when your changes are ready.')}</span></div></div>}
           {!live && !isAdmin && copyOf(book) && <div className="callout callout-hint copy-note"><AlertCircle size={16} aria-hidden="true" /><div><b>{t('There is also a private copy of this book')}</b><p>{t('You made it while the book was published, and it has its own changes.')}</p><button type="button" className="btn btn-sm" onClick={async () => { await flushPending(); setBookId(copyOf(book).id); }}>{t('Open the copy')}</button></div></div>}
@@ -453,6 +472,7 @@ export default function Studio({ books: allOfThem, user, isAdmin, initialBookId 
           {sel.type === 'book' && (
             <BookSettings
               isCopy={Boolean(live)}
+              sendBack={isAdmin && book.instructor && book.reviewRequested && <SendBack book={book} busy={busy} onSend={sendBack} />}
               key={book.id}
               brandLogo={site.brand?.logoUrl}
               isAdmin={isAdmin}
@@ -488,6 +508,7 @@ export default function Studio({ books: allOfThem, user, isAdmin, initialBookId 
           {sel.type === 'badge' && (
             <BadgeEditor key={`badge-${book.id}`} book={book} brand={site.brand} notify={notify} onSaveState={reportSave} onSaved={badge => patchBook(book.id, b => ({ ...b, badge }))} />
           )}
+          {sel.type === 'lesson' && lesson && !book.reviewRequested && lessonNotes.filter(row => row.lessonId === lesson.id).map((row, i) => <div key={i} className="callout callout-hint review-note"><AlertCircle size={16} aria-hidden="true" /><div><b>{t('What to change in this lesson')}</b><p dir="auto">{row.note}</p></div></div>)}
           {sel.type === 'lesson' && lesson && (
             <LessonEditor key={lesson.id} book={book} chapter={chapter} lesson={lesson} onSaved={lessonSaved} onSaveState={reportSave} />
           )}
@@ -515,7 +536,6 @@ export default function Studio({ books: allOfThem, user, isAdmin, initialBookId 
               <FeeNote book={book} sales={sales} />
             </div>
           ))}
-          {isAdmin && book.instructor && book.reviewRequested && <SendBack instructor={book.instructor} busy={busy} onSend={sendBack} />}
         </Dialog>
       )}
     </div>

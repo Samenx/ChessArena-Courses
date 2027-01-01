@@ -1,12 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gettingStarted, handleFromName, normalizeHandle, normalizeProfile } from './teaching.js';
+import { gettingStarted, handleFromName, instructorSteps, normalizeHandle, normalizeProfile } from './teaching.js';
 import { bookReadiness as readiness } from '../courses/steps.js';
 
 test('a profile keeps its own uploads and short texts only', () => {
   const photo = '/media/0b0e1c5e-7f43-4b2c-9a51-0d7f0d6a1c22.jpg';
   assert.deepEqual(normalizeProfile({ photo, title: ' FM ', bio: 'Hi' }), { photo, title: 'FM', bio: 'Hi' });
   for (const bad of [{ photo: 'https://x.test/a.jpg' }, { photo: 'javascript:1' }, { title: 'x'.repeat(121) }, { bio: {} }]) assert.throws(() => normalizeProfile(bad));
+});
+
+test('how far instructors get', () => {
+  const people = [{ role: 'instructor', wrote: true, sent: true, published: true, sold: 1 }, { role: 'instructor', wrote: true }, { role: 'student', wrote: true, sold: 9 }];
+  assert.deepEqual(instructorSteps(people).map(step => step.done), [2, 2, 1, 1, 1]);
 });
 
 test('the address of a page', () => {

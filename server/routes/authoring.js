@@ -1,3 +1,4 @@
+import { normalizeLessonNotes } from '../../src/courses/bookChecks.js';
 import { normalizePlayProductId } from '../../src/commerce/playProducts.js';
 import { createHash, randomUUID } from 'node:crypto';
 
@@ -571,7 +572,7 @@ export async function handleAuthoringRoute(req, res, url) {
       sets.push(`status=$${values.length}`);
       // published (or taken down): the review is over
       sets.push('review_requested_at=NULL');
-      if (data.status === 'published') sets.push('review_note=NULL');
+      if (data.status === 'published') sets.push("review_note=NULL,review_lesson_notes='[]'");
     }
     // an instructor's draft, sent to the admins to publish (or taken back)
     if (data.review !== undefined && data.status === undefined) {
@@ -581,15 +582,20 @@ export async function handleAuthoringRoute(req, res, url) {
       if (data.review && (await pool.query(`SELECT 1 FROM books b JOIN users u ON u.id=$2 AND u.role='instructor' WHERE b.id=$1 AND b.price>0 AND u.whatsapp IS NULL`, [bookMatch[1], manager.id])).rowCount)
         return send(res, 409, { error: 'Add your WhatsApp number first, so students can buy the book from you.' });
       sets.push(data.review ? 'review_requested_at=NOW()' : 'review_requested_at=NULL');
-      if (data.review) sets.push('review_note=NULL');
+      if (data.review) sets.push("review_note=NULL,review_lesson_notes='[]'");
       // an admin sends it back with what to change
       else if (data.reviewNote !== undefined) {
         const note = typeof data.reviewNote === 'string' ? data.reviewNote.trim() : '';
         if (manager.role !== 'admin') return send(res, 403, { error: 'Only an admin can send a book back.' });
         if (current?.status !== 'draft') return send(res, 409, { error: 'Only a draft can be sent back.' });
-        if (!note || note.length > 2000) return send(res, 400, { error: 'Write what to change, in up to 2,000 characters.' });
-        values.push(note);
-        sets.push(`review_note=$${values.length}`);
+        let lessonNotes;
+        try {
+          const { rows } = await pool.query('SELECT l.id FROM lessons l JOIN chapters c ON c.id=l.chapter_id WHERE c.book_id=$1', [bookMatch[1]]);
+          lessonNotes = normalizeLessonNotes(data.lessonNotes, rows.map(row => row.id));
+        } catch (error) { return send(res, 400, { error: error.message }); }
+        if ((!note && !lessonNotes.length) || note.length > 2000) return send(res, 400, { error: 'Write what to change, in up to 2,000 characters.' });
+        values.push(note, JSON.stringify(lessonNotes));
+        sets.push(`review_note=$${values.length - 1},review_lesson_notes=$${values.length}::jsonb`);
       }
     }
     if (data.feePaid !== undefined) sets.push(data.feePaid ? 'fee_paid_at=COALESCE(fee_paid_at,NOW())' : 'fee_paid_at=NULL');
@@ -607,7 +613,7 @@ export async function handleAuthoringRoute(req, res, url) {
     // tell the instructor what the admin decided
     const decided = data.status === 'published' && before?.status === 'draft' ? 'bookPublished' : data.review === false && data.reviewNote !== undefined && data.status === undefined ? 'bookChanges' : '';
     if (decided && manager.role === 'admin') {
-      const { rows: [author] } = await pool.query("SELECT u.email,u.display_name AS name,b.title,b.language,b.review_note FROM books b JOIN users u ON u.id=b.created_by AND u.role='instructor' WHERE b.id=$1", [bookMatch[1]]);
+      const { rows: [author] } = await pool.query("SELECT u.email,u.display_name AS name,b.title,b.language,CONCAT_WS(E'\\n\\n',NULLIF(b.review_note,''),(SELECT string_agg(l.title||': '||(n->>'note'),E'\\n') FROM jsonb_array_elements(b.review_lesson_notes) n JOIN lessons l ON l.id=(n->>'lessonId')::uuid)) AS review_note FROM books b JOIN users u ON u.id=b.created_by AND u.role='instructor' WHERE b.id=$1", [bookMatch[1]]);
       if (author) emailAboutBook(decided, { to: author.email, name: author.name, title: author.title, language: author.language, note: decided === 'bookChanges' ? author.review_note : '', path: decided === 'bookChanges' ? '/studio' : `/courses/${encodeURIComponent(bookMatch[1])}` });
     }
     // one fee for the book in every language

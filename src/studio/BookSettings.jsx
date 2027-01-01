@@ -250,7 +250,7 @@ function PriceField({ form, set }) {
   );
 }
 
-export default function BookSettings({ isCopy = false, brandLogo, isAdmin = false, book, allBooks = [], refreshBooks, onOpenBook, notify, onSaved, onSaveState, onDelete, onViewPage, onTryPractice, onOpenLesson, onPublish, onUnpublish, onCancelReview, fee = null }) {
+export default function BookSettings({ isCopy = false, brandLogo, isAdmin = false, book, allBooks = [], refreshBooks, onOpenBook, notify, onSaved, onSaveState, onDelete, onViewPage, onTryPractice, onOpenLesson, onPublish, onUnpublish, onCancelReview, fee = null, sendBack = null }) {
   const [form, setForm] = useState(() => ({
     title: book.title || '', author: book.author || '', authorBio: book.authorBio || '', description: book.description || '',
     objectives: (book.objectives || []).join('\n'),
@@ -335,6 +335,7 @@ export default function BookSettings({ isCopy = false, brandLogo, isAdmin = fals
         </div>
         {fee}
         {book.status !== 'published' && (!isCopy || !readiness.ready) && <ReadinessList book={live} onOpenLesson={onOpenLesson} />}
+        {sendBack}
       </section>
 
       <div className="settings-grid">

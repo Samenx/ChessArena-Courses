@@ -28,6 +28,20 @@ export function handleFromName(name) {
   return handle.length >= 3 ? handle : '';
 }
 
+/** How far instructors get, for the admins: [{ key, label, done }], each step counted among everyone who teaches. */
+export function instructorSteps(people) {
+  const now = people.filter(person => person.role === 'instructor');
+  const count = test => now.filter(test).length;
+  const sold = person => person.sold > 0 || person.totals?.some(sum => sum.sales > 0);
+  return [
+    { key: 'joined', label: 'Joined', done: now.length },
+    { key: 'wrote', label: 'Wrote a lesson', done: count(p => p.wrote) },
+    { key: 'sent', label: 'Sent a book for review', done: count(p => p.sent) },
+    { key: 'published', label: 'Have a published book', done: count(p => p.published) },
+    { key: 'sold', label: 'Gave or sold a book', done: count(sold) },
+  ];
+}
+
 /** What a new instructor still has to do for their first book. [] when there is nothing left to show. */
 export function gettingStarted(books, { whatsapp = '', hasProfile = false, previewed = false, readiness }) {
   if (books.some(b => b.status === 'published')) return [];

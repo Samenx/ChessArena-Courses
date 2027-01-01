@@ -33,7 +33,7 @@ export const AR_STUDIO = {
   'Sent back to the instructor.': 'أُعيد الكتاب إلى المدرّب.',
   'You asked for changes': 'طلبتَ تعديلات',
   'An admin asks for some changes': 'يطلب المشرف بعض التعديلات',
-  'Or ask {instructor} for changes': 'أو اطلب تعديلات من {instructor}',
+  'Ask {instructor} for changes': 'اطلب تعديلات من {instructor}',
   'What should they change?': 'ما الذي يجب تعديله؟',
   'Google Play has no active product with this ID, so the app cannot sell this course.': 'لا يوجد في Google Play منتج مفعّل بهذا المعرّف، لذلك لا يستطيع التطبيق بيع هذه الدورة.',
   'Google Play has the same price in Jordan: {price}.': 'السعر نفسه في Google Play في الأردن: {price}.',

@@ -6,7 +6,8 @@ import { pool } from '../../db/pool.js';
 import { normalizePayout } from '../../src/commerce/instructor.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { requireAdmin, requireBookManager, requireUser } from '../lib/auth.js';
-import { emailAdminsNewInstructor, instructorEarnings, instructorFees, instructorList } from '../lib/instructors.js';
+import { booksList } from '../lib/catalog.js';
+import { bookReviews, emailAdminsNewInstructor, instructorEarnings, instructorFees, instructorList } from '../lib/instructors.js';
 import { mailEnabled } from '../lib/mail.js';
 import { bookNumbers, ensureHandle, publicInstructor } from '../lib/instructorPage.js';
 import { track } from '../features.js';
@@ -75,10 +76,12 @@ export async function handleInstructorRoute(req, res, url) {
     return await requireBookManager(req, res, id) ? send(res, 200, await bookNumbers(pool, id)) : undefined;
   }
 
-  if (!url.pathname.startsWith('/api/admin/instructors')) return NOT_HANDLED;
+  const queue = url.pathname === '/api/admin/book-reviews' && req.method === 'GET';
+  if (!queue && !url.pathname.startsWith('/api/admin/instructors')) return NOT_HANDLED;
   const admin = await requireAdmin(req, res);
   if (!admin) return;
 
+  if (queue) return send(res, 200, await bookReviews(pool, await booksList(true, '', admin.id, true)));
   if (req.method === 'GET' && url.pathname === '/api/admin/instructors/fees') return send(res, 200, await instructorFees(pool));
   if (req.method === 'GET' && url.pathname === '/api/admin/instructors') return send(res, 200, await instructorList(pool));
 

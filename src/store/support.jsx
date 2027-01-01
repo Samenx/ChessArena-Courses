@@ -5,7 +5,7 @@ import { t } from '../i18n.js';
 import Prose from '../ui/Prose.jsx';
 import { Dialog } from '../ui/common.jsx';
 
-function SupportForm({ kind = 'help', user, clientId, context = '', bookId = null, onSent, compact = false }) {
+export function SupportForm({ kind = 'help', user, clientId, context = '', bookId = null, onSent, compact = false }) {
   const [form, setForm] = useState({ email: '', subject: '', message: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

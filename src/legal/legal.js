@@ -67,6 +67,7 @@ const en = {
         'Usage: pages and lessons opened and steps such as “added to cart”, linked to your account or to a random browser ID, so we can see which parts of the site work. Our server also handles your IP address to block abuse; it is not stored with your account.',
         'Notifications: if you allow notifications, we keep the address your browser or phone gives us for sending them, with your time zone and language, so the daily reminder arrives in your evening. Turn notifications off in Account settings or in your phone settings; signing out removes the device.',
         'Reports: when you report a course review, we keep which review, the reason you chose and your account, so we can check it.',
+        'Classes: if you join a class with a coach’s link, that coach sees your name, your progress in the books of the class, your homework and the exercises you got wrong in them. They do not see your email. Leave the class in your library at any time and they stop seeing it.',
         'Elodle (Guess the Elo): we keep the ratings you guess, your score and the date, with your account (or a random number stored in your browser if you are not signed in). The games shown are public games from Chess.com; we keep only their moves, clock, result and ratings, never the players’ names or links to the games.',
       ] },
       { heading: 'Cookies and browser storage', paragraphs: [
@@ -173,6 +174,7 @@ const ar = {
         'نشاط التعلّم: الدورات التي تملكها والدروس والتمارين المكتملة وسجل التمرين والملاحظات والإشارات المرجعية والتقييمات ومباريات الروبوتات وأسماء المستخدمين في الشطرنج التي تدخلها لبناء الروبوتات.',
         'الطلبات: ما اشتريته والسعر والرقم المرجعي ورموز الخصم وحالة الطلب. يتم الدفع نفسه عبر Polar للبطاقات، وعبر Google Play في تطبيق أندرويد، وعبر مصرفك عند الدفع بكليك، ولا نرى رقم بطاقتك أو بيانات دخولك إلى المصرف أبدًا.',
         'الرسائل: ما ترسله عبر نموذج المساعدة أو نموذج الإبلاغ عن مشكلة، والرسائل التي ترسلها إلينا مباشرة، ومنها رسائل واتساب بخصوص الدفع عبر كليك.',
+        'الصفوف: إذا انضممت إلى صف من رابط مدرّب، يرى هذا المدرّب اسمك وتقدّمك في كتب الصف وواجباتك والتمارين التي أخطأت فيها. لا يرى بريدك الإلكتروني. يمكنك مغادرة الصف من مكتبتك في أي وقت، فيتوقف عن رؤية ذلك.',
         'الاستخدام: الصفحات والدروس التي تفتحها وخطوات مثل «أُضيف إلى السلة»، مرتبطة بحسابك أو بمعرّف عشوائي للمتصفح، لنعرف أي أجزاء الموقع تعمل جيدًا. ويتعامل خادمنا أيضًا مع عنوان IP الخاص بك لمنع إساءة الاستخدام، دون أن يُحفظ مع حسابك.',
         'الإشعارات: إن سمحت بالإشعارات نحتفظ بالعنوان الذي يعطينا إياه متصفحك أو هاتفك لإرسالها، مع منطقتك الزمنية ولغتك، ليصلك التذكير اليومي في مسائك. يمكنك إيقاف الإشعارات من إعدادات الحساب أو من إعدادات هاتفك، وتسجيل الخروج يزيل الجهاز.',
         'البلاغات: عند الإبلاغ عن مراجعة دورة نحتفظ بالمراجعة والسبب الذي اخترته وحسابك لنتمكن من مراجعتها.',

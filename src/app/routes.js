@@ -44,6 +44,7 @@ const seg = value => encodeURIComponent(String(value));
 /** Address for a view. Lesson and step numbers are shown 1-based. */
 export function pathFor({ view, activeId = null, lessonNo = 0, stepNo = 0, line = false } = {}) {
   if (view === 'product' && activeId) return `/courses/${seg(activeId)}`;
+  if (view === 'join' && activeId) return `/join/${seg(activeId)}`;
   if (view === 'event' && activeId) return `/events/${seg(activeId)}`;
   if (view === 'eventEdit' && activeId) return `/events/${seg(activeId)}/edit`;
   if (view === 'eventManage' && activeId) return `/events/${seg(activeId)}/manage`;
@@ -79,6 +80,7 @@ export function parsePath(pathname = '/') {
   let id;
   try { id = parts[1] ? decodeURIComponent(parts[1]) : ''; } catch { return { view: 'notfound', ...empty }; }
   if (parts[0] === 'courses' && parts.length === 2 && id) return { view: 'product', ...empty, activeId: id };
+  if (parts[0] === 'join' && parts.length === 2 && id) return { view: 'join', ...empty, activeId: id };
   if (parts[0] === 'events' && parts.length === 2 && id) return { view: 'event', ...empty, activeId: id };
   if (parts[0] === 'events' && parts.length === 3 && id && parts[2] === 'edit') return { view: 'eventEdit', ...empty, activeId: id };
   if (parts[0] === 'events' && parts.length === 3 && id && parts[2] === 'manage') return { view: 'eventManage', ...empty, activeId: id };
@@ -96,7 +98,7 @@ export function parsePath(pathname = '/') {
 const TITLES = {
   home: '', store: 'Courses', start: 'Get started', library: 'My library', cart: 'Cart', account: 'Account', deleteAccount: 'Delete your account',
   signin: 'Sign in', signup: 'Sign up', recover: 'Recover your account', reset: 'New password', help: 'Help',
-  review: 'Review', bots: 'Chess bots', games: 'My games', guess: 'Elodle', evaluate: 'Evaluate the Position', puzzleHome: 'Puzzles', puzzlePlay: 'Puzzles', pricing: 'Pricing', partners: 'Our partners', teach: 'Teach on Chess Arena',
+  review: 'Review', bots: 'Chess bots', games: 'My games', guess: 'Elodle', evaluate: 'Evaluate the Position', puzzleHome: 'Puzzles', puzzlePlay: 'Puzzles', pricing: 'Pricing', partners: 'Our partners', teach: 'Teach on Chess Arena', join: 'Join a class',
   events: 'Chess events', eventNew: 'Create an event', myEvents: 'My events', event: 'Chess events', eventEdit: 'Edit event', eventManage: 'Manage event', organizer: 'Organizer',
   terms: 'Terms of Service', privacy: 'Privacy Policy', refunds: 'Refund Policy', editor: 'Studio', notfound: 'Page not found',
 };

@@ -1,3 +1,4 @@
+import ClassWork from '../teach/ClassWork.jsx';
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, BookOpen, Bot, BookmarkCheck, Check, Clock, Copy, CreditCard, Crown, Gift, Globe, Lock, Medal, MessageCircle, NotebookPen, PenLine, PlayCircle, Shield, ShoppingBag, Tag, Search } from 'lucide-react';
 import { api } from '../app/api.js';
@@ -414,7 +415,7 @@ export function Product({ book, books = [], progress, inCart, go, startBook, add
   );
 }
 
-export function Library({ owned, progressFor, orders, startBook, go, openBook, badges = [], brand, payments = {}, user, inApp = false }) {
+export function Library({ owned, progressFor, orders, startBook, go, openBook, badges = [], brand, payments = {}, user, inApp = false, notify, openHomework }) {
   const skills = useMemo(() => skillSummary(owned, progressFor), [owned, progressFor]);
   const language = typeof document !== 'undefined' && document.documentElement.lang === 'ar' ? 'ar' : 'en';
   // the Android app must not point to paying outside Google Play
@@ -436,6 +437,7 @@ export function Library({ owned, progressFor, orders, startBook, go, openBook, b
           {payments.whatsapp && <a className="btn btn-sm btn-primary" href={chatFor(o)} target="_blank" rel="noopener noreferrer"><MessageCircle size={14} /> {t('Open WhatsApp')}</a>}
         </div>
       ))}
+      <ClassWork onOpen={openHomework} notify={notify} />
       <LearningStats compact />
       {owned.length ? (
         <div className="library">
@@ -451,7 +453,7 @@ export function Library({ owned, progressFor, orders, startBook, go, openBook, b
                 <button className="library-cover" onClick={() => openBook(book)} aria-label={book.title}><BookCover book={book} size="sm" /></button>
                 <div className="library-main">
                   <button className="library-title" onClick={() => openBook(book)}><bdi>{book.title}</bdi></button>
-                  <span className="muted small">{book.author}{p.lastOpenedAt ? ` · ${t('last opened {date}', { date: new Date(p.lastOpenedAt).toLocaleDateString() })}` : ''}</span>
+                  <span className="muted small">{[book.author, p.lastOpenedAt && t('last opened {date}', { date: new Date(p.lastOpenedAt).toLocaleDateString() })].filter(Boolean).join(' · ')}</span>
                   <div className="library-progress"><Progress value={p.progress || 0} small /><span className="small">{t('{done} of {total} lessons', { done: doneCount, total })}</span></div>
                   <span className="library-outcome small">{outcome.topicsDone}/{outcome.topics.length} {t('topics')} · {outcome.exercisesSolved}/{outcome.exercisesTotal} {t('solved')}{outcome.badge.quizTotal ? ` · ${t('quizzes')} ${outcome.badge.quizScore}%` : ''}{earned ? <> · <Medal size={12} /> {t('Badge earned')}</> : ''}</span>
                 </div>

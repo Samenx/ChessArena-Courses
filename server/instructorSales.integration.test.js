@@ -97,7 +97,8 @@ test('instructors sell their own books', { skip: !DB && 'set TEST_DATABASE_URL t
     assert.equal((await call('PATCH', at(mine), { cookie: admin, body: { feePaid: true } })).status, 200);
     assert.equal((await seen(mine, sami.cookie, '?includeDrafts=1')).feePaid, true);
     assert.equal((await call('PATCH', at(mine), { cookie: admin, body: { status: 'published' } })).status, 200);
-    assert.equal((await call('PATCH', at(mine), { cookie: sami.cookie, body: { title: 'Sami on the Vienna Game', price: 20 } })).status, 200, 'a live book can still be edited');
+    assert.equal((await call('PATCH', at(mine), { cookie: sami.cookie, body: { title: 'Past the review' } })).status, 409, 'a live book changes through its private copy (teach.integration.test.js)');
+    assert.equal((await call('PATCH', at(mine), { cookie: admin, body: { title: 'Sami on the Vienna Game', price: 20 } })).status, 200);
 
     // a free book needs no fee, until it gets a price
     const free = await write(sami.cookie, { title: 'Sami for free', price: 0 });
@@ -107,10 +108,10 @@ test('instructors sell their own books', { skip: !DB && 'set TEST_DATABASE_URL t
 
     // a translation shares the fee while it is part of the book, and cannot leave with it
     const arabic = await write(sami.cookie, { title: 'سامي', price: 20, language: 'ar' });
-    assert.equal((await call('PUT', `${at(mine)}/edition`, { cookie: sami.cookie, body: { otherId: arabic } })).status, 200);
+    assert.equal((await call('PUT', `${at(mine)}/edition`, { cookie: admin, body: { otherId: arabic } })).status, 200);
     assert.equal((await call('PATCH', at(mine), { cookie: admin, body: { status: 'published' } })).status, 200);
     assert.equal((await seen(arabic)).status, 'published');
-    assert.equal((await call('PUT', `${at(arabic)}/edition`, { cookie: sami.cookie, body: { otherId: null } })).status, 200);
+    assert.equal((await call('PUT', `${at(arabic)}/edition`, { cookie: admin, body: { otherId: null } })).status, 200);
     assert.equal(await seen(arabic), undefined, 'back to a draft');
     assert.ok(await seen(mine), 'the book with the fee stays');
     // linking the store's own live book to an instructor's would do the same

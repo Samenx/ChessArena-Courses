@@ -112,7 +112,7 @@ export async function handleBookCopyRoute(req, res, url) {
   if (!user) return;
   try {
     if (action === 'copy') {
-      const { versionId } = await body(req);
+      const { versionId, lessonId } = await body(req);
       if (versionId !== undefined && !UUID.test(versionId)) throw new Refused(404, 'This version is no longer kept.');
       if (user.role === 'admin') throw new Refused(409, 'Admins change a published book directly.');
       const copyId = await transaction(async client => {
@@ -124,7 +124,9 @@ export async function handleBookCopyRoute(req, res, url) {
         if (versionId && !version) throw new Refused(404, 'This version is no longer kept.');
         return makeCopy(client, id, version?.content);
       });
-      return send(res, 201, { id: copyId });
+      // the same lesson in the copy, to open it there
+      const { rows: [same] } = UUID.test(lessonId) ? await pool.query('SELECT l.id FROM lessons l JOIN chapters c ON c.id=l.chapter_id WHERE c.book_id=$1 AND l.source_id=$2', [copyId, lessonId]) : { rows: [] };
+      return send(res, 201, { id: copyId, ...(same ? { lessonId: same.id } : {}) });
     }
     if (action === 'changes') {
       const { live, changes, pending, started, moved } = await compare(pool, id);

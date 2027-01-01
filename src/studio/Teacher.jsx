@@ -37,7 +37,7 @@ export function FirstSteps({ books, sales, profile, onNew, onOpen, onArea }) {
         <li key={step.key} className={step.done ? 'is-done' : ''}>
           {step.done ? <CircleCheck size={20} aria-label={t('Done')} /> : <Circle size={20} aria-hidden="true" />}
           <span><b>{t(step.label)}</b>{step === next && <small>{t(step.hint)}</small>}</span>
-          {step === next && <button type="button" className="btn btn-sm btn-primary" onClick={() => open(step)}>{step.key === 'lesson' && !step.bookId ? t('Start now') : t('Open')}</button>}
+          {step === next && <button type="button" className="btn btn-sm btn-primary" onClick={() => open(step)}>{step.key === 'lesson' && !step.bookId ? t('Start now') : t('Open it')}</button>}
         </li>
       ))}</ol>
     </section>

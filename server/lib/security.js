@@ -28,6 +28,10 @@ export const RULES = [
   // Imports read long files (and fetch studies from Lichess), and instructors may use them.
   { method: 'POST', path: '/api/books/import-pgn', limit: 40, windowMs: 10 * MINUTE, max: 6_000_000 },
   { method: 'POST', path: '/api/books/import', limit: 20, windowMs: 10 * MINUTE, max: 12_000_000 },
+  // Class codes cannot be guessed by trying; opening a class reads every member's progress.
+  { method: 'GET', path: /^\/api\/join\/[^/]+$/, limit: 40, windowMs: 10 * MINUTE },
+  { method: 'POST', path: /^\/api\/join\/[^/]+$/, limit: 20, windowMs: 10 * MINUTE, max: 2_000 },
+  { method: 'POST', path: /^\/api\/classes(\/|$)/, limit: 200, windowMs: 10 * MINUTE, max: 10_000 },
   // Copying a published book to edit it, and updating it: both read and write every lesson.
   { method: 'POST', path: /^\/api\/books\/[^/]+\/(copy|update)$/, limit: 40, windowMs: 10 * MINUTE, max: 10_000 },
   // An instructor's book: trying a code on it, and opening the seller's chat (which takes a code too).

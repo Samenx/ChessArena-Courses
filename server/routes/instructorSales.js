@@ -9,6 +9,7 @@ import { currentUser, requireUser } from '../lib/auth.js';
 import { userCartKey } from '../lib/cart.js';
 import { CODE_ALPHABET, courseInstructor, createOrder, fulfilOrder, paymentSettings } from '../lib/orders.js';
 import { findPromo } from '../lib/promos.js';
+import { giveBook, OWNED } from '../lib/instructorGive.js';
 import { emailAboutBook, recordSale, requestSale, saleList } from '../lib/instructorSaleList.js';
 import { PROMO_COLUMNS, siteCurrency, track } from '../features.js';
 import { applyPromo, describePromo, normalizePromoCode, normalizePromoInput, ownerProblem, promoProblem } from '../../src/commerce/promo.js';
@@ -116,11 +117,7 @@ async function give(seller, saleId) {
     if (!wanted) throw new Refused(409, 'This book is not published now, so it cannot be given.');
     if ((await courseInstructor(client, wanted.id))?.id !== seller.id) throw new Refused(403, 'You can only give your own books.');
     const currency = await siteCurrency(client);
-    if (!(await client.query(OWNED, [wanted.id, wanted.edition_group, person.id])).rowCount) {
-      const order = await createOrder(client, { user: person, clientKey: userCartKey(person, ''), items: [wanted], price: { subtotal: wanted.price, discount: wanted.price, total: 0 }, currency });
-      await fulfilOrder(client, order.id, null);
-    }
-    await recordSale(client, { book: { ...wanted, seller: seller.id }, userId: person.id, currency, saleId });
+    await giveBook(client, { person, book: wanted, seller: seller.id, currency, saleId });
     return { student: person, book: wanted };
   });
   await track(pool, 'purchase', { userId: student.id, bookId: book.id });
@@ -162,9 +159,6 @@ async function quote(db, book, user, typed, lock = false) {
   if (used) throw new Refused(409, 'You have already used this promo code.');
   return { promo, price };
 }
-
-const OWNED = `SELECT 1 FROM books f WHERE (f.id=$1 OR (f.edition_group IS NOT NULL AND f.edition_group=$2))
-  AND (EXISTS(SELECT 1 FROM purchases p WHERE p.book_id=f.id AND p.user_id=$3) OR EXISTS(SELECT 1 FROM course_enrollments e WHERE e.book_id=f.id AND e.user_id=$3))`;
 
 /** A code that covers the whole price: the book goes into the student's library at once. */
 async function redeem(req, res, user, id) {

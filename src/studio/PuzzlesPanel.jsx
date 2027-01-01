@@ -83,7 +83,7 @@ function Files({ packs, catalog, notify, load, setScreen }) {
                   <td>{pack.puzzles ? `${pack.min}–${pack.max}` : '–'}</td>
                   <td className="num">{pack.plays}</td>
                   <td><label className="pack-switch"><input type="checkbox" checked={pack.published} onChange={event => setPublished(pack, event.target.checked)} /> {pack.published ? t('Can play') : t('Hidden')}</label></td>
-                  <td className="num"><button className="btn btn-sm" onClick={() => setScreen(pack.id)}>{t('Open')}</button></td>
+                  <td className="num"><button className="btn btn-sm" onClick={() => setScreen(pack.id)}>{t('Open it')}</button></td>
                 </tr>
               ))}
             </tbody>

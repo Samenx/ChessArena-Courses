@@ -103,3 +103,45 @@
 .copy-note > div { display: grid; gap: 6px; justify-items: start; }
 .pending-change { margin-bottom: 20px; }
 @media (max-width: 480px) { .change-list div { grid-template-columns: 1fr; gap: 2px; } }
+
+/* ---- classes: the join page, homework in the library, the Studio's class page ---- */
+.join-page { display: grid; justify-items: center; }
+.join-card { display: grid; gap: 22px; width: 100%; max-width: 520px; margin-top: clamp(8px, 5vh, 56px); padding: clamp(22px, 5vw, 36px); }
+.join-card header p { margin: 0 0 4px; color: var(--ink-2); }
+.join-card h1 { margin: 0; overflow-wrap: anywhere; }
+.join-facts { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.join-facts li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; line-height: 1.5; }
+.join-facts svg { margin-top: 3px; color: var(--good); }
+.join-facts li:last-child svg { color: var(--muted); }
+.join-card > p { margin: 0; }
+.class-work { margin-bottom: 24px; }
+.class-work h2 { margin: 0; font-size: 20px; }
+.work-list { margin: 0; padding: 0; list-style: none; }
+.work-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 12px 0; border-top: 1px solid var(--border); }
+.work-list li > span:first-child { display: grid; gap: 2px; flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.work-list li > span:first-child, .class-homework summary > span:first-child { justify-items: start; }
+.work-list .btn { text-decoration: none; }
+.work-leave { text-decoration: underline; text-underline-offset: 3px; margin-inline-start: 6px; }
+.work-list small { color: var(--muted); font-size: 13.5px; }
+.work-due { color: var(--ink-2); font-size: 14px; }
+.work-due.is-late { color: var(--bad); font-weight: 600; }
+.work-clear { display: flex; align-items: center; gap: 8px; margin: 0; }
+.work-clear svg { color: var(--good); }
+.work-classes { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; }
+.class-page h2 { margin: 0; overflow-wrap: anywhere; }
+.class-first { max-width: 480px; margin-inline: auto; width: 100%; }
+.class-add { margin-top: 14px; }
+.class-homework-form { display: grid; grid-template-columns: minmax(0, 1fr) 180px auto; gap: 12px; align-items: end; margin-bottom: 16px; }
+.class-homework { border-top: 1px solid var(--border); padding: 12px 0; }
+.class-homework summary { display: flex; align-items: center; gap: 14px; cursor: pointer; }
+.class-homework summary > span:first-child { display: grid; gap: 2px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.class-homework summary small { color: var(--muted); font-size: 13.5px; }
+.class-homework summary::before { content: ''; width: 7px; height: 7px; flex: none; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+[dir='rtl'] .class-homework summary::before { transform: rotate(135deg); }
+.class-homework[open] summary::before, [dir='rtl'] .class-homework[open] summary::before { transform: rotate(45deg); }
+.class-homework .work-list { margin: 10px 0 8px 21px; }
+[dir='rtl'] .class-homework .work-list { margin: 10px 21px 8px 0; }
+.class-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.class-progress { display: inline-flex; align-items: center; gap: 10px; }
+.class-progress .progress { width: 90px; }
+@media (max-width: 620px) { .class-homework-form { grid-template-columns: minmax(0, 1fr); align-items: stretch; } }

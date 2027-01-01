@@ -202,7 +202,7 @@ export function InstructorsPanel({ notify }) {
                 <td className="num">{p.books}</td>
                 <td className="num">{p.totals.reduce((all, sum) => all + sum.sales, p.sold)}</td>
                 <td className="num"><b>{owed(p)}</b></td>
-                <td><button className="btn btn-sm" onClick={e => { e.stopPropagation(); openOne(p.id); }}>{t('Open')}</button></td>
+                <td><button className="btn btn-sm" onClick={e => { e.stopPropagation(); openOne(p.id); }}>{t('Open it')}</button></td>
               </tr>
             ))}
           </tbody>

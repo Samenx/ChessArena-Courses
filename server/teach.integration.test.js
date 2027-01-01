@@ -224,4 +224,82 @@ test('teaching on the site', { skip: !DB && 'set TEST_DATABASE_URL to a throwawa
     assert.equal((await call('DELETE', at(last), { cookie: coach.cookie })).status, 200);
     assert.equal((await find(coach.cookie, live)).lessons.length, 3);
   });
+
+  await t.test('a class: join with a link, get the books, do homework, and the coach sees it', async () => {
+    const other = await teacher('sami'), nour = await join('nour'), adam = await join('adam');
+    const as = (who, method, url, body) => call(method, url, { cookie: who?.cookie, body });
+    await inDatabase(db => db.query("UPDATE users SET whatsapp='962790000001' WHERE id=$1", [coach.id]));
+    const free = (await as(coach, 'POST', '/api/books', { title: 'Free forks' })).data.id;
+    const quiz = { title: 'Forks', pages: [{ title: 'One', blocks: [{ id: 'fork-1', type: 'quiz', title: '', explanation: 'Which piece forks?', options: [{ id: 'a', text: 'Knight' }, { id: 'b', text: 'None' }], correct: ['a'] }] }] };
+    const lesson = (await as(coach, 'POST', at(free, '/lessons'), { ...quiz, chapterTitle: 'A' })).data.id;
+    const draft = (await as(coach, 'POST', '/api/books', { title: 'Not ready' })).data.id;
+    assert.equal((await call('PATCH', at(free), { cookie: admin, body: { status: 'published' } })).status, 200);
+    const paid = live, paidLesson = (await find(coach.cookie, live)).lessons[0].id;
+
+    // making one: instructors only, each sees their own
+    assert.equal((await call('GET', '/api/classes')).status, 401);
+    assert.equal((await as(nour, 'POST', '/api/classes', { name: 'X' })).status, 403);
+    assert.equal((await as(coach, 'POST', '/api/classes', { name: ' ' })).status, 400);
+    const room = (await as(coach, 'POST', '/api/classes', { name: 'Sunday group' })).data;
+    const on = (rest = '') => `/api/classes/${room.id}${rest}`;
+    for (const [method, rest, body] of [['GET', ''], ['PATCH', '', { name: 'Mine' }], ['DELETE', ''], ['POST', '/code', {}], ['POST', '/books', { bookId: free }], ['DELETE', `/members/${nour.id}`]]) assert.equal((await as(other, method, on(rest), body)).status, 404, `${method} ${rest}`);
+    assert.deepEqual((await as(other, 'GET', '/api/classes')).data, []);
+
+    // books: published ones by this instructor
+    for (const bookId of [draft, 'missing', undefined]) assert.equal((await as(coach, 'POST', on('/books'), { bookId })).status, 403);
+    const theirs = (await as(other, 'POST', '/api/classes', { name: 'Other' })).data;
+    assert.equal((await as(other, 'POST', `/api/classes/${theirs.id}/books`, { bookId: free })).status, 403);
+    for (const bookId of [free, paid]) assert.equal((await as(coach, 'POST', on('/books'), { bookId })).status, 201);
+
+    // joining: what the link says, then the free book at once and never the paid one
+    const link = `/api/join/${room.code}`;
+    assert.deepEqual((await call('GET', link)).data, { name: 'Sunday group', teacher: 'rana', member: false, own: false });
+    assert.equal((await call('GET', '/api/join/ABCDEFGH')).status, 404);
+    assert.equal((await call('POST', link, { body: {} })).status, 401);
+    assert.equal((await as(coach, 'POST', link, {})).status, 409);
+    for (const who of [nour, adam, nour]) assert.equal((await as(who, 'POST', link, {})).data.member, true);
+    const has = (who, bookId) => inDatabase(async db => (await db.query('SELECT 1 FROM course_enrollments WHERE user_id=$1 AND book_id=$2 UNION ALL SELECT 1 FROM purchases WHERE user_id=$1 AND book_id=$2', [who.id, bookId])).rowCount > 0);
+    assert.deepEqual([await has(nour, free), await has(nour, paid)], [true, false]);
+
+    // giving the paid book: to everyone without it, once, and written down as sales
+    assert.equal((await as(coach, 'POST', on(`/books/${encodeURIComponent(paid)}/give`), {})).status, 400);
+    assert.equal((await as(coach, 'POST', on(`/books/${encodeURIComponent(paid)}/give`), { paid: true })).data.given, 2);
+    assert.equal((await as(coach, 'POST', on(`/books/${encodeURIComponent(paid)}/give`), { paid: true })).data.given, 0);
+    assert.deepEqual([await has(nour, paid), await has(adam, paid)], [true, true]);
+    const sales = (await as(coach, 'GET', '/api/instructor/sales')).data;
+    assert.deepEqual(sales.sold.filter(row => row.title.startsWith('Rook')).map(row => row.price), [12, 12]);
+
+    // homework, and what each student did
+    const day = offset => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    assert.equal((await as(coach, 'POST', on('/homework'), { lessonId: lesson, due: '2020-01-01' })).status, 400);
+    const foreign = (await as(other, 'POST', '/api/books', { title: 'Foreign' })).data.id;
+    const foreignLesson = (await as(other, 'POST', at(foreign, '/lessons'), { ...lessonBody('F', 'f'), chapterTitle: 'A' })).data.id;
+    assert.equal((await as(coach, 'POST', on('/homework'), { lessonId: foreignLesson, due: day(3) })).status, 400);
+    for (const id of [lesson, paidLesson]) assert.equal((await as(coach, 'POST', on('/homework'), { lessonId: id, due: day(3) })).status, 201);
+    await as(coach, 'POST', on('/homework'), { lessonId: lesson, due: day(5) });
+    const mine = (await as(nour, 'GET', '/api/homework')).data;
+    assert.deepEqual(mine.homework.map(h => [h.lessonId, h.due, h.state, h.hasBook]), [[paidLesson, day(3), 'open', true], [lesson, day(5), 'open', true]]);
+    assert.deepEqual(mine.classes.map(c => [c.name, c.teacher]), [['Sunday group', 'rana']]);
+    assert.equal((await as(nour, 'PUT', `/api/progress/${encodeURIComponent(free)}`, { lessonId: lesson, lessonIndex: 0, pageIndex: 0, completed: true })).status, 200);
+    for (let i = 0; i < 2; i++) await as(adam, 'POST', '/api/events', { name: 'exercise_wrong', bookId: free, lessonId: lesson, stepId: 'fork-1' });
+    await inDatabase(db => db.query("UPDATE class_homework SET due_on=CURRENT_DATE-3 WHERE lesson_id=$1", [lesson]));
+    const page = (await as(coach, 'GET', on())).data;
+    const work = page.homework.find(h => h.lessonId === lesson).id;
+    assert.deepEqual(page.members.map(m => [m.name, m.done, m.homework[work]]), [['adam', 0, 'late'], ['nour', 1, 'doneLate']]);
+    assert.deepEqual(page.stuck.map(s => [s.lessonId, s.question, s.times, s.students]), [[lesson, 'Which piece forks?', 2, 1]]);
+    for (const answer of [page, mine, sales]) assert.doesNotMatch(JSON.stringify(answer), /@example\.test/, 'names only');
+
+    // a new link closes the old one; leaving hides the student and keeps their books
+    const code = (await as(coach, 'POST', on('/code'), {})).data.code;
+    assert.notEqual(code, room.code);
+    assert.equal((await call('GET', link)).status, 404);
+    assert.equal((await as(nour, 'DELETE', on('/me'))).status, 200);
+    assert.deepEqual((await as(nour, 'GET', '/api/homework')).data, { classes: [], homework: [] });
+    assert.deepEqual((await as(coach, 'GET', on())).data.members.map(m => m.name), ['adam']);
+    assert.equal(await has(nour, paid), true);
+    assert.deepEqual((await as(coach, 'DELETE', on(`/members/${adam.id}`))).data.members, []);
+    assert.equal((await as(coach, 'DELETE', on(`/books/${encodeURIComponent(free)}`))).data.homework.length, 1);
+    assert.equal((await as(coach, 'DELETE', on())).status, 200);
+    assert.deepEqual((await as(coach, 'GET', '/api/classes')).data, []);
+  });
 });

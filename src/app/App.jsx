@@ -33,6 +33,7 @@ const MyEvents = lazy(() => import('../events/MyEvents.jsx'));
 const OrganizerPage = lazy(() => import('../events/OrganizerPage.jsx'));
 const GuessElo = lazy(() => import('../guessElo/GuessElo.jsx'));
 const EvaluatePage = lazy(() => import('../evaluate/EvaluatePage.jsx'));
+const JoinPage = lazy(() => import('../teach/JoinPage.jsx'));
 const TeachPage = lazy(() => import('../teach/TeachPage.jsx'));
 const PartnersPage = lazy(() => import('../partners/PartnersPage.jsx'));
 const Puzzles = lazy(() => import('../puzzles/Puzzles.jsx'));
@@ -54,6 +55,7 @@ import HomeSections from '../store/HomeSections.jsx';
 import { parsePath, pathFor, titleFor } from './routes.js';
 import { forgetThisDevice, refreshNotifications } from './push.js';
 import { goodMoment } from './moments.js';
+import { forgetJoin, pendingJoin } from '../teach/pendingJoin.js';
 import { forgetTeach, pendingTeach, rememberTeach } from '../teach/pending.js';
 import { KingGlyph } from '../ui/pieces.jsx';
 import PracticeButton from '../openingbot/PracticeButton.jsx';
@@ -226,7 +228,8 @@ export default function App() {
         if (launch.google && me?.user) {
           setToast(launch.isNew ? 'Your account is ready.' : 'Welcome back.');
           const waiting = bookWithCode(rows);
-          if (waiting) { setActiveId(waiting); setView('product'); }
+          if (pendingJoin()) { setActiveId(pendingJoin()); setView('join'); }
+          else if (waiting) { setActiveId(waiting); setView('product'); }
           else if (pendingTeach() && me.user.role === 'student') setView('teach');
           else if (launch.isNew) setView('start');
         }
@@ -586,15 +589,17 @@ export default function App() {
       setUser(result.user);
       const rows = await refreshBooks();
       setAuthForm({ name: '', email: '', password: '' });
-      const waiting = (!returnAfterAuth || returnAfterAuth === 'home') && bookWithCode(rows || books);
+      const room = (!returnAfterAuth || ['home', 'join'].includes(returnAfterAuth)) && pendingJoin();
+      const waiting = !room && (!returnAfterAuth || returnAfterAuth === 'home') && bookWithCode(rows || books);
       if (waiting) setActiveId(waiting);
-      const next = waiting ? 'product' : mode === 'signup' && (!returnAfterAuth || returnAfterAuth === 'home') ? 'start' : returnAfterAuth || 'home';
-      navigate(next, waiting ? { activeId: waiting } : {}, true);
+      const next = room ? 'join' : waiting ? 'product' : mode === 'signup' && (!returnAfterAuth || returnAfterAuth === 'home') ? 'start' : returnAfterAuth || 'home';
+      if (room) setActiveId(room);
+      navigate(next, room || waiting ? { activeId: room || waiting } : {}, true);
       notify(mode === 'signup' ? 'Your account is ready.' : 'Welcome back.');
     } catch (error) { setAuthError(error.message); } finally { setAuthBusy(false); }
   };
   const signOut = async () => {
-    forgetTeach();
+    forgetTeach(); forgetJoin();
     await forgetThisDevice();
     await api('/api/auth/signout', { method: 'POST' }).catch(() => {});
     setUser(null);
@@ -735,7 +740,8 @@ export default function App() {
         lineCard={lesson => <LineCard book={book} lesson={lesson} clientId={clientId} onPlay={mode => openLine(book, book.lessons.indexOf(lesson), mode)} {...unlockFor(book)} />}
       />
     );
-  } else if (view === 'library' && user) page = <Library owned={owned} progressFor={progressFor} orders={orders} startBook={startBook} go={go} openBook={openBook} badges={badges} brand={brand} payments={payments} user={user} inApp={play.inApp} />;
+  } else if (view === 'library' && user) page = <Library owned={owned} progressFor={progressFor} orders={orders} startBook={startBook} go={go} openBook={openBook} badges={badges} brand={brand} payments={payments} user={user} inApp={play.inApp} notify={notify}
+    openHomework={row => { const target = books.find(b => b.id === row.bookId); if (!target) return; const index = target.lessons.findIndex(l => l.id === row.lessonId); if (row.hasBook && index >= 0) openLessonAt(index, null, target); else openBook(target); }} />;
   else if (view === 'cart') page = <Cart items={cartBooks} removeItem={removeCart} go={go} openBook={openBook} clientId={clientId} user={user} onPromoCheckout={promoCheckout} onCardCheckout={cardCheckout} payments={payments} onCliqCheckout={cliqCheckout} inApp={play.inApp} vouchers={vouchers} />;
   else if (view === 'account' && user) page = <Account user={user} go={go} signOut={signOut} notify={notify} badges={badges} onUser={setUser} mailOn={mailOn} language={language} currency={{ code: readIn, chosen: chosenCurrency, choose: chooseCurrency }} />;
   else if (view === 'signin' || view === 'signup') page = <Auth mode={view} form={authForm} setForm={setAuthForm} error={authError} busy={authBusy} onSubmit={submitAuth} go={go} googleAuth={googleAuth} />;
@@ -744,6 +750,10 @@ export default function App() {
   else if (view === 'help') page = <HelpPage support={support} user={user} clientId={clientId} go={go} />;
   else if (view === 'deleteAccount') page = <DeleteAccountPage user={user} go={go} />;
   else if (view === 'review' && user) page = <Practice notify={notify} onDueChange={setDueCount} onOpenBook={id => { const found = books.find(item => item.id === id); if (found) openBook(found); }} />;
+  else if (view === 'join' && activeId) {
+    page = <JoinPage key={activeId} code={activeId} user={user} go={go} signIn={mode => { setReturnAfterAuth('join'); setAuthError(''); navigate(mode); }}
+      onJoined={async room => { await refreshBooks().catch(() => {}); navigate('library'); notify(t('You joined “{name}”.', { name: room.name })); }} />;
+  }
   else if (view === 'teach') {
     page = <TeachPage key={user?.id || 'visitor'} user={user} canAuthor={canAuthor} language={language} go={go} track={track} notify={notify} onUser={setUser}
       signUp={() => { setReturnAfterAuth('teach'); setAuthError(''); navigate('signup'); }}

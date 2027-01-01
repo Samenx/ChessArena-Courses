@@ -28,7 +28,7 @@ const DESCRIPTIONS = {
   partners: 'The people and organizations that work with Chess Arena.',
   events: 'Chess tournaments, simuls, camps and online arenas. Find one near you and sign up in a minute.',
 };
-const PRIVATE_VIEWS = new Set(['eventNew', 'myEvents', 'eventEdit', 'eventManage', 'library', 'cart', 'account', 'review', 'editor', 'signin', 'signup', 'recover', 'reset']);
+const PRIVATE_VIEWS = new Set(['join', 'eventNew', 'myEvents', 'eventEdit', 'eventManage', 'library', 'cart', 'account', 'review', 'editor', 'signin', 'signup', 'recover', 'reset']);
 // Other names people search for; they help Google connect them to this site.
 const ALT_NAMES = ['Chess Arenas', 'ChessArenas', 'تشيس أرينا'];
 const IMAGES = { default: '/og/chess-arena.png', guess: '/og/elodle.png', bots: '/og/bots.png' };
@@ -298,7 +298,7 @@ export function injectMeta(html, meta) {
 }
 
 export function robotsTxt(origin = appUrl()) {
-  return ['User-agent: *', 'Disallow: /studio', 'Disallow: /account', 'Disallow: /library', 'Disallow: /cart', 'Disallow: /review', 'Disallow: /learn/', 'Disallow: /puzzles/', 'Allow: /puzzles/play/', 'Disallow: /api/', '', `Sitemap: ${origin}/sitemap.xml`, ''].join('\n');
+  return ['User-agent: *', 'Disallow: /studio', 'Disallow: /account', 'Disallow: /library', 'Disallow: /cart', 'Disallow: /review', 'Disallow: /join/', 'Disallow: /learn/', 'Disallow: /puzzles/', 'Allow: /puzzles/play/', 'Disallow: /api/', '', `Sitemap: ${origin}/sitemap.xml`, ''].join('\n');
 }
 
 /**

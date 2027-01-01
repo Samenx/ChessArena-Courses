@@ -12,6 +12,7 @@ import SiteSettings from './SiteSettings.jsx';
 import { ImportGuide, Importer } from './BookImport.jsx';
 import PgnImport from './PgnImport.jsx';
 import NewBook from './NewBook.jsx';
+import Classes from './Classes.jsx';
 import PublishedBook, { PendingChange, UpdateDialog } from './PublishedBook.jsx';
 import { FirstSteps, markPreviewed, ProfilePanel, useProfile } from './Teacher.jsx';
 import { forgetTeach, pendingTeach } from '../teach/pending.js';
@@ -45,7 +46,7 @@ const STUDIO_GROUPS = [
   { key: 'inbox', label: 'Inbox', icon: Inbox, items: [['support', 'Help requests'], ['reviews', 'Reported reviews']] },
   { key: 'site', label: 'Site settings', icon: Settings, items: [['site', 'Site settings']] },
 ];
-const INSTRUCTOR_GROUPS = [{ key: 'mine', label: 'My books', icon: BookOpen, items: [['books', 'My books'], ['selling', 'Selling'], ['profile', 'About you'], ['earnings', 'Earnings']] }];
+const INSTRUCTOR_GROUPS = [{ key: 'mine', label: 'My books', icon: BookOpen, items: [['books', 'My books'], ['classes', 'Classes'], ['selling', 'Selling'], ['profile', 'About you'], ['earnings', 'Earnings']] }];
 /** Earnings are only from sales made through the store before; without any there is no such page. */
 const instructorGroups = sales => (sales?.storeSales ? INSTRUCTOR_GROUPS : INSTRUCTOR_GROUPS.map(g => ({ ...g, items: g.items.filter(([key]) => key !== 'earnings') })));
 
@@ -283,6 +284,12 @@ export default function Studio({ books: allOfThem, user, isAdmin, initialBookId 
     await refreshBooks();
     setSaveState(null); setSel({ type: 'book' }); setBookId(id); window.scrollTo({ top: 0 });
   });
+  // a step students get wrong: its lesson, in the private copy
+  const fixLesson = (id, lessonId) => run(async () => {
+    const copy = await api(`/api/books/${enc(id)}/copy`, { method: 'POST', body: { lessonId } });
+    await refreshBooks();
+    setSaveState(null); setArea('books'); setSel(copy.lessonId ? { type: 'lesson', id: copy.lessonId } : { type: 'book' }); setBookId(copy.id); window.scrollTo({ top: 0 });
+  });
   const throwAway = async () => {
     if (!window.confirm(t('Delete your private copy and its changes? The published book stays as it is.'))) return;
     const back = live?.id || null;
@@ -373,6 +380,7 @@ export default function Studio({ books: allOfThem, user, isAdmin, initialBookId 
         {area === 'books' && !isAdmin && <FirstSteps books={books} sales={sales} profile={profile} onNew={() => setDialog('new')} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onArea={setArea} />}
         {area === 'profile' && !isAdmin && <ProfilePanel user={user} profile={profile} onProfile={setProfile} sales={sales} onSales={setSales} notify={notify} />}
         {area === 'books' && <Shelf isAdmin={isAdmin} copyOf={copyOf} books={studioBooks(books)} allBooks={books} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onNew={() => setDialog('new')} onImport={() => setArea('importer')} />}
+        {area === 'classes' && !isAdmin && <Classes books={books} onFix={fixLesson} onSales={() => api('/api/instructor/sales').then(setSales).catch(() => {})} notify={notify} />}
         {area === 'selling' && !isAdmin && <SellingPanel books={books} sales={sales} onSales={setSales} notify={notify} />}
         {area === 'earnings' && !isAdmin && <InstructorEarnings />}
         {area === 'instructors' && isAdmin && <InstructorsPanel notify={notify} />}

@@ -97,6 +97,7 @@ import { MAX_MEDIA_BYTES } from '../src/commerce/teaching.js';
 import { handleInstructorRoute } from './routes/instructors.js';
 import { handleInstructorSalesRoute } from './routes/instructorSales.js';
 import { handleBookCopyRoute } from './routes/bookCopies.js';
+import { handleClassRoute } from './routes/classes.js';
 import { handlePgnImportRoute } from './routes/pgnImport.js';
 import { handlePuzzleRoute, publicBooks } from './routes/puzzle.js';
 import { handlePuzzleRoadRoute } from './routes/puzzleRoad.js';
@@ -192,6 +193,7 @@ async function api(req, res, url) {
     if ((await handleInstructorRoute(req, res, url)) !== NOT_HANDLED) return;
     if (req.method !== 'GET' && url.pathname.startsWith('/api/books')) forgetLessonsOnSave(res);
     if ((await handleBookCopyRoute(req, res, url)) !== NOT_HANDLED) return;
+    if ((await handleClassRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePgnImportRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePuzzleRoute(req, res, url)) !== NOT_HANDLED) return;
     if ((await handlePuzzleRoadRoute(req, res, url)) !== NOT_HANDLED) return;

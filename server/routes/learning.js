@@ -2,19 +2,20 @@ import { pool } from '../../db/pool.js';
 import { canIncludeCourseDrafts } from '../../src/courses/authorization.js';
 import { awardBadgeIfEarned, track } from '../features.js';
 import { issueVoucher } from '../lib/rewards.js';
-import { send, sendFresh, body, NOT_HANDLED } from '../lib/http.js';
+import { send, sendPrepared, body, NOT_HANDLED } from '../lib/http.js';
 import { currentUser, requireUser } from '../lib/auth.js';
 import { userCartKey } from '../lib/cart.js';
-import { booksList, premiumOpensSql } from '../lib/catalog.js';
+import { booksAnswer, premiumOpensSql } from '../lib/catalog.js';
 import { recordActivity } from '../lib/activity.js';
 
 /** Catalogue, enrollment and course progress. Returns NOT_HANDLED when the request is for another route. */
 export async function handleLearningRoute(req, res, url) {
   if (req.method === 'GET' && url.pathname === '/api/books') {
     const user = await currentUser(req);
-    return sendFresh(
+    return sendPrepared(
       res,
-      await booksList(
+      await booksAnswer(
+        url.searchParams.get('compact') === '1',
         url.searchParams.get('includeDrafts') === '1' && canIncludeCourseDrafts(user),
         url.searchParams.get('clientId') || '',
         user?.id || null,

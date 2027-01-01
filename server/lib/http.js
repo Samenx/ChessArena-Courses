@@ -47,11 +47,21 @@ export function send(res, status, data, headers = {}) {
  * not, only a short "304" travels: the course list carries every lesson a learner owns.
  */
 export function sendFresh(res, data) {
-  const text = JSON.stringify(data);
-  const etag = `W/"${createHash('sha1').update(text).digest('base64url')}"`;
-  const headers = { 'cache-control': 'private, no-cache', etag };
+  return sendPrepared(res, prepare(data));
+}
+/** An answer ready to send any number of times: each compressed form is made once. */
+export function prepare(data) {
+  const body = Buffer.from(JSON.stringify(data));
+  return { body, etag: `W/"${createHash('sha1').update(body).digest('base64url')}"`, packed: new Map() };
+}
+export async function sendPrepared(res, { body, etag, packed }) {
+  const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-cache', etag };
   if (res.req?.headers['if-none-match'] === etag) { res.writeHead(304, headers); return res.end(); }
-  return sendText(res, 200, text, { 'content-type': 'application/json; charset=utf-8', ...headers });
+  const encoding = body.length > SMALL ? encodingFor(res.req) : '';
+  if (encoding && !packed.has(encoding)) packed.set(encoding, squeeze(body, encoding, 4));
+  const data = encoding ? await packed.get(encoding) : body;
+  res.writeHead(200, { ...headers, ...(body.length > SMALL ? { vary: 'Accept-Encoding' } : {}), ...(encoding ? { 'content-encoding': encoding } : {}) });
+  return res.end(data);
 }
 
 /**

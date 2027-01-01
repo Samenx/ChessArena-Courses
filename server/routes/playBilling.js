@@ -13,7 +13,9 @@ import { pool } from '../../db/pool.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { requireUser, requireAdmin } from '../lib/auth.js';
 import { userCartKey } from '../lib/cart.js';
-import { createOrder, fulfilOrder } from '../lib/orders.js';
+import { createOrder, fulfilOrder, refundOrder } from '../lib/orders.js';
+import { revokePass } from '../lib/passRefund.js';
+import { lockUser } from '../lib/promos.js';
 import { instructorSoldSql } from '../lib/instructorSales.js';
 import { playClient, PlayError } from '../lib/googlePlay.js';
 import { activate, activeSubscription, botSettings } from '../bots/routes.js';
@@ -139,11 +141,9 @@ export async function playMaintenance(play = playClient()) {
     try {
       await client.query('BEGIN');
       const { rows: [row] } = await client.query("UPDATE play_purchases SET state='revoked',revoked_at=NOW() WHERE purchase_token=$1 AND state='granted' RETURNING *", [voided.purchaseToken]);
-      if (row?.order_id) {
-        await client.query('DELETE FROM purchases WHERE order_id=$1', [row.order_id]);
-        await client.query("UPDATE orders SET status='refunded' WHERE id=$1", [row.order_id]);
-      }
-      if (row?.subscription_id) await client.query('UPDATE bot_subscriptions SET ends_at=LEAST(ends_at, NOW()) WHERE id=$1', [row.subscription_id]);
+      if (row?.user_id) await lockUser(client, row.user_id);
+      if (row?.order_id) await refundOrder(client, row.order_id);
+      if (row?.subscription_id) await revokePass(client, row.subscription_id);
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {});

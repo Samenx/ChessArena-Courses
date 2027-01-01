@@ -55,6 +55,9 @@ export async function syncFreePuzzles(db, bookId, { drafts = false } = {}) {
   for (const other of editions) if (other.id !== bookId) await db.query('UPDATE books SET free_puzzles=$2 WHERE id=$1', [other.id, translateFreePuzzles(keys, from, chaptersOf(other.id))]);
 }
 
+/** The longest each text of a book may be; the database itself has no limit. */
+const TEXT_LIMITS = { author: 180, description: 20_000, category: 80, level: 80, duration: 80, cover: 400, coverImage: 2_000, coverType: 20 };
+
 /** Book import, editions, books, chapters and lessons (course managers). Returns NOT_HANDLED when the request is for another route. */
 export async function handleAuthoringRoute(req, res, url) {
   if (req.method === 'POST' && url.pathname === '/api/books/import') {
@@ -477,6 +480,8 @@ export async function handleAuthoringRoute(req, res, url) {
     } catch (error) {
       return send(res, 400, { error: error.message });
     }
+    for (const [key, max] of Object.entries(TEXT_LIMITS))
+      if (data[key] != null && (typeof data[key] !== 'string' || data[key].length > max)) return send(res, 400, { error: 'One of the texts is too long.' });
     const allowed = {
       title: 'title',
       author: 'author',

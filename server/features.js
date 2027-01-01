@@ -9,7 +9,8 @@ import { normalizeCurrency } from '../src/commerce/money.js';
 import { normalizeAvatar } from '../src/ui/avatar.js';
 import { appUrl, composeEmail, mailEnabled, sendMail } from './lib/mail.js';
 import { createOrder, fulfilOrder, paymentSettings } from './lib/orders.js';
-import { findPromo } from './lib/promos.js';
+import { findPromo, lockUser, promoUsed } from './lib/promos.js';
+import { ownsAny } from './lib/cart.js';
 import { instructorSoldSql } from './lib/instructorSales.js';
 import { whatsappLink } from '../src/commerce/whatsapp.js';
 import { premiumOpensSql } from './lib/catalog.js';
@@ -20,6 +21,12 @@ export const EVENT_NAMES = new Set([
   'lesson_start', 'lesson_complete', 'course_complete', 'badge_earned', 'voucher_earned',
   'exercise_wrong', 'exercise_skip', 'hint_used', 'help_open', 'problem_report', 'practice_open',
   'teach_open', 'teach_play', 'teach_try', 'instructor_start', 'app_open', 'elodle_share', 'rate_prompt', 'rate_click', 'share_result', 'road_open', 'puzzles_open',
+]);
+/** The ones a browser reports itself. The server records the rest when they really happen: sales and sign-ups cannot be made up. */
+export const BROWSER_EVENTS = new Set([
+  'visit', 'signup_view', 'onboarding_pick', 'search', 'course_view', 'preview_start', 'add_to_cart', 'cart_view', 'checkout_start',
+  'lesson_start', 'exercise_wrong', 'exercise_skip', 'hint_used', 'help_open', 'practice_open',
+  'teach_open', 'teach_play', 'teach_try', 'app_open', 'elodle_share', 'rate_prompt', 'rate_click', 'share_result', 'road_open', 'puzzles_open',
 ]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BADGE_COLUMNS = `id,book_id AS "bookId",learner_name AS "learnerName",book_title AS "bookTitle",quiz_score AS "quizScore",issued_at AS "issuedAt",badge_name AS "badgeName",badge_color AS "badgeColor"`;
@@ -84,7 +91,7 @@ export async function awardBadgeIfEarned(client, userId, bookId) {
 }
 
 export async function cartSubtotal(pool, key) {
-  const { rows } = await pool.query(`SELECT b.id,b.title,b.price FROM cart_items ci JOIN books b ON b.id=ci.book_id WHERE ci.client_key=$1 AND NOT ${instructorSoldSql('b')} ORDER BY ci.created_at`, [key]);
+  const { rows } = await pool.query(`SELECT b.id,b.title,b.price FROM cart_items ci JOIN books b ON b.id=ci.book_id WHERE ci.client_key=$1 AND b.status='published' AND b.price>0 AND NOT ${instructorSoldSql('b')} ORDER BY ci.created_at`, [key]);
   return { items: rows, subtotal: rows.reduce((sum, row) => sum + Number(row.price), 0) };
 }
 
@@ -156,7 +163,7 @@ export async function handleFeatureRoute(req, res, url, ctx) {
   // ---------------------------------------------------------------- analytics
   if (method === 'POST' && pathname === '/api/events') {
     const data = await body(req);
-    if (!EVENT_NAMES.has(data.name)) { send(res, 400, { error: 'Unknown event.' }); return true; }
+    if (!BROWSER_EVENTS.has(data.name)) { send(res, 400, { error: 'Unknown event.' }); return true; }
     const user = await currentUser(req);
     await track(pool, data.name, { userId: user?.id || null, clientId: data.clientId, bookId: typeof data.bookId === 'string' ? data.bookId : null, lessonId: typeof data.lessonId === 'string' ? data.lessonId : null, stepId: data.stepId ? String(data.stepId) : null });
     send(res, 202, { ok: true });
@@ -304,16 +311,17 @@ export async function handleFeatureRoute(req, res, url, ctx) {
     let result;
     try {
       await client.query('BEGIN');
+      await lockUser(client, user.id); // a double click makes one order, not two
       let promo = null;
       if (code) {
         promo = await findPromo(client, code, true);
         const problem = promoProblem(promo) || ownerProblem(promo, user.id);
         if (problem) { await client.query('ROLLBACK'); send(res, 409, { error: problem }); return true; }
-        const used = await client.query('SELECT 1 FROM promo_redemptions WHERE promo_id=$1 AND user_id=$2', [promo.id, user.id]);
-        if (used.rowCount) { await client.query('ROLLBACK'); send(res, 409, { error: 'You have already used this promo code.' }); return true; }
+        if (await promoUsed(client, promo.id, user.id)) { await client.query('ROLLBACK'); send(res, 409, { error: 'You have already used this promo code.' }); return true; }
       }
       const { items, subtotal } = await cartSubtotal(client, key);
       if (!items.length) { await client.query('ROLLBACK'); send(res, 400, { error: 'Your cart is empty.' }); return true; }
+      if (await ownsAny(client, user.id, items.map(item => item.id))) { await client.query('ROLLBACK'); send(res, 409, { error: 'You already own this course. It is in your library.' }); return true; }
       let price = { subtotal, discount: 0, total: subtotal }, discounted = null;
       if (promo) {
         const target = await promoTarget(client, promo, items);
@@ -461,7 +469,7 @@ export async function handleFeatureRoute(req, res, url, ctx) {
       if (!rows.length) { await client.query('ROLLBACK'); send(res, 400, { error: 'This reset link has expired or was already used. Ask for a new one.' }); return true; }
       const salt = randomBytes(16).toString('hex'), digest = (await scrypt(password, salt, 64)).toString('hex');
       await client.query('UPDATE users SET password_salt=$2,password_hash=$3 WHERE id=$1', [rows[0].user_id, salt, digest]);
-      await client.query('UPDATE password_resets SET used_at=NOW() WHERE token_hash=$1', [hash(token)]);
+      await client.query('UPDATE password_resets SET used_at=NOW() WHERE user_id=$1 AND used_at IS NULL', [rows[0].user_id]);
       await client.query('DELETE FROM user_sessions WHERE user_id=$1', [rows[0].user_id]);
       await client.query(`UPDATE support_requests SET status='resolved' WHERE kind='recovery' AND user_id=$1 AND status='open'`, [rows[0].user_id]);
       await client.query('COMMIT');
@@ -497,6 +505,10 @@ export async function handleFeatureRoute(req, res, url, ctx) {
     if (!row.google_sub && !sameHex(candidate, row.password_hash)) { send(res, 400, { error: 'Your current password is not correct.' }); return true; }
     const salt = randomBytes(16).toString('hex'), digest = (await scrypt(next, salt, 64)).toString('hex');
     await pool.query('UPDATE users SET password_salt=$2,password_hash=$3 WHERE id=$1', [user.id, salt, digest]);
+    // whoever knew the old password is signed out: every other device, and every reset link not used yet
+    await pool.query('UPDATE password_resets SET used_at=NOW() WHERE user_id=$1 AND used_at IS NULL', [user.id]);
+    await pool.query('DELETE FROM user_sessions WHERE user_id=$1', [user.id]);
+    await issueSession(user.id, res);
     send(res, 200, { ok: true });
     return true;
   }
@@ -547,7 +559,7 @@ export async function handleFeatureRoute(req, res, url, ctx) {
     let profile;
     try {
       const response = await fetch('https://oauth2.googleapis.com/token', {
-        method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        method: 'POST', signal: AbortSignal.timeout(15_000), headers: { 'content-type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ code: url.searchParams.get('code') || '', client_id: config.clientId, client_secret: config.secret, redirect_uri: config.redirectUri, grant_type: 'authorization_code' }),
       });
       const tokens = await response.json();

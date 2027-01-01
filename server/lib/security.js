@@ -8,8 +8,10 @@ const HOUR = 60 * MINUTE;
 
 /** Routes that need a stricter budget than the default. `max` is the largest accepted body in bytes. */
 export const RULES = [
-  { method: 'POST', path: '/api/auth/signin', limit: 20, windowMs: 15 * MINUTE, max: 10_000 },
-  { method: 'POST', path: '/api/auth/signup', limit: 8, windowMs: HOUR, max: 10_000 },
+  // A class in one room, and many phones of one mobile network, share one address: these leave room for them.
+  // Guessing one person's password is stopped much earlier, for each email (signInAllowed).
+  { method: 'POST', path: '/api/auth/signin', limit: 150, windowMs: 15 * MINUTE, max: 10_000 },
+  { method: 'POST', path: '/api/auth/signup', limit: 60, windowMs: HOUR, max: 10_000 },
   { method: 'POST', path: '/api/auth/recover', limit: 6, windowMs: HOUR, max: 10_000 },
   { method: 'POST', path: '/api/auth/reset', limit: 10, windowMs: HOUR, max: 10_000 },
   { method: 'POST', path: '/api/auth/password', limit: 10, windowMs: HOUR, max: 10_000 },
@@ -17,8 +19,8 @@ export const RULES = [
   { method: 'POST', path: /^\/api\/books\/[^/]+\/reviews\/[0-9a-f-]{36}\/report$/i, limit: 30, windowMs: HOUR, max: 2_000 },
   { method: 'POST', path: /^\/api\/guess-elo\/[0-9a-f-]{36}\/guess$/i, limit: 120, windowMs: HOUR, max: 2_000 },
   { method: 'POST', path: '/api/guess-elo/next', limit: 120, windowMs: HOUR, max: 2_000 },
-  { method: 'POST', path: '/api/puzzles/next', limit: 120, windowMs: MINUTE, max: 100_000 },
-  { method: 'POST', path: /^\/api\/puzzles\/[0-9a-f-]{36}\/result$/i, limit: 120, windowMs: MINUTE, max: 2_000 },
+  { method: 'POST', path: '/api/puzzles/next', limit: 400, windowMs: MINUTE, max: 100_000 },
+  { method: 'POST', path: /^\/api\/puzzles\/[0-9a-f-]{36}\/result$/i, limit: 400, windowMs: MINUTE, max: 2_000 },
   { method: 'POST', path: '/api/push/subscribe', limit: 30, windowMs: 10 * MINUTE, max: 4_000 },
   { method: 'POST', path: '/api/play/verify', limit: 60, windowMs: 10 * MINUTE, max: 10_000 },
   { method: 'POST', path: '/api/card/checkout', limit: 30, windowMs: 10 * MINUTE, max: 10_000 },
@@ -29,14 +31,19 @@ export const RULES = [
   { method: 'POST', path: '/api/books/import-pgn', limit: 40, windowMs: 10 * MINUTE, max: 6_000_000 },
   { method: 'POST', path: '/api/books/import', limit: 20, windowMs: 10 * MINUTE, max: 12_000_000 },
   // Class codes cannot be guessed by trying; opening a class reads every member's progress.
-  { method: 'GET', path: /^\/api\/join\/[^/]+$/, limit: 40, windowMs: 10 * MINUTE },
-  { method: 'POST', path: /^\/api\/join\/[^/]+$/, limit: 20, windowMs: 10 * MINUTE, max: 2_000 },
+  { method: 'GET', path: /^\/api\/join\/[^/]+$/, limit: 200, windowMs: 10 * MINUTE },
+  { method: 'POST', path: /^\/api\/join\/[^/]+$/, limit: 100, windowMs: 10 * MINUTE, max: 2_000 },
   { method: 'POST', path: /^\/api\/classes(\/|$)/, limit: 200, windowMs: 10 * MINUTE, max: 10_000 },
   // Copying a published book to edit it, and updating it: both read and write every lesson.
   { method: 'POST', path: /^\/api\/books\/[^/]+\/(copy|update)$/, limit: 40, windowMs: 10 * MINUTE, max: 10_000 },
   // An instructor's book: trying a code on it, and opening the seller's chat (which takes a code too).
-  { method: 'POST', path: /^\/api\/books\/[^/]+\/(code|redeem)$/, limit: 30, windowMs: 10 * MINUTE, max: 10_000 },
+  { method: 'POST', path: /^\/api\/books\/[^/]+\/(code|redeem)$/, limit: 90, windowMs: 10 * MINUTE, max: 10_000 },
   { method: 'POST', path: /^\/api\/books\/[^/]+\/whatsapp$/, limit: 60, windowMs: 10 * MINUTE, max: 10_000 },
+  // Reading a whole PGN file (up to 5 MB) keeps the small server busy for a moment.
+  { method: 'POST', path: '/api/bots/players', limit: 20, windowMs: 10 * MINUTE, max: 6_000_000 },
+  { method: 'POST', path: '/api/bots', limit: 20, windowMs: 10 * MINUTE, max: 6_000_000 },
+  { method: 'POST', path: /^\/api\/bots\/[0-9a-f-]{36}\/(upload|refresh|upgrade)$/i, limit: 20, windowMs: 10 * MINUTE, max: 6_000_000 },
+  { method: 'POST', path: '/api/categories', limit: 20, windowMs: HOUR, max: 2_000 },
   { method: 'POST', path: '/api/support', limit: 6, windowMs: HOUR, max: 50_000 },
   { method: 'POST', path: '/api/promo/check', limit: 30, windowMs: 10 * MINUTE, max: 10_000 },
   // Subscribing with a code checks it too, so both routes are limited like the cart's check: no guessing codes.
@@ -45,7 +52,7 @@ export const RULES = [
   { method: 'POST', path: '/api/events', limit: 240, windowMs: MINUTE, max: 10_000 },
   // New events: plenty for a real organizer, too few to flood the review queue.
   { method: 'POST', path: '/api/chess-events', limit: 10, windowMs: 24 * HOUR, max: 200_000 },
-  { method: 'POST', path: /^\/api\/chess-events\/[^/]+\/register$/, limit: 30, windowMs: HOUR, max: 20_000 },
+  { method: 'POST', path: /^\/api\/chess-events\/[^/]+\/register$/, limit: 120, windowMs: HOUR, max: 20_000 },
   // Uploads may be up to 25 MB; multipart framing adds a little. (Non-admins also have a per-account limit.)
   { method: 'POST', path: '/api/media', limit: 60, windowMs: 10 * MINUTE, max: 26 * 1024 * 1024 },
   // A finished bot build, analysed on the owner's device (decisions for every game).
@@ -187,6 +194,9 @@ setInterval(() => limiter.sweep(), 5 * MINUTE).unref();
  * Applies the cross-site check and size and rate limits to an API request. Returns true when the request was rejected
  * (and the response already sent).
  */
+/** At most 10 tries for one email from one address in 15 minutes, right or wrong. */
+export const signInAllowed = (req, email) => limiter.hit(`signin ${clientIp(req)} ${String(email).slice(0, 254)}`, { limit: 10, windowMs: 15 * MINUTE }).ok;
+
 export function guardRequest(req, res, url, send) {
   if (crossSiteBlocked(req)) {
     send(res, 403, { error: 'This request came from another site and was blocked.' });

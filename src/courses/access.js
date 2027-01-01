@@ -1,10 +1,14 @@
 import { lessonPuzzles } from './lessonPuzzles.js';
 import { lessonPuzzleCount } from './puzzleCount.js';
 
+// Lessons are kept between requests (server/lib/catalog.js), so their locked form is worked out once.
+const locked = new WeakMap();
 function hideLessonContent(lesson, free) {
   // Free sample lessons stay readable so visitors can try the course before enrolling.
   if (lesson?.isPreview === true) return lesson;
-  return {
+  const known = lesson && !free.size ? locked.get(lesson) : null;
+  if (known) return known;
+  const hidden = {
     ...lesson,
     text: '',
     moves: '',
@@ -15,6 +19,8 @@ function hideLessonContent(lesson, free) {
     puzzleCount: lessonPuzzleCount(lesson), // only how many: Road to Queen shows what the full course holds
     ...(free.size ? { freePuzzles: lessonPuzzles(lesson).filter(puzzle => free.has(puzzle.key)) } : {}),
   };
+  if (lesson && !free.size) locked.set(lesson, hidden);
+  return hidden;
 }
 
 /** Remove paid lesson material before a catalogue response leaves the server. */

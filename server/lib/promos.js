@@ -1,4 +1,5 @@
 /* Promo code lookups shared by the course checkout and the chess bot subscriptions. */
+import { InputError } from './http.js';
 
 /** The promo with this code (any letter case), or null. `lock` holds the row until the transaction ends. */
 export async function findPromo(db, code, lock = false) {
@@ -9,6 +10,18 @@ export async function findPromo(db, code, lock = false) {
      FROM promo_codes WHERE UPPER(code)=UPPER($1)${lock ? ' FOR UPDATE' : ''}`, [code]);
   return rows[0] ? { ...rows[0], value: Number(rows[0].value) } : null;
 }
+
+export const promoUsed = async (db, promoId, userId) =>
+  (await db.query('SELECT 1 FROM promo_redemptions WHERE promo_id=$1 AND user_id=$2', [promoId, userId])).rowCount > 0;
+
+/** For a discount given earlier (an order that waited for its transfer): one person gets each code once. */
+export async function spendPromo(client, promoId, userId, source) {
+  if (!await redeemPromo(client, promoId, userId, source))
+    throw new InputError('This person already used this promo code for something else. Reject this one, and ask them to order again without the code.', 409);
+}
+
+/** Holds the account's row until the transaction ends, so two payments of one person run one after the other. */
+export const lockUser = (client, userId) => client.query('SELECT 1 FROM users WHERE id=$1 FOR NO KEY UPDATE', [userId]);
 
 /**
  * Records that a user spent a code, once per user, and counts the use. The source is

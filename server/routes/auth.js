@@ -1,3 +1,4 @@
+import { signInAllowed } from '../lib/security.js';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { pool } from '../../db/pool.js';
 import { sendVerification, track } from '../features.js';
@@ -39,6 +40,7 @@ export async function handleAuthRoute(req, res, url) {
         .trim()
         .toLowerCase(),
       password = String(data.password || '');
+    if (!signInAllowed(req, email)) return send(res, 429, { error: 'Too many attempts. Please wait a moment and try again.' }, { 'retry-after': '900' });
     if (password.length > 200) return send(res, 401, { error: 'Email or password is incorrect.' });
     const { rows } = await pool.query(
       'SELECT id,display_name AS name,email,role,avatar,password_salt,password_hash,email_verified_at FROM users WHERE LOWER(email)=$1',

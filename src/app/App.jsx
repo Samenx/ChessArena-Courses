@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { expandBooks } from '../courses/compact.js';
 import { X } from 'lucide-react';
 import { api, enc, PLAN_CHANGED } from './api.js';
 import Nav from './Nav.jsx';
@@ -71,7 +72,6 @@ function getClientId() {
   if (!id) { id = globalThis.crypto?.randomUUID?.() || `local-${Date.now()}-${Math.random().toString(36).slice(2)}`; writeStore('press-client-id', id); }
   return id;
 }
-const withObjectives = rows => rows.map(b => ({ ...b, objectives: b.objectives || [], lessons: b.lessons || [], chapterList: b.chapterList || [] }));
 
 /** One-time values carried in the address bar (Google sign-in result, password reset link). */
 function readLaunchParams() {
@@ -186,8 +186,8 @@ export default function App() {
   }, [clientId]);
 
   const refreshBooks = useCallback(async () => {
-    const rows = await api(`/api/books?includeDrafts=1&clientId=${enc(clientId)}`);
-    setBooks(withObjectives(rows));
+    const rows = expandBooks(await api(`/api/books?includeDrafts=1&compact=1&clientId=${enc(clientId)}`));
+    setBooks(rows);
     return rows;
   }, [clientId]);
   const patchBook = useCallback((id, fn) => setBooks(all => all.map(b => (b.id === id ? fn(b) : b))), []);
@@ -197,13 +197,14 @@ export default function App() {
     let live = true;
     (async () => {
       try {
-        const [rows, me, settings] = await Promise.all([
-          api(`/api/books?includeDrafts=1&clientId=${enc(clientId)}`),
+        const [sent, me, settings] = await Promise.all([
+          api(`/api/books?includeDrafts=1&compact=1&clientId=${enc(clientId)}`),
           api('/api/auth/me').catch(() => null),
           api('/api/settings').catch(() => ({})),
         ]);
         if (!live) return;
-        setBooks(withObjectives(rows));
+        const rows = expandBooks(sent);
+        setBooks(rows);
         setUser(me?.user || null);
         const nextBrand = settings.brand || DEFAULT_BRAND;
         setBrand(nextBrand); setBrandDraft(nextBrand);
@@ -803,7 +804,7 @@ export default function App() {
         openPractice={id => { const target = books.find(b => b.id === id); if (target) openPractice(target); }}
         readAsStudent={async id => {
           // Fresh from the server so the reader shows every saved edit, drafts included.
-          const fresh = withObjectives(await refreshBooks()).find(b => b.id === id);
+          const fresh = (await refreshBooks()).find(b => b.id === id);
           if (fresh) startBook(fresh, 0, true);
         }}
         notify={notify}

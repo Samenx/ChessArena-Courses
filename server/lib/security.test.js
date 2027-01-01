@@ -26,7 +26,7 @@ test('sweep drops finished windows', () => {
 });
 
 test('sign-in has its own rule; other routes use the default', () => {
-  assert.equal(ruleFor('POST', '/api/auth/signin').limit, 20);
+  assert.equal(ruleFor('POST', '/api/auth/signin').limit, 150);
   assert.equal(ruleFor('GET', '/api/auth/signin'), null);
   assert.equal(ruleFor('GET', '/api/books'), null);
 });
@@ -110,7 +110,7 @@ test('the site may ask for payment itself (Google Play in the Android app), fram
 });
 
 test('trying codes on an instructor\'s book is limited, across every book', () => {
-  assert.equal(ruleFor('POST', '/api/books/a/code').limit, 30);
+  assert.equal(ruleFor('POST', '/api/books/a/code').limit, 90);
   assert.equal(ruleFor('POST', '/api/books/a/code'), ruleFor('POST', '/api/books/b/redeem'));
   assert.equal(ruleFor('POST', '/api/books/a/whatsapp').limit, 60);
 });

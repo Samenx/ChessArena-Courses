@@ -26,7 +26,7 @@ import { normalizeCopy } from '../../src/bots/planCopy.js';
 import { lookupPlayer } from './importers.js';
 import { translate } from '../../src/i18n.arabic.js';
 import { newReference, paymentSettings } from '../lib/orders.js';
-import { findPromo, redeemPromo } from '../lib/promos.js';
+import { findPromo, lockUser, promoUsed, redeemPromo, spendPromo } from '../lib/promos.js';
 import { applyPromo, describePromo, normalizePromoCode, promoProblem, subscriptionPromoProblem } from '../../src/commerce/promo.js';
 import { normalizeAvatar } from '../../src/ui/avatar.js';
 
@@ -202,6 +202,7 @@ const sideToMove = row => (row.moves.length % 2 === 0 ? 'w' : 'b');
  *  - Premium bought during Pro starts now; the Pro days left are added to its end and Pro stops.
  */
 export async function activate(client, sub, adminId) {
+  await lockUser(client, sub.user_id); // two payments at once follow each other instead of overlapping
   let start, carry = 0;
   if (sub.tier === 'premium') {
     ({ rows: [{ start }] } = await client.query("SELECT GREATEST(NOW(), COALESCE((SELECT MAX(ends_at) FROM bot_subscriptions WHERE user_id=$1 AND status='active' AND tier='premium'), NOW())) AS start", [sub.user_id]));
@@ -213,7 +214,7 @@ export async function activate(client, sub, adminId) {
   }
   await client.query("UPDATE bot_subscriptions SET status='active',starts_at=$3,ends_at=$3::timestamptz + make_interval(days => days) + make_interval(secs => $4),reviewed_by=$2,reviewed_at=NOW() WHERE id=$1", [sub.id, adminId, start, carry]);
   // a promo code counts as used once the subscription it discounted is active
-  if (sub.promo_id) await redeemPromo(client, sub.promo_id, sub.user_id, { subscriptionId: sub.id });
+  if (sub.promo_id) await (Number(sub.discount) > 0 ? spendPromo : redeemPromo)(client, sub.promo_id, sub.user_id, { subscriptionId: sub.id });
 }
 
 /**
@@ -226,8 +227,7 @@ export async function subscriptionPromo(db, userId, rawCode, tier, lock = false)
   const promo = await findPromo(db, code, lock);
   const problem = promoProblem(promo) || subscriptionPromoProblem(promo, tier);
   if (problem) return { error: problem, status: promo ? 409 : 404 };
-  const used = await db.query('SELECT 1 FROM promo_redemptions WHERE promo_id=$1 AND user_id=$2', [promo.id, userId]);
-  if (used.rowCount) return { error: 'You have already used this promo code.', status: 409 };
+  if (await promoUsed(db, promo.id, userId)) return { error: 'You have already used this promo code.', status: 409 };
   return { promo };
 }
 
@@ -312,16 +312,18 @@ export async function handleBotRoute(req, res, url, ctx) {
 
   if (method === 'GET' && pathname === '/api/bots/me') {
     const user = await requireUser(req, res); if (!user) return true;
-    const subscription = await activeSubscription(db, user.id);
-    const pending = await pendingSubscription(db, user.id);
+    // side by side: the database is far enough away that a dozen questions in a row are felt
+    const [subscription, pending, s, { rows: ownRows }, { rows: sharedRows }] = await Promise.all([
+      activeSubscription(db, user.id), pendingSubscription(db, user.id), botSettings(db),
+      db.query('SELECT * FROM bots WHERE owner_id=$1 ORDER BY created_at', [user.id]),
+      db.query('SELECT b.* FROM bot_access a JOIN bots b ON b.id=a.bot_id WHERE a.user_id=$1 ORDER BY a.created_at DESC', [user.id]),
+    ]);
     const known = { subscription, pending };
-    const s = await botSettings(db);
-    const { rows: ownRows } = await db.query('SELECT * FROM bots WHERE owner_id=$1 ORDER BY created_at', [user.id]);
-    const { rows: sharedRows } = await db.query('SELECT b.* FROM bot_access a JOIN bots b ON b.id=a.bot_id WHERE a.user_id=$1 ORDER BY a.created_at DESC', [user.id]);
-    const bots = [];
-    for (const b of ownRows) bots.push({ ...(await botView(db, b)), access: await accessFor(db, user, b, known), shareToken: b.share_token });
-    const shared = [];
-    for (const b of sharedRows) shared.push({ ...(await botView(db, b)), access: await accessFor(db, user, b, known) });
+    const view = async b => { const [seen, access] = await Promise.all([botView(db, b), accessFor(db, user, b, known)]); return { ...seen, access }; };
+    const [bots, shared] = await Promise.all([
+      Promise.all(ownRows.map(async b => ({ ...(await view(b)), shareToken: b.share_token }))),
+      Promise.all(sharedRows.map(view)),
+    ]);
     const limit = botLimit({ admin: user.role === 'admin', subscription, limits: s.limits });
     send(res, 200, { bots, shared, subscription, pending, limit, settings: s, minGames: analysisSettings().minGames, games: { fast: s.limits.fastGames, deep: s.limits.deepGames, master: s.limits.masterGames } });
     return true;
@@ -359,7 +361,8 @@ export async function handleBotRoute(req, res, url, ctx) {
     const tier = BOT_TIERS[data.tier] ? data.tier : 'fast';
     const isAdmin = user.role === 'admin';
     const subscription = await activeSubscription(db, user.id);
-    const { rows: [{ count, picks }] } = await db.query('SELECT COUNT(*)::int AS count,COUNT(*) FILTER (WHERE is_free_pick)::int AS picks FROM bots WHERE owner_id=$1', [user.id]);
+    const countBots = async on => (await on.query('SELECT COUNT(*)::int AS count,COUNT(*) FILTER (WHERE is_free_pick)::int AS picks FROM bots WHERE owner_id=$1', [user.id])).rows[0];
+    const { count } = await countBots(db);
     if (!isAdmin && count >= botLimit({ subscription, limits: s.limits })) {
       if (!subscription) { send(res, 402, { error: 'More than one bot needs a subscription.', upgrade: 'pro' }); return true; }
       if (!tierAtLeast(subscription, 'premium') && count < s.limits.maxBots) { send(res, 402, { error: 'More bots need a Premium subscription.', upgrade: 'premium' }); return true; }
@@ -378,7 +381,17 @@ export async function handleBotRoute(req, res, url, ctx) {
     // the account's first bot is the one that keeps playing without a subscription
     // a Chess.com player's bot wears their profile photo (the lookup is usually cached from the form)
     const photo = platform === 'chesscom' ? await lookupPlayer('chesscom', username).then(p => p.avatar).catch(() => null) : null;
-    const { rows: [bot] } = await db.query('INSERT INTO bots(owner_id,name,source_platform,source_username,is_free_pick,photo) VALUES($1,$2,$3,$4,$5,$6) RETURNING *', [user.id, name, platform, username, picks === 0, photo]);
+    // looking the player up takes seconds: counted again with the account held, so a second click is not a second bot
+    const client = await db.connect();
+    let bot;
+    try {
+      await client.query('BEGIN');
+      await lockUser(client, user.id);
+      const now = await countBots(client);
+      if (now.count > count) { await client.query('ROLLBACK'); send(res, 409, { error: 'This bot is already being made.' }); return true; }
+      ({ rows: [bot] } = await client.query('INSERT INTO bots(owner_id,name,source_platform,source_username,is_free_pick,photo) VALUES($1,$2,$3,$4,$5,$6) RETURNING *', [user.id, name, platform, username, now.picks === 0, photo]));
+      await client.query('COMMIT');
+    } catch (error) { await client.query('ROLLBACK').catch(() => {}); throw error; } finally { client.release(); }
     await queueVersion(db, bot.id, 'import', pgn, tier);
     send(res, 201, { ...(await botView(db, bot)), access: await accessFor(db, user, bot) }); return true;
   }
@@ -716,6 +729,7 @@ export async function handleBotRoute(req, res, url, ctx) {
     const client = await db.connect();
     try {
       await client.query('BEGIN');
+      await lockUser(client, user.id);
       let promo = null;
       if (data.promoCode) {
         const found = await subscriptionPromo(client, user.id, data.promoCode, tier, true);
@@ -727,7 +741,9 @@ export async function handleBotRoute(req, res, url, ctx) {
       // a code that covers everything starts the plan here, a CliQ request waits. Cards go through /api/card/checkout
       if (!free && !viaWhatsapp) { await client.query('ROLLBACK'); send(res, 409, { error: 'Subscriptions are paid by card.' }); return true; }
       const { rows: [sub] } = await client.query(
-        'INSERT INTO bot_subscriptions(user_id,amount,currency,days,reference,plan,tier,promo_id,list_price,discount) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *',
+        // a free one starts at once, so a CliQ request still waiting does not stand in its way
+        `INSERT INTO bot_subscriptions(user_id,amount,currency,days,reference,plan,tier,promo_id,list_price,discount,status,starts_at,ends_at)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,${free ? "'active',NOW(),NOW()" : "'pending',NULL,NULL"}) RETURNING *`,
         [user.id, price.total, s.currency.code, plan.days, free ? '' : newReference(), plan.id, tier, promo?.id || null, plan.price, price.discount]);
       if (free) await activate(client, sub, null);
       await client.query('COMMIT');

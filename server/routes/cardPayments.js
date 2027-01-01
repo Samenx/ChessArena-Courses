@@ -10,9 +10,9 @@ import { randomUUID } from 'node:crypto';
 import { pool } from '../../db/pool.js';
 import { send, body, InputError, NOT_HANDLED } from '../lib/http.js';
 import { requireUser, requireAdmin } from '../lib/auth.js';
-import { userCartKey } from '../lib/cart.js';
-import { createOrder, fulfilOrder } from '../lib/orders.js';
-import { findPromo } from '../lib/promos.js';
+import { ownsAny, userCartKey } from '../lib/cart.js';
+import { createOrder, fulfilOrder, refundOrder } from '../lib/orders.js';
+import { findPromo, lockUser, promoUsed } from '../lib/promos.js';
 import { polarClient, PolarError } from '../lib/polar.js';
 import { revokePass } from '../lib/passRefund.js';
 import { activate, botSettings, subscriptionPromo } from '../bots/routes.js';
@@ -41,16 +41,14 @@ async function withTransaction(work) {
 async function quoteCart(user, data, code) {
   const { items, subtotal } = await cartSubtotal(pool, userCartKey(user, ''));
   if (!items.length) throw new InputError('Your cart is empty.');
-  const owned = await pool.query('SELECT 1 FROM purchases WHERE user_id=$1 AND book_id=ANY($2)', [user.id, items.map(item => item.id)]);
-  if (owned.rowCount) throw new InputError('You already own this course. It is in your library.', 409);
+  if (await ownsAny(pool, user.id, items.map(item => item.id))) throw new InputError('You already own this course. It is in your library.', 409);
   let promo = null, discount = 0, eligible = null;
   if (data.promoCode) {
     let promoCode; try { promoCode = normalizePromoCode(data.promoCode); } catch (error) { throw new InputError(error.message); }
     promo = await findPromo(pool, promoCode);
     const problem = promoProblem(promo) || ownerProblem(promo, user.id);
     if (problem) throw new InputError(problem, 409);
-    const used = await pool.query('SELECT 1 FROM promo_redemptions WHERE promo_id=$1 AND user_id=$2', [promo.id, user.id]);
-    if (used.rowCount) throw new InputError('You have already used this promo code.', 409);
+    if (await promoUsed(pool, promo.id, user.id)) throw new InputError('You have already used this promo code.', 409);
     const target = await promoTarget(pool, promo, items);
     if (target.error) throw new InputError(target.error, 409);
     ({ discount } = applyPromo(subtotal, promo, target.eligible));
@@ -86,6 +84,12 @@ async function checkout(req, res, user, polar) {
   const quote = kind === 'pass' ? await quotePass(user, data, settings) : await quoteCart(user, data, settings.currency.code);
   if (quote.total < MIN_CARD_CENTS) return send(res, 409, { error: 'This total is too small to pay by card.' });
 
+  // asked again for the same thing (a second tab, the back button): the same checkout, which can be paid only once
+  const { rows: [open] } = await pool.query(
+    `SELECT id,url FROM card_payments WHERE user_id=$1 AND kind=$2 AND state='open' AND url IS NOT NULL AND quote=$3::jsonb AND created_at>NOW()-INTERVAL '30 minutes'
+     ORDER BY created_at DESC LIMIT 1`, [user.id, kind, JSON.stringify(quote)]);
+  if (open) return send(res, 201, { ...open, total: dollars(quote.total) });
+
   const id = randomUUID();
   const site = siteAddress(req);
   const back = `${site}/${kind === 'pass' ? 'pricing' : 'cart'}`;
@@ -100,8 +104,8 @@ async function checkout(req, res, user, polar) {
     console.error(error.message);
     return send(res, 502, { error: 'The card checkout could not be opened. Please try again.' });
   }
-  await pool.query('INSERT INTO card_payments(id,user_id,session_id,kind,quote,amount) VALUES($1,$2,$3,$4,$5::jsonb,$6)',
-    [id, user.id, session.id, kind, JSON.stringify(quote), dollars(quote.total)]);
+  await pool.query('INSERT INTO card_payments(id,user_id,session_id,kind,quote,amount,url) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7)',
+    [id, user.id, session.id, kind, JSON.stringify(quote), dollars(quote.total), session.url]);
   return send(res, 201, { id, url: session.url, total: dollars(quote.total) });
 }
 
@@ -114,10 +118,17 @@ async function grant(client, order) {
   if (!payment || payment.state !== 'open') return null;
   const { quote } = payment;
   const { rows: [user] } = await client.query('SELECT id,email FROM users WHERE id=$1', [payment.user_id]);
+  if (user) await lockUser(client, user.id);
   // the price before tax, since a code or a tax can change what the buyer pays
-  if (!user || String(order.currency).toLowerCase() !== 'usd' || !(Number(order.subtotal_amount) >= quote.total)) {
-    console.error(`Card order ${order.id} needs a look: ${user ? `paid ${order.subtotal_amount} ${order.currency}, expected ${quote.total} USD` : 'the account was deleted'}.`);
-    await client.query("UPDATE card_payments SET state='review',payment_id=$2 WHERE id=$1", [payment.id, order.id]);
+  const note = !user ? 'account'
+    : String(order.currency).toLowerCase() !== 'usd' || !(Number(order.subtotal_amount) >= quote.total) ? 'amount'
+    // two checkouts can be open with one code, or for one course: only the first one paid counts
+    : quote.discount > 0 && quote.promoId && await promoUsed(client, quote.promoId, user.id) ? 'code'
+    : payment.kind === 'course' && await ownsAll(client, user.id, quote.lines.map(line => line.id)) ? 'owned'
+    : null;
+  if (note) {
+    console.error(`Card order ${order.id} needs a look (${note}): paid ${order.subtotal_amount} ${order.currency}, expected ${quote.total} USD.`);
+    await client.query("UPDATE card_payments SET state='review',payment_id=$2,note=$3 WHERE id=$1", [payment.id, order.id, note]);
     return null;
   }
 
@@ -145,26 +156,21 @@ async function grant(client, order) {
   return { userId: user.id, bookIds };
 }
 
+/** Every one of these courses was bought before: this payment would give nothing. */
+async function ownsAll(client, userId, bookIds) {
+  for (const id of bookIds) if (!await ownsAny(client, userId, [id])) return false;
+  return true;
+}
+
 /** A code deleted between the checkout and the payment must not stop the purchase. */
 const promoStillThere = async (client, promoId) => (promoId && (await client.query('SELECT 1 FROM promo_codes WHERE id=$1', [promoId])).rowCount ? promoId : null);
-
-/** Removes the courses bought with this payment, unless another paid order of the same person holds them too. */
-async function takeBack(client, payment) {
-  const bookIds = payment.quote.lines.map(line => line.id);
-  await client.query('DELETE FROM purchases WHERE order_id=$1 AND book_id=ANY($2)', [payment.order_id, bookIds]);
-  await client.query(
-    `INSERT INTO purchases(client_key,user_id,book_id,order_id)
-     SELECT DISTINCT ON (oi.book_id) o.client_key,o.user_id,oi.book_id,o.id FROM orders o JOIN order_items oi ON oi.order_id=o.id
-     WHERE o.user_id=$1 AND o.status='paid' AND o.id<>$2 AND oi.book_id=ANY($3)
-     ORDER BY oi.book_id,o.created_at ON CONFLICT DO NOTHING`, [payment.user_id, payment.order_id, bookIds]);
-  await client.query("UPDATE orders SET status='refunded' WHERE id=$1", [payment.order_id]);
-}
 
 /** Everything was paid back (or a dispute was lost): the courses leave the account and the plan ends. */
 async function revoke(client, checkoutId) {
   const { rows: [payment] } = await client.query('SELECT * FROM card_payments WHERE session_id=$1 FOR UPDATE', [checkoutId]);
   if (!payment || payment.state === 'revoked') return;
-  if (payment.order_id) await takeBack(client, payment);
+  if (payment.user_id) await lockUser(client, payment.user_id);
+  if (payment.order_id) await refundOrder(client, payment.order_id);
   if (payment.subscription_id) await revokePass(client, payment.subscription_id);
   await client.query("UPDATE card_payments SET state='revoked',revoked_at=NOW() WHERE id=$1", [payment.id]);
 }
@@ -206,7 +212,7 @@ export async function handleCardPaymentRoute(req, res, url) {
   if (req.method === 'GET' && pathname === '/api/admin/card-payments') {
     if (!await requireAdmin(req, res)) return;
     const { rows } = await pool.query(
-      `SELECT p.id,p.kind,p.payment_id AS "paymentId",p.amount::float AS amount,p.currency,p.state,p.quote->'lines' AS lines,
+      `SELECT p.id,p.kind,p.payment_id AS "paymentId",p.amount::float AS amount,p.currency,p.state,p.note,p.quote->'lines' AS lines,
          p.created_at AS "createdAt",p.granted_at AS "grantedAt",p.revoked_at AS "revokedAt",u.display_name AS "userName",u.email AS "userEmail"
        FROM card_payments p LEFT JOIN users u ON u.id=p.user_id WHERE p.state<>'open' ORDER BY p.created_at DESC LIMIT 300`);
     return send(res, 200, { enabled: polar.enabled, environment: polar.environment, payments: rows });

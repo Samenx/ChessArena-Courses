@@ -196,6 +196,13 @@ export const AR_MESSAGES = {
   'Hero image URL must be text up to 2000 characters.': 'الحد الأقصى لرابط الصورة الرئيسية 2000 حرف.',
   'Invalid role.': 'الدور غير صالح.',
   'Choose between 1 and 7 days a week.': 'اختر بين يوم واحد و7 أيام في الأسبوع.',
+  'This person already used this promo code for something else. Reject this one, and ask them to order again without the code.': 'استخدم هذا الشخص رمز الخصم هذا من قبل. ارفض هذا الطلب واطلب منه أن يطلب من جديد بدون الرمز.',
+  'Refund this payment in Polar or Google Play. The course is taken back by itself.': 'أعد هذه الدفعة من Polar أو Google Play، وستخرج الدورة من المكتبة وحدها.',
+  'This bot is already being made.': 'هذا البوت قيد الإنشاء.',
+  'You cannot remove your own admin role. Ask another admin to do it.': 'لا يمكنك إزالة صلاحية المدير عن نفسك. اطلب ذلك من مدير آخر.',
+  'You cannot review your own book.': 'لا يمكنك تقييم كتابك.',
+  'All places are taken. Raise the maximum in the event settings first.': 'كل الأماكن محجوزة. زد العدد الأقصى من إعدادات الفعالية أولًا.',
+  'One of the texts is too long.': 'أحد النصوص طويل جدًا.',
 };
 
 /** With parts filled in: {1} is kept as written, {1*} is translated too (see filled in i18n.js). */

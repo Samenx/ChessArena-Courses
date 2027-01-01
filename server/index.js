@@ -62,9 +62,17 @@ const seoLookup = {
 };
 const siteOrigin = req => (process.env.APP_URL || `http://${req.headers.host || 'localhost'}`).replace(/\/+$/, '');
 
+// The built page does not change while the server runs in production; during development it is read each time.
+let builtPage = null;
+async function readPage() {
+  const html = builtPage || await fs.readFile(path.join(root, 'dist/index.html'), 'utf8');
+  if (process.env.NODE_ENV === 'production') builtPage = html;
+  return html;
+}
+
 /** index.html with this address's title, description and preview tags. */
 async function sendPage(req, res, url) {
-  const html = await fs.readFile(path.join(root, 'dist/index.html'), 'utf8');
+  const html = await readPage();
   let page = html, status = 200;
   try {
     const meta = await metaFor(url.pathname, url.search, seoLookup, siteOrigin(req));
@@ -83,7 +91,7 @@ import { handleLineRoute } from './routes/lines.js';
 import { handleExtLinksRoute } from './routes/extLinks.js';
 import { handleAuthRoute } from './routes/auth.js';
 import { handleLearningRoute } from './routes/learning.js';
-import { handleOpeningBotRoute } from './routes/openingBot.js';
+import { handleOpeningBotRoute, recheckPractice } from './routes/openingBot.js';
 import { handleAccountRoute } from './routes/account.js';
 import { handlePlayBillingRoute, playMaintenance } from './routes/playBilling.js';
 import { createUpkeep } from './lib/upkeep.js';
@@ -151,7 +159,7 @@ function userUploadAllowed(userId, now = Date.now()) {
 function forgetLessonsOnSave(res) {
   const writeHead = res.writeHead;
   res.writeHead = function (status, ...rest) {
-    if (status < 400) forgetLessons();
+    if (status < 400) { forgetLessons(); recheckPractice(); }
     return writeHead.call(this, status, ...rest);
   };
 }
@@ -447,8 +455,10 @@ seedPacks().then(refreshNotes).catch(error => console.error('Puzzle packs not ad
 setTimeout(upkeep.run, 60_000).unref();
 setInterval(upkeep.tick, 5 * 60_000).unref();
 for (const sig of ['SIGINT', 'SIGTERM'])
-  process.on(sig, async () => {
-    server.close();
-    await pool.end();
-    process.exit(0);
+  process.on(sig, () => {
+    // answer what is already being worked on (a payment, a saved lesson) before the database connection closes
+    const done = async () => { await pool.end().catch(() => {}); process.exit(0); };
+    server.close(done);
+    server.closeIdleConnections();
+    setTimeout(done, 8_000).unref();
   });

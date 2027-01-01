@@ -1790,6 +1790,13 @@ export const AR_STUDIO = {
   'No games were found. A PGN file has header lines like [Event "…"] followed by moves.': 'لم نجد أي مباراة. يبدأ ملف PGN بأسطر مثل [Event "…"] تتبعها النقلات.',
   'This game has no moves.': 'لا نقلات في هذه المباراة.',
   'List the pieces as “White: …; Black: …”, or write “Empty board”.': 'اكتب القطع بصيغة \u2066“White: …; Black: …”\u2069، أو اكتب \u2066“Empty board”\u2069.',
+  'Nothing was given: this person already used the promo code on another payment. Refund this one in Polar, or give them the course from People.': 'لم يُفتح شيء: استخدم هذا الشخص رمز الخصم في دفعة أخرى. أعد له هذه الدفعة من Polar، أو أعطه الدورة من صفحة الأشخاص.',
+  'Nothing was given: this person already has the course. Refund this payment in Polar.': 'لم يُفتح شيء: الدورة موجودة عند هذا الشخص من قبل. أعد له هذه الدفعة من Polar.',
+  'Nothing was given: the amount paid is not the price. Check the payment in Polar.': 'لم يُفتح شيء: المبلغ المدفوع لا يساوي السعر. راجع الدفعة في Polar.',
+  'Nothing was given: the account was deleted. Refund this payment in Polar.': 'لم يُفتح شيء: الحساب محذوف. أعد هذه الدفعة من Polar.',
+  'Mark as refunded': 'تم إرجاع المبلغ',
+  '{reference} is refunded. The courses left the buyer\'s library.': 'أُلغي {reference} وخرجت الدورات من مكتبة المشتري.',
+  'Take back order {reference}? Send the money back yourself first. The courses leave the buyer\'s library.': 'هل تريد إلغاء الطلب {reference}؟ أعد المبلغ بنفسك أولًا. ستخرج الدورات من مكتبة المشتري.',
 };
 
 /** With parts filled in: {1} is kept as written, {1*} is translated too (see filled in i18n.js). */

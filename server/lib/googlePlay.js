@@ -11,6 +11,8 @@
  */
 import { createSign } from 'node:crypto';
 
+/** Without an answer in this time a call fails; the hourly job tries it again. */
+const WAIT = 15_000;
 const SCOPE = 'https://www.googleapis.com/auth/androidpublisher';
 
 function readAccount(raw) {
@@ -43,7 +45,7 @@ export function createPlayClient({ env = process.env, fetcher = globalThis.fetch
     const unsigned = `${base64url({ alg: 'RS256', typ: 'JWT' })}.${base64url({ iss: account.client_email, scope: SCOPE, aud: tokenUri, iat, exp: iat + 3600 })}`;
     const signature = createSign('RSA-SHA256').update(unsigned).sign(account.private_key).toString('base64url');
     const response = await fetcher(tokenUri, {
-      method: 'POST',
+      method: 'POST', signal: AbortSignal.timeout(WAIT),
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${signature}` }),
     });
@@ -54,7 +56,7 @@ export function createPlayClient({ env = process.env, fetcher = globalThis.fetch
   }
 
   async function call(path, { method = 'GET' } = {}) {
-    const response = await fetcher(`${api}${path}`, { method, headers: { authorization: `Bearer ${await token()}` } });
+    const response = await fetcher(`${api}${path}`, { method, signal: AbortSignal.timeout(WAIT), headers: { authorization: `Bearer ${await token()}` } });
     const text = await response.text();
     const data = text ? JSON.parse(text) : {};
     if (response.status === 404 || response.status === 410) throw new PlayError('Google Play does not know this purchase.', 404);

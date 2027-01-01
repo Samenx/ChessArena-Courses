@@ -170,7 +170,11 @@ test('card payments through Polar', { skip: !DB && 'set TEST_DATABASE_URL to a t
 
   await t.test('paid twice by mistake: refunding one payment keeps the course, a lost dispute on the other does not', async () => {
     await fill(other, [one]);
-    const [a, b] = [paid(sessionOf(await checkout(other, { kind: 'course' }))), paid(sessionOf(await checkout(other, { kind: 'course' })))];
+    const first = await checkout(other, { kind: 'course' }), again = await checkout(other, { kind: 'course' });
+    assert.equal(sessionOf(first), sessionOf(again), 'the same thing asked twice opens one checkout, which is paid once');
+    assert.equal(first.data.id, again.data.id);
+    await fill(other, [two]);
+    const a = paid(sessionOf(first)), b = paid(sessionOf(await checkout(other, { kind: 'course' })));
     await post(a); await post(b);
     await post(refunded(a));
     assert.equal(await owns(other, one), true);
@@ -209,6 +213,49 @@ test('card payments through Polar', { skip: !DB && 'set TEST_DATABASE_URL to a t
     await post(paid(sessionOf(r)));
     assert.equal(await owns(user, two), true);
     assert.equal((await call('POST', '/api/promo/check', { cookie: user, body: { code, clientId } })).status, 409);
+  });
+
+  const reviewNote = async event => (await call('GET', '/api/admin/card-payments', { cookie: admin })).data.payments.find(p => p.paymentId === orderOf(event));
+
+  await t.test('one code, two open checkouts: only the first payment gets the discount, the other waits for an admin', async () => {
+    const user = await signup('cardtwice'), code = `ONCE${stamp}`;
+    await call('POST', '/api/admin/promos', { cookie: admin, body: { code, type: 'percent', value: 90, active: true, appliesTo: 'courses' } });
+    await fill(user, [one]);
+    const a = paid(sessionOf(await checkout(user, { kind: 'course', promoCode: code })));
+    await call('DELETE', `/api/cart/${one}?clientId=${clientId}`, { cookie: user });
+    await fill(user, [two]);
+    const b = paid(sessionOf(await checkout(user, { kind: 'course', promoCode: code })));
+    assert.deepEqual(await Promise.all([post(a), post(b)]), [200, 200]);
+    assert.equal(Number(await owns(user, one)) + Number(await owns(user, two)), 1);
+    const notes = [await reviewNote(a), await reviewNote(b)];
+    assert.deepEqual(notes.map(p => p.state).sort(), ['granted', 'review']);
+    assert.equal(notes.find(p => p.state === 'review').note, 'code');
+    assert.equal((await db.query('SELECT used_count AS n FROM promo_codes WHERE code=$1', [code])).rows[0].n, 1);
+    assert.equal((await checkout(user, { kind: 'course', promoCode: code })).status, 409);
+  });
+
+  await t.test('paying again for a course that is already there is not silently kept', async () => {
+    const user = buyer;
+    await fill(user, [one]);
+    const a = paid(sessionOf(await checkout(user, { kind: 'course' })));
+    await db.query("UPDATE card_payments SET created_at=NOW()-INTERVAL '1 hour' WHERE state='open'");
+    const b = paid(sessionOf(await checkout(user, { kind: 'course' })));
+    assert.notEqual(a.data.checkout_id, b.data.checkout_id, 'an old checkout is not offered again');
+    await post(a); await post(b);
+    const second = await reviewNote(b);
+    assert.deepEqual([second.state, second.note], ['review', 'owned']);
+    await post(refunded(b));
+    assert.equal(await owns(user, one), true, 'refunding the extra payment keeps the course');
+  });
+
+  await t.test('two plans paid at the same moment follow each other', async () => {
+    const { plans } = (await call('GET', '/api/bot-settings')).data, user = other;
+    const a = paid(sessionOf(await checkout(user, { kind: 'pass', tier: 'pro', planId: plans[0].id })));
+    await db.query("UPDATE card_payments SET created_at=NOW()-INTERVAL '1 hour' WHERE state='open'");
+    const b = paid(sessionOf(await checkout(user, { kind: 'pass', tier: 'pro', planId: plans[0].id })));
+    await Promise.all([post(a), post(b)]);
+    const { rows: [sum] } = await db.query("SELECT EXTRACT(EPOCH FROM MAX(ends_at)-NOW())/86400 AS days FROM bot_subscriptions s JOIN users u ON u.id=s.user_id WHERE u.email=$1", [`cardother-${stamp}@example.test`]);
+    near(Number(sum.days), plans[0].days * 2);
   });
 
   await t.test('Pro and Premium: start on the webhook, end on a refund, and keep days paid for elsewhere', async () => {

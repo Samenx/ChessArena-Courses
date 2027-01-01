@@ -381,11 +381,7 @@ button.mv:hover { background: var(--sunken); }
   .topbar-inner { gap: 4px; }
   .brand { min-width: 0; flex: 0 1 auto; gap: 7px; }
   .brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .topbar-inner:has(.cart-btn):has(.btn-primary) .brand-name { display: none; }
-}
-@media (max-width: 350px) {
-  /* No room for the name next to Sign up: the logo alone, instead of "Chess …". */
-  .topbar-inner:has(.btn-primary) .brand-name, .topbar-inner:has(.cart-btn) .brand-name { display: none; }
+  .topbar-inner:has(.btn-primary) .brand-name, .topbar-inner:has(.cart-btn) .brand-name { display: none; } /* no room next to Sign up or the cart: the logo alone, instead of "Ch…" */
 }
 /* Touch screens: iOS zooms the page into any field under 16px, and small text links need a finger-sized area. */
 @media (pointer: coarse) {

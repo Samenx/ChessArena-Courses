@@ -530,9 +530,10 @@ export function PaymentsPanel({ notify }) {
     try { const s = await api('/api/admin/payments/settings', { method: 'PUT', body: { whatsapp: number } }); setSettings(s); setNumber(s.whatsapp ? `+${s.whatsapp}` : ''); notify(s.whatsapp ? t('WhatsApp checkout is on.') : t('WhatsApp checkout is off.')); } catch (e) { notify(e.message); }
   };
   const review = async (order, action) => {
+    if (action === 'refund' && !window.confirm(t('Take back order {reference}? Send the money back yourself first. The courses leave the buyer\'s library.', { reference: order.reference }))) return;
     if (action === 'reject' && !window.confirm(t('Reject order {reference}? The buyer gets nothing and has to check out again.', { reference: order.reference }))) return;
     setBusy(order.id);
-    try { await api(`/api/admin/payments/${enc(order.id)}/${action}`, { method: 'POST' }); notify(action === 'approve' ? t('{reference} approved. The courses are in the buyer\'s library.', { reference: order.reference }) : t('{reference} rejected.', { reference: order.reference })); load(); }
+    try { await api(`/api/admin/payments/${enc(order.id)}/${action}`, { method: 'POST' }); notify(action === 'refund' ? t('{reference} is refunded. The courses left the buyer\'s library.', { reference: order.reference }) : action === 'approve' ? t('{reference} approved. The courses are in the buyer\'s library.', { reference: order.reference }) : t('{reference} rejected.', { reference: order.reference })); load(); }
     catch (e) { notify(e.message); load(); } finally { setBusy(''); }
   };
   const reviewSub = async (sub, action) => {
@@ -550,6 +551,7 @@ export function PaymentsPanel({ notify }) {
         <small className="muted">{when(o.createdAt)}{o.promoCode ? ` ${t('· code {promoCode} −{price}', { promoCode: o.promoCode, price: money(o.discount, o.currency) })}` : ''}{o.status === 'pending_payment' && o.expiresAt ? ` ${t('· expires {date}', { date: new Date(o.expiresAt).toLocaleDateString(dateLocale()) })}` : ''}{o.reviewedAt ? ` ${t('· reviewed {reviewedAt}', { reviewedAt: when(o.reviewedAt) })}` : ''}</small>
       </div>
       <b className="payment-total">{money(o.total, o.currency)}</b>
+      {o.status === 'paid' && o.byHand && o.total > 0 && <div className="row-actions"><button className="btn btn-sm btn-quiet" disabled={busy === o.id} onClick={() => review(o, 'refund')}>{t('Mark as refunded')}</button></div>}
       {o.status === 'pending_payment' && <div className="row-actions"><button className="btn btn-sm btn-primary" disabled={busy === o.id} onClick={() => review(o, 'approve')}><Check size={14} /> {t('Approve')}</button><button className="btn btn-sm btn-quiet" disabled={busy === o.id} onClick={() => review(o, 'reject')}>{t('Reject')}</button></div>}
     </li>
   );
@@ -608,6 +610,13 @@ export function PaymentsPanel({ notify }) {
 }
 
 const CARD_STATES = { revoked: 'Refunded', review: 'Needs a look' };
+/** Why a card payment gave nothing and waits for an admin. */
+const CARD_NOTES = {
+  code: 'Nothing was given: this person already used the promo code on another payment. Refund this one in Polar, or give them the course from People.',
+  owned: 'Nothing was given: this person already has the course. Refund this payment in Polar.',
+  amount: 'Nothing was given: the amount paid is not the price. Check the payment in Polar.',
+  account: 'Nothing was given: the account was deleted. Refund this payment in Polar.',
+};
 /** Card payments on the website through Polar. Hidden while they are off and there are none. */
 function CardPayments({ money, notify }) {
   const [data, setData] = useState(null);
@@ -627,6 +636,7 @@ function CardPayments({ money, notify }) {
                 <span>{p.userName || t('Deleted account')}{p.userEmail ? <> · <span dir="ltr">{p.userEmail}</span></> : null}</span>
                 <small dir="auto">{p.lines.map(line => line.title).join(' · ')}</small>
                 <small className="muted">{when(p.grantedAt || p.createdAt)}{p.revokedAt ? ` ${t('· refunded {revokedAt}', { revokedAt: when(p.revokedAt) })}` : ''}</small>
+                {p.state === 'review' && <small>{t(CARD_NOTES[p.note] || CARD_NOTES.amount)}</small>}
               </div>
               <b className="payment-total">{money(p.amount, p.currency)}</b>
               {CARD_STATES[p.state] && <span className="badge badge-draft">{t(CARD_STATES[p.state])}</span>}

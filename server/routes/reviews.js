@@ -97,8 +97,8 @@ export async function handleReviewRoute(req, res, url) {
        FROM course_reviews WHERE book_id IN (${EDITION_IDS}) AND hidden_at IS NULL`,
       [bookId],
     );
-    const canReview = Boolean(user) && (await ownsCourse(user.id, bookId));
     const teacher = await courseInstructor(pool, bookId);
+    const canReview = Boolean(user) && teacher?.id !== user.id && (await ownsCourse(user.id, bookId));
     return send(res, 200, { ...summary, canReview, canReply: Boolean(user) && teacher?.id === user.id, canReport: Boolean(user), canModerate: user?.role === 'admin', reviews: rows.map(({ userId, ...row }) => ({ ...row, mine: Boolean(row.mine) })) });
   }
 
@@ -106,6 +106,7 @@ export async function handleReviewRoute(req, res, url) {
     const user = await requireUser(req, res);
     if (!user) return;
     if (!(await ownsCourse(user.id, bookId))) return send(res, 403, { error: 'Only learners who have the course can review it.' });
+    if ((await courseInstructor(pool, bookId))?.id === user.id) return send(res, 403, { error: 'You cannot review your own book.' });
     const result = validateReview(await body(req));
     if (result.error) return send(res, 400, { error: result.error });
     // A learner keeps a single review across the course's editions.

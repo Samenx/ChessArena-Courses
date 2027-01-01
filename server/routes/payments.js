@@ -7,7 +7,7 @@ import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { requireAdmin } from '../lib/auth.js';
 import { appUrl, composeEmail, mailEnabled, sendMail } from '../lib/mail.js';
 import { brandName, track } from '../features.js';
-import { expirePendingOrders, fulfilOrder, paymentSettings, rejectOrder } from '../lib/orders.js';
+import { expirePendingOrders, fulfilOrder, paymentSettings, refundOrder, rejectOrder } from '../lib/orders.js';
 import { normalizeWhatsapp } from '../../src/commerce/whatsapp.js';
 
 const STATUSES = new Set(['pending_payment', 'paid', 'refunded', 'cancelled']);
@@ -41,6 +41,7 @@ export async function handlePaymentRoute(req, res, url) {
       `SELECT o.id,o.reference,o.order_number AS "orderNumber",o.status,o.currency,o.subtotal::float AS subtotal,o.discount::float AS discount,
          (o.subtotal-o.discount)::float AS total,o.created_at AS "createdAt",o.expires_at AS "expiresAt",o.reviewed_at AS "reviewedAt",
          u.display_name AS "userName",COALESCE(u.email,o.customer_email) AS "userEmail",p.code AS "promoCode",
+         NOT EXISTS(SELECT 1 FROM card_payments c WHERE c.order_id=o.id) AND NOT EXISTS(SELECT 1 FROM play_purchases g WHERE g.order_id=o.id) AS "byHand",
          COALESCE((SELECT json_agg(json_build_object('id',oi.book_id,'title',oi.title_at_purchase,'price',oi.unit_price::float) ORDER BY oi.title_at_purchase) FROM order_items oi WHERE oi.order_id=o.id),'[]') AS items
        FROM orders o LEFT JOIN users u ON u.id=o.user_id LEFT JOIN promo_codes p ON p.id=o.promo_id
        WHERE o.reference IS NOT NULL AND o.status=$1
@@ -49,16 +50,24 @@ export async function handlePaymentRoute(req, res, url) {
     return send(res, 200, rows);
   }
 
-  const m = pathname.match(/^\/api\/admin\/payments\/([0-9a-f-]{36})\/(approve|reject)$/i);
+  const m = pathname.match(/^\/api\/admin\/payments\/([0-9a-f-]{36})\/(approve|reject|refund)$/i);
   if (m && method === 'POST') {
     const [, id, action] = m;
     if (action === 'reject') {
       return (await rejectOrder(pool, id, admin.id)) ? send(res, 200, { ok: true }) : send(res, 409, { error: 'This order was already handled.' });
     }
+    // card and Google Play refunds arrive by themselves; this one is for a CliQ order whose money was sent back
+    if (action === 'refund' && (await pool.query('SELECT 1 FROM card_payments WHERE order_id=$1 UNION ALL SELECT 1 FROM play_purchases WHERE order_id=$1', [id])).rowCount)
+      return send(res, 409, { error: 'Refund this payment in Polar or Google Play. The course is taken back by itself.' });
     const client = await pool.connect();
     let done;
     try {
       await client.query('BEGIN');
+      if (action === 'refund') {
+        const taken = await refundOrder(client, id, admin.id);
+        await client.query('COMMIT');
+        return taken ? send(res, 200, { ok: true }) : send(res, 409, { error: 'This order was already handled.' });
+      }
       done = await fulfilOrder(client, id, admin.id);
       if (!done) { await client.query('ROLLBACK'); return send(res, 409, { error: 'This order was already handled.' }); }
       await client.query('COMMIT');

@@ -421,7 +421,7 @@ export async function handleChessEventRoute(req, res, url) {
       emailPeople(event.status, after, people);
     }
     if (event.maxParticipants !== before.maxParticipants || event.waitlist !== before.waitlist) {
-      const promoted = await fillFromWaitlist(pool, after);
+      const promoted = await withEvent(row.id, fillFromWaitlist);
       if (promoted.length) emailPeople('promoted', after, promoted);
     }
     return send(res, 200, { ...toEvent(await loadEvent(row.id), { manage: true }), canManage: true });
@@ -585,19 +585,22 @@ export async function handleChessEventRoute(req, res, url) {
     if (typeof data.checkedIn === 'boolean') { values.push(data.checkedIn); sets.push(`checked_in=$${values.length}`); }
     if (data.state === 'confirmed' || data.state === 'cancelled') { values.push(data.state); sets.push(`state=$${values.length}`); }
     if (!sets.length) return send(res, 400, { error: 'Nothing to change.' });
-    const { rows: [before] } = await pool.query('SELECT state,email,name FROM chess_event_registrations WHERE id=$1 AND event_id=$2', [subId, row.id]);
-    if (!before) return send(res, 404, { error: 'Registration not found.' });
-    const { rows: [updated] } = await pool.query(
+    const { before, updated, full, promoted } = await withEvent(row.id, async (client, locked) => {
+      const { rows: [before] } = await client.query('SELECT state,email,name FROM chess_event_registrations WHERE id=$1 AND event_id=$2', [subId, row.id]);
+      if (!before) return {};
+      if (data.state === 'confirmed' && before.state !== 'confirmed' && locked.max_participants && locked.confirmed >= locked.max_participants) return { before, full: true };
+      const { rows: [updated] } = await client.query(
       `UPDATE chess_event_registrations SET ${sets.join(',')},updated_at=NOW() WHERE id=$1 AND event_id=$2
        RETURNING ${REGISTRATION_COLS}`,
       values,
-    );
+      );
+      return { before, updated, promoted: before.state === 'confirmed' && updated.state === 'cancelled' ? await fillFromWaitlist(client, locked) : [] };
+    });
+    if (!before) return send(res, 404, { error: 'Registration not found.' });
+    if (full) return send(res, 409, { error: 'All places are taken. Raise the maximum in the event settings first.' });
     const fresh = await loadEvent(row.id);
     if (before.state === 'waitlisted' && updated.state === 'confirmed') emailPeople('promoted', fresh, [updated]);
-    if (before.state === 'confirmed' && updated.state === 'cancelled') {
-      const promoted = await fillFromWaitlist(pool, fresh);
-      if (promoted.length) emailPeople('promoted', fresh, promoted);
-    }
+    if (promoted.length) emailPeople('promoted', fresh, promoted);
     return send(res, 200, updated);
   }
 
@@ -607,6 +610,20 @@ export async function handleChessEventRoute(req, res, url) {
 async function loadEventForUpdate(client, id) {
   await client.query('SELECT id FROM chess_events WHERE id=$1 FOR UPDATE', [id]);
   return loadEvent(id, client);
+}
+
+/** Runs `work(client, event)` with the event held, so places are never counted by two people at once. */
+async function withEvent(id, work) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await work(client, await loadEventForUpdate(client, id));
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally { client.release(); }
 }
 
 // ---------- organizer profiles ----------

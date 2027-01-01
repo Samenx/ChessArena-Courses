@@ -1,7 +1,7 @@
 import { pool } from '../../db/pool.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
 import { currentUser } from '../lib/auth.js';
-import { userCartKey, mergeGuestCart, readCart } from '../lib/cart.js';
+import { addToCart, userCartKey, mergeGuestCart, readCart } from '../lib/cart.js';
 import { premiumOpensSql, premiumSql } from '../lib/catalog.js';
 import { instructorSoldSql } from '../lib/instructorSales.js';
 
@@ -14,20 +14,16 @@ export async function handleCommerceRoute(req, res, url) {
       return send(res, 400, { error: 'A valid cart session is required.' });
     if (user) await mergeGuestCart(user, clientId);
     const key = userCartKey(user, clientId);
+    // what can no longer be bought here leaves the cart: courses already in the library in any language, courses taken
+    // off sale or made free, an instructor's paid book (bought from the instructor), and everything once Premium includes it
     await pool.query(
-      'DELETE FROM cart_items ci USING purchases p WHERE ci.client_key=$1 AND p.book_id=ci.book_id AND ((p.user_id IS NOT NULL AND p.user_id=$2) OR p.client_key=$3)',
+      `DELETE FROM cart_items ci USING books b WHERE ci.client_key=$1 AND b.id=ci.book_id AND (
+         b.status<>'published' OR b.price<=0 OR ${instructorSoldSql('b')} OR ${premiumSql('$2::uuid')}
+         OR EXISTS(SELECT 1 FROM books f WHERE (f.id=b.id OR f.edition_group=b.edition_group) AND (
+           EXISTS(SELECT 1 FROM purchases p WHERE p.book_id=f.id AND (p.user_id=$2::uuid OR p.client_key=$3))
+           OR EXISTS(SELECT 1 FROM course_enrollments e WHERE e.book_id=f.id AND e.user_id=$2::uuid))))`,
       [key, user?.id || null, clientId],
     );
-    if (user)
-      await pool.query(
-        'DELETE FROM cart_items ci USING course_enrollments e WHERE ci.client_key=$1 AND e.user_id=$2 AND e.book_id=ci.book_id',
-        [key, user.id],
-      );
-    if (user)
-      // Premium already includes every course the store sells: nothing left to pay for
-      await pool.query(`DELETE FROM cart_items WHERE client_key=$1 AND ${premiumSql('$2::uuid')}`, [key, user.id]);
-    // an instructor's paid book is bought from the instructor, never through the cart
-    await pool.query(`DELETE FROM cart_items ci USING books b WHERE ci.client_key=$1 AND b.id=ci.book_id AND ${instructorSoldSql('b')}`, [key]);
     const { rows } = await pool.query('SELECT book_id AS id FROM cart_items WHERE client_key=$1 ORDER BY created_at', [
       key,
     ]);
@@ -75,10 +71,7 @@ export async function handleCommerceRoute(req, res, url) {
       return send(res, 409, { error, reason });
     }
     const key = userCartKey(user, clientId);
-    await pool.query(
-      'INSERT INTO cart_items(user_id,client_key,book_id) VALUES($1,$2,$3) ON CONFLICT(client_key,book_id) DO NOTHING',
-      [user?.id || null, key, bookId],
-    );
+    await addToCart(user, key, bookId);
     return send(res, 200, { ok: true, items: await readCart(key) });
   }
   const cartItemMatch = url.pathname.match(/^\/api\/cart\/([^/]+)$/);

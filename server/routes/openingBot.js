@@ -16,7 +16,10 @@ import { premiumOpensSql } from '../lib/catalog.js';
 import { send, NOT_HANDLED } from '../lib/http.js';
 
 const cache = new Map(); // bookId → { signature, practice: { book, lines, main } }
-const CACHE_LIMIT = 200;
+const CACHE_LIMIT = 20; // a built book is a few megabytes
+const CHECK_EVERY = 30_000;
+/** A course was saved: look at every book again before answering from it. */
+export function recheckPractice() { for (const hit of cache.values()) hit.at = 0; }
 
 /** Access to one book for the practice computer, with the same rules as the catalogue. */
 async function practiceAccess(bookId, user, clientKey) {
@@ -74,9 +77,11 @@ async function contentSignature(bookId) {
  * lesson's own line, for lessons that teach one) and `main` (the book's most-played line).
  */
 export async function bookPractice(bookId) {
-  const signature = await contentSignature(bookId);
   const hit = cache.get(bookId);
-  if (hit && hit.signature === signature) return hit.practice;
+  // one question per move of a game: whether the book changed is looked up every half minute, not each time
+  if (hit && Date.now() - hit.at < CHECK_EVERY) return hit.practice;
+  const signature = await contentSignature(bookId);
+  if (hit && hit.signature === signature) { hit.at = Date.now(); return hit.practice; }
   const lessons = await lessonsOf(bookId);
   const trees = buildPracticeTrees(lessons);
   const lines = new Map();
@@ -87,7 +92,7 @@ export async function bookPractice(bookId) {
   }
   const practice = { book: trees.book, lines, main: mainLine(trees.book) };
   if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value);
-  cache.set(bookId, { signature, practice });
+  cache.set(bookId, { signature, practice, at: Date.now() });
   return practice;
 }
 

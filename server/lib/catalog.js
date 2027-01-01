@@ -12,7 +12,9 @@ import { validateQuizShape } from '../../src/courses/quiz.js';
 import { parseBookText } from '../../src/import/bookText.js';
 import { shapeProblems } from '../../src/lib/shapes.js';
 import { pagesFromSteps } from '../../src/courses/steps.js';
-import { body } from './http.js';
+import { createHash } from 'node:crypto';
+import { compactBooks } from '../../src/courses/compact.js';
+import { body, prepare } from './http.js';
 
 /**
  * SQL condition: the user (`param`, a uuid expression) has an active Premium subscription, which opens
@@ -28,6 +30,7 @@ export const premiumOpensSql = (param, alias) => `(${premiumSql(param)} AND ${se
 // for changes made directly in the database. Nothing may change these objects: they are shared.
 const LESSONS_KEPT = 3_600_000;
 let kept = { at: 0, chapters: null };
+let readings = 0;
 export function forgetLessons() { kept = { at: 0, chapters: null }; }
 
 function allLessons() {
@@ -38,7 +41,7 @@ function allLessons() {
   return chapters;
 }
 
-/** Map of course id -> its chapters in order, each with its lessons. */
+/** Map of course id -> its chapters in order, each with its lessons. `reading` tells one reading from the next. */
 async function readLessons() {
   const [{ rows: lessonRows }, { rows: pageRows }] = await Promise.all([
     // a lesson with pages takes its content from them, so it is not read twice
@@ -74,22 +77,49 @@ async function readLessons() {
       isPreview: row.is_preview === true,
     });
   }
+  books.reading = ++readings;
   return books;
+}
+
+/** What the course list is made of, asked side by side. */
+async function bookParts(includeDrafts, clientKey, userId, isAdmin) {
+  const [{ rows: bookRows }, chaptersOf, { rows: ratingRows }, rewards] = await Promise.all([pool.query(
+    `SELECT b.*,COUNT(DISTINCT c.id)::int AS chapter_count,(EXISTS(SELECT 1 FROM purchases p WHERE p.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group) AND (($3::uuid IS NOT NULL AND p.user_id=$3::uuid) OR ($3::uuid IS NULL AND p.user_id IS NULL AND p.client_key=$2))) OR EXISTS(SELECT 1 FROM course_enrollments e WHERE $3::uuid IS NOT NULL AND e.user_id=$3::uuid AND e.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group))) AS is_owned,${premiumOpensSql('$3::uuid', 'b')} AS via_premium,(SELECT u.display_name FROM users u WHERE u.id=b.created_by AND u.role='instructor') AS instructor_name,${sellerSql('b')} AS seller_id,(SELECT u.whatsapp FROM users u WHERE u.id=${sellerSql('b')}) AS seller_whatsapp,${feePaidSql('b')} AS fee_paid,(SELECT json_build_object('handle',u.instructor_handle,'name',u.display_name,'photo',COALESCE(u.instructor_profile->>'photo',''),'title',COALESCE(u.instructor_profile->>'title',''),'verified',u.instructor_verified_at IS NOT NULL) FROM users u WHERE u.id=${sellerSql('b')}) AS teacher FROM books b LEFT JOIN chapters c ON c.book_id=b.id WHERE b.status <> 'archived' AND (b.draft_of IS NULL OR (b.created_by=$3::uuid AND NOT $4::boolean)) AND ($1::boolean OR b.status='published') AND (NOT $1::boolean OR b.status='published' OR $4::boolean OR b.created_by=$3::uuid) GROUP BY b.id ORDER BY b.created_at,b.id`,
+    [includeDrafts, clientKey, userId, isAdmin],
+  ), allLessons(),
+  // Real learner ratings, shared by a course's language editions.
+  pool.query(
+    `SELECT b.id,ROUND(AVG(r.rating)::numeric,1)::float AS average,COUNT(r.id)::int AS count FROM books b JOIN books f ON f.id=b.id OR (b.edition_group IS NOT NULL AND f.edition_group=b.edition_group) JOIN course_reviews r ON r.book_id=f.id GROUP BY b.id ORDER BY b.id`,
+  ), rewardsByBook(pool)]);
+  return { bookRows, chaptersOf, ratingRows, rewards };
+}
+
+// The list as sent, kept while nothing in it changes: most visitors own nothing and get the very same one.
+// It is found by what the database answers now, so a new price, rating or course shows at once.
+const ANSWERS = 6, ANSWER_BYTES = 2_500_000;
+const answers = new Map();
+/** The course list ready to send (see `prepare` in http.js). `compact`: as src/courses/compact.js makes it. */
+export async function booksAnswer(compact, includeDrafts, clientKey, userId, isAdmin, isInstructor) {
+  const parts = await bookParts(includeDrafts, clientKey, userId, isAdmin);
+  const author = parts.bookRows.some(row => userId && row.created_by === userId) ? userId : '';
+  const key = createHash('sha1').update(JSON.stringify([parts.chaptersOf.reading, compact, isAdmin, isInstructor, author, parts.bookRows, parts.ratingRows, [...parts.rewards]])).digest('base64');
+  let answer = answers.get(key);
+  answers.delete(key);
+  if (!answer) {
+    const books = booksFrom(parts, userId, isAdmin, isInstructor);
+    answer = prepare(compact ? compactBooks(books) : books);
+  }
+  if (answer.body.length <= ANSWER_BYTES) answers.set(key, answer); // the one used last goes to the end
+  if (answers.size > ANSWERS) answers.delete(answers.keys().next().value);
+  return answer;
 }
 
 /** `isInstructor`: the viewer may manage the books they created. */
 export async function booksList(includeDrafts = false, clientKey = '', userId = null, isAdmin = false, isInstructor = false) {
-  const { rows: bookRows } = await pool.query(
-    `SELECT b.*,COUNT(DISTINCT c.id)::int AS chapter_count,(EXISTS(SELECT 1 FROM purchases p WHERE p.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group) AND (($3::uuid IS NOT NULL AND p.user_id=$3::uuid) OR ($3::uuid IS NULL AND p.user_id IS NULL AND p.client_key=$2))) OR EXISTS(SELECT 1 FROM course_enrollments e WHERE $3::uuid IS NOT NULL AND e.user_id=$3::uuid AND e.book_id IN (SELECT f.id FROM books f WHERE f.id=b.id OR f.edition_group=b.edition_group))) AS is_owned,${premiumOpensSql('$3::uuid', 'b')} AS via_premium,(SELECT u.display_name FROM users u WHERE u.id=b.created_by AND u.role='instructor') AS instructor_name,${sellerSql('b')} AS seller_id,(SELECT u.whatsapp FROM users u WHERE u.id=${sellerSql('b')}) AS seller_whatsapp,${feePaidSql('b')} AS fee_paid,(SELECT json_build_object('handle',u.instructor_handle,'name',u.display_name,'photo',COALESCE(u.instructor_profile->>'photo',''),'title',COALESCE(u.instructor_profile->>'title',''),'verified',u.instructor_verified_at IS NOT NULL) FROM users u WHERE u.id=${sellerSql('b')}) AS teacher FROM books b LEFT JOIN chapters c ON c.book_id=b.id WHERE b.status <> 'archived' AND (b.draft_of IS NULL OR (b.created_by=$3::uuid AND NOT $4::boolean)) AND ($1::boolean OR b.status='published') AND (NOT $1::boolean OR b.status='published' OR $4::boolean OR b.created_by=$3::uuid) GROUP BY b.id ORDER BY b.created_at,b.id`,
-    [includeDrafts, clientKey, userId, isAdmin],
-  );
-  const chaptersOf = await allLessons();
-  // Real learner ratings, shared by a course's language editions.
-  const { rows: ratingRows } = await pool.query(
-    `SELECT b.id,ROUND(AVG(r.rating)::numeric,1)::float AS average,COUNT(r.id)::int AS count FROM books b JOIN books f ON f.id=b.id OR (b.edition_group IS NOT NULL AND f.edition_group=b.edition_group) JOIN course_reviews r ON r.book_id=f.id GROUP BY b.id`,
-  );
+  return booksFrom(await bookParts(includeDrafts, clientKey, userId, isAdmin), userId, isAdmin, isInstructor);
+}
+function booksFrom({ bookRows, chaptersOf, ratingRows, rewards }, userId, isAdmin, isInstructor) {
   const ratings = new Map(ratingRows.map(row => [row.id, row]));
-  const rewards = await rewardsByBook(pool);
   const books = bookRows.map(b => {
     const chapters = chaptersOf.get(b.id) || [];
     const book = {

@@ -595,7 +595,7 @@ body.has-sheet { overflow: hidden; }
   .ev-date { top: 8px; inset-inline-start: 8px; min-width: 42px; padding: 5px 6px 4px; }
   .ev-date b { font-size: 20px; }
   .ev-card-phase { top: auto; bottom: 8px; inset-inline: 6px auto; font-size: 10.5px; padding: 2px 7px; }
-  .ev-card-sticker { --sticker: 36px !important; bottom: auto; top: 8px; inset-inline-end: -12px; }
+  .ev-card-sticker { --sticker: 36px !important; bottom: auto; top: 8px; inset-inline-end: 4px; }
   .ev-card-body { padding: 10px 12px 12px; gap: 3px; }
   .ev-card-place { padding-inline-end: 6px; }
   .ev-card-title { font-size: 15px; }

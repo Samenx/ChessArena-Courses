@@ -191,7 +191,8 @@ export async function handleSettingsRoute(req, res, url) {
   }
   const adminUserMatch = url.pathname.match(/^\/api\/admin\/users\/([^/]+)$/);
   if (req.method === 'PATCH' && adminUserMatch) {
-    if (!(await requireAdmin(req, res))) return;
+    const me = await requireAdmin(req, res);
+    if (!me) return;
     const data = await body(req);
     if (data.role !== undefined && !['student', 'instructor', 'admin'].includes(data.role)) return send(res, 400, { error: 'Invalid role.' });
     // an instructor's share of each sale, in percent
@@ -199,6 +200,7 @@ export async function handleSettingsRoute(req, res, url) {
     if (data.share !== undefined) {
       try { share = normalizeShare(data.share); } catch (error) { return send(res, 400, { error: error.message }); }
     }
+    if (data.role && data.role !== 'admin' && adminUserMatch[1].toLowerCase() === me.id) return send(res, 409, { error: 'You cannot remove your own admin role. Ask another admin to do it.' });
     if (data.role === undefined && share === null) return send(res, 400, { error: 'No supported changes provided.' });
     const result = await pool.query(
       `UPDATE users SET instructor_blocked_at=CASE WHEN $1='student' AND role='instructor' THEN NOW() WHEN $1 IN ('instructor','admin') THEN NULL ELSE instructor_blocked_at END,

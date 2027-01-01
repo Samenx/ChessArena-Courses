@@ -136,4 +136,6 @@ export const AR_TEACH = {
   'What happens when my book is ready?': 'ماذا يحدث عندما يصبح كتابي جاهزًا؟',
   'Which lesson are you tired of repeating?': 'ما الدرس الذي تعبت من تكراره؟',
   'Start with that one.': 'ابدأ به.',
+  'A chess king teaches a class of pawns in front of a demonstration board': 'ملك شطرنج يعلّم صفًا من البيادق أمام رقعة التعليم', 'Sit in the class for a minute': 'اجلس في الصف دقيقة',
+  'You are the student now. Play a wrong move first, and see what the coach says.': 'أنت الطالب الآن. العب نقلة خاطئة أولًا، وانظر ماذا يقول لك المدرّب.',
 };

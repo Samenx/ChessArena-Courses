@@ -5,10 +5,14 @@ import { BOOK_FEE } from '../commerce/instructor.js';
 import { usePlay } from '../commerce/playBilling.js';
 import { pgnToCourse } from '../import/pgnCourse.js';
 import StepView from '../reader/StepView.jsx';
-import { Piece } from '../puzzles/Art.jsx';
 import Board from '../ui/Board.jsx';
 import { Dialog } from '../ui/common.jsx';
 import { t, tn } from '../i18n.js';
+import classroom from '../assets/teach/class.webp';
+import classroomRtl from '../assets/teach/class-rtl.webp';
+import classroomTall from '../assets/teach/class-tall.webp';
+import tired from '../assets/teach/tired.webp';
+import tiredRtl from '../assets/teach/tired-rtl.webp';
 import { EXAMPLE } from './example.js';
 import { answerTo, ASK, LINE, PIN, START } from './trial.js';
 import { forgetTeach, pendingTeach, rememberTeach } from './pending.js';
@@ -188,6 +192,10 @@ export default function TeachPage({ user, canAuthor, language, go, signUp, track
   return (
     <div className="tc-page">
       <header className="tc-hero">
+        <picture>
+          <source media="(max-width: 860px)" srcSet={classroomTall} />
+          <img src={language === 'ar' ? classroomRtl : classroom} alt={t('A chess king teaches a class of pawns in front of a demonstration board')} fetchpriority="high" />
+        </picture>
         <div className="tc-in">
           <div className="tc-say">
             <h1><span>{t('Explain it once.')}</span> <span>{t('Every student plays it.')}</span></h1>
@@ -195,9 +203,18 @@ export default function TeachPage({ user, canAuthor, language, go, signUp, track
             <button className="btn btn-lg tc-go" onClick={begin}>{label}</button>
             <small>{selling ? t('Writing is free. You pay only to publish a book you sell.') : t('Writing is free.')}</small>
           </div>
-          <Trial track={track} />
         </div>
       </header>
+
+      <section className="tc-play">
+        <div className="tc-in">
+          <div>
+            <h2>{t('Sit in the class for a minute')}</h2>
+            <p>{t('You are the student now. Play a wrong move first, and see what the coach says.')}</p>
+          </div>
+          <Trial track={track} />
+        </div>
+      </section>
 
       <Week language={language} />
 
@@ -241,8 +258,8 @@ export default function TeachPage({ user, canAuthor, language, go, signUp, track
           <h2>{t('Which lesson are you tired of repeating?')}</h2>
           <p>{t('Start with that one.')}</p>
           <button className="btn btn-lg tc-go" onClick={begin}>{label}</button>
-          <div className="tc-three" aria-hidden="true"><Piece name="knight" /><Piece name="bishop" /><Piece name="knight" /></div>
         </div>
+        <img src={language === 'ar' ? tiredRtl : tired} alt="" loading="lazy" />
       </section>
       {starting && user && !canAuthor && <StartDialog user={user} language={language} notify={notify} onUser={onUser} onClose={() => setStarting(false)} onStarted={onStarted} />}
     </div>

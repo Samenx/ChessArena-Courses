@@ -658,7 +658,7 @@ export default function App() {
   };
 
   // Shelves show each course once, in the app's language when that edition exists.
-  const shelfBooks = useMemo(() => localizeBooks(books, language), [books, language]);
+  const shelfBooks = useMemo(() => localizeBooks(books.filter(b => !b.draftOf), language), [books, language]);
   const owned = useMemo(() => shelfBooks.filter(b => b.owned), [shelfBooks]);
   const progressFor = id => courseProgress[id];
   const cartBooks = cart.map(id => books.find(b => b.id === id)).filter(Boolean);

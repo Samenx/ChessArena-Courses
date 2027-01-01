@@ -60,6 +60,14 @@ const COPY = {
     en: { subject: 'Your book needs some changes', lead: 'We read “{title}” and it needs some changes before it is published:', button: 'Open the Studio', note: 'When you have made the changes, send the book for review again.' },
     ar: { subject: 'كتابك يحتاج بعض التعديلات', lead: 'قرأنا كتاب «{title}»، ويحتاج بعض التعديلات قبل نشره:', button: 'افتح الاستوديو', note: 'بعد إجراء التعديلات، أرسل الكتاب للمراجعة مرة أخرى.' },
   },
+  changeAccepted: {
+    en: { subject: 'Your change is live', lead: 'The new title or price of “{title}” is live.', button: 'Open the Studio', note: 'Students see it on the book’s page now.' },
+    ar: { subject: 'تم قبول تعديلك', lead: 'أصبح العنوان أو السعر الجديد لكتاب «{title}» ظاهرًا.', button: 'افتح الاستوديو', note: 'يراه الطلاب الآن في صفحة الكتاب.' },
+  },
+  changeRefused: {
+    en: { subject: 'About the change to your book', lead: 'The new title or price of “{title}” was not accepted. The book stays as it was.', button: 'Open the Studio', note: 'If you have a question, write to us from the Help page.' },
+    ar: { subject: 'بخصوص تعديل كتابك', lead: 'لم يُقبل العنوان أو السعر الجديد لكتاب «{title}»، وبقي الكتاب كما كان.', button: 'افتح الاستوديو', note: 'إن كان لديك سؤال فراسلنا من صفحة المساعدة.' },
+  },
   paid: {
     en: {
       subject: 'Your payment is confirmed',

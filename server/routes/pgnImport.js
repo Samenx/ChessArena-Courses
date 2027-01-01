@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { pool } from '../../db/pool.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
-import { requireBookManager, requireCourseManager } from '../lib/auth.js';
+import { requireBookEditor, requireCourseManager } from '../lib/auth.js';
 import { DRAFTS_FULL, draftsFull } from '../lib/instructors.js';
 import { insertImportedChapters, validateLessonContent } from '../lib/catalog.js';
 import { lichessStudyId, pgnToCourse } from '../../src/import/pgnCourse.js';
@@ -30,7 +30,7 @@ export async function handlePgnImportRoute(req, res, url) {
   if (!creator) return;
   const data = await body(req);
   const into = data.bookId === undefined ? '' : String(data.bookId);
-  if (into && !(await requireBookManager(req, res, into))) return;
+  if (into && !(await requireBookEditor(req, res, into))) return;
   if (!into && data.preview !== true && await draftsFull(pool, creator)) return send(res, 409, { error: DRAFTS_FULL });
   let pgn = typeof data.pgn === 'string' ? data.pgn : '';
   if (!pgn.trim() && data.studyUrl) {

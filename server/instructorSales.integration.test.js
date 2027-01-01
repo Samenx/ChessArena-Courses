@@ -12,7 +12,7 @@ import { createOrder } from './lib/orders.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DB = process.env.TEST_DATABASE_URL;
-const port = 3400 + Math.floor(Math.random() * 400);
+const port = 3400 + Math.floor(Math.random() * 250); // fetch refuses 3659
 const base = `http://127.0.0.1:${port}`;
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const adminEmail = 'integration-admin@example.test';

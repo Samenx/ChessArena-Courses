@@ -37,7 +37,7 @@ const randomCode = () => `BOOK-${Array.from({ length: 10 }, () => CODE_ALPHABET[
 
 async function ownBook(user, bookId) {
   if (!bookId) throw new Refused(400, 'Choose the book this code is for.');
-  if ((await courseInstructor(pool, bookId))?.id !== user.id) throw new Refused(403, 'You can only make codes for your own books.');
+  if ((await pool.query('SELECT 1 FROM books WHERE id=$1 AND draft_of IS NOT NULL', [bookId])).rowCount || (await courseInstructor(pool, bookId))?.id !== user.id) throw new Refused(403, 'You can only make codes for your own books.');
 }
 
 // ---------------------------------------------------------------- the Studio

@@ -14,7 +14,7 @@ import { normalizeFreePuzzles, translateFreePuzzles } from '../../src/courses/le
 import { normalizeCoverDesign } from '../../src/courses/cover.js';
 import { normalizeBadgeSettings } from '../../src/courses/badge.js';
 import { send, body, NOT_HANDLED } from '../lib/http.js';
-import { requireAdmin, requireCourseManager, requireBookManager } from '../lib/auth.js';
+import { requireAdmin, requireCourseManager, requireBookEditor, requireBookManager } from '../lib/auth.js';
 import { DRAFTS_FULL, draftsFull, emailAdminsBookReview } from '../lib/instructors.js';
 import { emailAboutBook } from '../lib/instructorSaleList.js';
 import { FEE_ERROR, feeMissing, feePaidSql, instructorSoldSql } from '../lib/instructorSales.js';
@@ -29,10 +29,10 @@ import {
 import { applyTrial } from '../lib/trial.js';
 import { outlineChapters } from '../../src/courses/outlines.js';
 
-/** Copies the puzzles marked free in `bookId` to the same puzzles in its other language editions. */
-export async function syncFreePuzzles(db, bookId) {
+/** Copies the puzzles marked free in `bookId` to the same puzzles in its other language editions (`drafts`: only the unpublished ones). */
+export async function syncFreePuzzles(db, bookId, { drafts = false } = {}) {
   const { rows: editions } = await db.query(
-    'SELECT id,free_puzzles FROM books WHERE id=$1 OR (edition_group IS NOT NULL AND edition_group=(SELECT edition_group FROM books WHERE id=$1))',
+    `SELECT id,free_puzzles FROM books WHERE id=$1 OR (edition_group IS NOT NULL AND edition_group=(SELECT edition_group FROM books WHERE id=$1)${drafts ? " AND status='draft'" : ''})`,
     [bookId],
   );
   if (editions.length < 2) return;
@@ -245,6 +245,10 @@ export async function handleAuthoringRoute(req, res, url) {
     if (linker.role !== 'admin' && data.otherId &&
       !(await pool.query('SELECT 1 FROM books WHERE id=$1 AND created_by=$2', [String(data.otherId), linker.id])).rowCount)
       return send(res, 403, { error: 'You can only link books you created.' });
+    if ((await pool.query('SELECT 1 FROM books WHERE id = ANY($1::text[]) AND draft_of IS NOT NULL', [[editionMatch[1], String(data.otherId || '')]])).rowCount)
+      return send(res, 409, { error: 'This is a private copy. Update the published book from it instead.' });
+    if (linker.role !== 'admin' && (await pool.query("SELECT 1 FROM books WHERE id = ANY($1::text[]) AND status='published'", [[editionMatch[1], String(data.otherId || '')]])).rowCount)
+      return send(res, 409, { error: 'One of these books is published, so an admin links or separates them. Write to us.' });
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -426,9 +430,15 @@ export async function handleAuthoringRoute(req, res, url) {
     return send(res, 200, { ok: true, ids });
   }
   if (req.method === 'PATCH' && bookMatch) {
-    const manager = await requireBookManager(req, res, bookMatch[1]);
+    const manager = await requireBookEditor(req, res, bookMatch[1]);
     if (!manager) return;
     const data = await body(req);
+    // the private copy of a published book: it is not sold, reviewed or published itself
+    const { rows: [target] } = await pool.query('SELECT draft_of FROM books WHERE id=$1', [bookMatch[1]]);
+    if (target?.draft_of) {
+      if (['status', 'review', 'feePaid', 'playProductId'].some(key => data[key] !== undefined)) return send(res, 409, { error: 'This is a private copy. Update the published book from it instead.' });
+      delete data.language;
+    }
     // the Google Play product: set by an admin, since it must match the Play Console
     if (data.playProductId !== undefined) {
       if (manager.role !== 'admin') return send(res, 403, { error: 'Only an admin can link a course to Google Play.' });
@@ -593,7 +603,7 @@ export async function handleAuthoringRoute(req, res, url) {
       values,
     );
     if (!result.rowCount) return send(res, 404, { error: 'Book not found.' });
-    if (data.freePuzzles !== undefined) await syncFreePuzzles(pool, bookMatch[1]);
+    if (data.freePuzzles !== undefined) await syncFreePuzzles(pool, bookMatch[1], { drafts: manager.role !== 'admin' });
     // tell the instructor what the admin decided
     const decided = data.status === 'published' && before?.status === 'draft' ? 'bookPublished' : data.review === false && data.reviewNote !== undefined && data.status === undefined ? 'bookChanges' : '';
     if (decided && manager.role === 'admin') {
@@ -614,15 +624,15 @@ export async function handleAuthoringRoute(req, res, url) {
       )
     )
       await pool.query(
-        `UPDATE books o SET price=b.price,list_price=b.list_price,level=b.level,category=b.category,categories=b.categories,expected_hours=b.expected_hours,cover_image=b.cover_image,cover_media_type=b.cover_media_type,practice=b.practice,play_product_id=b.play_product_id,status=CASE WHEN b.status='archived' THEN o.status ELSE b.status END,updated_at=NOW() FROM books b WHERE b.id=$1 AND b.edition_group IS NOT NULL AND o.edition_group=b.edition_group AND o.id<>b.id`,
-        [bookMatch[1]],
+        `UPDATE books o SET price=b.price,list_price=b.list_price,level=b.level,category=b.category,categories=b.categories,expected_hours=b.expected_hours,cover_image=b.cover_image,cover_media_type=b.cover_media_type,practice=b.practice,play_product_id=b.play_product_id,status=CASE WHEN b.status='archived' THEN o.status ELSE b.status END,updated_at=NOW() FROM books b WHERE b.id=$1 AND b.edition_group IS NOT NULL AND o.edition_group=b.edition_group AND o.id<>b.id AND ($2::boolean OR o.status='draft')`,
+        [bookMatch[1], manager.role === 'admin'], // a draft by an instructor never changes its published edition
       );
     return send(res, 200, { ok: true });
   }
   const chapterOrderMatch = url.pathname.match(/^\/api\/books\/([^/]+)\/chapters\/order$/);
   const chapterEditMatch = url.pathname.match(/^\/api\/books\/([^/]+)\/chapters\/([^/]+)$/);
   if (req.method === 'PATCH' && chapterEditMatch && !chapterOrderMatch) {
-    if (!(await requireBookManager(req, res, chapterEditMatch[1]))) return;
+    if (!(await requireBookEditor(req, res, chapterEditMatch[1]))) return;
     const data = await body(req),
       title = typeof data.title === 'string' ? data.title.trim() : '';
     if (!title || title.length > 180)
@@ -634,7 +644,7 @@ export async function handleAuthoringRoute(req, res, url) {
     return rows.length ? send(res, 200, rows[0]) : send(res, 404, { error: 'Chapter not found in this book.' });
   }
   if (req.method === 'DELETE' && chapterEditMatch) {
-    if (!(await requireBookManager(req, res, chapterEditMatch[1]))) return;
+    if (!(await requireBookEditor(req, res, chapterEditMatch[1]))) return;
     const { rows } = await pool.query('DELETE FROM chapters WHERE id=$2 AND book_id=$1 RETURNING id', [
       chapterEditMatch[1],
       chapterEditMatch[2],
@@ -645,7 +655,7 @@ export async function handleAuthoringRoute(req, res, url) {
       : send(res, 404, { error: 'Chapter not found in this book.' });
   }
   if (req.method === 'PATCH' && chapterOrderMatch) {
-    if (!(await requireBookManager(req, res, chapterOrderMatch[1]))) return;
+    if (!(await requireBookEditor(req, res, chapterOrderMatch[1]))) return;
     const data = await body(req);
     const client = await pool.connect();
     try {
@@ -685,7 +695,7 @@ export async function handleAuthoringRoute(req, res, url) {
   }
   const lessonOrderMatch = url.pathname.match(/^\/api\/books\/([^/]+)\/chapters\/([^/]+)\/lessons\/order$/);
   if (req.method === 'PATCH' && lessonOrderMatch) {
-    if (!(await requireBookManager(req, res, lessonOrderMatch[1]))) return;
+    if (!(await requireBookEditor(req, res, lessonOrderMatch[1]))) return;
     const data = await body(req);
     const client = await pool.connect();
     try {
@@ -726,7 +736,7 @@ export async function handleAuthoringRoute(req, res, url) {
   }
   const chapterMatch = url.pathname.match(/^\/api\/books\/([^/]+)\/chapters$/);
   if (req.method === 'POST' && chapterMatch) {
-    if (!(await requireBookManager(req, res, chapterMatch[1]))) return;
+    if (!(await requireBookEditor(req, res, chapterMatch[1]))) return;
     const data = await body(req);
     const title = String(data.title || '').trim();
     if (!title || title.length > 180)
@@ -745,7 +755,7 @@ export async function handleAuthoringRoute(req, res, url) {
   const lessonMatch = url.pathname.match(/^\/api\/books\/([^/]+)\/lessons$/);
   const lessonEditMatch = url.pathname.match(/^\/api\/books\/([^/]+)\/lessons\/([^/]+)$/);
   if (req.method === 'DELETE' && lessonEditMatch) {
-    if (!(await requireBookManager(req, res, lessonEditMatch[1]))) return;
+    if (!(await requireBookEditor(req, res, lessonEditMatch[1]))) return;
     const { rows } = await pool.query(
       'DELETE FROM lessons WHERE id=$2 AND chapter_id IN (SELECT id FROM chapters WHERE book_id=$1) RETURNING id',
       [lessonEditMatch[1], lessonEditMatch[2]],
@@ -756,7 +766,7 @@ export async function handleAuthoringRoute(req, res, url) {
       : send(res, 404, { error: 'Lesson not found in this book.' });
   }
   if (req.method === 'PATCH' && lessonEditMatch) {
-    if (!(await requireBookManager(req, res, lessonEditMatch[1]))) return;
+    if (!(await requireBookEditor(req, res, lessonEditMatch[1]))) return;
     const data = await body(req);
     if (!validBookInput({ title: data.title })) return send(res, 400, { error: 'Lesson title is required.' });
     let pages, content;
@@ -798,7 +808,7 @@ export async function handleAuthoringRoute(req, res, url) {
     }
   }
   if (req.method === 'POST' && lessonMatch) {
-    if (!(await requireBookManager(req, res, lessonMatch[1]))) return;
+    if (!(await requireBookEditor(req, res, lessonMatch[1]))) return;
     const data = await body(req);
     if (!validBookInput({ title: data.title })) return send(res, 400, { error: 'Lesson title is required.' });
     let pages, content;

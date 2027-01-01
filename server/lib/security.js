@@ -28,6 +28,8 @@ export const RULES = [
   // Imports read long files (and fetch studies from Lichess), and instructors may use them.
   { method: 'POST', path: '/api/books/import-pgn', limit: 40, windowMs: 10 * MINUTE, max: 6_000_000 },
   { method: 'POST', path: '/api/books/import', limit: 20, windowMs: 10 * MINUTE, max: 12_000_000 },
+  // Copying a published book to edit it, and updating it: both read and write every lesson.
+  { method: 'POST', path: /^\/api\/books\/[^/]+\/(copy|update)$/, limit: 40, windowMs: 10 * MINUTE, max: 10_000 },
   // An instructor's book: trying a code on it, and opening the seller's chat (which takes a code too).
   { method: 'POST', path: /^\/api\/books\/[^/]+\/(code|redeem)$/, limit: 30, windowMs: 10 * MINUTE, max: 10_000 },
   { method: 'POST', path: /^\/api\/books\/[^/]+\/whatsapp$/, limit: 60, windowMs: 10 * MINUTE, max: 10_000 },

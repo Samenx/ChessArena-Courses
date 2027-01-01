@@ -58,6 +58,14 @@ export async function requireBookManager(req, res, bookId) {
   }
   return user;
 }
+/** As requireBookManager, for changing the book itself: an instructor changes a published book in its private copy. */
+export async function requireBookEditor(req, res, bookId) {
+  const user = await requireBookManager(req, res, bookId);
+  if (!user || user.role === 'admin') return user;
+  if (!(await pool.query("SELECT 1 FROM books WHERE id=$1 AND status='published'", [bookId])).rowCount) return user;
+  send(res, 409, { error: 'This book is published. Press Edit to change a private copy, then update the book.' });
+  return null;
+}
 export async function issueSession(userId, res) {
   const token = randomBytes(32).toString('base64url');
   const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);

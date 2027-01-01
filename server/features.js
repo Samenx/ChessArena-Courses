@@ -180,7 +180,7 @@ export async function handleFeatureRoute(req, res, url, ctx) {
         (SELECT COALESCE(ROUND(AVG(cp.progress)),0) FROM course_progress cp WHERE cp.book_id=b.id)::int AS avg_progress,
         (SELECT COUNT(*) FROM course_badges cb WHERE cb.book_id=b.id)::int AS badges,
         (SELECT COUNT(*) FROM analytics_events e WHERE e.book_id=b.id AND e.name='exercise_wrong' AND e.created_at > ${since})::int AS wrong_moves
-       FROM books b WHERE b.status <> 'archived' ORDER BY b.created_at`);
+       FROM books b WHERE b.status <> 'archived' AND b.draft_of IS NULL ORDER BY b.created_at`);
     const { rows: stops } = await pool.query(
       `SELECT cp.book_id AS "bookId", l.title AS lesson, COUNT(*)::int AS learners
        FROM course_progress cp JOIN lessons l ON l.id=cp.last_lesson_id

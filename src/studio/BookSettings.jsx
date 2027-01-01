@@ -250,7 +250,7 @@ function PriceField({ form, set }) {
   );
 }
 
-export default function BookSettings({ brandLogo, isAdmin = false, book, allBooks = [], refreshBooks, onOpenBook, notify, onSaved, onSaveState, onDelete, onViewPage, onTryPractice, onOpenLesson, onPublish, onUnpublish, onCancelReview, fee = null }) {
+export default function BookSettings({ isCopy = false, brandLogo, isAdmin = false, book, allBooks = [], refreshBooks, onOpenBook, notify, onSaved, onSaveState, onDelete, onViewPage, onTryPractice, onOpenLesson, onPublish, onUnpublish, onCancelReview, fee = null }) {
   const [form, setForm] = useState(() => ({
     title: book.title || '', author: book.author || '', authorBio: book.authorBio || '', description: book.description || '',
     objectives: (book.objectives || []).join('\n'),
@@ -319,20 +319,22 @@ export default function BookSettings({ brandLogo, isAdmin = false, book, allBook
       <section className={`publish-box ${book.status === 'published' ? 'is-live' : ''}`}>
         <div className="publish-box-head">
           <div>
-            {book.reviewRequested ? <span className="badge badge-review">{t('Waiting for review')}</span> : <StatusBadge status={book.status} />}
-            <h3>{book.status === 'published' ? t('This book is live') : book.reviewRequested ? isAdmin ? t('An instructor asks you to publish this book') : t('Waiting for an admin to publish it') : readiness.ready ? isAdmin ? t('Ready to publish') : t('Ready to send for review') : t('Before you publish')}</h3>
+            {isCopy ? <span className="badge badge-review">{t('Private copy')}</span> : book.reviewRequested ? <span className="badge badge-review">{t('Waiting for review')}</span> : <StatusBadge status={book.status} />}
+            <h3>{isCopy ? t('Your changes to the published book') : book.status === 'published' ? t('This book is live') : book.reviewRequested ? isAdmin ? t('An instructor asks you to publish this book') : t('Waiting for an admin to publish it') : readiness.ready ? isAdmin ? t('Ready to publish') : t('Ready to send for review') : t('Before you publish')}</h3>
             <p className="muted">
-              {book.status === 'published' ? isAdmin ? t('Students can find it in the catalogue. Edits are visible to them as soon as they are saved.') : t('Students can find it in the catalogue. Edits are visible to them as soon as they are saved. To take it down, ask an admin.') : `${tn(readiness.lessonCount, '{n} lesson', '{n} lessons')} · ${t('{steps} steps', { steps: readiness.stepCount })} · ${tn(readiness.exerciseCount, '{n} exercise', '{n} exercises')}. ${isAdmin ? book.instructor ? t('Written by the instructor {instructor}. Only you and they can see this draft.', { instructor: book.instructor }) : t('Only you can see this draft.') : t('Only you and the admins can see this draft.')}`}
+              {isCopy ? t('Students still read the published book. Press “Update the book” when your changes are ready.') : book.status === 'published' ? isAdmin ? t('Students can find it in the catalogue. Edits are visible to them as soon as they are saved.') : t('Students can find it in the catalogue. Edits are visible to them as soon as they are saved. To take it down, ask an admin.') : `${tn(readiness.lessonCount, '{n} lesson', '{n} lessons')} · ${t('{steps} steps', { steps: readiness.stepCount })} · ${tn(readiness.exerciseCount, '{n} exercise', '{n} exercises')}. ${isAdmin ? book.instructor ? t('Written by the instructor {instructor}. Only you and they can see this draft.', { instructor: book.instructor }) : t('Only you can see this draft.') : t('Only you and the admins can see this draft.')}`}
             </p>
           </div>
-          {book.status === 'published'
+          {isCopy
+            ? <button className="btn btn-primary" onClick={onPublish}>{t('Update the book')}</button>
+            : book.status === 'published'
             ? isAdmin && <button className="btn" onClick={onUnpublish}>{t('Unpublish')}</button>
             : !isAdmin && book.reviewRequested
               ? <button className="btn" onClick={onCancelReview}>{t('Take back')}</button>
               : <button className="btn btn-primary" onClick={onPublish} disabled={!readiness.ready}>{isAdmin ? t('Publish book') : t('Send for review')}</button>}
         </div>
         {fee}
-        {book.status !== 'published' && <ReadinessList book={live} onOpenLesson={onOpenLesson} />}
+        {book.status !== 'published' && (!isCopy || !readiness.ready) && <ReadinessList book={live} onOpenLesson={onOpenLesson} />}
       </section>
 
       <div className="settings-grid">
@@ -393,13 +395,14 @@ export default function BookSettings({ brandLogo, isAdmin = false, book, allBook
               <input className="input" type="number" min="0" max="1000" step="0.5" value={form.expectedHours} onChange={e => set('expectedHours', e.target.value)} placeholder="e.g. 6" />
             </label>
           </div>
-          <div className="field-row">
+          {!isCopy && <div className="field-row">
             <label className="field">
               <span className="field-label">{t('Language')}</span>
               <select className="select" value={form.language} onChange={e => set('language', e.target.value)}><option value="en">{t('English')}</option><option value="ar">{t('Arabic')}</option></select>
             </label>
-          </div>
+          </div>}
           <PriceField form={form} set={set} />
+          {isCopy && <span className="field-hint">{t('A new title or price is checked by us first. Everything else is live when you update the book.')}</span>}
           {isAdmin && !book.byInstructor && Number(form.regular) > 0 && (
             <label className="field">
               <span className="field-label">{t('Google Play product ID')} <i>{t('Android app · empty = not sold in the app')}</i></span>
@@ -409,9 +412,9 @@ export default function BookSettings({ brandLogo, isAdmin = false, book, allBook
               <PlayPriceCheck productId={book.playProductId} price={Number(book.price)} />
             </label>
           )}
-          <EditionPanel book={book} allBooks={allBooks} refreshBooks={refreshBooks} notify={notify} onOpenBook={onOpenBook} canImport={isAdmin} />
+          {!isCopy && <EditionPanel book={book} allBooks={allBooks} refreshBooks={refreshBooks} notify={notify} onOpenBook={onOpenBook} canImport={isAdmin} />}
           <FreePuzzles book={book} paid={Number(form.regular) > 0} value={form.freePuzzles} onChange={value => set('freePuzzles', value)} />
-          <PracticeSettings book={book} value={form.practice} onChange={value => set('practice', value)} onTry={onTryPractice} />
+          <PracticeSettings book={book} value={form.practice} onChange={value => set('practice', value)} onTry={isCopy ? null : onTryPractice} />
           <div className="field">
             <span className="field-label">{t('Cover')}</span>
             <div className="cover-field">
@@ -457,6 +460,7 @@ export default function BookSettings({ brandLogo, isAdmin = false, book, allBook
           const others = editionsOf(book, allBooks).filter(item => item.id !== book.id);
           const isMain = mainEdition(book, allBooks).id === book.id;
           const lang = book.language === 'ar' ? 'Arabic' : 'English';
+          if (isCopy) return <><div><b>{t('Delete the private copy')}</b><p className="muted small">{t('Your changes are lost. The published book stays as it is.')}</p></div><button className="btn danger-text" onClick={onDelete}><Trash2 size={15} /> {t('Delete the copy')}</button></>;
           if (!isAdmin && book.status === 'published') return <div><b>{t('Delete this book')}</b><p className="muted small">{t('This book is published and has learners, so only an admin can delete it.')}</p></div>;
           if (others.length && !isMain) return (<>
             <div><b>{t('Delete the {lang} version', { lang: t(lang) })}</b><p className="muted small">{t('Removes only this translation. The main book stays.')}</p></div>

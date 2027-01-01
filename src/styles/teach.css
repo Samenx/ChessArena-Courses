@@ -86,3 +86,20 @@
   .first-steps li { grid-template-columns: 24px minmax(0, 1fr); }
   .first-steps li .btn { grid-column: 2; justify-self: start; }
 }
+
+/* a published book, for its instructor */
+.published-book { margin-top: 18px; max-width: 860px; }
+.published-head { display: flex; align-items: center; gap: 20px; }
+.published-head h1 { margin: 6px 0 2px; overflow-wrap: anywhere; }
+.version-list { display: grid; padding: 0; margin: 0; list-style: none; }
+.version-list li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--border); }
+.version-list li > span { flex: 1; min-width: 180px; }
+.version-list small { display: block; }
+.change-list { display: grid; gap: 10px; margin: 0; }
+.change-list div { display: grid; grid-template-columns: minmax(110px, 30%) 1fr; gap: 12px; }
+.change-list dt { color: var(--ink-2); }
+.change-list dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.copy-note { margin-bottom: 20px; }
+.copy-note > div { display: grid; gap: 6px; justify-items: start; }
+.pending-change { margin-bottom: 20px; }
+@media (max-width: 480px) { .change-list div { grid-template-columns: 1fr; gap: 2px; } }

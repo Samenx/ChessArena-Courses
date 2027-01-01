@@ -25,7 +25,7 @@ export async function instructorEarnings(db, instructorId) {
       `SELECT COALESCE(b.edition_group::text,b.id) AS key,(array_agg(b.title ORDER BY (b.language='en') DESC))[1] AS title,
               bool_or(b.status='published') AS live,MIN(b.price)::float AS price,
               (SELECT COUNT(*) FROM course_enrollments e WHERE e.book_id = ANY(array_agg(b.id)))::int AS "freeLearners"
-       FROM books b WHERE b.created_by=$1 AND b.status<>'archived' GROUP BY COALESCE(b.edition_group::text,b.id)`, [instructorId]),
+       FROM books b WHERE b.created_by=$1 AND b.status<>'archived' AND b.draft_of IS NULL GROUP BY COALESCE(b.edition_group::text,b.id)`, [instructorId]),
   ]);
   if (!person) return null;
   const withEarning = sales.map(sale => ({ ...sale, earned: earningOf(sale.paid, sale.share) }));
@@ -56,7 +56,7 @@ export async function instructorEarnings(db, instructorId) {
 export async function instructorList(db) {
   const { rows: people } = await db.query(
     `SELECT u.id,u.display_name AS name,u.email,u.role,u.instructor_share::float AS share,
-            (SELECT COUNT(*) FROM books b WHERE b.created_by=u.id AND b.status<>'archived')::int AS books,
+            (SELECT COUNT(*) FROM books b WHERE b.created_by=u.id AND b.status<>'archived' AND b.draft_of IS NULL)::int AS books,
             (SELECT COUNT(*) FROM books b WHERE b.created_by=u.id AND b.review_requested_at IS NOT NULL AND b.status='draft')::int AS waiting,
             (SELECT COUNT(*) FROM instructor_sales s WHERE s.instructor_id=u.id AND s.status='sold')::int AS sold
      FROM users u
@@ -82,7 +82,7 @@ export async function instructorList(db) {
 export async function instructorFees(db) {
   const { rows } = await db.query(
     `SELECT (array_agg(b.title ORDER BY (b.language='en') DESC))[1] AS title,(array_agg(u.display_name))[1] AS instructor,MAX(b.fee_paid_at) AS "paidAt",bool_or(b.status='published') AS live
-     FROM books b JOIN users u ON u.id=b.created_by AND u.role='instructor' WHERE b.price>0 AND b.status<>'archived'
+     FROM books b JOIN users u ON u.id=b.created_by AND u.role='instructor' WHERE b.price>0 AND b.status<>'archived' AND b.draft_of IS NULL
      GROUP BY COALESCE(b.edition_group::text,b.id) ORDER BY MAX(b.fee_paid_at) DESC NULLS FIRST,1`);
   return rows;
 }
@@ -94,7 +94,7 @@ async function emailAdmins(db, { subject, words, path, button }) {
     const { rows } = await db.query("SELECT email FROM users WHERE role='admin'");
     const link = `${appUrl()}${path}`;
     const safe = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-    const html = `<p>${safe(words)}</p><p><a href="${safe(link)}">${safe(button)}</a></p>`;
+    const html = `<p style="white-space:pre-line">${safe(words)}</p><p><a href="${safe(link)}">${safe(button)}</a></p>`;
     for (const admin of rows) sendMail({ to: admin.email, subject: subject.replace(/[\r\n]+/g, ' '), text: `${words}\n\n${link}`, html }).catch(error => console.error('Admin email failed:', error.message));
   } catch (error) {
     console.error('Admin email failed:', error.message);
@@ -106,6 +106,14 @@ export const emailAdminsBookReview = (db, { title, instructor }) => emailAdmins(
   subject: `Book waiting for review: ${title}`, words: `${instructor || 'An instructor'} sent “${title}” for review. Open the Studio to read it and publish it.`, path: '/studio', button: 'Open the Studio',
 });
 
+/** Tells the admins what an instructor changed in a published book. */
+export const emailAdminsBookUpdate = (db, { title, instructor, changes, pending }) => {
+  const some = (rows, word) => (rows.length ? [`${word}: ${rows.map(l => `“${l.title}”`).slice(0, 20).join(', ')}`] : []);
+  const what = [...some(changes.changed, 'Changed lessons'), ...some(changes.added, 'New lessons'), ...some(changes.removed, 'Removed lessons'), ...(changes.details.length ? [`Details: ${changes.details.join(', ')}`] : [])];
+  const waits = pending ? ' A new title or price waits for you.' : '';
+  return emailAdmins(db, { subject: `Book updated: ${title}`, words: `${instructor || 'An instructor'} updated “${title}”.${waits}${what.length ? `\n${what.join('\n')}` : ''}`, path: '/studio', button: 'Open the Studio' });
+};
+
 /** Tells the admins that someone started teaching. */
 export const emailAdminsNewInstructor = (db, { name }) => emailAdmins(db, {
   subject: `New instructor: ${name}`, words: `${name} started teaching and can write drafts now. Nothing is published before your review.`, path: '/studio', button: 'Open the Studio',
@@ -114,7 +122,7 @@ export const emailAdminsNewInstructor = (db, { name }) => emailAdmins(db, {
 /** An instructor may keep a limited number of unpublished books (a book and its translation count once). True: no room for another. */
 export async function draftsFull(db, user) {
   if (user.role === 'admin') return false;
-  const { rows: [row] } = await db.query("SELECT COUNT(DISTINCT COALESCE(edition_group::text,id))::int AS n FROM books WHERE created_by=$1 AND status='draft'", [user.id]);
+  const { rows: [row] } = await db.query("SELECT COUNT(DISTINCT COALESCE(edition_group::text,id))::int AS n FROM books WHERE created_by=$1 AND status='draft' AND draft_of IS NULL", [user.id]);
   return row.n >= MAX_DRAFTS;
 }
 export const DRAFTS_FULL = `You can have up to ${MAX_DRAFTS} unpublished books. Finish or delete one first.`;

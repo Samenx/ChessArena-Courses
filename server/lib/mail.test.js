@@ -22,6 +22,6 @@ test('an email about a book holds its title and the admin’s words, safely', ()
     assert.ok(mail.text.includes('The $& <Vienna>') && mail.text.includes('Fix lesson 2\n<script>'));
     assert.ok(mail.html.includes('The $&amp; &lt;Vienna&gt;') && mail.html.includes('&lt;script&gt;'));
     assert.equal(mail.html.includes('<script>'), false);
-    for (const kind of ['bookGiven', 'bookPublished']) assert.ok(composeEmail(kind, { link: 'https://chess.test/', language, title: 'Vienna' }).text.includes('Vienna'));
+    for (const kind of ['bookGiven', 'bookPublished', 'changeAccepted', 'changeRefused']) assert.ok(composeEmail(kind, { link: 'https://chess.test/', language, title: 'Vienna' }).text.includes('Vienna'));
   }
 });

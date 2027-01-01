@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { moveItem, useDragReorder } from './dragReorder.js';
 import { AlertCircle, ArrowLeft, BookOpen, Check, Inbox, Settings, Users, ChevronDown, ChevronRight, ChevronUp, Eye, FileUp, Loader2, Medal, Plus, Trash2 } from 'lucide-react';
 import BadgeEditor from './BadgeEditor.jsx';
@@ -12,6 +12,7 @@ import SiteSettings from './SiteSettings.jsx';
 import { ImportGuide, Importer } from './BookImport.jsx';
 import PgnImport from './PgnImport.jsx';
 import NewBook from './NewBook.jsx';
+import PublishedBook, { PendingChange, UpdateDialog } from './PublishedBook.jsx';
 import { FirstSteps, markPreviewed, ProfilePanel, useProfile } from './Teacher.jsx';
 import { forgetTeach, pendingTeach } from '../teach/pending.js';
 import { AnalyticsPanel, PaymentsPanel, PromoPanel, ReviewReports, SupportInbox } from './AdminPanels.jsx';
@@ -63,7 +64,7 @@ function SendBack({ instructor, busy, onSend }) {
 /** An instructor's draft that waits for an admin to publish it. */
 const ReviewBadge = () => <span className="badge badge-review">{t('Waiting for review')}</span>;
 
-function Shelf({ books, allBooks = books, onOpen, onNew, onImport, isAdmin = true }) {
+function Shelf({ books, allBooks = books, copyOf = () => null, onOpen, onNew, isAdmin = true }) {
   if (!books.length) {
     return (
       <EmptyState glyph="♘" title={t('Write your first chess book')} action={<span className="inline-form"><button className="btn btn-primary btn-lg" onClick={onNew}><Plus size={17} /> {t('Start a new book')}</button></span>}>
@@ -85,6 +86,7 @@ function Shelf({ books, allBooks = books, onOpen, onNew, onImport, isAdmin = tru
             </span>
             <span className="shelf-state">
               {book.reviewRequested ? <ReviewBadge /> : book.reviewNote ? <span className="badge badge-review">{t('Needs changes')}</span> : <StatusBadge status={book.status} />}
+              {book.pendingChange ? <small className="is-warn">{t('New title or price waiting')}</small> : copyOf(book) && <small className="is-warn">{t('Changes not published yet')}</small>}
               <small className={r.needsWork.length ? 'is-warn' : 'is-ok'}>{r.needsWork.length ? r.needsWork.length === 1 ? t('{n} lesson to finish', { n: r.needsWork.length }) : t('{n} lessons to finish', { n: r.needsWork.length }) : r.lessonCount ? t('All lessons ready') : t('No lessons yet')}</small>
             </span>
             <ChevronRight size={18} className="flip-rtl muted" />
@@ -196,7 +198,7 @@ function Outline({ book, sel, onSelect, onAddChapter, onImport, onAddLesson, onM
   );
 }
 
-export default function Studio({ books, user, isAdmin, initialBookId = null, refreshBooks, patchBook, removeBook, openBookPage, openPractice, readAsStudent, notify, site }) {
+export default function Studio({ books: allOfThem, user, isAdmin, initialBookId = null, refreshBooks, patchBook, removeBook, openBookPage, openPractice, readAsStudent, notify, site }) {
   const [area, setArea] = useState('books');
   const [bookId, setBookId] = useState(initialBookId);
   const [sel, setSel] = useState({ type: 'book' });
@@ -207,8 +209,12 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
   const [profile, setProfile] = useProfile(!isAdmin);
   // the file they tried on the Teach page waits in the import
   const [startPgn, setStartPgn] = useState('');
-  useEffect(() => { const waiting = pendingTeach(); if (!waiting) return; forgetTeach(); if (waiting.pgn) setStartPgn(waiting.pgn); if (waiting.pgn || !books.length) setDialog('new'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const book = books.find(item => item.id === bookId);
+  useEffect(() => { const waiting = pendingTeach(); if (!waiting) return; forgetTeach(); if (waiting.pgn) setStartPgn(waiting.pgn); if (waiting.pgn || !allOfThem.length) setDialog('new'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // the private copies of published books are not books of their own
+  const books = useMemo(() => allOfThem.filter(item => !item.draftOf), [allOfThem]);
+  const book = allOfThem.find(item => item.id === bookId);
+  const live = book?.draftOf ? books.find(item => item.id === book.draftOf) : null; // this is its copy
+  const copyOf = item => allOfThem.find(other => other.draftOf === item.id);
   const chapter = sel.type === 'chapter' ? book?.chapterList?.find(c => c.id === sel.id)
     : sel.type === 'lesson' ? book?.chapterList?.find(c => c.lessons?.some(l => l.id === sel.id)) : null;
   const lesson = sel.type === 'lesson' ? chapter?.lessons?.find(l => l.id === sel.id) : null;
@@ -271,6 +277,17 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
     await api(`/api/books/${enc(book.id)}/chapters/${enc(item.id)}`, { method: 'PATCH', body: { title } });
     patchBook(book.id, b => ({ ...b, chapterList: b.chapterList.map(c => (c.id === item.id ? { ...c, title } : c)) }));
   });
+  // instructors: change a published book in its private copy
+  const editCopy = versionId => run(async () => {
+    const { id } = await api(`/api/books/${enc(book.id)}/copy`, { method: 'POST', body: versionId ? { versionId } : {} });
+    await refreshBooks();
+    setSaveState(null); setSel({ type: 'book' }); setBookId(id); window.scrollTo({ top: 0 });
+  });
+  const throwAway = async () => {
+    if (!window.confirm(t('Delete your private copy and its changes? The published book stays as it is.'))) return;
+    const back = live?.id || null;
+    await run(async () => { await api(`/api/books/${enc(book.id)}`, { method: 'DELETE' }); setSaveState(null); setBookId(back); setSel({ type: 'book' }); await refreshBooks(); }, t('The private copy is deleted.'));
+  };
   // instructors: send a draft to the admins to publish, or take it back
   const setReview = review => run(async () => {
     await flushPending();
@@ -355,7 +372,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
         })()}
         {area === 'books' && !isAdmin && <FirstSteps books={books} sales={sales} profile={profile} onNew={() => setDialog('new')} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onArea={setArea} />}
         {area === 'profile' && !isAdmin && <ProfilePanel user={user} profile={profile} onProfile={setProfile} sales={sales} onSales={setSales} notify={notify} />}
-        {area === 'books' && <Shelf isAdmin={isAdmin} books={studioBooks(books)} allBooks={books} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onNew={() => setDialog('new')} onImport={() => setArea('importer')} />}
+        {area === 'books' && <Shelf isAdmin={isAdmin} copyOf={copyOf} books={studioBooks(books)} allBooks={books} onOpen={id => { setBookId(id); setSel({ type: 'book' }); }} onNew={() => setDialog('new')} onImport={() => setArea('importer')} />}
         {area === 'selling' && !isAdmin && <SellingPanel books={books} sales={sales} onSales={setSales} notify={notify} />}
         {area === 'earnings' && !isAdmin && <InstructorEarnings />}
         {area === 'instructors' && isAdmin && <InstructorsPanel notify={notify} />}
@@ -373,6 +390,15 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
         {area === 'evaluate' && isAdmin && <EvaluatePanel notify={notify} />}
         {area === 'site' && isAdmin && <SiteSettings {...site} notify={notify} />}
         {dialog === 'new' && <NewBook user={user} startPgn={startPgn} notify={notify} onClose={() => { setDialog(null); setStartPgn(''); }} onCreated={openNew} onText={() => { setDialog(null); setArea('importer'); }} />}
+      </div>
+    );
+  }
+
+  if (!isAdmin && book.status === 'published') {
+    return (
+      <div className="page studio-home">
+        <nav className="crumbs" aria-label={t('You are here')}><button className="link-quiet" onClick={() => setBookId(null)}><ArrowLeft size={14} className="flip-rtl" /> {t('Studio')}</button></nav>
+        <PublishedBook key={book.id} book={book} copy={copyOf(book)} books={books} onEdit={editCopy} onView={() => openBookPage(book.id)} onOpenBook={setBookId} refreshBooks={refreshBooks} notify={notify} />
       </div>
     );
   }
@@ -396,12 +422,14 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
           </nav>
           <span className="ws-bar-spacer" />
           <SaveIndicator state={saveState} />
-          {book.reviewRequested ? <ReviewBadge /> : <StatusBadge status={book.status} />}
+          {live ? <span className="badge badge-review">{t('Private copy')}</span> : book.reviewRequested ? <ReviewBadge /> : <StatusBadge status={book.status} />}
           {readAsStudent && (
             <button className="btn btn-sm" disabled={!hasLessons} title={hasLessons ? t('Open the book in the reader, as a student sees it. Nothing is published.') : t('Add a lesson first.')}
               onClick={async () => { await flushPending(); markPreviewed(); readAsStudent(book.id); }}><BookOpen size={14} /> {t('Read as a student')}</button>
           )}
-          {book.status === 'published'
+          {live
+            ? <button className="btn btn-sm btn-primary" disabled={busy} onClick={async () => { await flushPending(); setDialog('update'); }}>{t('Update the book…')}</button>
+            : book.status === 'published'
             ? <button className="btn btn-sm" onClick={() => openBookPage(book.id)}><Eye size={14} /> {t('View live')}</button>
             : !isAdmin && book.reviewRequested
               ? <button className="btn btn-sm" disabled={busy} onClick={() => setReview(false)}>{t('Take back')}</button>
@@ -411,8 +439,12 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
           {book.reviewNote && !book.reviewRequested && (
             <div className="callout callout-hint review-note"><AlertCircle size={16} aria-hidden="true" /><div><b>{isAdmin ? t('You asked for changes') : t('An admin asks for some changes')}</b><p dir="auto">{book.reviewNote}</p></div></div>
           )}
+          {live && sel.type !== 'book' && <div className="callout callout-turn copy-note"><div><b>{t('This is your private copy')}</b><span>{t('Students still read the published book. Press “Update the book” when your changes are ready.')}</span></div></div>}
+          {!live && !isAdmin && copyOf(book) && <div className="callout callout-hint copy-note"><AlertCircle size={16} aria-hidden="true" /><div><b>{t('There is also a private copy of this book')}</b><p>{t('You made it while the book was published, and it has its own changes.')}</p><button type="button" className="btn btn-sm" onClick={async () => { await flushPending(); setBookId(copyOf(book).id); }}>{t('Open the copy')}</button></div></div>}
+          {isAdmin && sel.type === 'book' && <PendingChange book={book} isAdmin onDone={refreshBooks} notify={notify} />}
           {sel.type === 'book' && (
             <BookSettings
+              isCopy={Boolean(live)}
               key={book.id}
               brandLogo={site.brand?.logoUrl}
               isAdmin={isAdmin}
@@ -424,13 +456,14 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
               onSaveState={reportSave}
               onSaved={value => patchBook(book.id, b => ({ ...b, ...value }))}
               onOpenLesson={id => select({ type: 'lesson', id })}
-              onViewPage={() => openBookPage(book.id)}
+              onViewPage={() => openBookPage(live?.id || book.id)}
               onTryPractice={async () => { await flushPending(); openPractice?.(book.id); }}
-              onPublish={() => setDialog('publish')}
+              onPublish={() => setDialog(live ? 'update' : 'publish')}
               fee={!sold ? null : isAdmin ? <FeeCheck book={book} busy={busy} onChange={setFee} /> : book.status !== 'published' && <FeeNote book={book} sales={sales} />}
               onUnpublish={() => setStatus('draft')}
               onCancelReview={() => setReview(false)}
               onDelete={() => {
+                if (live) { throwAway(); return; }
                 const others = editionsOf(book, books).filter(item => item.id !== book.id);
                 const isMain = mainEdition(book, books).id === book.id;
                 const lang = item => (item.language === 'ar' ? 'Arabic' : 'English');
@@ -457,6 +490,7 @@ export default function Studio({ books, user, isAdmin, initialBookId = null, ref
           <div className="nb-pgn"><PgnImport bare book={book} notify={notify} onCreated={async () => { const before = new Set((book.chapterList || []).map(c => c.id)); const rows = await refreshBooks(); setDialog(null); setSaveState(null); const added = rows.find(b => b.id === book.id)?.chapterList?.find(c => !before.has(c.id)); if (added) setSel({ type: 'chapter', id: added.id }); }} /></div>
         </Dialog>
       )}
+      {dialog === 'update' && live && <UpdateDialog copyId={book.id} notify={notify} onClose={() => setDialog(null)} onUpdated={async done => { setDialog(null); setSaveState(null); setSel({ type: 'book' }); setBookId(done.id); await refreshBooks(); }} />}
       {dialog === 'publish' && (
         <Dialog
           title={readiness.ready ? isAdmin ? t('Publish this book?') : t('Send this book for review?') : t('Not quite ready to publish')}

@@ -383,6 +383,7 @@ button.mv:hover { background: var(--sunken); }
   .brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .topbar-inner:has(.btn-primary) .brand-name, .topbar-inner:has(.cart-btn) .brand-name { display: none; } /* no room next to Sign up or the cart: the logo alone, instead of "Ch…" */
 }
+@media (max-width: 380px) { .topbar .brand-name { display: none; } }
 /* Touch screens: iOS zooms the page into any field under 16px, and small text links need a finger-sized area. */
 @media (pointer: coarse) {
   input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea { font-size: max(16px, 1em) !important; }

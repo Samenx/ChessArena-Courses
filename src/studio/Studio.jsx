@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { moveItem, useDragReorder } from './dragReorder.js';
-import { AlertCircle, ArrowLeft, BookOpen, Check, Inbox, Settings, Users, ChevronDown, ChevronRight, ChevronUp, Eye, FileUp, Loader2, Medal, Plus, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, BookOpen, Check, Inbox, Settings, Users, ChevronDown, ChevronRight, ChevronUp, Eye, FileUp, List, Loader2, Medal, Plus, Trash2 } from 'lucide-react';
 import BadgeEditor from './BadgeEditor.jsx';
 import { api, enc } from '../app/api.js';
 import { bookReadiness, lessonStatus } from '../courses/steps.js';
@@ -173,11 +173,18 @@ function OutlineLessons({ chapter, sel, onSelect, onMoveLesson, onDeleteLesson, 
   );
 }
 
-function Outline({ book, sel, onSelect, onAddChapter, onImport, onAddLesson, onMoveChapter, onMoveLesson, onDeleteLesson, busy }) {
+function Outline({ book, sel, onSelect: choose, onAddChapter, onImport, onAddLesson, onMoveChapter, onMoveLesson, onDeleteLesson, busy }) {
   const r = bookReadiness(book);
   const chapterDrag = useDragReorder('chapters', onMoveChapter, { disabled: busy });
+  // phones: the outline folds away once something is chosen, or the editor would open out of sight under it
+  const [open, setOpen] = useState(sel.type === 'book');
+  useEffect(() => { if (sel.type !== 'book') setOpen(false); }, [sel.type, sel.id]);
+  const onSelect = next => { setOpen(false); choose(next); };
   return (
-    <aside className="outline" aria-label={t('Book outline')}>
+    <aside className={`outline ${open ? 'is-open' : ''}`} aria-label={t('Book outline')}>
+      <button type="button" className="outline-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <List size={17} aria-hidden="true" /><b>{t('Book outline')}</b><ChevronDown size={17} aria-hidden="true" />
+      </button>
       <button className={`outline-book ${sel.type === 'book' ? 'is-selected' : ''}`} onClick={() => onSelect({ type: 'book' })}>
         <BookCover book={book} size="xs" />
         <span><b dir="auto">{book.title}</b><small>{t('Book details & publishing')}</small></span>
@@ -252,6 +259,7 @@ export default function Studio({ books: allOfThem, user, isAdmin, initialBookId 
     setArea('books');
     setBookId(id);
     setSel(lessonId ? { type: 'lesson', id: lessonId } : { type: 'book' });
+    window.scrollTo({ top: 0 });
   };
   const addChapter = () => run(async () => {
     const row = await api(`/api/books/${enc(book.id)}/chapters`, { method: 'POST', body: { title: t('Chapter {n}', { n: (book.chapterList?.length || 0) + 1 }) } });
@@ -264,6 +272,7 @@ export default function Studio({ books: allOfThem, user, isAdmin, initialBookId 
     await refreshBooks();
     setSaveState(null);
     setSel({ type: 'lesson', id: row.id });
+    window.scrollTo({ top: 0 });
   });
   const reorder = (url, items, from, to) => {
     if (to < 0 || to >= items.length || from === to) return;

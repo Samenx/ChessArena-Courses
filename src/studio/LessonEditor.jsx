@@ -141,6 +141,10 @@ export default function LessonEditor({ book, chapter, lesson, onSaved, onSaveSta
     stripRef.current?.querySelector('.frame.is-selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [selected]);
 
+  // on a phone the choices would open below the edge of the screen
+  const addRef = useRef(null);
+  useEffect(() => { if (adding) addRef.current?.scrollIntoView({ block: 'nearest' }); }, [adding]);
+
   const step = steps[selected];
   const kind = step ? stepKind(step) : null;
   const issues = step ? stepIssues(step) : [];
@@ -192,7 +196,7 @@ export default function LessonEditor({ book, chapter, lesson, onSaved, onSaveSta
       )}
 
       {adding && steps.length > 0 && (
-        <div className="add-panel">
+        <div className="add-panel" ref={addRef}>
           <p>{t('Add a step after step {n}:', { n: selected + 1 })}</p>
           <AddStepChooser onPick={insertStep} />
         </div>

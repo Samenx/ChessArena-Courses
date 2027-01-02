@@ -231,6 +231,7 @@ test('card payments through Polar', { skip: !DB && 'set TEST_DATABASE_URL to a t
     assert.deepEqual(notes.map(p => p.state).sort(), ['granted', 'review']);
     assert.equal(notes.find(p => p.state === 'review').note, 'code');
     assert.equal((await db.query('SELECT used_count AS n FROM promo_codes WHERE code=$1', [code])).rows[0].n, 1);
+    await fill(user, [await owns(user, one) ? two : one]); // either payment may win: the cart holds the book they still miss
     assert.equal((await checkout(user, { kind: 'course', promoCode: code })).status, 409);
   });
 

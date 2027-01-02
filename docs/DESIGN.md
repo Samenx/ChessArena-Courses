@@ -26,6 +26,19 @@ Status colours (good, bad, warning) stay as they were, and charts keep their own
 - Sentence case everywhere. No all-caps labels, no letter-spaced eyebrows.
 - Moves are written in algebraic notation with tabular figures, like a scoresheet.
 
+## The official brand: flat posters
+
+Chosen by the owner on 2027-01-02. Everything we send, print or post uses it: PDFs, catalogs, invitations, video covers and social pictures. The website keeps the sections above and already shares the colours and pieces.
+
+- **One idea per page.** One big headline, at most three short sentences, one drawing, and a lot of empty space.
+- **One flat colour fills the page:** green `#1e4636`, paper `#f4f1ea`, ink `#26231e` or mid green `#2f6149`. Shapes on green are deep green `#173a2c`. Text on dark pages is ivory `#efe8d8`.
+- **Gold `#d4a037` is the hero.** It goes on one thing in each drawing, plus the dotted trail. Never on text or large fields. Group headings on a dense dark list are the only exception.
+- **Pieces** are the flat set in `src/puzzles/Art.jsx`: one colour, no shadow, no gradient. The king is topped with a ball. No crosses on anything, ever.
+- **The trail** of gold dots leaves one page where it enters the next. A pawn that walks up the e-file and becomes a queen carries any story told in steps. Square colours must be right: e4 is a light square.
+- **Type:** Noto Kufi Arabic ExtraBold for Arabic headlines and Noto Sans Arabic for text; Libre Baskerville Bold for English headlines and IBM Plex Sans for text; Plus Jakarta Sans Bold for the name Chess Arena.
+- **Real screens** sit in a plain ink phone frame, with gold numbered circles when a step needs pointing at.
+- **Words:** short and plain. No promises about income or student numbers.
+
 ## The game room
 
 The bot Play tab is always a warm charcoal room (`#1a1916`, panels `#23211d`), in both site themes, so the green and cream board is the brightest thing on screen. Brass marks whose turn it is and the selected option. There is one strong button per state (Play, New game). The board sits at the start of the row and is resized from its corner; the panel next to it is as tall as the board.

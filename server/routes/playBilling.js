@@ -134,7 +134,8 @@ export async function playMaintenance(play = playClient()) {
   const { rows: open } = await pool.query("SELECT * FROM play_purchases WHERE NOT settled AND state='granted' AND created_at < NOW() - INTERVAL '1 minute' ORDER BY created_at LIMIT 200");
   for (const row of open) await settle(row, play);
 
-  const since = voidedSince || Date.now() - 30 * 86_400_000;
+  // Google refuses a start more than 30 days back, counted when the request arrives: a day less is always safe.
+  const since = Math.max(voidedSince, Date.now() - 29 * 86_400_000);
   const started = Date.now();
   for (const voided of await play.voided(since)) {
     const client = await pool.connect();

@@ -40,7 +40,12 @@ function fakeGoogle() {
       const prefix = `/androidpublisher/v3/applications/${PKG}`;
       if (!url.pathname.startsWith(prefix)) return reply(404, {});
       const rest = url.pathname.slice(prefix.length);
-      if (rest === '/purchases/voidedpurchases') return reply(200, { voidedPurchases: voided });
+      if (rest === '/purchases/voidedpurchases') {
+        // as Google does: a start 30 days back or more is refused
+        const start = Number(new URL(req.url, 'http://play.test').searchParams.get('startTime'));
+        if (!(start > Date.now() - 30 * 86_400_000)) return reply(400, { error: { message: `Start time [${start}] must be within [30] days of data.` } });
+        return reply(200, { voidedPurchases: voided });
+      }
       if (rest === '/oneTimeProducts/course_priced') return reply(200, { purchaseOptions: [
         { state: 'INACTIVE', regionalPricingAndAvailabilityConfigs: [{ regionCode: 'JO', availability: 'AVAILABLE', price: { currencyCode: 'JOD', units: '9' } }] },
         { state: 'ACTIVE', regionalPricingAndAvailabilityConfigs: [{ regionCode: 'US', availability: 'AVAILABLE', price: { currencyCode: 'USD', units: '8' } }, { regionCode: 'JO', availability: 'AVAILABLE', price: { currencyCode: 'JOD', units: '6', nanos: 160000000 } }] },

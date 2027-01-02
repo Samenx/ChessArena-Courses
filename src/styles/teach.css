@@ -181,23 +181,29 @@ main:has(.tc-page) { overflow-x: clip; }
 .tc-steps h2 { font-size: clamp(26px, 2.3vw, 36px); line-height: 1.3; }
 .tc-steps p { max-width: 32ch; margin-bottom: 28px; color: var(--ink-2); font-size: 18px; line-height: 1.6; }
 .tc-steps svg { max-width: 340px; }
-.tc-play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 32px clamp(32px, 7vw, 120px); align-items: center; padding: clamp(48px, 6.5vw, 100px) var(--tc-gut); background: var(--sunken); }
-.tc-play-say { display: grid; gap: 14px; }
-.tc-play-say h2 { font-size: clamp(30px, 3.6vw, 54px); line-height: 1.15; }
-[dir='rtl'] .tc-play-say h2 { line-height: 1.35; }
-.tc-play-say p { color: var(--ink-2); font-size: clamp(18px, 1.5vw, 21px); line-height: 1.6; }
-.tc-trial { display: grid; gap: 20px; min-width: 0; }
-/* a finger scrolls the page over the board; only on a white piece, which they can move, it drags */
-.tc-trial .board { touch-action: pan-y; }
-.tc-trial .board [data-piece^='b'], .tc-trial:has(.tc-note.is-right) .board [data-piece] { touch-action: auto !important; } /* the chess board sets none on every piece */
-.tc-note { position: relative; display: grid; align-content: center; gap: 6px; min-height: 128px; padding: 14px 20px; border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 17px; font-weight: 500; line-height: 1.5; }
-.tc-note::after { content: ''; position: absolute; bottom: -10px; inset-inline-start: 34px; border: 11px solid transparent; border-bottom: 0; border-top-color: var(--surface); }
-.tc-note p { margin: 0; }
-.tc-note.is-right { background: var(--tc-field); color: var(--tc-ivory); }
-.tc-note.is-right::after { border-top-color: var(--tc-field); }
-.tc-note.is-right > p:first-child { font-weight: 700; }
-.tc-note-end { font-size: 15px; font-weight: 400; }
-.tc-note .link { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.tc-know { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 32px clamp(32px, 6vw, 96px); align-items: center; padding: clamp(48px, 6.5vw, 100px) var(--tc-gut); background: var(--sunken); }
+.tc-know-say { display: grid; gap: 14px; }
+.tc-know-say h2 { font-size: clamp(30px, 3.6vw, 54px); line-height: 1.15; }
+[dir='rtl'] .tc-know-say h2 { line-height: 1.35; }
+.tc-know-say p { color: var(--ink-2); font-size: clamp(18px, 1.5vw, 21px); line-height: 1.6; }
+.tc-class { min-width: 0; margin: 0; }
+.tc-class-card { overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--ink); }
+.tc-class header { display: grid; gap: 2px; padding: 22px 24px 18px; }
+.tc-class header b { font-size: 21px; line-height: 1.35; }
+.tc-class header span { color: var(--ink-2); font-size: 16px; }
+.tc-class table { width: 100%; border-collapse: collapse; font-size: 16px; }
+.tc-class :is(th, td) { padding: 14px 12px; border-top: 1px solid var(--border); text-align: start; font-weight: 400; }
+.tc-class :is(th, td):first-child { padding-inline-start: 24px; }
+.tc-class :is(th, td):last-child { padding-inline-end: 24px; }
+.tc-class thead th { padding-block: 9px; color: var(--muted); font-size: 14px; }
+.tc-class tbody th { font-weight: 600; }
+.tc-class .is-late { color: var(--bad); font-weight: 600; }
+.tc-class-done { display: flex; align-items: center; gap: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tc-class-done .progress { flex: 1; min-width: 40px; max-width: 130px; }
+.tc-class-stuck { display: grid; gap: 3px; padding: 18px 24px 20px; border-top: 1px solid var(--border); background: color-mix(in srgb, var(--tc-gold) 14%, var(--surface)); font-size: 15px; }
+.tc-class-stuck span { color: var(--ink-2); }
+.tc-class-stuck b { font-size: 18px; line-height: 1.4; }
+.tc-class figcaption { margin-top: 12px; color: var(--muted); font-size: 14px; }
 .tc-cost { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px clamp(36px, 6vw, 96px); padding: clamp(56px, 7vw, 100px) var(--tc-gut) 0; }
 .tc-cost b { display: block; font: 800 clamp(44px, 4.8vw, 72px)/1 var(--font-display); letter-spacing: -0.04em; font-variant-numeric: lining-nums; }
 .tc-cost h2 { grid-column: 1 / -1; font-size: clamp(26px, 2.3vw, 36px); line-height: 1.3; }
@@ -219,8 +225,7 @@ main:has(.tc-page) + footer { margin-top: 0; }
 }
 @media (max-width: 860px) {
   .tc-steps, .tc-cost { gap: 28px; }
-  .tc-play, .tc-faq { grid-template-columns: minmax(0, 1fr); }
-  .tc-trial { width: 100%; max-width: 520px; margin-inline: auto; }
+  .tc-know, .tc-faq { grid-template-columns: minmax(0, 1fr); }
   .tc-end .tc-line { width: 190%; max-width: none; }
 }
 @media (max-width: 640px) {
@@ -233,7 +238,14 @@ main:has(.tc-page) + footer { margin-top: 0; }
   .tc-steps li { grid-template: auto 1fr / minmax(0, 1fr) clamp(104px, 34vw, 170px); gap: 4px 20px; }
   .tc-steps p { margin: 0; font-size: 17px; }
   .tc-steps svg { grid-area: 1 / 2 / 3 / 3; align-self: center; }
-  .tc-note { min-height: 156px; } /* room for the longest answer: the board stays where it is */
+  .tc-class header { padding: 18px 16px 14px; }
+  .tc-class :is(th, td) { padding: 13px 6px; }
+  .tc-class :is(th, td):first-child { padding-inline-start: 16px; }
+  .tc-class :is(th, td):last-child { padding-inline-end: 16px; }
+  .tc-class table { font-size: 15px; }
+  .tc-class-done { display: grid; gap: 7px; }
+  .tc-class-done .progress { width: 100%; }
+  .tc-class-stuck { padding-inline: 16px; }
   .tc-cost { gap: 26px; }
   .tc-cost div { display: grid; grid-template-columns: 92px minmax(0, 1fr); column-gap: 16px; align-items: start; }
   .tc-cost b { grid-row: 1 / 3; font-size: 40px; }

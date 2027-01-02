@@ -3,42 +3,11 @@ import { Loader2, MailCheck } from 'lucide-react';
 import { api } from '../app/api.js';
 import { BOOK_FEE } from '../commerce/instructor.js';
 import { usePlay } from '../commerce/playBilling.js';
-import Board from '../ui/Board.jsx';
 import { Dialog } from '../ui/common.jsx';
 import { t } from '../i18n.js';
+import ClassView from './ClassView.jsx';
 import { Coach, Follow, Line, Send, Write } from './Posters.jsx';
-import { answerTo, ASK, LINE, PIN, START } from './trial.js';
 import { forgetTeach, pendingTeach, rememberTeach } from './pending.js';
-
-/** The visitor plays the student; the notes of a coach answer each move. */
-function Trial({ track }) {
-  const [step, setStep] = useState(-1); // how far the winning line has played; -1: their move
-  const [answer, setAnswer] = useState(null); // { note, n } after a wrong move
-  const over = step === LINE.length - 1;
-  useEffect(() => {
-    if (step < 0 || over) return undefined;
-    const id = setTimeout(() => setStep(step + 1), 1900);
-    return () => clearTimeout(id);
-  }, [step, over]);
-  const play = (from, to) => {
-    const result = answerTo(from, to);
-    if (!result) return false;
-    if (!answer) track('teach_play');
-    if (result.right) { setStep(0); return true; }
-    setAnswer(old => ({ note: result.note, n: (old?.n || 0) + 1 }));
-    return false;
-  };
-  const now = LINE[step];
-  return (
-    <div className="tc-trial">
-      <div className={`tc-note${step >= 0 ? ' is-right' : ''}`} role="status">
-        <p key={`${step} ${answer?.n || 0}`}>{t(now?.note || answer?.note || ASK)}</p>
-        {over && <p className="tc-note-end">{t('The coach wrote these words once. Every student who plays this hears them.')} <button type="button" className="link" onClick={() => { setStep(-1); setAnswer(null); }}>{t('Play it again')}</button></p>}
-      </div>
-      <Board fen={now?.fen || START} movable={step < 0 ? 'w' : false} onMove={play} lastMove={now ? [now.from, now.to] : null} arrows={step < 0 ? PIN : []} drawable={false} animation={260} label={t('A lesson to try')} />
-    </div>
-  );
-}
 
 /** The last step before teaching: a confirmed email address and the terms. */
 function StartDialog({ user, language, onClose, onStarted, onUser, notify }) {
@@ -92,7 +61,7 @@ const STEPS = [
   ['follow', 'Follow', 'See who did the homework, and where they went wrong.', Follow],
 ];
 
-/** For chess coaches: what it is, a lesson to try, what it costs, and start. A set of posters, one idea each. */
+/** For chess coaches: what it is, what they see of their class, what it costs, and start. A set of posters, one idea each. */
 export default function TeachPage({ user, canAuthor, language, go, signUp, track, notify, onUser, onStarted }) {
   const { checked, inApp } = usePlay();
   const selling = checked && !inApp; // Google Play's rules: no prices paid elsewhere inside the Android app
@@ -118,12 +87,12 @@ export default function TeachPage({ user, canAuthor, language, go, signUp, track
 
       <ol className="tc-steps">{STEPS.map(([key, title, text, Art]) => <li key={key} className={`is-${key}`}><h2>{t(title)}</h2><p>{t(text)}</p><Art /></li>)}</ol>
 
-      <section className="tc-play">
-        <div className="tc-play-say">
-          <h2>{t('They go wrong. Your words answer.')}</h2>
-          <p>{t('Try it as a student. Play a wrong move first.')}</p>
+      <section className="tc-know">
+        <div className="tc-know-say">
+          <h2>{t('Know your class before the lesson starts.')}</h2>
+          <p>{t('See who studied, who is late, and the question most of them got wrong.')}</p>
         </div>
-        <Trial track={track} />
+        <ClassView />
       </section>
 
       {selling && (

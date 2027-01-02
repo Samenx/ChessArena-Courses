@@ -20,13 +20,13 @@ export const EVENT_NAMES = new Set([
   'course_view', 'preview_start', 'add_to_cart', 'enroll', 'cart_view', 'checkout_start', 'purchase',
   'lesson_start', 'lesson_complete', 'course_complete', 'badge_earned', 'voucher_earned',
   'exercise_wrong', 'exercise_skip', 'hint_used', 'help_open', 'problem_report', 'practice_open',
-  'teach_open', 'teach_play', 'teach_try', 'instructor_start', 'app_open', 'elodle_share', 'rate_prompt', 'rate_click', 'share_result', 'road_open', 'puzzles_open',
+  'teach_open', 'teach_try', 'instructor_start', 'app_open', 'elodle_share', 'rate_prompt', 'rate_click', 'share_result', 'road_open', 'puzzles_open',
 ]);
 /** The ones a browser reports itself. The server records the rest when they really happen: sales and sign-ups cannot be made up. */
 export const BROWSER_EVENTS = new Set([
   'visit', 'signup_view', 'onboarding_pick', 'search', 'course_view', 'preview_start', 'add_to_cart', 'cart_view', 'checkout_start',
   'lesson_start', 'exercise_wrong', 'exercise_skip', 'hint_used', 'help_open', 'practice_open',
-  'teach_open', 'teach_play', 'teach_try', 'app_open', 'elodle_share', 'rate_prompt', 'rate_click', 'share_result', 'road_open', 'puzzles_open',
+  'teach_open', 'teach_try', 'app_open', 'elodle_share', 'rate_prompt', 'rate_click', 'share_result', 'road_open', 'puzzles_open',
 ]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BADGE_COLUMNS = `id,book_id AS "bookId",learner_name AS "learnerName",book_title AS "bookTitle",quiz_score AS "quizScore",issued_at AS "issuedAt",badge_name AS "badgeName",badge_color AS "badgeColor"`;
